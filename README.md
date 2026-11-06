@@ -22,11 +22,12 @@ carries.
 | --- | --- |
 | `69F907274A84A2ED` | 29th Arsenal |
 | `69B4ED19D84A9D12` | 29th Game Master |
-| `595F2BF2F44836FB` | RHS: Status Quo |
 | `5AE50EC5B8D6F4AE` | British Forces |
+| `66D6340C1D565C98` | Chungus Core |
+| `595F2BF2F44836FB` | RHS: Status Quo |
 | `58D0FB3206B6F859` | Arma Reforger (base data) |
 
-These five are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
+These six are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
 with 29th Game Master's Prod GUID `6A6B456E670ACD2B`; `GUIDs.txt` has both columns.
 
 RHS is a hard dependency on both sides: `RK29_RadioSourceComponent` is a `modded class` on RHS's
@@ -41,7 +42,9 @@ the kits name them by the GUIDs that moved with them. 29th Game Master is one be
 IRR faction: the faction config, its editor label and enum, its flag and icon, its Game Master
 registration, its spawn points, its radio relay composition, its R-148E radio and the IRR body
 prefab all live there, and the kits, the squad presets and the deploy row name them by the GUIDs
-that moved with them. Nothing else is.
+that moved with them. Chungus Core is one because the shotgun loaders
+(`RK29_ChungusShotgunLoaders.c`) write its per-shell tube and barrel state, so the loaded shell
+type is the one the player picked. Nothing else is.
 
 Those two 29th mods pull in the rest of what a server has to load:
 

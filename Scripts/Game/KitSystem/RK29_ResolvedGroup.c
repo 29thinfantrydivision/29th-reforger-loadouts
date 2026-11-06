@@ -42,6 +42,7 @@ class RK29_ResolvedGroup
 	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
 	ref array<string> m_aPreferred;  // item groups: where the rows go, best first; a weapon's own list beats it, it beats an alias's
 	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
+	bool m_bNeverEmpty;      // loaded selector over a loader that refuses an empty chamber: LOADED_PICK_EMPTY is ignored
 	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
 	int m_iOrder;                    // detail-column placement; higher sinks
 	string m_sWornSlot;              // CLOTHING groups: the garment slot every entry fills

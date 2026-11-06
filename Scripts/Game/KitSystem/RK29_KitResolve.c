@@ -1238,7 +1238,8 @@ class RK29_KitResolve
 	//! Only a weapon-owned group can earn one: DeriveGroupLoadedSeat leaves a kit-level group at NONE
 	//! (nothing to chamber into), and an EXCLUSIVE group states no total for a seated round to come
 	//! out of - which is also what keeps a weapon's attachment points out. Nor does a chamber its
-	//! gun's loader takes over (RK29_WeaponLoader.TakesOver).
+	//! gun's loader takes over (RK29_WeaponLoader.TakesOver), unless that loader still offers the
+	//! pick (OffersLoadedPick) - its selector then never stands on an empty row (m_bNeverEmpty).
 	//!
 	//! Directly after its totals group, not appended: the pair shares an m_iOrder, so their array
 	//! order is what the stable SortOfferByOrder preserves, and Apply emits in that same order.
@@ -1259,7 +1260,8 @@ class RK29_KitResolve
 				continue;
 
 			RK29_WeaponLoader loader = LoaderOf(setup, g.m_sOwnerWeapon);
-			if (loader && loader.TakesOver(g.m_eLoadedSeat))
+			bool loaderOwned = loader && loader.TakesOver(g.m_eLoadedSeat);
+			if (loaderOwned && !loader.OffersLoadedPick(g.m_eLoadedSeat))
 				continue;
 
 			RK29_ResolvedGroup shared = FindLoadedSelector(groups, g.m_sOwnerWeapon, g.m_eLoadedSeat);
@@ -1273,6 +1275,7 @@ class RK29_KitResolve
 			RK29_ResolvedGroup loaded = SynthesizeLoadedGroup(g);
 			if (!loaded || FindGroup(groups, loaded.m_sId))
 				continue;
+			loaded.m_bNeverEmpty = loaderOwned;
 
 			// InsertAt's contract wants an index below Count(), so the last group appends instead
 			if (i + 1 < groups.Count())
@@ -1511,13 +1514,15 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! round = the prefab of the row loaded, for a Seat that reads its type; empty on a zero order.
 	protected static void AddLoaderOrder(notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		int slot, notnull RK29_WeaponLoader loader, int rounds, bool underbarrel)
+		int slot, notnull RK29_WeaponLoader loader, int rounds, bool underbarrel, ResourceName round)
 	{
 		RK29_LoadedPick order = new RK29_LoadedPick();
 		order.m_Loader = loader;
 		order.m_iRounds = rounds;
 		order.m_bUnderbarrel = underbarrel;
+		order.m_sPrefab = round;
 
 		array<ref RK29_LoadedPick> forSlot = loadedMags.Get(slot);
 		if (!forSlot)
@@ -3117,10 +3122,16 @@ class RK29_KitResolve
 			if (!pick || pick.m_iCount == 0)
 				continue;
 
-			if (pick.m_sEntry == "")
+			RK29_ResolvedGroup g = FindGroup(offer, pick.m_sGroup);
+			if (pick.m_sEntry == "" && g && !g.IsAttachmentGroup())
+				continue;
+
+			// a loaded mark on its selector's default row says nothing a wire without one would not:
+			// kept, a gun that gains a selector (a loader opting into the pick) outdates every kit
+			if (g && g.m_bLoaded && pick.m_iCount == 1)
 			{
-				RK29_ResolvedGroup g = FindGroup(offer, pick.m_sGroup);
-				if (g && !g.IsAttachmentGroup())
+				RK29_ResolvedEntry dflt = g.DefaultEntry();
+				if (dflt && dflt.m_sId == pick.m_sEntry)
 					continue;
 			}
 
@@ -3344,7 +3355,7 @@ class RK29_KitResolve
 			if (loader && loader.TakesOver(RK29_ELoadedSeat.OWN_MUZZLE))
 			{
 				if (!HasLoaderOrder(outLoadedMags, slot, false))
-					AddLoaderOrder(outLoadedMags, slot, loader, 0, false);
+					AddLoaderOrder(outLoadedMags, slot, loader, 0, false, ResourceName.Empty);
 				continue;
 			}
 
@@ -3430,6 +3441,11 @@ class RK29_KitResolve
 	{
 		int slot;
 		if (!weaponSlots.Find(g.m_sOwnerWeapon, slot))
+			return;
+
+		// a loader's chamber is ordered by ApplyCountedItemGroup, which hands it this mark
+		RK29_WeaponLoader loader = LoaderOf(setup, g.m_sOwnerWeapon);
+		if (loader && loader.TakesOver(g.m_eLoadedSeat))
 			return;
 
 		// SeatedLoadedEntry ends in the group's default and a synthesized selector never allows a
@@ -3666,7 +3682,8 @@ class RK29_KitResolve
 		// read against the seated row's own id: a pick naming an entry the offer no longer has falls
 		// back to the default, and the flag must not travel with it onto a row nobody marked
 		RK29_ChoicePick pick = FindPick(picks, loadedGroup.m_sId);
-		if (pick && pick.m_iCount == LOADED_PICK_EMPTY && pick.m_sEntry == seated.m_sId)
+		if (pick && pick.m_iCount == LOADED_PICK_EMPTY && pick.m_sEntry == seated.m_sId
+			&& !loadedGroup.m_bNeverEmpty)
 			return seated;
 
 		RK29_ResolvedEntry fullest = FullestLoadedEntry(groups, loadedGroup, picks);
@@ -3803,30 +3820,36 @@ class RK29_KitResolve
 		// seven magazines fields seven, one of them loaded. Read after the budget fallback inside
 		// ResolveCounts, so the player is held to the total they asked for. The selector is shared
 		// by every pool on this chamber; the loop below deducts only when the seated row is ours,
-		// so one round leaves one pool
+		// so one round leaves one pool. A chamber the gun's loader takes over gives up the loader's
+		// rounds below instead, so nothing comes off here; the mark is only remembered for it
+		RK29_WeaponLoader loader = LoaderOf(setup, g.m_sOwnerWeapon);
+		bool loaderOwned = loader && loader.TakesOver(g.m_eLoadedSeat);
+		int seatedIdx = -1;
 		RK29_ResolvedGroup loadedGroup = LoadedSiblingOf(groups, g);
 		if (loadedGroup)
 		{
 			RK29_ResolvedEntry seated = SeatedLoadedEntry(groups, loadedGroup, picks);
 			if (seated)
 			{
-				foreach (int seatedIdx, RK29_ResolvedEntry candidate : g.m_aEntries)
+				foreach (int candidateIdx, RK29_ResolvedEntry candidate : g.m_aEntries)
 				{
-					if (!candidate || candidate.m_sId != seated.m_sId)
-						continue;
-					// a row the player took none of gives up nothing - an authored empty chamber -
-					// and the guard also keeps the count off -1 with no spares to spend
-					if (counts[seatedIdx] > 0)
-						counts[seatedIdx] = counts[seatedIdx] - 1;
-					break;
+					if (candidate && candidate.m_sId == seated.m_sId)
+					{
+						seatedIdx = candidateIdx;
+						break;
+					}
 				}
 			}
+
+			// a row the player took none of gives up nothing - an authored empty chamber - and the
+			// guard also keeps the count off -1 with no spares to spend
+			if (!loaderOwned && seatedIdx >= 0 && counts[seatedIdx] > 0)
+				counts[seatedIdx] = counts[seatedIdx] - 1;
 		}
 
-		RK29_WeaponLoader loader = LoaderOf(setup, g.m_sOwnerWeapon);
 		bool underbarrel = g.m_eLoadedSeat == RK29_ELoadedSeat.UNDERBARREL;
 		int loaderSlot;
-		if (loader && loader.TakesOver(g.m_eLoadedSeat) && weaponSlots.Find(g.m_sOwnerWeapon, loaderSlot)
+		if (loaderOwned && weaponSlots.Find(g.m_sOwnerWeapon, loaderSlot)
 			&& !HasLoaderOrder(outLoadedMags, loaderSlot, underbarrel))
 		{
 			RK29_LoadContext ctx = new RK29_LoadContext();
@@ -3836,12 +3859,23 @@ class RK29_KitResolve
 			ctx.m_eSeat = g.m_eLoadedSeat;
 			ctx.m_Group = g;
 			ctx.m_aCounts = counts;
+			ctx.m_iSeatedEntry = seatedIdx;
 			// the core does the arithmetic: a loader can only move rounds the player picked
 			if (loader.PlanLoad(ctx) && counts.IsIndexValid(ctx.m_iEntry))
 			{
 				int rounds = Math.ClampInt(ctx.m_iRounds, 0, counts[ctx.m_iEntry]);
 				counts[ctx.m_iEntry] = counts[ctx.m_iEntry] - rounds;
-				AddLoaderOrder(outLoadedMags, loaderSlot, loader, rounds, underbarrel);
+
+				// the round the loader's Seat reads its type off; empty when it cannot resolve
+				ResourceName round = ResourceName.Empty;
+				RK29_ResolvedEntry loadedEntry = g.m_aEntries[ctx.m_iEntry];
+				RK29_EntryItem loadedItem;
+				if (loadedEntry)
+					loadedItem = RK29_EntryItem.Cast(loadedEntry.m_Def);
+				if (loadedItem)
+					round = ResolveItemPrefabFor(loadedItem, ownerPrefab,
+						setup.FindWeaponDef(g.m_sOwnerWeapon), kit.m_sFactionKey, setup);
+				AddLoaderOrder(outLoadedMags, loaderSlot, loader, rounds, underbarrel, round);
 			}
 		}
 

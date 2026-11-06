@@ -10,6 +10,7 @@ PROD              TEST
 
 other dependencies
 5AE50EC5B8D6F4AE  British Forces
+66D6340C1D565C98  Chungus Core
 595F2BF2F44836FB  RHS - Status Quo
 
 base game

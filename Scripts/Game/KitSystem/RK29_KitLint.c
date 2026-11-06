@@ -20,6 +20,7 @@ class RK29_KitLint
 		VerifyExclusions(setup);
 		VerifyGarmentAttachments(setup);
 		VerifyChamberIds(setup);
+		VerifyChungusFloors(setup);
 		VerifyWireIds(setup);
 		VerifyGearSets(setup);
 	}
@@ -435,6 +436,43 @@ class RK29_KitLint
 			}
 		}
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A Chungus shotgun's own ammo group must not let a kit carry zero shells: its loader then has
+	//! nothing to seat and the gun keeps its spawn tube, free. The floor is the BUDGETED group's
+	//! m_iBudgetMin, or a COUNTED group's summed entry minimums.
+	protected static void VerifyChungusFloors(notnull RK29_KitSetup setup)
+	{
+		if (!setup.m_aWeaponDefs)
+			return;
+
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		{
+			if (!def || !RK29_ChungusShotgunLoader.Cast(def.m_Loader))
+				continue;
+
+			RK29_AmmoGroup ammo = def.m_AmmoGroup;
+			int minShells = 0;
+			if (ammo && ammo.m_eKind == RK29_EChoiceKind.BUDGETED)
+			{
+				minShells = ammo.m_iBudgetMin;
+			}
+			else if (ammo && ammo.m_aEntries)
+			{
+				foreach (RK29_ChoiceEntryBase entry : ammo.m_aEntries)
+				{
+					RK29_EntryItem item = RK29_EntryItem.Cast(entry);
+					if (item)
+						minShells += item.m_iMin;
+				}
+			}
+
+			if (minShells < 1)
+				Print(string.Format("[RK29] config ERROR - weapon '%1' has a Chungus loader but its"
+					+ " inline ammo group lets a kit carry no shells - give it a floor",
+					def.m_sId), LogLevel.ERROR);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

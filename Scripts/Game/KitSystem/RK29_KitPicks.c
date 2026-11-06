@@ -17,7 +17,8 @@ class RK29_ChoicePick
 //!
 //! An empty prefab is an order to clear the muzzle, not an absence: a freshly spawned weapon
 //! arrives with its own authored magazine already in the well, so sending nothing is not enough.
-//! Except on a loader's order (m_Loader set), which carries a round count and no prefab.
+//! Except on a loader's order (m_Loader set): m_iRounds is the instruction, and m_sPrefab only
+//! names the round the loader reads its type from - it is never spawned (SeatOnePick tests m_Loader first).
 class RK29_LoadedPick
 {
 	ResourceName m_sPrefab;
