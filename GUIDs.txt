@@ -2,7 +2,7 @@
 repo: 29th-reforger-loadouts   id: 29th_Loadouts   test id: 29th_Loadouts_Test
 
 PROD              TEST
-6A8369196925F3C7  69730206FA071FE2  this mod
+6A8369196925F3C7  6AF8EEB4C0C84C23  this mod
 
 29th dependencies
 6A875A0E64257F9E  69F907274A84A2ED  29th Arsenal
