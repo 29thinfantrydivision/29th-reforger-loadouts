@@ -6,7 +6,8 @@ wearing and re-dresses them from config. Kits are authored as **config compositi
 character prefabs — nothing here requires opening a body prefab to change what a rifleman
 carries.
 
-- **Addon GUID:** `69730206FA071FE2` · **ID:** `29thInfantryDivisionLoadouts`
+- **Addon GUID:** `6A8369196925F3C7` · **ID:** `29th_Loadouts` (`addon.gproj`)
+- **Test GUID:** `6AF8EEB4C0C84C23` · **ID:** `29th_Loadouts_Test` (`test.gproj`)
 - **Kit menu keybind:** `F4` · **Apply kit:** `Space` (both rebindable, category *Kits - 29th ID*;
   rebinds are backed up to `$profile:RK29_Keybinds.json` and restored if a session without the
   mod wipes them from the engine's input settings)
