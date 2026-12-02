@@ -182,8 +182,8 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
-		// a gear set opens as a panel for the same reason a gun does: its variant, issued items and
-		// ammo are edited under it. The panel names itself, so no title.
+		// a gear set opens as a panel for the same reason a gun does: its variant and its own groups
+		// are edited under it. The panel names itself, so no title.
 		if (g.IsGearSetPick())
 		{
 			SetDetailTitle("");
@@ -297,9 +297,9 @@ class RK29_MenuDetailPanel
 
 	//------------------------------------------------------------------------------------------------
 	//! One gear set, whole - BuildGarmentPanel's three moves again: the set as a tile that opens its
-	//! own list, then what the picked set brings, in reading order: the variant choice, what is
-	//! issued (pinned rows, nothing to change), then the ammo the player tunes. Each by its id, not
-	//! by a walk of the offer, so the order is the panel's and not the catalog's.
+	//! own list, then what the picked set brings: the variant choice, then each of its groups in the
+	//! order the set lists them - by id off the definition, not by a walk of the offer, so the order
+	//! is the author's. A fixed row (min = max) reads as a plain line in any of them.
 	protected void BuildGearSetPanel(notnull RK29_ResolvedGroup g)
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
@@ -326,20 +326,30 @@ class RK29_MenuDetailPanel
 		if (variants)
 			StampOwnedChoice(variants);
 
-		RK29_ResolvedGroup issued = RK29_KitResolve.FindGroup(m_Menu.Offer(),
-			RK29_KitResolve.GearSetIssuedIdOf(chosen.m_sId));
-		if (issued)
-		{
-			StampCountedHeader(issued);
-			BuildCountedDetail(issued);
-		}
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(chosen.m_Def);
+		if (!gearSet)
+			return;
 
-		RK29_ResolvedGroup ammo = RK29_KitResolve.FindGroup(m_Menu.Offer(),
-			RK29_KitResolve.GearSetAmmoIdOf(chosen.m_sId));
-		if (ammo)
+		array<string> ids = {};
+		RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids, false);
+		foreach (string id : ids)
 		{
-			StampCountedHeader(ammo);
-			BuildCountedDetail(ammo);
+			// a group the picked variant capped away is simply not offered
+			RK29_ResolvedGroup setGroup = RK29_KitResolve.FindGroup(m_Menu.Offer(), id);
+			if (!setGroup || setGroup.m_sOwnerGearSet != chosen.m_sId)
+				continue;
+
+			if (setGroup.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			{
+				StampCountedHeader(setGroup);
+				BuildCountedDetail(setGroup);
+				continue;
+			}
+
+			// unlike a gun's single-answer seat, shown: here it is something the set issues, and
+			// the panel is the one place that lists what that is
+			if (RK29_MenuRowKit.SelectableCount(setGroup) > 0)
+				StampOwnedChoice(setGroup);
 		}
 	}
 

@@ -1003,23 +1003,29 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Switching gear set or variant starts what it governs at the defaults, as switching guns does.
+	//! Switching gear set or variant starts the whole set at its defaults, as switching guns does.
 	//! Needed because a pick outlives its group (DropBlockedPicks keeps a pick whose group is not
-	//! offered) and the ammo group is keyed by the set alone: a Gunner's 3 pods would otherwise ride
-	//! over to the Assistant, and a set picked again would come back as it was left.
+	//! offered) and a set's groups are keyed by their own ids whichever variant is picked: a
+	//! Gunner's 3 pods would otherwise ride over to the Assistant, and a set picked again would come
+	//! back as it was left.
 	protected void ClearGearSetPicks(notnull RK29_ResolvedGroup g)
 	{
 		array<string> cleared = {};
 		if (g.m_sOwnerGearSet != "")
 		{
-			RK29_KitResolve.GearSetGroupIdsOf(g.m_sOwnerGearSet, cleared, false);
+			RK29_EntryGearSet gearSet = RK29_KitResolve.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
+			if (gearSet)
+				RK29_KitResolve.GearSetGroupIdsOf(gearSet, cleared, false);
 		}
 		else
 		{
 			foreach (RK29_ResolvedEntry e : g.m_aEntries)
 			{
+				RK29_EntryGearSet each = null;
 				if (e)
-					RK29_KitResolve.GearSetGroupIdsOf(e.m_sId, cleared);
+					each = RK29_EntryGearSet.Cast(e.m_Def);
+				if (each)
+					RK29_KitResolve.GearSetGroupIdsOf(each, cleared);
 			}
 		}
 

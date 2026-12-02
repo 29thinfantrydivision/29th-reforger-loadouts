@@ -1131,7 +1131,7 @@ class RK29_MenuRowKit
 		if (label == "")
 			label = g.m_sId;
 
-		// "Ammunition" alone does not say which emplacement changed
+		// "Equipment" alone does not say which emplacement changed
 		if (g.m_sOwnerGearSet != "")
 			return g.m_sOwnerGearSetLabel + " " + label;
 

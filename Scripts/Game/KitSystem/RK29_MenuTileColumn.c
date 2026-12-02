@@ -851,7 +851,7 @@ class RK29_MenuTileColumn
 
 	//------------------------------------------------------------------------------------------------
 	//! The caption padlock of a non-weapon tile. A gear set's panel holds more than its own list - the
-	//! variant and the ammo it governs - so it reads the way WeaponTileLocked does, not GroupFullyPinned.
+	//! variant and the groups it brings - so it reads the way WeaponTileLocked does, not GroupFullyPinned.
 	protected bool SmallTileLocked(notnull RK29_ResolvedGroup g)
 	{
 		if (g.IsGearSetPick())
