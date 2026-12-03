@@ -3949,7 +3949,7 @@ class RK29_KitResolve
 		{
 			foreach (RK29_WeaponFactionPrefab entry : def.m_aPerFaction)
 			{
-				if (entry && entry.m_sFactionKey == factionKey)
+				if (entry && RK29_KitSetup.NamesFaction(entry.m_aFactionKeys, factionKey))
 					return entry.m_sPrefab;
 			}
 		}

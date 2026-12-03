@@ -1427,7 +1427,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every faction key an author can write: choice entries in all three authoring homes, plus
-	//! the alias catalog.
+	//! the alias catalog and per-faction weapon prefabs.
 	protected static void VerifyFactionKeys(notnull RK29_KitSetup setup)
 	{
 		array<string> known = {};
@@ -1467,22 +1467,69 @@ class RK29_KitLint
 			{
 				if (!alias || !alias.m_aPerFaction)
 					continue;
+				array<string> aliasNamed = {};
 				foreach (RK29_ItemAliasEntry e : alias.m_aPerFaction)
 				{
-					if (!e || e.m_sFactionKey == "" || known.Contains(e.m_sFactionKey))
-						continue;
+					if (e)
+						bad += ComplainIfFactionKeysWrong(e.m_aFactionKeys, known, aliasNamed,
+							"alias '" + alias.m_sAlias + "'");
+				}
+			}
+		}
 
-					Print(string.Format("[RK29] config ERROR - alias '%1' names faction '%2',"
-						+ " which no roster declares - that entry can never be reached",
-						alias.m_sAlias, e.m_sFactionKey), LogLevel.ERROR);
-					bad++;
+		if (setup.m_aWeaponDefs)
+		{
+			foreach (RK29_WeaponDef pdef : setup.m_aWeaponDefs)
+			{
+				if (!pdef || !pdef.m_aPerFaction)
+					continue;
+				array<string> weaponNamed = {};
+				foreach (RK29_WeaponFactionPrefab pf : pdef.m_aPerFaction)
+				{
+					if (pf)
+						bad += ComplainIfFactionKeysWrong(pf.m_aFactionKeys, known, weaponNamed,
+							"weapon '" + pdef.m_sId + "' per-faction prefab");
 				}
 			}
 		}
 
 		if (bad > 0)
-			Print(string.Format("[RK29] config ERROR - %1 faction key(s) match no roster",
-				bad), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 faction key(s) match no roster or are"
+				+ " named twice", bad), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One per-faction prefab entry's keys. named collects the keys earlier entries of the same
+	//! alias or weapon already took: the resolver returns the first entry naming a faction, so a
+	//! later entry naming it again is never read for that faction.
+	protected static int ComplainIfFactionKeysWrong(array<string> keys, notnull array<string> known,
+		notnull array<string> named, string where)
+	{
+		if (!keys)
+			return 0;
+
+		int bad = 0;
+		foreach (string key : keys)
+		{
+			if (key == "")
+				continue;
+
+			if (!known.Contains(key))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 names faction '%2', which no roster"
+					+ " declares - that key can never be reached", where, key), LogLevel.ERROR);
+				bad++;
+			}
+			else if (named.Contains(key))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 names faction '%2' in two entries;"
+					+ " the first wins and the second is never read for it", where, key),
+					LogLevel.ERROR);
+				bad++;
+			}
+			named.Insert(key);
+		}
+		return bad;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1520,7 +1567,7 @@ class RK29_KitLint
 	//! child conf merge with the parent's entries, so restating an entry to "override" its count
 	//! appends a second copy - what that author wants is an override step's m_aAdjust.
 	//! Faction-aware, and it has to be: sniper_ammo states "ball" twice and ugl_grenades "he"
-	//! twice, split by m_sFactionKey, and those are correct.
+	//! twice, split by m_aFactionKeys, and those are correct.
 	protected static int ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || !g.m_aEntries)
