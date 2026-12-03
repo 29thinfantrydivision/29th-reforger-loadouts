@@ -4,10 +4,80 @@
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
+//! Title for an adjustment: its target and what it changes - "tow_items/pod: default 6, max 6",
+//! "tow_items/launcher: hidden", "m252_shells: budget 30" - so a list of them reads as a summary.
+//! Only the numbers the path form reads are named, matching RK29_KitResolve.ApplyAdjust.
+class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
+	{
+		// every local starts at the attribute's own default, so an unset field reads the same
+		// whether Get fills in the default or leaves the local alone
+		string target = "";
+		source.Get("m_sTarget", target);
+		if (target == "")
+			target = "(no target)";
+
+		array<string> changes = {};
+		if (target.IndexOf("/") >= 0)
+		{
+			int maxValue = -1;
+			source.Get("m_iMax", maxValue);
+			if (maxValue == 0)
+			{
+				title = target + ": hidden";
+				return true;
+			}
+
+			AppendChange(source, "m_iMin", "min", changes);
+			AppendChange(source, "m_iDefault", "default", changes);
+			AppendChange(source, "m_iMax", "max", changes);
+
+			bool isDefault = false;
+			if (source.Get("m_bDefault", isDefault) && isDefault)
+				changes.Insert("default pick");
+		}
+		else
+		{
+			AppendChange(source, "m_iBudget", "budget", changes);
+			AppendChange(source, "m_iBudgetMin", "budget min", changes);
+		}
+
+		title = target;
+		if (changes.IsEmpty())
+		{
+			title += ": no change";
+			return true;
+		}
+
+		foreach (int i, string change : changes)
+		{
+			if (i == 0)
+				title += ": ";
+			else
+				title += ", ";
+			title += change;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AppendChange(BaseContainer source, string field, string label,
+		notnull array<string> outChanges)
+	{
+		int value = -1;
+		source.Get(field, value);
+		if (value >= 0)
+			outChanges.Insert(label + " " + value.ToString());
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 //! One targeted change to a group or entry a kit offers. -1 = leave that bound alone. The path
 //! decides which fields do anything: bare "group" reads only the two budget numbers,
 //! "group/entry" only bounds.
-[BaseContainerProps(), BaseContainerCustomTitleField("m_sTarget")]
+[BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
 {
 	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it, and the only form there was: every target authored before the weapon axis still means exactly what it always did. \"weapon:group\" - only the group owned by THAT catalog weapon id, which is how a kit carrying two optic-capable guns speaks to one of them. \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'", category: "29th")]

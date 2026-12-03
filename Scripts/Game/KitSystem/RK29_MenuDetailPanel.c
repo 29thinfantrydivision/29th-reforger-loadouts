@@ -334,7 +334,7 @@ class RK29_MenuDetailPanel
 		RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids, false);
 		foreach (string id : ids)
 		{
-			// a group the picked variant capped away is simply not offered
+			// not offered - capped away by the variant or the kit, or nothing for this faction
 			RK29_ResolvedGroup setGroup = RK29_KitResolve.FindGroup(m_Menu.Offer(), id);
 			if (!setGroup || setGroup.m_sOwnerGearSet != chosen.m_sId)
 				continue;

@@ -40,7 +40,7 @@ class RK29_ResolvedGroup
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
 	string m_sOwnerGearSet;          // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
 	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
-	ref array<string> m_aPreferred;  // item groups: where the rows go, best first, where neither a weapon nor the row states it
+	ref array<string> m_aPreferred;  // item groups: where the rows go, best first; a weapon's own list beats it, it beats an alias's
 	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
 	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
 	int m_iOrder;                    // detail-column placement; higher sinks

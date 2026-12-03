@@ -361,10 +361,33 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
+//! The entry title plus how many adjustments the variant makes - "assistant (2 changes)" - so the
+//! Workbench tree says which variant is the base and which differs without opening either.
+class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
+	{
+		super._WB_GetCustomTitle(source, title);
+
+		int count = 0;
+		BaseContainerList changes = source.GetObjectArray("m_aAdjust");
+		if (changes)
+			count = changes.Count();
+
+		if (count == 1)
+			title += " (1 change)";
+		else if (count > 1)
+			title += " (" + count.ToString() + " changes)";
+		return true;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 //! One way of carrying a gear set - the TOW gunner with the launcher, the assistant with the pods.
-//! States only how it differs from the gear set's groups, as override steps over them. A variant
+//! States only how it differs from the gear set's groups, as adjustments over them. A variant
 //! that changes nothing is an id and a name.
-[BaseContainerProps(), RK29_ChoiceEntryTitle()]
+[BaseContainerProps(), RK29_GearSetVariantTitle()]
 class RK29_GearSetVariant : RK29_ChoiceEntryBase
 {
 	[Attribute(desc: "Imageset holding the icon on this variant's row in the panel", params: "imageset", category: "29th")]
@@ -373,10 +396,10 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 	[Attribute(desc: "Icon name in that imageset", category: "29th")]
 	string m_sIconName;
 
-	// Fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these steps only the set's
-	// own groups, so a target outside them finds nothing. RK29_KitLint names such a target.
-	[Attribute(desc: "How this variant changes the gear set's groups - the same override steps a kit uses, inline or by catalog id. ONLY the numeric adjustments run, and ONLY over this gear set's own groups (\"tow_items/launcher\", max 0 to take the launcher away from the Assistant; a bare \"m252_shells\" for a budget). Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. Substitutions, added groups and a weapon axis do nothing here", category: "29th")]
-	ref array<ref RK29_OverrideStep> m_aOverrides;
+	// Fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
+	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
+	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/launcher\" with max 0 takes the launcher away from the Assistant, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
+	ref array<ref RK29_OverrideAdjust> m_aAdjust;
 }
 
 //------------------------------------------------------------------------------------------------

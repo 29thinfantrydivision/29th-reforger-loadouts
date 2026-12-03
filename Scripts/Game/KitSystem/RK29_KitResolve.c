@@ -740,8 +740,8 @@ class RK29_KitResolve
 	//! in FinalisePasses, exactly as for any other group - and so does the zero-cap drop, which takes
 	//! out a row a variant set to max 0.
 	//!
-	//! The variant's steps are handed these groups and nothing else, so a variant can never reach
-	//! outside its own set - nor its own variant pick, which is not in the list.
+	//! The variant's adjustments are handed these groups and nothing else, so a variant can never
+	//! reach outside its own set - nor its own variant pick, which is not in the list.
 	protected static void OfferGearSetGroups(notnull RK29_KitSetup setup,
 		notnull RK29_ResolvedGroup host, string setId, notnull RK29_EntryGearSet gearSet,
 		RK29_GearSetVariant variant, string factionKey,
@@ -777,13 +777,12 @@ class RK29_KitResolve
 			setGroups.Insert(g);
 		}
 
-		if (variant && variant.m_aOverrides)
+		if (variant && variant.m_aAdjust)
 		{
-			array<RK29_Override> steps = {};
-			CollectOverrideSteps(variant.m_aOverrides, setup, steps);
-			foreach (RK29_Override step : steps)
+			foreach (RK29_OverrideAdjust adj : variant.m_aAdjust)
 			{
-				ApplyOverride(step, setGroups);
+				if (adj)
+					ApplyAdjust(adj, setGroups);
 			}
 		}
 
@@ -2262,7 +2261,8 @@ class RK29_KitResolve
 		if (row.m_iKeepRank < 0)
 			row.m_iKeepRank = g.m_iKeepRank;
 
-		// placement where neither the row's weapon nor its alias states one - a gear set's list
+		// placement - a gear set's list: the row's weapon's own list beats it, it beats the alias's
+		// (RK29_KitCompose.EmitCarriedRow)
 		row.m_aPreferred = g.m_aPreferred;
 
 		RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(entry.m_Def);
@@ -2362,52 +2362,60 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	protected static void ApplyOverride(notnull RK29_Override p, notnull array<ref RK29_ResolvedGroup> groups)
 	{
-		if (p.m_aAdjust)
+		if (!p.m_aAdjust)
+			return;
+
+		foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
 		{
-			foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
+			if (adj)
+				ApplyAdjust(adj, groups);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One adjustment over whatever groups it is handed - a kit's whole offer, or one gear set's
+	//! own groups when a variant's adjustments run (OfferGearSetGroups).
+	protected static void ApplyAdjust(notnull RK29_OverrideAdjust adj,
+		notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		string weaponId, groupId, entryId;
+		SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
+		RK29_ResolvedGroup g = FindGroupOwnedBy(groups, weaponId, groupId);
+		if (!g)
+			return;
+
+		if (entryId == "")
+		{
+			if (adj.m_iBudget >= 0)
+				g.m_iBudget = adj.m_iBudget;
+			if (adj.m_iBudgetMin >= 0)
+				g.m_iBudgetMin = adj.m_iBudgetMin;
+			// either number may have moved, and a kit that lowered only the budget must not be
+			// left with a floor above it
+			ClampBudgetMin(g);
+			return;
+		}
+
+		RK29_ResolvedEntry e = g.FindEntry(entryId);
+		if (!e)
+			return;
+		if (adj.m_iMin >= 0)
+			e.m_iMin = adj.m_iMin;
+		if (adj.m_iDefault >= 0)
+			e.m_iDefault = adj.m_iDefault;
+		if (adj.m_iMax >= 0)
+			e.m_iMax = adj.m_iMax;
+
+		// the other flags must be cleared: DefaultEntry returns the first flagged entry, so
+		// setting one without clearing the rest is answered by whichever came first
+		if (adj.m_bDefault)
+		{
+			foreach (RK29_ResolvedEntry other : g.m_aEntries)
 			{
-				if (!adj)
-					continue;
-				string weaponId, groupId, entryId;
-				SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
-				RK29_ResolvedGroup g = FindGroupOwnedBy(groups, weaponId, groupId);
-				if (!g)
-					continue;
-
-				if (entryId == "")
-				{
-					if (adj.m_iBudget >= 0)
-						g.m_iBudget = adj.m_iBudget;
-					if (adj.m_iBudgetMin >= 0)
-						g.m_iBudgetMin = adj.m_iBudgetMin;
-					// either number may have moved, and a kit that lowered only the budget must not be
-					// left with a floor above it
-					ClampBudgetMin(g);
-					continue;
-				}
-
-				RK29_ResolvedEntry e = g.FindEntry(entryId);
-				if (!e)
-					continue;
-				if (adj.m_iMin >= 0)
-					e.m_iMin = adj.m_iMin;
-				if (adj.m_iDefault >= 0)
-					e.m_iDefault = adj.m_iDefault;
-				if (adj.m_iMax >= 0)
-					e.m_iMax = adj.m_iMax;
-
-				// the other flags must be cleared: DefaultEntry returns the first flagged entry, so
-				// setting one without clearing the rest is answered by whichever came first
-				if (adj.m_bDefault)
-				{
-					foreach (RK29_ResolvedEntry other : g.m_aEntries)
-					{
-						if (other)
-							other.m_bDefault = false;
-					}
-					e.m_bDefault = true;
-				}
+				if (other)
+					other.m_bDefault = false;
 			}
+			e.m_bDefault = true;
 		}
 	}
 
@@ -2492,20 +2500,10 @@ class RK29_KitResolve
 	static void CollectOverrides(RK29_KitComposition comp, RK29_KitSetup setup,
 		notnull array<RK29_Override> outOverrides)
 	{
-		if (comp)
-			CollectOverrideSteps(comp.m_aOverrides, setup, outOverrides);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Any step list - a composition's, a gear set variant's - as the overrides it names, inline and
-	//! by reference, in authored order.
-	static void CollectOverrideSteps(array<ref RK29_OverrideStep> steps, RK29_KitSetup setup,
-		notnull array<RK29_Override> outOverrides)
-	{
-		if (!steps)
+		if (!comp || !comp.m_aOverrides)
 			return;
 
-		foreach (RK29_OverrideStep step : steps)
+		foreach (RK29_OverrideStep step : comp.m_aOverrides)
 		{
 			if (!step)
 				continue;
@@ -2525,8 +2523,8 @@ class RK29_KitResolve
 			if (shared)
 				outOverrides.Insert(shared);
 			else
-				ComplainOnce(string.Format("[RK29] a kit or gear set variant names override '%1',"
-					+ " which is in no override catalog", byName.m_sOverride), LogLevel.ERROR);
+				ComplainOnce(string.Format("[RK29] a kit names override '%1', which is in no override"
+					+ " catalog", byName.m_sOverride), LogLevel.ERROR);
 		}
 	}
 

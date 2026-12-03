@@ -210,9 +210,9 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A variant's steps are fenced to its set's groups by construction (RK29_KitResolve.
-	//! OfferGearSetGroups) and only the adjustments run, so anything else written there is silently
-	//! dropped at resolve time. Named here instead.
+	//! A variant's adjustments are fenced to its set's groups by construction (RK29_KitResolve.
+	//! OfferGearSetGroups), so one aimed anywhere else is silently a no-op at resolve time. Named
+	//! here instead.
 	protected static int ComplainIfVariantsWrong(notnull RK29_KitSetup setup,
 		notnull RK29_EntryGearSet gearSet, string place, notnull array<string> setIds)
 	{
@@ -232,11 +232,14 @@ class RK29_KitLint
 				continue;
 			}
 
-			array<RK29_Override> steps = {};
-			RK29_KitResolve.CollectOverrideSteps(v.m_aOverrides, setup, steps);
+			if (!v.m_aAdjust)
+				continue;
 			string variantPlace = place + " variant '" + v.m_sId + "'";
-			foreach (RK29_Override step : steps)
-				bad += ComplainIfVariantStepWrong(setup, gearSet, step, variantPlace, setIds);
+			foreach (RK29_OverrideAdjust adj : v.m_aAdjust)
+			{
+				if (adj)
+					bad += ComplainIfVariantAdjustWrong(setup, gearSet, adj, variantPlace, setIds);
+			}
 		}
 		return bad;
 	}
@@ -268,46 +271,27 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static int ComplainIfVariantStepWrong(notnull RK29_KitSetup setup,
-		notnull RK29_EntryGearSet gearSet, notnull RK29_Override step, string place,
+	protected static int ComplainIfVariantAdjustWrong(notnull RK29_KitSetup setup,
+		notnull RK29_EntryGearSet gearSet, notnull RK29_OverrideAdjust adj, string place,
 		notnull array<string> setIds)
 	{
-		int bad = 0;
-		if ((step.m_aSubstitute && !step.m_aSubstitute.IsEmpty())
-			|| (step.m_aAddGroups && !step.m_aAddGroups.IsEmpty()))
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
+		if (weaponId != "" || !setIds.Contains(groupId))
 		{
-			Print(string.Format("[RK29] config ERROR - %1 step '%2' substitutes or adds groups - a"
-				+ " variant only adjusts numbers; those parts never run", place, step.m_sId),
-				LogLevel.ERROR);
-			bad++;
-		}
-
-		if (!step.m_aAdjust)
-			return bad;
-
-		foreach (RK29_OverrideAdjust adj : step.m_aAdjust)
-		{
-			if (!adj)
-				continue;
-			string weaponId, groupId, entryId;
-			RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
-			if (weaponId == "" && setIds.Contains(groupId))
-			{
-				if (entryId == "" || SetGroupHasRow(setup, gearSet, groupId, entryId))
-					continue;
-				Print(string.Format("[RK29] config ERROR - %1 adjusts '%2', but group '%3' has no row"
-					+ " '%4' - it never applies", place, adj.m_sTarget, groupId, entryId),
-					LogLevel.ERROR);
-				bad++;
-				continue;
-			}
 			Print(string.Format("[RK29] config ERROR - %1 adjusts '%2', which is not one of this gear"
 				+ " set's own groups (a variant reaches nothing else, its own variant pick included,"
 				+ " and takes no weapon axis) - it never applies", place, adj.m_sTarget),
 				LogLevel.ERROR);
-			bad++;
+			return 1;
 		}
-		return bad;
+
+		if (entryId == "" || SetGroupHasRow(setup, gearSet, groupId, entryId))
+			return 0;
+
+		Print(string.Format("[RK29] config ERROR - %1 adjusts '%2', but group '%3' has no row '%4' -"
+			+ " it never applies", place, adj.m_sTarget, groupId, entryId), LogLevel.ERROR);
+		return 1;
 	}
 
 	//------------------------------------------------------------------------------------------------
