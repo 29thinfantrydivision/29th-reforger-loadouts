@@ -41,15 +41,19 @@ class RK29_KitLint
 		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
 			bad += ComplainIfGearSetGroupWrong(setup, g, inlineWhere[i]);
 
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+			bad += ComplainIfSetGroupIdsCollide(setup, cls);
+
 		if (bad > 0)
 			Print(string.Format("[RK29] config ERROR - %1 gear set authoring mistake(s)", bad),
 				LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One pick list of gear sets. Group ids are checked across the whole list, not per set: the
-	//! picks the menu clears on a switch, and the targets overrides name, are keyed by group id
-	//! alone, so two sets writing one id inline would answer for each other.
+	//! One pick list of gear sets. Inline group ids are checked across the whole list, not per set:
+	//! the picks the menu clears on a switch, and the targets overrides name, are keyed by group id
+	//! alone, so two sets writing one id inline would answer for each other. Collisions with the
+	//! kit's own groups are ComplainIfSetGroupIdsCollide's.
 	protected static int ComplainIfGearSetGroupWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
 		string where)
 	{
@@ -85,7 +89,7 @@ class RK29_KitLint
 			bad += ComplainIfVariantsWrong(setup, gearSet, place, ownIds);
 
 			string variantId = RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId);
-			if (setup.FindChoiceGroup(variantId))
+			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty() && setup.FindChoiceGroup(variantId))
 				Print(string.Format("[RK29] config WARNING - %1: its variant pick '%2' is also a"
 					+ " catalog group id - rename the set", place, variantId), LogLevel.WARNING);
 		}
@@ -188,6 +192,63 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A set's groups share the kit's id space. Where a set group and a kit group share an id, one copy
+	//! is refused and every set or variant switch clears the other's picks too (RK29_LoadoutMenu.
+	//! ClearGearSetPicks). Sets inside ONE pick list may share a reference: only one is ever picked.
+	protected static int ComplainIfSetGroupIdsCollide(notnull RK29_KitSetup setup, RK29_ClassSetup cls)
+	{
+		if (!cls || cls.m_sComposition == ResourceName.Empty)
+			return 0;
+		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		if (!comp)
+			return 0;
+
+		array<RK29_ChoiceGroup> groups = {};
+		comp.Collect(groups);
+		map<string, string> owners = new map<string, string>();
+		foreach (RK29_ChoiceGroup g : groups)
+		{
+			RK29_ChoiceGroup kitDef = DefinitionOf(setup, g);
+			if (kitDef && kitDef.m_bEnabled && !RK29_GearSetGroup.Cast(kitDef))
+				owners.Set(kitDef.m_sId, "the kit");
+		}
+
+		int bad = 0;
+		foreach (RK29_ChoiceGroup h : groups)
+		{
+			RK29_ChoiceGroup listDef = DefinitionOf(setup, h);
+			if (!RK29_GearSetGroup.Cast(listDef) || !listDef.m_bEnabled || !listDef.m_aEntries)
+				continue;
+
+			array<string> listIds = {};
+			foreach (RK29_ChoiceEntryBase e : listDef.m_aEntries)
+			{
+				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+				if (!gearSet || !gearSet.m_bEnabled || gearSet.m_sId == "")
+					continue;
+				if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty())
+					listIds.Insert(RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId));
+				RK29_KitResolve.GearSetGroupIdsOf(gearSet, listIds, false);
+			}
+
+			foreach (string id : listIds)
+			{
+				string other;
+				if (!owners.Find(id, other))
+					continue;
+				Print(string.Format("[RK29] config ERROR - kit '%1': gear set group '%2' offers group '%3',"
+					+ " which %4 also offers - one copy is refused and every set or variant switch clears"
+					+ " the other's picks; give the set's group its own id", cls.m_sKitName, listDef.m_sId,
+					id, other), LogLevel.ERROR);
+				bad++;
+			}
+			foreach (string taken : listIds)
+				owners.Set(taken, "gear set group '" + listDef.m_sId + "'");
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A magazine variant resolves through the owning gun's magazine well, and a set's group has no
 	//! gun: such a row resolves to nothing.
 	protected static int ComplainIfSetRowsNeedAGun(RK29_ItemGroup def, string place, string id)
@@ -220,6 +281,7 @@ class RK29_KitLint
 			return 0;
 
 		int bad = 0;
+		array<RK29_GearSetVariant> seen = {};
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
 			if (!v)
@@ -231,6 +293,22 @@ class RK29_KitLint
 				bad++;
 				continue;
 			}
+			if (!v.m_bEnabled)
+				continue;
+			bool twice = false;
+			foreach (RK29_GearSetVariant earlier : seen)
+			{
+				if (earlier.m_sId == v.m_sId && RK29_KitResolve.FactionsOverlap(earlier, v))
+					twice = true;
+			}
+			if (twice)
+			{
+				Print(string.Format("[RK29] config ERROR - %1 has two variants named '%2' for one"
+					+ " faction - the second is never offered", place, v.m_sId), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+			seen.Insert(v);
 
 			if (!v.m_aAdjust)
 				continue;
@@ -980,11 +1058,12 @@ class RK29_KitLint
 				bad += ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sBlock, "blocks");
 				bad += ComplainIfExclusionCannotFire(setup, cls, comp, exclusion);
 				if (IsWeaponGroupTarget(setup, comp, exclusion.m_sBlock)
-					&& IsWeaponOwnedTarget(setup, exclusion.m_sWhen))
+					&& (IsWeaponOwnedTarget(setup, exclusion.m_sWhen)
+					|| IsGearSetOwnedTarget(setup, cls, exclusion.m_sWhen)))
 				{
 					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3': a"
-						+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a"
-						+ " group a weapon owns, which exists only after the weapons are chosen",
+						+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
+						+ " a weapon or gear set brings, which exists only after the weapons are chosen",
 						cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
 					bad++;
 				}
@@ -1017,6 +1096,22 @@ class RK29_KitLint
 			return true;
 
 		return IsGearSetVariantGroup(setup, cls, groupId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does a path name a group only a gear set brings - one of its groups or its variant pick? Both
+	//! join the offer after the weapon-blocking exclusions have run.
+	protected static bool IsGearSetOwnedTarget(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, string path)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+		array<RK29_EntryGearSet> sets = {};
+		CollectKitGearSets(setup, cls, sets);
+		array<string> ids = {};
+		foreach (RK29_EntryGearSet gearSet : sets)
+			RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids);
+		return ids.Contains(groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
