@@ -10,6 +10,9 @@ enum RK29_EGroupType
 	CLOTHING = 3,
 	GARMENT_ATTACHMENT = 4,
 	FACE_PAINT = 5,
+	//! A gear set pick, or the variant pick under one (m_sOwnerGearSet set). Issues nothing itself:
+	//! the set's own item groups do, as ITEM groups stamped with m_sOwnerGearSet.
+	GEAR_SET = 6,
 }
 
 //------------------------------------------------------------------------------------------------
@@ -35,6 +38,9 @@ class RK29_ResolvedGroup
 	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
 	bool m_bCarryWhenUnfitted; // attachment groups: a None answer stows the item rather than dropping it
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
+	string m_sOwnerGearSet;          // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
+	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
+	ref array<string> m_aPreferred;  // item groups: where the rows go, best first; a weapon's own list beats it, it beats an alias's
 	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
 	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
 	int m_iOrder;                    // detail-column placement; higher sinks
@@ -138,6 +144,19 @@ class RK29_ResolvedGroup
 	bool IsFacePaintGroup()
 	{
 		return m_eGroupType == RK29_EGroupType.FACE_PAINT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsGearSetGroup()
+	{
+		return m_eGroupType == RK29_EGroupType.GEAR_SET;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The pick of the set itself, not the variant pick under it.
+	bool IsGearSetPick()
+	{
+		return IsGearSetGroup() && m_sOwnerGearSet == "";
 	}
 
 	//------------------------------------------------------------------------------------------------

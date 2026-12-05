@@ -53,7 +53,8 @@ class RK29_KitResolve
 	//! The pipeline is stated here and nowhere else - the passes below carry no numbering of their
 	//! own. Call order:
 	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyOverrides -> DropZeroCeilingEntries
-	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups -> FinalisePasses
+	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
+	//!   -> PullGearSetOwnedGroups -> FinalisePasses
 	//!   (ApplyOverrides, DropZeroCeilingEntries, SettleShedFloors, EnforceAttachmentLegality,
 	//!   EnforceExclusions (the rest), OfferLoadedSelectors, DropEmptyGroups, SortOfferByOrder)
 	//!   -> OfferFacePaint.
@@ -122,6 +123,7 @@ class RK29_KitResolve
 		EnforceExclusions(outGroups, picks, comp, true);
 
 		PullWeaponOwnedGroups(cls, setup, subs, picks, factionKey, outGroups);
+		PullGearSetOwnedGroups(comp, setup, picks, factionKey, outGroups);
 
 		FinalisePasses(comp, setup, picks, factionKey, outGroups);
 
@@ -626,6 +628,185 @@ class RK29_KitResolve
 			EvictSameSlot(outGroups, gdef);
 			outGroups.Insert(weaponGroup);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The groups each picked gear set brings, pulled beside the weapons' and for the same reason:
+	//! which variant and which groups exist depends on the pick. A set an override capped to zero
+	//! already left in the DropZeroCeilingEntries before this pass.
+	protected static void PullGearSetOwnedGroups(RK29_KitComposition comp,
+		notnull RK29_KitSetup setup, array<ref RK29_ChoicePick> picks, string factionKey,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
+		// this pass only appends, so the groups before it stay put and what it adds is never walked
+		int kitLevelCount = outGroups.Count();
+		for (int i = 0; i < kitLevelCount; i++)
+		{
+			RK29_ResolvedGroup g = outGroups[i];
+			if (!g || !g.IsGearSetPick())
+				continue;
+
+			RK29_ResolvedEntry chosen = ExclusiveAnswer(g, picks);
+			if (!chosen)
+				continue;
+			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(chosen.m_Def);
+			if (!gearSet)
+				continue;
+
+			RK29_GearSetVariant variant = OfferGearSetVariants(comp, setup, g, chosen.m_sId, gearSet,
+				picks, factionKey, outGroups);
+			OfferGearSetGroups(setup, g, chosen.m_sId, gearSet, variant, factionKey, outGroups);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Stamps a group as one gear set's: owned by it, so it is edited in that set's panel and never
+	//! a tile of its own, and placed with the set's own group in the offer.
+	protected static void OwnByGearSet(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedGroup host,
+		string setId, notnull RK29_EntryGearSet gearSet)
+	{
+		g.m_sOwnerGearSet = setId;
+		g.m_sOwnerGearSetLabel = gearSet.m_sDisplayName;
+		if (g.m_sOwnerGearSetLabel == "")
+			g.m_sOwnerGearSetLabel = setId;
+		g.m_iOrder = host.m_iOrder;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! TryInsertGroup's duplicate-id rule, said aloud: a second gear set group offering the same set,
+	//! or a set group id the kit already offers, would otherwise issue nothing silently.
+	protected static void InsertGearSetGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
+		notnull RK29_ResolvedGroup g)
+	{
+		if (FindGroup(outGroups, g.m_sId))
+		{
+			ComplainOnce(string.Format("[RK29] config WARNING - gear set group '%1' offered twice,"
+				+ " keeping the first", g.m_sId), LogLevel.WARNING);
+			return;
+		}
+		outGroups.Insert(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The variant pick, synthesized the way a loaded selector is - nothing authors it as a group -
+	//! and answered here, because the variant's overrides are read from the answer. The kit's
+	//! overrides reach it first for that reason: a variant capped to zero must not be the one whose
+	//! changes apply. Null when the set has no variant left: it is carried as its groups say.
+	protected static RK29_GearSetVariant OfferGearSetVariants(RK29_KitComposition comp,
+		notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup host, string setId,
+		notnull RK29_EntryGearSet gearSet, array<ref RK29_ChoicePick> picks, string factionKey,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
+		if (!gearSet.m_aVariants || gearSet.m_aVariants.IsEmpty())
+			return null;
+
+		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
+		g.m_sId = GearSetVariantIdOf(setId);
+		g.m_sDisplayName = gearSet.m_sVariantLabel;
+		if (g.m_sDisplayName == "")
+			g.m_sDisplayName = g.m_sId;
+		g.m_eGroupType = RK29_EGroupType.GEAR_SET;
+		OwnByGearSet(g, host, setId, gearSet);
+
+		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
+		{
+			if (!v || !EntryServesFaction(v, factionKey) || IsEntryParked(v))
+				continue;
+			RK29_ResolvedEntry e = ResolveEntry(v);
+			if (e.m_sId == "" || g.FindEntry(e.m_sId))
+				continue;
+			g.m_aEntries.Insert(e);
+		}
+		SortEntriesByOrder(g);
+
+		array<ref RK29_ResolvedGroup> alone = {};
+		alone.Insert(g);
+		ApplyOverrides(comp, setup, alone);
+		DropZeroCeilingEntries(alone);
+		if (g.m_aEntries.IsEmpty())
+			return null;
+
+		InsertGearSetGroup(outGroups, g);
+
+		RK29_ResolvedEntry chosen = ExclusiveAnswer(g, picks);
+		if (!chosen)
+			return null;
+		return RK29_GearSetVariant.Cast(chosen.m_Def);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The set's own item groups, resolved like any kit-level group, then the picked variant's
+	//! adjustments laid over them. Layered catalog -> variant -> kit: the kit's overrides come after,
+	//! in FinalisePasses, exactly as for any other group - and so does the zero-cap drop, which takes
+	//! out a row a variant set to max 0.
+	//!
+	//! The variant's adjustments are handed these groups and nothing else, so a variant can never
+	//! reach outside its own set - nor its own variant pick, which is not in the list.
+	protected static void OfferGearSetGroups(notnull RK29_KitSetup setup,
+		notnull RK29_ResolvedGroup host, string setId, notnull RK29_EntryGearSet gearSet,
+		RK29_GearSetVariant variant, string factionKey,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
+		if (!gearSet.m_aGroups)
+			return;
+
+		array<ref RK29_ResolvedGroup> setGroups = {};
+		foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+		{
+			if (!authored)
+				continue;
+
+			RK29_ItemGroup def = GearSetGroupDefOf(setup, setId, authored);
+			if (!def || IsParked(def))
+				continue;
+
+			RK29_ResolvedGroup g = ResolveGroup(def, "", factionKey, setup);
+			if (IsWhollyShed(g))
+				continue;
+
+			// the lint names a missing id; the group is still issued, under the fallback the menu's
+			// reset and the lint both derive the same way
+			g.m_sId = GearSetGroupIdOf(setId, authored);
+			if (g.m_sDisplayName == "")
+				g.m_sDisplayName = g.m_sId;
+
+			OwnByGearSet(g, host, setId, gearSet);
+			if (g.m_iKeepRank < 0)
+				g.m_iKeepRank = gearSet.m_iKeepRank;
+			g.m_aPreferred = gearSet.m_aPreferredContainers;
+			setGroups.Insert(g);
+		}
+
+		if (variant && variant.m_aAdjust)
+		{
+			foreach (RK29_OverrideAdjust adj : variant.m_aAdjust)
+			{
+				if (adj)
+					ApplyAdjust(adj, setGroups);
+			}
+		}
+
+		foreach (RK29_ResolvedGroup ownedGroup : setGroups)
+		{
+			InsertGearSetGroup(outGroups, ownedGroup);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The definition behind one element of a set's group list: itself, or the catalog item group a
+	//! reference names. Null, with a complaint, for a reference no catalog answers as an item group.
+	protected static RK29_ItemGroup GearSetGroupDefOf(notnull RK29_KitSetup setup, string setId,
+		notnull RK29_ItemGroup authored)
+	{
+		string refId = authored.RefId();
+		if (refId == "")
+			return authored;
+
+		RK29_ItemGroup def = RK29_ItemGroup.Cast(setup.FindChoiceGroup(refId));
+		if (!def)
+			ComplainOnce(string.Format("[RK29] config ERROR - gear set '%1' names group '%2', which"
+				+ " is not an item group in any catalog", setId, refId), LogLevel.ERROR);
+		return def;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1208,6 +1389,75 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The variant pick a set synthesizes is addressed by the set's id; its own groups carry the ids
+	//! their author wrote, and only an unnamed one falls back to "<set>_items". Stated here only;
+	//! the lint and the menu ask these.
+	static const string GEAR_SET_VARIANT_SUFFIX = "_variant";
+	static const string GEAR_SET_ITEMS_SUFFIX = "_items";
+
+	//------------------------------------------------------------------------------------------------
+	static string GearSetVariantIdOf(string setId)
+	{
+		return setId + GEAR_SET_VARIANT_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The id one element of a set's group list is offered under: the catalog id a reference names,
+	//! else the authored id, else the fallback.
+	static string GearSetGroupIdOf(string setId, notnull RK29_ItemGroup authored)
+	{
+		string refId = authored.RefId();
+		if (refId != "")
+			return refId;
+		if (authored.m_sId != "")
+			return authored.m_sId;
+		return setId + GEAR_SET_ITEMS_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Appends the ids of every group a set brings, read off the definition rather than the offer:
+	//! a group the picked variant zero-capped away is not offered, and its pick must still go.
+	//! Without the variant id it names only what a variant governs, which is what a variant switch
+	//! clears.
+	static void GearSetGroupIdsOf(notnull RK29_EntryGearSet gearSet, notnull array<string> outIds,
+		bool withVariant = true)
+	{
+		if (gearSet.m_sId == "")
+			return;
+
+		if (withVariant)
+			outIds.Insert(GearSetVariantIdOf(gearSet.m_sId));
+
+		if (!gearSet.m_aGroups)
+			return;
+
+		foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+		{
+			if (!authored)
+				continue;
+			string id = GearSetGroupIdOf(gearSet.m_sId, authored);
+			if (!outIds.Contains(id))
+				outIds.Insert(id);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The definition of a set offered by any gear set pick in this offer, by the set's id. Null when
+	//! no pick offers it.
+	static RK29_EntryGearSet GearSetDefIn(notnull array<ref RK29_ResolvedGroup> groups, string setId)
+	{
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || !g.IsGearSetPick())
+				continue;
+			RK29_ResolvedEntry e = g.FindEntry(setId);
+			if (e)
+				return RK29_EntryGearSet.Cast(e.m_Def);
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Null when the offer carries no selector for this group - its counts are then plain spares,
 	//! or, where the gun's loader takes over the chamber, totals that loader fills the gun from.
 	//! By chamber, not by name: the selector over a gun's muzzle is shared by every counted group
@@ -1486,6 +1736,35 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! One authored entry copied for `g`, or null where it never makes the copy: wrong faction, parked,
+	//! a twin of an id already copied, or a prefab this session does not load. First wins, the same
+	//! rule the include merge uses; the twin is usually not a typo - bare-brace arrays in a child conf
+	//! merge with the parent's, so restating an entry to "override" it appends a second copy.
+	//! `outShedDefault` says the entry shed as unloaded was the group's default.
+	protected static RK29_ResolvedEntry ResolveEntryFor(notnull RK29_ResolvedGroup g,
+		RK29_ChoiceEntryBase e, string ownerWeapon, string factionKey, notnull RK29_KitSetup setup,
+		out bool outShedDefault)
+	{
+		outShedDefault = false;
+		if (!e || !EntryServesFaction(e, factionKey) || IsEntryParked(e))
+			return null;
+
+		string ownId = EntryIdOf(e);
+		if (ownId != "" && g.FindEntry(ownId))
+			return null;
+
+		// after the twin test: a twin was never going to be offered, so it sheds nothing
+		if (IsEntryUnloaded(e, ownerWeapon, factionKey, setup))
+		{
+			g.m_bShedUnloaded = true;
+			outShedDefault = e.m_bDefault;
+			return null;
+		}
+
+		return ResolveEntry(e);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Catalog group -> runtime view: entries copied, so the numbers become adjustable. Wrong-faction,
 	//! parked and unloaded entries never make the copy, so nothing downstream can know they were
 	//! authored.
@@ -1507,27 +1786,12 @@ class RK29_KitResolve
 		{
 			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 			{
-				if (!e)
-					continue;
-				if (!EntryServesFaction(e, factionKey))
-					continue;
-				if (IsEntryParked(e))
-					continue;
-				// first-wins, the same rule the include merge below uses. The twin this catches is
-				// usually not a typo: bare-brace arrays in a child conf merge with the parent's
-				// entries, so restating one to "override" it appends a second copy
-				string ownId = EntryIdOf(e);
-				if (ownId != "" && g.FindEntry(ownId))
-					continue;
-				// after the twin test: a twin was never going to be offered, so it sheds nothing
-				if (IsEntryUnloaded(e, ownerWeapon, factionKey, setup))
-				{
-					g.m_bShedUnloaded = true;
-					if (e.m_bDefault)
-						shedDefault = true;
-					continue;
-				}
-				g.m_aEntries.Insert(ResolveEntry(e));
+				bool shed;
+				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, ownerWeapon, factionKey, setup, shed);
+				if (shed)
+					shedDefault = true;
+				if (copy)
+					g.m_aEntries.Insert(copy);
 			}
 		}
 
@@ -1567,7 +1831,6 @@ class RK29_KitResolve
 			{
 				g.m_eGroupType = RK29_EGroupType.CLOTHING;
 				g.m_sWornSlot = wornDef.m_sSlot;
-				g.m_bAllowEmpty = wornDef.m_bAllowEmpty;
 			}
 			// likewise a garment-attachment group; a sibling of the clothing class, never both
 			RK29_GarmentAttachmentGroup onDef = RK29_GarmentAttachmentGroup.Cast(def);
@@ -1576,10 +1839,12 @@ class RK29_KitResolve
 				g.m_eGroupType = RK29_EGroupType.GARMENT_ATTACHMENT;
 				g.m_sGarmentSlot = onDef.m_sGarmentSlot;
 				g.m_sSlotOnGarment = onDef.m_sSlot;
-				g.m_bAllowEmpty = onDef.m_bAllowEmpty;
 				g.m_bSignpostInLoadout = onDef.m_bSignpostInLoadout;
 			}
 			g.m_eKind = itemDef.m_eKind;
+			// None is an EXCLUSIVE answer only: a counted group carrying the flag would pad
+			// SelectableCount with a row it never stamps
+			g.m_bAllowEmpty = itemDef.m_bAllowEmpty && itemDef.m_eKind == RK29_EChoiceKind.EXCLUSIVE;
 			g.m_iBudget = itemDef.m_iBudget;
 			g.m_iBudgetMin = itemDef.m_iBudgetMin;
 			ClampBudgetMin(g);
@@ -1595,6 +1860,13 @@ class RK29_KitResolve
 			g.m_bIsOpticsPoint = attDef.m_bIsOpticsPoint;
 			g.m_bCarryWhenUnfitted = attDef.m_bCarryWhenUnfitted;
 			g.m_bMagnifiedExempt = attDef.m_bMagnifiedExempt;
+			return;
+		}
+
+		// EXCLUSIVE with no None - the zero values - so the type is all a gear set group copies
+		if (RK29_GearSetGroup.Cast(def))
+		{
+			g.m_eGroupType = RK29_EGroupType.GEAR_SET;
 			return;
 		}
 
@@ -1989,6 +2261,10 @@ class RK29_KitResolve
 		if (row.m_iKeepRank < 0)
 			row.m_iKeepRank = g.m_iKeepRank;
 
+		// placement - a gear set's list: the row's weapon's own list beats it, it beats the alias's
+		// (RK29_KitCompose.EmitCarriedRow)
+		row.m_aPreferred = g.m_aPreferred;
+
 		RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(entry.m_Def);
 		if (worn)
 			row.m_sSlot = worn.m_sSlot;
@@ -2086,52 +2362,60 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	protected static void ApplyOverride(notnull RK29_Override p, notnull array<ref RK29_ResolvedGroup> groups)
 	{
-		if (p.m_aAdjust)
+		if (!p.m_aAdjust)
+			return;
+
+		foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
 		{
-			foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
+			if (adj)
+				ApplyAdjust(adj, groups);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One adjustment over whatever groups it is handed - a kit's whole offer, or one gear set's
+	//! own groups when a variant's adjustments run (OfferGearSetGroups).
+	protected static void ApplyAdjust(notnull RK29_OverrideAdjust adj,
+		notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		string weaponId, groupId, entryId;
+		SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
+		RK29_ResolvedGroup g = FindGroupOwnedBy(groups, weaponId, groupId);
+		if (!g)
+			return;
+
+		if (entryId == "")
+		{
+			if (adj.m_iBudget >= 0)
+				g.m_iBudget = adj.m_iBudget;
+			if (adj.m_iBudgetMin >= 0)
+				g.m_iBudgetMin = adj.m_iBudgetMin;
+			// either number may have moved, and a kit that lowered only the budget must not be
+			// left with a floor above it
+			ClampBudgetMin(g);
+			return;
+		}
+
+		RK29_ResolvedEntry e = g.FindEntry(entryId);
+		if (!e)
+			return;
+		if (adj.m_iMin >= 0)
+			e.m_iMin = adj.m_iMin;
+		if (adj.m_iDefault >= 0)
+			e.m_iDefault = adj.m_iDefault;
+		if (adj.m_iMax >= 0)
+			e.m_iMax = adj.m_iMax;
+
+		// the other flags must be cleared: DefaultEntry returns the first flagged entry, so
+		// setting one without clearing the rest is answered by whichever came first
+		if (adj.m_bDefault)
+		{
+			foreach (RK29_ResolvedEntry other : g.m_aEntries)
 			{
-				if (!adj)
-					continue;
-				string weaponId, groupId, entryId;
-				SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
-				RK29_ResolvedGroup g = FindGroupOwnedBy(groups, weaponId, groupId);
-				if (!g)
-					continue;
-
-				if (entryId == "")
-				{
-					if (adj.m_iBudget >= 0)
-						g.m_iBudget = adj.m_iBudget;
-					if (adj.m_iBudgetMin >= 0)
-						g.m_iBudgetMin = adj.m_iBudgetMin;
-					// either number may have moved, and a kit that lowered only the budget must not be
-					// left with a floor above it
-					ClampBudgetMin(g);
-					continue;
-				}
-
-				RK29_ResolvedEntry e = g.FindEntry(entryId);
-				if (!e)
-					continue;
-				if (adj.m_iMin >= 0)
-					e.m_iMin = adj.m_iMin;
-				if (adj.m_iDefault >= 0)
-					e.m_iDefault = adj.m_iDefault;
-				if (adj.m_iMax >= 0)
-					e.m_iMax = adj.m_iMax;
-
-				// the other flags must be cleared: DefaultEntry returns the first flagged entry, so
-				// setting one without clearing the rest is answered by whichever came first
-				if (adj.m_bDefault)
-				{
-					foreach (RK29_ResolvedEntry other : g.m_aEntries)
-					{
-						if (other)
-							other.m_bDefault = false;
-					}
-					e.m_bDefault = true;
-				}
+				if (other)
+					other.m_bDefault = false;
 			}
+			e.m_bDefault = true;
 		}
 	}
 
@@ -2650,7 +2934,8 @@ class RK29_KitResolve
 			}
 
 			if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE && (g.m_eGroupType == RK29_EGroupType.ITEM
-				|| g.IsClothingGroup() || g.IsGarmentAttachmentGroup() || g.IsFacePaintGroup()))
+				|| g.IsClothingGroup() || g.IsGarmentAttachmentGroup() || g.IsFacePaintGroup()
+				|| g.IsGearSetGroup()))
 			{
 				AddAnswer(outFull, g, ExclusiveAnswer(g, picks));
 				continue;
@@ -2907,6 +3192,10 @@ class RK29_KitResolve
 				kit.m_eFacePaint = FacePaintAnswer(g, picks);
 				continue;
 			}
+
+			// a gear set or variant pick issues nothing: the set's own item groups do
+			if (g.IsGearSetGroup())
+				continue;
 
 			if (g.IsAttachmentGroup())
 			{
@@ -3660,7 +3949,7 @@ class RK29_KitResolve
 		{
 			foreach (RK29_WeaponFactionPrefab entry : def.m_aPerFaction)
 			{
-				if (entry && entry.m_sFactionKey == factionKey)
+				if (entry && RK29_KitSetup.NamesFaction(entry.m_aFactionKeys, factionKey))
 					return entry.m_sPrefab;
 			}
 		}

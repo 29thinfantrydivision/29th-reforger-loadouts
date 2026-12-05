@@ -120,9 +120,8 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute(desc: "Literal prefab. Wins over everything", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	// A kit-level EXCLUSIVE item group is picked, not counted (ApplyItemGroup dispatches on kind) -
-	// but only a clothing or garment-attachment group carries an allow-empty flag, so an exclusive
-	// plain item group always issues its answer and can never offer None.
+	// A kit-level EXCLUSIVE item group is picked, not counted (ApplyItemGroup dispatches on kind),
+	// so these three are inert there; None on such a group is RK29_ItemGroup.m_bAllowEmpty.
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): fewest the player may take", category: "29th")]
 	int m_iMin;
 
@@ -266,6 +265,12 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 
 	[Attribute("-1", desc: "How important everything in this group is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated; each row then takes its alias's number, else its owning weapon's, else 50. An entry's own number overrides this. A pool usually answers as one - the 40mm groups state 80 here, beside the launcher rockets and demolitions", category: "29th")]
 	int m_iKeepRank;
+
+	//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
+	//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
+	//! group.
+	[Attribute("0", desc: "EXCLUSIVE only (inert on COUNTED/BUDGETED): taking nothing is a legal pick - the group shows a 'None' row, and picking it issues nothing from this group (on a clothing slot, the slot is left empty). Off means one entry is always issued. A group that allows None and flags NO default entry starts on None", category: "29th")]
+	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -277,12 +282,6 @@ class RK29_ClothingGroup : RK29_ItemGroup
 {
 	[Attribute(desc: "Loadout slot every entry of this group dresses - Hat, Jacket, ArmoredVest, Vest, Back, Pants, Boots. Stated once here rather than on each entry, because a group whose entries disagreed about the slot would be answering two questions at once", category: "29th")]
 	string m_sSlot;
-
-	//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
-	//! empties the slot only on the explicit bare pick, and dresses the default for an untouched
-	//! group.
-	[Attribute("0", desc: "Taking nothing is a legal pick on this slot - rendered as a 'None' row. Off means the slot must be filled", category: "29th")]
-	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -300,10 +299,6 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 
 	[Attribute(desc: "Slot ON that garment, by source name - NVG, BackVelcro, Rail_Right on an RHS helmet. Both names are required; the lint refuses a group missing either", category: "29th")]
 	string m_sSlot;
-
-	//! Same contract as the clothing flag: None is a deliberate pick, distinct from not answering.
-	[Attribute("0", desc: "Taking nothing is a legal pick on this slot - rendered as a 'None' row. Off means the slot must be filled", category: "29th")]
-	bool m_bAllowEmpty;
 
 	//! Off by default because the space is not free: the Loadout column is the kit's weapons and
 	//! gear, and one line per garment slot would crowd it out. A slot's own panel is always the
@@ -363,6 +358,89 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one class's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
+}
+
+//------------------------------------------------------------------------------------------------
+//! The entry title plus how many adjustments the variant makes - "assistant (2 changes)" - so the
+//! Workbench tree says which variant is the base and which differs without opening either.
+class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
+	{
+		super._WB_GetCustomTitle(source, title);
+
+		int count = 0;
+		BaseContainerList changes = source.GetObjectArray("m_aAdjust");
+		if (changes)
+			count = changes.Count();
+
+		if (count == 1)
+			title += " (1 change)";
+		else if (count > 1)
+			title += " (" + count.ToString() + " changes)";
+		return true;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! One way of carrying a gear set - the TOW gunner with the launcher, the assistant with the pods.
+//! States only how it differs from the gear set's groups, as adjustments over them. A variant
+//! that changes nothing is an id and a name.
+[BaseContainerProps(), RK29_GearSetVariantTitle()]
+class RK29_GearSetVariant : RK29_ChoiceEntryBase
+{
+	[Attribute(desc: "Imageset holding the icon on this variant's row in the panel", params: "imageset", category: "29th")]
+	ResourceName m_sIconImageset;
+
+	[Attribute(desc: "Icon name in that imageset", category: "29th")]
+	string m_sIconName;
+
+	// Fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
+	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
+	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/launcher\" with max 0 takes the launcher away from the Assistant, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
+	ref array<ref RK29_OverrideAdjust> m_aAdjust;
+}
+
+//------------------------------------------------------------------------------------------------
+//! A bundle the kit carries as a whole: ordinary item groups, and optionally the variants it is
+//! carried as. Picked in an RK29_GearSetGroup; the pick issues nothing of itself - its groups do,
+//! exactly as a weapon's ammo and attachment groups come along with the gun. The resolver offers
+//! each group under its own id (overrides and exclusions name them like any other group), plus
+//! "<set>_variant", the synthesized variant pick, where variants exist.
+[BaseContainerProps(), RK29_ChoiceEntryTitle()]
+class RK29_EntryGearSet : RK29_ChoiceEntryBase
+{
+	[Attribute(desc: "Picture on the gear set's tile and row, borrowed from this prefab's render. Wins over the imageset icon", params: "et", category: "29th")]
+	ResourceName m_sIconPrefab;
+
+	[Attribute(desc: "Imageset holding the tile's icon, used when no icon prefab is set", params: "imageset", category: "29th")]
+	ResourceName m_sIconImageset;
+
+	[Attribute(desc: "Icon name in that imageset", category: "29th")]
+	string m_sIconName;
+
+	[Attribute(desc: "What the gear set issues: ordinary item groups, written here or named by catalog id (RK29_ItemGroupRef), each shown as its own section in the panel under its display name. Any kind: COUNTED rows the player tunes, a BUDGETED pool, an EXCLUSIVE pick (with None if it allows one). A row with min = default = max is fixed - the panel shows it as a plain line. Give every group a FULL id of its own (\"tow_items\"), unique across every gear set - it is what overrides, exclusions and saved kits address", category: "29th")]
+	ref array<ref RK29_ItemGroup> m_aGroups;
+
+	[Attribute(desc: "The ways this gear set is carried; the player picks one under the set. Empty = carried one way only, as the groups are authored", category: "29th")]
+	ref array<ref RK29_GearSetVariant> m_aVariants;
+
+	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
+	string m_sVariantLabel;
+
+	[Attribute(desc: "Where this gear set's items go, best first - same tokens as a weapon's (uniform, trouser, rig, pack, or part of a container name)", category: "29th")]
+	ref array<string> m_aPreferredContainers;
+
+	[Attribute("-1", desc: "How important this gear set's items are when the kit does not fit: lower keeps its place, higher gives way. -1 = 50. A group's own number wins over this, and a row's own number over both - state 50 on the launcher row of a set whose pods sit at 80", category: "29th")]
+	int m_iKeepRank;
+}
+
+//------------------------------------------------------------------------------------------------
+//! The pick of one gear set. Always answers - no None - and its entries are RK29_EntryGearSet.
+[BaseContainerProps(), RK29_ChoiceGroupTitle()]
+class RK29_GearSetGroup : RK29_ChoiceGroup
+{
 }
 
 //------------------------------------------------------------------------------------------------
@@ -426,6 +504,20 @@ class RK29_ItemGroupRef : RK29_ItemGroup
 }
 
 //------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_GroupRefTitle()]
+class RK29_GearSetGroupRef : RK29_GearSetGroup
+{
+	[Attribute(desc: "Id of a gear set group in a choice catalog", category: "29th")]
+	string m_sRef;
+
+	//------------------------------------------------------------------------------------------------
+	override string RefId()
+	{
+		return m_sRef;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 //! Groups sorted by kind, so the Workbench "+" menu on each list offers only what belongs there.
 //! Sections are an authoring convenience only - Collect flattens them and nothing downstream can
 //! tell which list a group came from. A section holds references and inline definitions alike.
@@ -441,8 +533,11 @@ class RK29_ChoiceGroupSet
 	[Attribute(desc: "Item groups - carried items, counted or pick-one", category: "29th")]
 	ref array<ref RK29_ItemGroup> m_aItems;
 
+	[Attribute(desc: "Gear set groups - a bundle picked whole, then the variant it is carried as", category: "29th")]
+	ref array<ref RK29_GearSetGroup> m_aGearSets;
+
 	//------------------------------------------------------------------------------------------------
-	//! Every group in one list, section order weapons, clothing, items (the catalog appends ammo, attachments).
+	//! Every group in one list, section order weapons, clothing, items, gear sets (the catalog appends ammo, attachments).
 	//! Element-wise: array<ref Sub> is not assignable to array<Base>.
 	void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
@@ -465,6 +560,14 @@ class RK29_ChoiceGroupSet
 		if (m_aItems)
 		{
 			foreach (RK29_ItemGroup g : m_aItems)
+			{
+				if (g)
+					outGroups.Insert(g);
+			}
+		}
+		if (m_aGearSets)
+		{
+			foreach (RK29_GearSetGroup g : m_aGearSets)
 			{
 				if (g)
 					outGroups.Insert(g);

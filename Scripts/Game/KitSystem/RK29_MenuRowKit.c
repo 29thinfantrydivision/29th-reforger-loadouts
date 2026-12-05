@@ -472,6 +472,41 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A gear set or gear-set variant pictured by an imageset icon rather than a prefab render. It
+	//! borrows the tile row's None glyph - the one image widget in the preview box - so a set with an
+	//! icon prefab, which FillPreview already drew, and every other entry are left alone.
+	static void FillGearSetIcon(notnull Widget row, RK29_ResolvedEntry e)
+	{
+		if (!e)
+			return;
+
+		ResourceName imageset;
+		string iconName;
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
+		RK29_GearSetVariant variant = RK29_GearSetVariant.Cast(e.m_Def);
+		if (gearSet && gearSet.m_sIconPrefab == ResourceName.Empty)
+		{
+			imageset = gearSet.m_sIconImageset;
+			iconName = gearSet.m_sIconName;
+		}
+		else if (variant)
+		{
+			imageset = variant.m_sIconImageset;
+			iconName = variant.m_sIconName;
+		}
+
+		if (imageset == ResourceName.Empty || iconName == "")
+			return;
+
+		ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowNoneIcon"));
+		if (!icon)
+			return;
+
+		icon.LoadImageFromSet(0, imageset, iconName);
+		icon.SetVisible(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The same TileRow slot pointed at a live local entity: what lets a tile picture a gun with
 	//! things hanging off it.
 	static void FillPreviewEntity(notnull Widget row, notnull IEntity entity)
@@ -1095,6 +1130,10 @@ class RK29_MenuRowKit
 		string label = g.m_sDisplayName;
 		if (label == "")
 			label = g.m_sId;
+
+		// "Equipment" alone does not say which emplacement changed
+		if (g.m_sOwnerGearSet != "")
+			return g.m_sOwnerGearSetLabel + " " + label;
 
 		if (g.m_sOwnerWeapon == "" || !cls || !setup)
 			return label;

@@ -980,6 +980,12 @@ class RK29_LoadoutMenu
 	//! RK29_KitResolve.LOADED_PICK_EMPTY, and OnLoadedToggle is the only caller that passes it.
 	void SetPick(string groupId, string entryId, int count = 1)
 	{
+		// read before the old pick goes: only a real change of gear set or variant resets anything
+		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_aOffer, groupId);
+		RK29_ResolvedEntry previous = null;
+		if (g && g.IsGearSetGroup())
+			previous = RK29_KitResolve.PickedEntry(g, m_aPicks);
+
 		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
 		{
 			if (m_aPicks[i] && m_aPicks[i].m_sGroup == groupId)
@@ -991,6 +997,43 @@ class RK29_LoadoutMenu
 		pick.m_sEntry = entryId;
 		pick.m_iCount = count;
 		m_aPicks.Insert(pick);
+
+		if (g && g.IsGearSetGroup() && (!previous || previous.m_sId != entryId))
+			ClearGearSetPicks(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Switching gear set or variant starts the whole set at its defaults, as switching guns does.
+	//! Needed because a pick outlives its group (DropBlockedPicks keeps a pick whose group is not
+	//! offered) and a set's groups are keyed by their own ids whichever variant is picked: a
+	//! Gunner's 3 pods would otherwise ride over to the Assistant, and a set picked again would come
+	//! back as it was left.
+	protected void ClearGearSetPicks(notnull RK29_ResolvedGroup g)
+	{
+		array<string> cleared = {};
+		if (g.m_sOwnerGearSet != "")
+		{
+			RK29_EntryGearSet gearSet = RK29_KitResolve.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
+			if (gearSet)
+				RK29_KitResolve.GearSetGroupIdsOf(gearSet, cleared, false);
+		}
+		else
+		{
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				RK29_EntryGearSet each = null;
+				if (e)
+					each = RK29_EntryGearSet.Cast(e.m_Def);
+				if (each)
+					RK29_KitResolve.GearSetGroupIdsOf(each, cleared);
+			}
+		}
+
+		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
+		{
+			if (m_aPicks[i] && cleared.Contains(m_aPicks[i].m_sGroup))
+				m_aPicks.RemoveOrdered(i);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1239,6 +1282,11 @@ class RK29_LoadoutMenu
 		if (adef)
 			return adef.m_sPrefab;
 
+		// a gear set issues nothing of itself; it is pictured by the prefab it borrows the look of
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
+		if (gearSet)
+			return gearSet.m_sIconPrefab;
+
 		return ItemEntryPrefab(g, e);
 	}
 
@@ -1354,6 +1402,18 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A set's variant group, but only where it is a choice: one variant would promise a decision
+	//! that does not exist.
+	RK29_ResolvedGroup VariantChoiceOf(string setId)
+	{
+		RK29_ResolvedGroup variants = RK29_KitResolve.FindGroup(m_aOffer,
+			RK29_KitResolve.GearSetVariantIdOf(setId));
+		if (variants && RK29_MenuRowKit.SelectableCount(variants) > 1)
+			return variants;
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! What an EXCLUSIVE tile's row is named: the one thing this group currently gives the kit, by
 	//! name - the caption above has already said which group is being answered. Counted groups never
 	//! come here: their row carries a chip per item, because one name cannot say how many of each.
@@ -1363,7 +1423,23 @@ class RK29_LoadoutMenu
 		if (!chosen)
 			return "None";
 
-		return EntryLabelIn(g, chosen);
+		string label = EntryLabelIn(g, chosen);
+
+		// a gear set's tile also says which half of it this player carries - "BGM-71 TOW - Assistant".
+		// Asked of the top-level pick only, and only where a variant list exists to answer it. ASCII
+		// dash, not a middle dot: no script literal in the mod carries a non-ASCII character
+		if (g.IsGearSetPick())
+		{
+			RK29_ResolvedGroup variants = VariantChoiceOf(chosen.m_sId);
+			if (variants)
+			{
+				RK29_ResolvedEntry variant = RK29_KitResolve.PickedEntry(variants, m_aPicks);
+				if (variant)
+					label += " - " + EntryLabelIn(variants, variant);
+			}
+		}
+
+		return label;
 	}
 
 	//------------------------------------------------------------------------------------------------

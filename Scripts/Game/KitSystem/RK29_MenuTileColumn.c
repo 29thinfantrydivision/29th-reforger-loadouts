@@ -158,7 +158,8 @@ class RK29_MenuTileColumn
 		array<RK29_ResolvedGroup> tiles = {};
 		foreach (RK29_ResolvedGroup g : m_Menu.Offer())
 		{
-			if (!g || g.m_sOwnerWeapon != "")
+			// a gun's groups and a gear set's are edited in its panel, never on a tile of their own
+			if (!g || g.m_sOwnerWeapon != "" || g.m_sOwnerGearSet != "")
 				continue;
 
 			tiles.Insert(g);
@@ -627,7 +628,7 @@ class RK29_MenuTileColumn
 		// unlike a padlocked garment slot: behind the click are rows naming items this tile only
 		// summarises.
 		RK29_MenuRowKit.StampHeader(m_wColTiles, SmallTileCaptionOf(g),
-			RK29_MenuRowKit.LockFlag(RK29_MenuRowKit.GroupFullyPinned(g)));
+			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
 
 		// One answer gets the row that can picture it. An exclusive group holds a single item and so
 		// reads exactly like a garment slot; StampWornTile takes TILE_ROW_LAYOUT for the same reason,
@@ -642,6 +643,7 @@ class RK29_MenuTileColumn
 
 			// an unpicked group hands the same empty a bare garment slot does
 			RK29_MenuRowKit.FillPreview(row, m_Menu.ExclusiveTilePreview(g));
+			RK29_MenuRowKit.FillGearSetIcon(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()));
 		}
 		else
 		{
@@ -710,7 +712,7 @@ class RK29_MenuTileColumn
 	protected void StampEmptyGroupRow(notnull RK29_ResolvedGroup g)
 	{
 		RK29_MenuRowKit.StampHeader(m_wColTiles, SmallTileCaptionOf(g),
-			RK29_MenuRowKit.LockFlag(RK29_MenuRowKit.GroupFullyPinned(g)));
+			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
 
 		Widget row = RK29_MenuRowKit.StampSlimRow(m_wColTiles, AvailableNoteOf(g));
 		if (!row)
@@ -822,23 +824,58 @@ class RK29_MenuTileColumn
 
 		foreach (RK29_ResolvedGroup held : m_Menu.Offer())
 		{
-			if (!held || held.m_sOwnerWeapon != weaponId)
-				continue;
+			if (held && held.m_sOwnerWeapon == weaponId && HeldGroupEditable(held))
+				return false;
+		}
 
-			if (held.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			{
-				if (RK29_MenuRowKit.SelectableCount(held) > 1)
-					return false;
+		return true;
+	}
 
-				continue;
-			}
+	//------------------------------------------------------------------------------------------------
+	//! Whether a group a weapon or gear set owns offers the player any change: an EXCLUSIVE one with
+	//! two answers, a counted one with an unpinned item entry - the same rows the detail pane stamps
+	//! and GroupFullyPinned reads.
+	protected bool HeldGroupEditable(notnull RK29_ResolvedGroup held)
+	{
+		if (held.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+			return RK29_MenuRowKit.SelectableCount(held) > 1;
 
-			// item entries only, the same rows the detail pane stamps and GroupFullyPinned reads
-			foreach (RK29_ResolvedEntry e : held.m_aEntries)
-			{
-				if (e && RK29_EntryItem.Cast(e.m_Def) && !RK29_MenuRowKit.IsPinnedEntry(e))
-					return false;
-			}
+		foreach (RK29_ResolvedEntry e : held.m_aEntries)
+		{
+			if (e && RK29_EntryItem.Cast(e.m_Def) && !RK29_MenuRowKit.IsPinnedEntry(e))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The caption padlock of a non-weapon tile. A gear set's panel holds more than its own list - the
+	//! variant and the groups it brings - so it reads the way WeaponTileLocked does, not GroupFullyPinned.
+	protected bool SmallTileLocked(notnull RK29_ResolvedGroup g)
+	{
+		if (g.IsGearSetPick())
+			return GearSetTileLocked(g);
+
+		return RK29_MenuRowKit.GroupFullyPinned(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Locked only when nothing behind the tile moves: one set to pick, and under it no variant
+	//! choice and every row pinned. WeaponTileLocked's mirror, keyed by the picked set's id.
+	protected bool GearSetTileLocked(notnull RK29_ResolvedGroup g)
+	{
+		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+			return false;
+
+		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		if (!chosen)
+			return true;
+
+		foreach (RK29_ResolvedGroup held : m_Menu.Offer())
+		{
+			if (held && held.m_sOwnerGearSet == chosen.m_sId && HeldGroupEditable(held))
+				return false;
 		}
 
 		return true;

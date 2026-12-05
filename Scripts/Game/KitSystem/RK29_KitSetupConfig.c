@@ -20,13 +20,13 @@ class RK29_WeaponAmmoDef
 	ResourceName m_sPrefab;
 }
 
-[BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sFactionKey", "m_sPrefab"}, "%1 - %2")]
+[BaseContainerProps(), RK29_FactionPrefabTitle()]
 class RK29_WeaponFactionPrefab
 {
-	[Attribute(desc: "Faction key, e.g. US", category: "29th")]
-	string m_sFactionKey;
+	[Attribute(desc: "Factions that field this prefab under the id, e.g. US. A LIST so factions sharing a gun state it once. Exact match only - a faction no entry names gets the weapon's own m_sPrefab, and a faction named twice gets the first", category: "29th")]
+	ref array<string> m_aFactionKeys;
 
-	[Attribute(desc: "Prefab for that faction", params: "et", category: "29th")]
+	[Attribute(desc: "Prefab for those factions", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 }
 
@@ -342,9 +342,9 @@ class RK29_KitSetup
 		{
 			if (!e || !e.m_aPreferredContainers || e.m_aPreferredContainers.IsEmpty())
 				continue;
-			if (e.m_sFactionKey == factionKey)
+			if (NamesFaction(e.m_aFactionKeys, factionKey))
 				return e.m_aPreferredContainers;
-			if (e.m_sFactionKey == "" && !factionless)
+			if (IsFactionless(e.m_aFactionKeys) && !factionless)
 				factionless = e.m_aPreferredContainers;
 		}
 		return factionless;
@@ -385,12 +385,25 @@ class RK29_KitSetup
 		{
 			if (!e || e.m_sPrefab == ResourceName.Empty)
 				continue;
-			if (e.m_sFactionKey == factionKey)
+			if (NamesFaction(e.m_aFactionKeys, factionKey))
 				return e.m_sPrefab;
-			if (e.m_sFactionKey == "" && factionless == ResourceName.Empty)
+			if (IsFactionless(e.m_aFactionKeys) && factionless == ResourceName.Empty)
 				factionless = e.m_sPrefab;
 		}
 		return factionless;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Exact naming only - an empty list is the fallback, not a match; see IsFactionless.
+	static bool NamesFaction(array<string> keys, string factionKey)
+	{
+		return keys && keys.Contains(factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsFactionless(array<string> keys)
+	{
+		return !keys || keys.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------

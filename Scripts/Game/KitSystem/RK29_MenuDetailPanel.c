@@ -182,6 +182,15 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
+		// a gear set opens as a panel for the same reason a gun does: its variant and its own groups
+		// are edited under it. The panel names itself, so no title.
+		if (g.IsGearSetPick())
+		{
+			SetDetailTitle("");
+			BuildGearSetPanel(g);
+			return;
+		}
+
 		// a kit-level EXCLUSIVE group has nothing else naming it - its rows are bare answers under no
 		// caption of their own, so the band's title is what says which question they answer
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
@@ -287,6 +296,64 @@ class RK29_MenuDetailPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! One gear set, whole - BuildGarmentPanel's three moves again: the set as a tile that opens its
+	//! own list, then what the picked set brings: the variant choice, then each of its groups in the
+	//! order the set lists them - by id off the definition, not by a walk of the offer, so the order
+	//! is the author's. A fixed row (min = max) reads as a plain line in any of them.
+	protected void BuildGearSetPanel(notnull RK29_ResolvedGroup g)
+	{
+		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
+
+		if (m_bHostListOpen && RK29_MenuRowKit.SelectableCount(g) > 1)
+		{
+			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
+			BuildExclusiveDetail(g);
+			return;
+		}
+
+		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		{
+			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
+			StampFoldTile(g, m_Menu.EntryLabelIn(g, chosen), m_Menu.ExclusiveTilePreview(g),
+				RK29_EMenuRowKind.HOST_FOLD, false, false);
+		}
+
+		if (!chosen)
+			return;
+
+		RK29_ResolvedGroup variants = m_Menu.VariantChoiceOf(chosen.m_sId);
+		if (variants)
+			StampOwnedChoice(variants);
+
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(chosen.m_Def);
+		if (!gearSet)
+			return;
+
+		array<string> ids = {};
+		RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids, false);
+		foreach (string id : ids)
+		{
+			// not offered - capped away by the variant or the kit, or nothing for this faction
+			RK29_ResolvedGroup setGroup = RK29_KitResolve.FindGroup(m_Menu.Offer(), id);
+			if (!setGroup || setGroup.m_sOwnerGearSet != chosen.m_sId)
+				continue;
+
+			if (setGroup.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			{
+				StampCountedHeader(setGroup);
+				BuildCountedDetail(setGroup);
+				continue;
+			}
+
+			// unlike a gun's single-answer seat, shown: here it is something the set issues, and
+			// the panel is the one place that lists what that is
+			if (RK29_MenuRowKit.SelectableCount(setGroup) > 0)
+				StampOwnedChoice(setGroup);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Everything seating on the garment worn in this slot, in offer order. StampOwnedGroups' mirror,
 	//! minus its three buckets: a garment slot holds seats and nothing else.
 	//!
@@ -331,6 +398,7 @@ class RK29_MenuDetailPanel
 				m_Menu.HoverTip(), m_aDetailTipHandlers);
 
 		RK29_MenuRowKit.FillPreview(row, prefab);
+		RK29_MenuRowKit.FillGearSetIcon(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()));
 		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableCount(g) - 1);
 
 		if (magnifiedBadge)
@@ -653,6 +721,7 @@ class RK29_MenuDetailPanel
 		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", current && current.m_sId == e.m_sId);
 
 		RK29_MenuRowKit.FillPreview(row, m_Menu.EntryPreviewPrefab(e, g));
+		RK29_MenuRowKit.FillGearSetIcon(row, e);
 
 		// before the blocked return: a greyed row still wears its marks
 		RK29_MenuRowKit.ShowEntryMarks(row, e, m_Menu.HoverTip(), m_aDetailTipHandlers);

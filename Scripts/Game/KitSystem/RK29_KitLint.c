@@ -21,6 +21,420 @@ class RK29_KitLint
 		VerifyGarmentAttachments(setup);
 		VerifyChamberIds(setup);
 		VerifyWireIds(setup);
+		VerifyGearSets(setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every gear set group, catalog and inline: what the resolver would read wrong without a word.
+	//! The set's own inline groups get the ordinary group checks (budgets, wire ids, duplicates,
+	//! faction keys, unloaded prefabs) through CollectInlineGroups; this is what only a set can get
+	//! wrong.
+	protected static void VerifyGearSets(notnull RK29_KitSetup setup)
+	{
+		int bad = 0;
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			bad += ComplainIfGearSetGroupWrong(setup, g, "catalog");
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
+			bad += ComplainIfGearSetGroupWrong(setup, g, inlineWhere[i]);
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+			bad += ComplainIfSetGroupIdsCollide(setup, cls);
+
+		if (bad > 0)
+			Print(string.Format("[RK29] config ERROR - %1 gear set authoring mistake(s)", bad),
+				LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One pick list of gear sets. Inline group ids are checked across the whole list, not per set:
+	//! the picks the menu clears on a switch, and the targets overrides name, are keyed by group id
+	//! alone, so two sets writing one id inline would answer for each other. Collisions with the
+	//! kit's own groups are ComplainIfSetGroupIdsCollide's.
+	protected static int ComplainIfGearSetGroupWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
+		string where)
+	{
+		if (!g || !RK29_GearSetGroup.Cast(g) || !g.m_bEnabled || !g.m_aEntries)
+			return 0;
+
+		int bad = 0;
+		map<string, string> inlineOwners = new map<string, string>();
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			if (!e || !e.m_bEnabled)
+				continue;
+
+			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+			if (!gearSet)
+			{
+				Print(string.Format("[RK29] config ERROR - gear set group '%1' (%2) holds an entry that"
+					+ " is not a gear set - it can never issue anything", g.m_sId, where), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+			if (gearSet.m_sId == "")
+			{
+				Print(string.Format("[RK29] config ERROR - gear set in '%1' (%2) has no id - its"
+					+ " variant pick cannot be addressed", g.m_sId, where), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+
+			string place = "gear set '" + gearSet.m_sId + "' (" + where + ")";
+			array<string> ownIds = {};
+			bad += ComplainIfGearSetGroupsWrong(setup, gearSet, place, inlineOwners, ownIds);
+			bad += ComplainIfVariantsWrong(setup, gearSet, place, ownIds);
+
+			string variantId = RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId);
+			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty() && setup.FindChoiceGroup(variantId))
+				Print(string.Format("[RK29] config WARNING - %1: its variant pick '%2' is also a"
+					+ " catalog group id - rename the set", place, variantId), LogLevel.WARNING);
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The set's own group list: each element resolvable, named, and an ordinary carried-item group.
+	//! `outIds` gets the id each element is offered under, for the variant checks.
+	protected static int ComplainIfGearSetGroupsWrong(notnull RK29_KitSetup setup,
+		notnull RK29_EntryGearSet gearSet, string place, notnull map<string, string> inlineOwners,
+		notnull array<string> outIds)
+	{
+		if (!gearSet.m_aGroups || gearSet.m_aGroups.IsEmpty())
+		{
+			Print(string.Format("[RK29] config ERROR - %1 has no groups - picking it issues nothing",
+				place), LogLevel.ERROR);
+			return 1;
+		}
+
+		int bad = 0;
+		foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+		{
+			if (!authored)
+				continue;
+
+			string id = RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored);
+			if (outIds.Contains(id))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 lists group '%2' twice - the second is"
+					+ " never offered", place, id), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+			outIds.Insert(id);
+
+			RK29_ItemGroup def = authored;
+			if (authored.RefId() != "")
+			{
+				def = RK29_ItemGroup.Cast(setup.FindChoiceGroup(authored.RefId()));
+				if (!def)
+				{
+					Print(string.Format("[RK29] config ERROR - %1 names group '%2', which is not an item"
+						+ " group in any catalog - it issues nothing", place, authored.RefId()),
+						LogLevel.ERROR);
+					bad++;
+					continue;
+				}
+			}
+			else
+			{
+				bad += ComplainIfInlineSetGroupNamedWrong(setup, authored, id, place, inlineOwners);
+			}
+
+			if (RK29_ClothingGroup.Cast(def) || RK29_GarmentAttachmentGroup.Cast(def))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 group '%2' dresses a worn slot - a gear"
+					+ " set issues carried items; dress the slot from the kit's clothing", place, id),
+					LogLevel.ERROR);
+				bad++;
+			}
+
+			bad += ComplainIfSetRowsNeedAGun(def, place, id);
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An inline group's id is the only thing that addresses it, and the address space is the kit's.
+	protected static int ComplainIfInlineSetGroupNamedWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ItemGroup authored, string id, string place,
+		notnull map<string, string> inlineOwners)
+	{
+		if (authored.m_sId == "")
+		{
+			Print(string.Format("[RK29] config ERROR - %1 has a group with no id - it is offered as"
+				+ " '%2', and a second unnamed group would collide with it; write a full id", place, id),
+				LogLevel.ERROR);
+			return 1;
+		}
+
+		string other;
+		if (inlineOwners.Find(id, other))
+		{
+			Print(string.Format("[RK29] config ERROR - %1 and %2 both write group '%3' - overrides,"
+				+ " exclusions and the reset on a switch reach both; give each its own id", place,
+				other, id), LogLevel.ERROR);
+			return 1;
+		}
+		inlineOwners.Insert(id, place);
+
+		if (setup.FindChoiceGroup(id))
+		{
+			Print(string.Format("[RK29] config ERROR - %1 group '%2' shares its id with a catalog"
+				+ " group - name the catalog group with an RK29_ItemGroupRef, or rename this one",
+				place, id), LogLevel.ERROR);
+			return 1;
+		}
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A set's groups share the kit's id space. Where a set group and a kit group share an id, one copy
+	//! is refused and every set or variant switch clears the other's picks too (RK29_LoadoutMenu.
+	//! ClearGearSetPicks). Sets inside ONE pick list may share a reference: only one is ever picked.
+	protected static int ComplainIfSetGroupIdsCollide(notnull RK29_KitSetup setup, RK29_ClassSetup cls)
+	{
+		if (!cls || cls.m_sComposition == ResourceName.Empty)
+			return 0;
+		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		if (!comp)
+			return 0;
+
+		array<RK29_ChoiceGroup> groups = {};
+		comp.Collect(groups);
+		map<string, string> owners = new map<string, string>();
+		foreach (RK29_ChoiceGroup g : groups)
+		{
+			RK29_ChoiceGroup kitDef = DefinitionOf(setup, g);
+			if (kitDef && kitDef.m_bEnabled && !RK29_GearSetGroup.Cast(kitDef))
+				owners.Set(kitDef.m_sId, "the kit");
+		}
+
+		int bad = 0;
+		foreach (RK29_ChoiceGroup h : groups)
+		{
+			RK29_ChoiceGroup listDef = DefinitionOf(setup, h);
+			if (!RK29_GearSetGroup.Cast(listDef) || !listDef.m_bEnabled || !listDef.m_aEntries)
+				continue;
+
+			array<string> listIds = {};
+			foreach (RK29_ChoiceEntryBase e : listDef.m_aEntries)
+			{
+				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+				if (!gearSet || !gearSet.m_bEnabled || gearSet.m_sId == "")
+					continue;
+				if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty())
+					listIds.Insert(RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId));
+				RK29_KitResolve.GearSetGroupIdsOf(gearSet, listIds, false);
+			}
+
+			foreach (string id : listIds)
+			{
+				string other;
+				if (!owners.Find(id, other))
+					continue;
+				Print(string.Format("[RK29] config ERROR - kit '%1': gear set group '%2' offers group '%3',"
+					+ " which %4 also offers - one copy is refused and every set or variant switch clears"
+					+ " the other's picks; give the set's group its own id", cls.m_sKitName, listDef.m_sId,
+					id, other), LogLevel.ERROR);
+				bad++;
+			}
+			foreach (string taken : listIds)
+				owners.Set(taken, "gear set group '" + listDef.m_sId + "'");
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A magazine variant resolves through the owning gun's magazine well, and a set's group has no
+	//! gun: such a row resolves to nothing.
+	protected static int ComplainIfSetRowsNeedAGun(RK29_ItemGroup def, string place, string id)
+	{
+		if (!def || !def.m_aEntries)
+			return 0;
+
+		int bad = 0;
+		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+		{
+			RK29_EntryItem row = RK29_EntryItem.Cast(e);
+			if (!row || row.m_sVariant == "")
+				continue;
+			Print(string.Format("[RK29] config ERROR - %1 group '%2' row '%3' names a magazine variant"
+				+ " - a gear set has no gun to resolve it through; use a prefab or an alias", place, id,
+				RK29_KitResolve.EntryIdOf(row)), LogLevel.ERROR);
+			bad++;
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A variant's adjustments are fenced to its set's groups by construction (RK29_KitResolve.
+	//! OfferGearSetGroups), so one aimed anywhere else is silently a no-op at resolve time. Named
+	//! here instead.
+	protected static int ComplainIfVariantsWrong(notnull RK29_KitSetup setup,
+		notnull RK29_EntryGearSet gearSet, string place, notnull array<string> setIds)
+	{
+		if (!gearSet.m_aVariants)
+			return 0;
+
+		int bad = 0;
+		array<RK29_GearSetVariant> seen = {};
+		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
+		{
+			if (!v)
+				continue;
+			if (v.m_sId == "")
+			{
+				Print(string.Format("[RK29] config ERROR - %1 has a variant without an id - a pick"
+					+ " cannot name it", place), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+			if (!v.m_bEnabled)
+				continue;
+			bool twice = false;
+			foreach (RK29_GearSetVariant earlier : seen)
+			{
+				if (earlier.m_sId == v.m_sId && RK29_KitResolve.FactionsOverlap(earlier, v))
+					twice = true;
+			}
+			if (twice)
+			{
+				Print(string.Format("[RK29] config ERROR - %1 has two variants named '%2' for one"
+					+ " faction - the second is never offered", place, v.m_sId), LogLevel.ERROR);
+				bad++;
+				continue;
+			}
+			seen.Insert(v);
+
+			if (!v.m_aAdjust)
+				continue;
+			string variantPlace = place + " variant '" + v.m_sId + "'";
+			foreach (RK29_OverrideAdjust adj : v.m_aAdjust)
+			{
+				if (adj)
+					bad += ComplainIfVariantAdjustWrong(setup, gearSet, adj, variantPlace, setIds);
+			}
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does the set group offered under `groupId` author a row of this id? True where the answer
+	//! cannot be known from the authoring alone - an include merges rows in at resolve time - so
+	//! only a certain miss is named.
+	protected static bool SetGroupHasRow(notnull RK29_KitSetup setup,
+		notnull RK29_EntryGearSet gearSet, string groupId, string entryId)
+	{
+		foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+		{
+			if (!authored || RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored) != groupId)
+				continue;
+
+			RK29_ChoiceGroup def = DefinitionOf(setup, authored);
+			if (!def || !def.m_aEntries || (def.m_aIncludeGroups && !def.m_aIncludeGroups.IsEmpty()))
+				return true;
+
+			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+			{
+				if (e && RK29_KitResolve.EntryIdOf(e) == entryId)
+					return true;
+			}
+			return false;
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int ComplainIfVariantAdjustWrong(notnull RK29_KitSetup setup,
+		notnull RK29_EntryGearSet gearSet, notnull RK29_OverrideAdjust adj, string place,
+		notnull array<string> setIds)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
+		if (weaponId != "" || !setIds.Contains(groupId))
+		{
+			Print(string.Format("[RK29] config ERROR - %1 adjusts '%2', which is not one of this gear"
+				+ " set's own groups (a variant reaches nothing else, its own variant pick included,"
+				+ " and takes no weapon axis) - it never applies", place, adj.m_sTarget),
+				LogLevel.ERROR);
+			return 1;
+		}
+
+		if (entryId == "" || SetGroupHasRow(setup, gearSet, groupId, entryId))
+			return 0;
+
+		Print(string.Format("[RK29] config ERROR - %1 adjusts '%2', but group '%3' has no row '%4' -"
+			+ " it never applies", place, adj.m_sTarget, groupId, entryId), LogLevel.ERROR);
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every gear set the kit's composition can offer, through its own gear set groups and the
+	//! catalog groups they reference.
+	protected static void CollectKitGearSets(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull array<RK29_EntryGearSet> outSets)
+	{
+		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		if (!comp)
+			return;
+
+		array<RK29_ChoiceGroup> groups = {};
+		comp.Collect(groups);
+		foreach (RK29_ChoiceGroup g : groups)
+		{
+			RK29_ChoiceGroup def = DefinitionOf(setup, g);
+			if (!RK29_GearSetGroup.Cast(def) || !def.m_aEntries)
+				continue;
+			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+			{
+				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+				if (gearSet && gearSet.m_sId != "")
+					outSets.Insert(gearSet);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether a target names the variant pick a gear set synthesizes, for some set this kit can
+	//! offer. Such a group is in no catalog and no composition, like a weapon's inline ammo.
+	protected static bool IsGearSetVariantGroup(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, string groupId)
+	{
+		array<RK29_EntryGearSet> sets = {};
+		CollectKitGearSets(setup, cls, sets);
+		foreach (RK29_EntryGearSet gearSet : sets)
+		{
+			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty()
+				&& RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId) == groupId)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The inline group a gear set this kit can offer writes under this id, else null. A set's
+	//! reference names a catalog group, which the catalog lookup answers for.
+	protected static RK29_ChoiceGroup FindGearSetInlineGroup(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, string groupId)
+	{
+		array<RK29_EntryGearSet> sets = {};
+		CollectKitGearSets(setup, cls, sets);
+		foreach (RK29_EntryGearSet gearSet : sets)
+		{
+			if (!gearSet.m_aGroups)
+				continue;
+			foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+			{
+				if (authored && authored.RefId() == ""
+					&& RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored) == groupId)
+					return authored;
+			}
+		}
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -105,10 +519,10 @@ class RK29_KitLint
 			unloaded += ReportGroupIfUnloaded(g, "catalog", seen);
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
-			unloaded += ReportGroupIfUnloaded(inlined, "kit '" + inlineKits[i] + "' inline", seen);
+			unloaded += ReportGroupIfUnloaded(inlined, inlineWhere[i], seen);
 
 		if (unloaded > 0)
 			Print(string.Format("[RK29] %1 prefab(s) the kit config names are not loaded this"
@@ -183,10 +597,10 @@ class RK29_KitLint
 		}
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
-			bad += ComplainIfGroupReserved(inlined, "kit '" + inlineKits[i] + "' inline group");
+			bad += ComplainIfGroupReserved(inlined, inlineWhere[i] + " group");
 
 		if (bad > 0)
 			Print(string.Format("[RK29] config ERROR - %1 id(s) hold a character the pick wire"
@@ -243,10 +657,10 @@ class RK29_KitLint
 			bad += ComplainIfHalfAddressed(g, "catalog");
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
-			bad += ComplainIfHalfAddressed(g, "kit '" + inlineKits[i] + "' inline group");
+			bad += ComplainIfHalfAddressed(g, inlineWhere[i] + " group");
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 			bad += ComplainIfHostUndressed(setup, cls);
@@ -644,11 +1058,20 @@ class RK29_KitLint
 				bad += ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sBlock, "blocks");
 				bad += ComplainIfExclusionCannotFire(setup, cls, comp, exclusion);
 				if (IsWeaponGroupTarget(setup, comp, exclusion.m_sBlock)
-					&& IsWeaponOwnedTarget(setup, exclusion.m_sWhen))
+					&& (IsWeaponOwnedTarget(setup, exclusion.m_sWhen)
+					|| IsGearSetOwnedTarget(setup, cls, exclusion.m_sWhen)))
 				{
 					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3': a"
-						+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a"
-						+ " group a weapon owns, which exists only after the weapons are chosen",
+						+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
+						+ " a weapon or gear set brings, which exists only after the weapons are chosen",
+						cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
+					bad++;
+				}
+				if (IsGearSetChoiceTarget(setup, cls, exclusion.m_sBlock))
+				{
+					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3': a gear"
+						+ " set and its variant are answered before exclusions run, so the blocked one's"
+						+ " items are still issued - withhold it with an override (max 0) instead",
 						cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
 					bad++;
 				}
@@ -658,6 +1081,37 @@ class RK29_KitLint
 		if (bad > 0)
 			Print(string.Format("[RK29] config ERROR - %1 exclusion(s) cannot fire as written",
 				bad), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does a path name a gear set pick or a variant pick? RK29_KitResolve.PullGearSetOwnedGroups
+	//! answers both before the late EnforceExclusions, and picks the set's groups and the variant's
+	//! changes from those answers. The set's own groups are ordinary targets.
+	protected static bool IsGearSetChoiceTarget(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, string path)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+		if (RK29_GearSetGroup.Cast(FindAuthoredGroup(setup, cls, groupId)))
+			return true;
+
+		return IsGearSetVariantGroup(setup, cls, groupId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Does a path name a group only a gear set brings - one of its groups or its variant pick? Both
+	//! join the offer after the weapon-blocking exclusions have run.
+	protected static bool IsGearSetOwnedTarget(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, string path)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+		array<RK29_EntryGearSet> sets = {};
+		CollectKitGearSets(setup, cls, sets);
+		array<string> ids = {};
+		foreach (RK29_EntryGearSet gearSet : sets)
+			RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids);
+		return ids.Contains(groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -774,7 +1228,7 @@ class RK29_KitLint
 			return 1;
 		}
 
-		if (FindAuthoredGroup(setup, cls, groupId))
+		if (FindAuthoredGroup(setup, cls, groupId) || IsGearSetVariantGroup(setup, cls, groupId))
 			return 0;
 
 		Print(string.Format("[RK29] config ERROR - kit '%1' %2 group '%3', which this kit never"
@@ -784,9 +1238,10 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The authored definition a target names: a catalog group, or one the kit declares inline.
-	//! Both are legal targets. Null when the kit offers no such group. A *Ref names a catalog group,
-	//! which the catalog lookup already answers for, so refs are skipped.
+	//! The authored definition a target names: a catalog group, one the kit declares inline, or one
+	//! a gear set the kit can offer declares inline. All are legal targets. Null when the kit offers
+	//! no such group. A *Ref names a catalog group, which the catalog lookup already answers for, so
+	//! refs are skipped.
 	protected static RK29_ChoiceGroup FindAuthoredGroup(notnull RK29_KitSetup setup,
 		notnull RK29_ClassSetup cls, string groupId)
 	{
@@ -805,12 +1260,13 @@ class RK29_KitLint
 			if (g && g.RefId() == "" && g.m_sId == groupId)
 				return g;
 		}
-		return null;
+		return FindGearSetInlineGroup(setup, cls, groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this authored group offer a None row at all? The flag lives on the four subclasses that
-	//! have one rather than on the base, so the answer is four casts and not a field read.
+	//! Does this authored group offer a None row at all? The flag lives on the three subclasses that
+	//! have one rather than on the base, so the answer is three casts and not a field read. An item
+	//! group's flag means None only where it is EXCLUSIVE, exactly as CopyGroupShape reads it.
 	protected static bool GroupAllowsNone(RK29_ChoiceGroup def)
 	{
 		RK29_WeaponGroup weapon = RK29_WeaponGroup.Cast(def);
@@ -821,15 +1277,9 @@ class RK29_KitLint
 		if (attachment)
 			return attachment.m_bAllowEmpty;
 
-		// a garment-attachment group is a sibling of the clothing class, never both - read the
-		// narrower one first, exactly as CopyGroupShape does
-		RK29_GarmentAttachmentGroup garment = RK29_GarmentAttachmentGroup.Cast(def);
-		if (garment)
-			return garment.m_bAllowEmpty;
-
-		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(def);
-		if (worn)
-			return worn.m_bAllowEmpty;
+		RK29_ItemGroup item = RK29_ItemGroup.Cast(def);
+		if (item)
+			return item.m_bAllowEmpty && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE;
 
 		return false;
 	}
@@ -892,11 +1342,16 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every group a kit authors inline, with the owning kit's name at the same index. *Refs are
-	//! skipped: they carry no entries and their targets are swept with the catalogs.
+	//! Every group authored somewhere other than a catalog's top level, with where at the same index
+	//! ("kit 'x' inline", "gear set 'tow'"): what a kit writes inline, and what a gear set writes
+	//! inline - in a catalog's gear set group or a kit's. *Refs are skipped: they carry no entries
+	//! and their targets are swept with the catalogs.
 	protected static void CollectInlineGroups(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outKitNames)
+		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
 	{
+		foreach (RK29_ChoiceGroup catalogGroup : setup.m_aChoiceGroups)
+			CollectGearSetInlineGroups(catalogGroup, outGroups, outWhere);
+
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls || cls.m_sComposition == ResourceName.Empty)
@@ -911,7 +1366,31 @@ class RK29_KitLint
 				if (!g || g.RefId() != "")
 					continue;
 				outGroups.Insert(g);
-				outKitNames.Insert(cls.m_sKitName);
+				outWhere.Insert("kit '" + cls.m_sKitName + "' inline");
+				CollectGearSetInlineGroups(g, outGroups, outWhere);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The groups the gear sets of one gear set group write inline.
+	protected static void CollectGearSetInlineGroups(RK29_ChoiceGroup g,
+		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
+	{
+		if (!RK29_GearSetGroup.Cast(g) || !g.m_aEntries)
+			return;
+
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+			if (!gearSet || !gearSet.m_aGroups)
+				continue;
+			foreach (RK29_ItemGroup setGroup : gearSet.m_aGroups)
+			{
+				if (!setGroup || setGroup.RefId() != "")
+					continue;
+				outGroups.Insert(setGroup);
+				outWhere.Insert("gear set '" + gearSet.m_sId + "'");
 			}
 		}
 	}
@@ -948,7 +1427,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every faction key an author can write: choice entries in all three authoring homes, plus
-	//! the alias catalog.
+	//! the alias catalog and per-faction weapon prefabs.
 	protected static void VerifyFactionKeys(notnull RK29_KitSetup setup)
 	{
 		array<string> known = {};
@@ -977,10 +1456,10 @@ class RK29_KitLint
 		}
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
-			bad += ComplainIfUnknownFaction(g, known, "kit '" + inlineKits[i] + "' inline group");
+			bad += ComplainIfUnknownFaction(g, known, inlineWhere[i] + " group");
 
 		if (setup.m_aAliases)
 		{
@@ -988,22 +1467,69 @@ class RK29_KitLint
 			{
 				if (!alias || !alias.m_aPerFaction)
 					continue;
+				array<string> aliasNamed = {};
 				foreach (RK29_ItemAliasEntry e : alias.m_aPerFaction)
 				{
-					if (!e || e.m_sFactionKey == "" || known.Contains(e.m_sFactionKey))
-						continue;
+					if (e)
+						bad += ComplainIfFactionKeysWrong(e.m_aFactionKeys, known, aliasNamed,
+							"alias '" + alias.m_sAlias + "'");
+				}
+			}
+		}
 
-					Print(string.Format("[RK29] config ERROR - alias '%1' names faction '%2',"
-						+ " which no roster declares - that entry can never be reached",
-						alias.m_sAlias, e.m_sFactionKey), LogLevel.ERROR);
-					bad++;
+		if (setup.m_aWeaponDefs)
+		{
+			foreach (RK29_WeaponDef pdef : setup.m_aWeaponDefs)
+			{
+				if (!pdef || !pdef.m_aPerFaction)
+					continue;
+				array<string> weaponNamed = {};
+				foreach (RK29_WeaponFactionPrefab pf : pdef.m_aPerFaction)
+				{
+					if (pf)
+						bad += ComplainIfFactionKeysWrong(pf.m_aFactionKeys, known, weaponNamed,
+							"weapon '" + pdef.m_sId + "' per-faction prefab");
 				}
 			}
 		}
 
 		if (bad > 0)
-			Print(string.Format("[RK29] config ERROR - %1 faction key(s) match no roster",
-				bad), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 faction key(s) match no roster or are"
+				+ " named twice", bad), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One per-faction prefab entry's keys. named collects the keys earlier entries of the same
+	//! alias or weapon already took: the resolver returns the first entry naming a faction, so a
+	//! later entry naming it again is never read for that faction.
+	protected static int ComplainIfFactionKeysWrong(array<string> keys, notnull array<string> known,
+		notnull array<string> named, string where)
+	{
+		if (!keys)
+			return 0;
+
+		int bad = 0;
+		foreach (string key : keys)
+		{
+			if (key == "")
+				continue;
+
+			if (!known.Contains(key))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 names faction '%2', which no roster"
+					+ " declares - that key can never be reached", where, key), LogLevel.ERROR);
+				bad++;
+			}
+			else if (named.Contains(key))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 names faction '%2' in two entries;"
+					+ " the first wins and the second is never read for it", where, key),
+					LogLevel.ERROR);
+				bad++;
+			}
+			named.Insert(key);
+		}
+		return bad;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1041,7 +1567,7 @@ class RK29_KitLint
 	//! child conf merge with the parent's entries, so restating an entry to "override" its count
 	//! appends a second copy - what that author wants is an override step's m_aAdjust.
 	//! Faction-aware, and it has to be: sniper_ammo states "ball" twice and ugl_grenades "he"
-	//! twice, split by m_sFactionKey, and those are correct.
+	//! twice, split by m_aFactionKeys, and those are correct.
 	protected static int ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || !g.m_aEntries)
@@ -1106,11 +1632,11 @@ class RK29_KitLint
 		}
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
 		{
-			string where = "kit '" + inlineKits[i] + "' inline group";
+			string where = inlineWhere[i] + " group";
 			bad += ComplainIfDuplicateEntries(g, where);
 			ComplainIfTwoDefaults(g, where);
 		}
@@ -1229,10 +1755,10 @@ class RK29_KitLint
 		}
 
 		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineKits = {};
-		CollectInlineGroups(setup, inlineGroups, inlineKits);
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
 		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
-			bad += ComplainIfBudgetUnworkable(g, "kit '" + inlineKits[i] + "' inline group");
+			bad += ComplainIfBudgetUnworkable(g, inlineWhere[i] + " group");
 
 		if (bad > 0)
 			Print(string.Format("[RK29] config ERROR - %1 budgeted group(s) cannot be satisfied as"
