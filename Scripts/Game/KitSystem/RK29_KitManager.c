@@ -934,7 +934,7 @@ class RK29_KitManager
 		ResolveSelection(kit, m_Setup.FindClass(sel.m_sKitName), sel, edited, loadedMags, orders);
 
 		array<ResourceName> droppedItems;
-		if (!RK29_KitApply.Apply_S(body, edited, droppedItems, loadedMags, orders))
+		if (!RK29_KitApply.Apply_S(body, edited, droppedItems, loadedMags, orders, playerId))
 		{
 			// a body with no inventory to dress: nothing applied, so nothing claimed
 			Print(string.Format("[RK29] spawn apply failed hard for player %1 - body left as"
@@ -1081,7 +1081,7 @@ class RK29_KitManager
 		// has already logged the refusal
 		array<ResourceName> droppedItems;
 		bool applied = RK29_KitApply.Apply_S(character, pending.m_Edited, droppedItems,
-			pending.m_mLoadedMags, pending.m_aOrders);
+			pending.m_mLoadedMags, pending.m_aOrders, pending.m_iPlayerId);
 		if (applied)
 		{
 			NotifyDropped_S(pending.m_iPlayerId, droppedItems);

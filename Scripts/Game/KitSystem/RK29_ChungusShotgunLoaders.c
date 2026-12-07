@@ -227,8 +227,20 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 				encoded |= (shell & 63) << (barrel * 8);
 			}
 
+			int sets = 0;
+			if (IsMixedLoad(ctx, rounds))
+			{
+				for (int order = 0; order < rounds && order < 4; order++)
+				{
+					sets |= (ShellTypeAt(ctx, order) & 63) << (order * 8);
+				}
+			}
+
+			if (ctx.m_iPlayerId > 0)
+				action.ClaimPicksForPlayer(ctx.m_iPlayerId);
+
 			// no barrel sets (0): the reload follows the sticky type, the shell fired first
-			action.RestoreSavedBarrelState(encoded, 0, ShellTypeAt(ctx, 0));
+			action.RestoreSavedBarrelState(encoded, sets, ShellTypeAt(ctx, 0));
 		}
 		else
 		{
@@ -238,5 +250,17 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 
 		tube.SetAmmoCount(rounds);
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsMixedLoad(notnull RK29_SeatContext ctx, int rounds)
+	{
+		BCC_ShotgunAmmoType first = ShellTypeAt(ctx, 0);
+		for (int pos = 1; pos < rounds; pos++)
+		{
+			if (ShellTypeAt(ctx, pos) != first)
+				return true;
+		}
+		return false;
 	}
 }

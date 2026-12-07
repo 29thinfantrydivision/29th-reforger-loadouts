@@ -480,7 +480,7 @@ class RK29_KitApply
 	//!
 	//! The placement itself is in Place; what stays here is only true of a real, server-owned,
 	//! player-controlled body.
-	static bool Apply_S(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders)
+	static bool Apply_S(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders, int playerId)
 	{
 		droppedItems = {};
 		if (!Replication.IsServer())
@@ -506,7 +506,7 @@ class RK29_KitApply
 				handsCtrl.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate, true);
 		}
 
-		bool placed = Place(character, kit, droppedItems, loadedMags, orders);
+		bool placed = Place(character, kit, droppedItems, loadedMags, orders, false, false, playerId);
 
 		// full rebuild of the perceived-faction outfit scores - the strip can skip per-item remove
 		// hooks and the score map is incremental. Through the mod's helper, never
@@ -555,7 +555,7 @@ class RK29_KitApply
 	//! change. `local` places past the inventory manager, for a body that has no replication - the
 	//! preview again, and only ever the preview; see s_bLocal. False only on hard failure: a body
 	//! with no inventory storage manager, not a soldier.
-	static bool Place(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders, bool quiet = false, bool local = false)
+	static bool Place(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders, bool quiet = false, bool local = false, int playerId = 0)
 	{
 		if (!droppedItems)
 			droppedItems = {};
@@ -598,7 +598,7 @@ class RK29_KitApply
 
 		// before the cargo pass: the loaded magazine is already deducted from DressItems' counts
 		if (loadedMags && !loadedMags.IsEmpty())
-			SeatLoadedMags(manager, weaponEntities, loadedMags);
+			SeatLoadedMags(manager, weaponEntities, loadedMags, playerId);
 
 		DressItems(manager, weaponStorage, character, kit, droppedItems);
 
@@ -1718,7 +1718,7 @@ class RK29_KitApply
 	//! alone - a freshly spawned weapon arrives with its authored magazine in the well, so doing
 	//! nothing leaves a round behind; against an already-empty muzzle it is a no-op. One weapon can
 	//! take two picks, each stating its own destination: the magazine and the underbarrel grenade.
-	protected static void SeatLoadedMags(notnull SCR_InventoryStorageManagerComponent manager, notnull map<int, IEntity> slotEntities, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
+	protected static void SeatLoadedMags(notnull SCR_InventoryStorageManagerComponent manager, notnull map<int, IEntity> slotEntities, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags, int playerId)
 	{
 		foreach (int slotIdx, array<ref RK29_LoadedPick> picks : loadedMags)
 		{
@@ -1747,7 +1747,7 @@ class RK29_KitApply
 			foreach (RK29_LoadedPick pick : picks)
 			{
 				if (pick)
-					SeatOnePick(manager, weapon, storage, pick);
+					SeatOnePick(manager, weapon, storage, pick, playerId);
 			}
 		}
 	}
@@ -1757,7 +1757,7 @@ class RK29_KitApply
 	//! is the weapon's own, holding attachment slots and magazine wells alike; an underbarrel pick is
 	//! usually answered by a storage on the launcher, so the destination is resolved per pick.
 	protected static void SeatOnePick(notnull SCR_InventoryStorageManagerComponent manager,
-		notnull IEntity weapon, notnull BaseInventoryStorageComponent storage, notnull RK29_LoadedPick pick)
+		notnull IEntity weapon, notnull BaseInventoryStorageComponent storage, notnull RK29_LoadedPick pick, int playerId)
 	{
 		// "empty this muzzle", not "no instruction" - the targeting below is the same either way
 		bool clearOnly = pick.m_sPrefab == ResourceName.Empty && !pick.m_Loader;
@@ -1792,6 +1792,7 @@ class RK29_KitApply
 			ctx.m_Weapon = weapon;
 			ctx.m_Seated = magSlot.GetAttachedEntity();
 			ctx.m_Order = pick;
+			ctx.m_iPlayerId = playerId;
 			if (!pick.m_Loader.Seat(ctx))
 				Note(string.Format("[RK29] %1 did not seat %2 round(s) in %3", pick.m_Loader.Type().ToString(),
 					pick.m_iRounds, FileNameOf(weapon)), LogLevel.WARNING);

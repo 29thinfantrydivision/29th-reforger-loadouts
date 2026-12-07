@@ -52,6 +52,7 @@ class RK29_SeatContext
 	IEntity m_Weapon;
 	IEntity m_Seated;
 	RK29_LoadedPick m_Order;
+	int m_iPlayerId;
 }
 
 //------------------------------------------------------------------------------------------------
