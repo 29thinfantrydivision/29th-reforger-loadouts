@@ -11,7 +11,8 @@
 
 //------------------------------------------------------------------------------------------------
 //! Shared by the pump and the break action: one shell type per gun, the type the loaded mark
-//! names, as many as the gun holds or as the kit carries, whichever is fewer.
+//! names, as many as the gun holds or as the kit carries, whichever is fewer - or, under a custom
+//! load order, the shell RK29_LoadedPick.m_aSequence names per position.
 [BaseContainerProps()]
 class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 {
@@ -31,6 +32,12 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override bool OffersLoadOrder(RK29_ELoadedSeat seat)
+	{
+		return seat == RK29_ELoadedSeat.OWN_MUZZLE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The marked row while the kit carries any of it, else the default row, else the first row
 	//! carried. Asks for a full gun; the core clamps that to the row's count, which is the partial
 	//! load a short pick gets. Nothing carried at all = false: the gun keeps the tube it spawned
@@ -38,38 +45,11 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	override bool PlanLoad(notnull RK29_LoadContext ctx)
 	{
 		// capacity counts the chambered round, as Chungus's m_iInternalMagCapacity does
-		int room = RK29_KitCompose.MagazineCapacityOf(RK29_KitCompose.DefaultMagOf(ctx.m_sWeapon));
+		int room = RK29_LoadOrder.CapacityOf(ctx.m_sWeapon);
 		if (room <= 0)
 			return false;
 
-		int entry = -1;
-		if (ctx.m_aCounts.IsIndexValid(ctx.m_iSeatedEntry) && ctx.m_aCounts[ctx.m_iSeatedEntry] > 0)
-			entry = ctx.m_iSeatedEntry;
-
-		if (entry < 0)
-		{
-			foreach (int i, RK29_ResolvedEntry e : ctx.m_Group.m_aEntries)
-			{
-				if (e && e.m_bDefault && ctx.m_aCounts.IsIndexValid(i) && ctx.m_aCounts[i] > 0)
-				{
-					entry = i;
-					break;
-				}
-			}
-		}
-
-		if (entry < 0)
-		{
-			foreach (int i, int count : ctx.m_aCounts)
-			{
-				if (count > 0)
-				{
-					entry = i;
-					break;
-				}
-			}
-		}
-
+		int entry = ctx.FallbackEntry();
 		if (entry < 0)
 			return false;
 
@@ -116,6 +96,16 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 			return muzzle.GetDefaultShellType();
 
 		return BCC_ShotgunAmmoType.BUCKSHOT_00;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static BCC_ShotgunAmmoType ShellTypeAt(notnull RK29_SeatContext ctx, int position)
+	{
+		array<ResourceName> sequence = ctx.m_Order.m_aSequence;
+		if (sequence && sequence.IsIndexValid(position))
+			return ShellTypeOf(ctx.m_Weapon, sequence[position]);
+
+		return ShellTypeOf(ctx.m_Weapon, ctx.m_Order.m_sPrefab);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -178,18 +168,16 @@ class RK29_ChungusPumpLoader : RK29_ChungusShotgunLoader
 			ctx.m_Weapon.FindComponent(BCC_PumpShotgunAnimationComponent));
 		if (pump)
 		{
-			BCC_ShotgunAmmoType type = ShellTypeOf(ctx.m_Weapon, ctx.m_Order.m_sPrefab);
-
 			// one in the chamber, the rest in the tube
 			array<BCC_ShotgunAmmoType> stack = {};
-			for (int i = 1; i < rounds; i++)
+			for (int i = rounds - 1; i >= 1; i--)
 			{
-				stack.Insert(type);
+				stack.Insert(ShellTypeAt(ctx, i));
 			}
 
 			BCC_ShotgunAmmoType chambered = 0;
 			if (rounds > 0)
-				chambered = type;
+				chambered = ShellTypeAt(ctx, 0);
 
 			pump.SetInternalMagStack(stack, chambered);
 		}
@@ -227,8 +215,6 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 			ctx.m_Weapon.FindComponent(BCC_BreakActionAnimationComponent));
 		if (action)
 		{
-			BCC_ShotgunAmmoType type = ShellTypeOf(ctx.m_Weapon, ctx.m_Order.m_sPrefab);
-
 			// 8 bits per physical barrel, the low 6 the shell type, 0 = empty. A part load fills
 			// the barrels that fire first, in Chungus's own fire order
 			int encoded = 0;
@@ -237,11 +223,12 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 				int barrel = action.GetBarrelIndexForFireOrder(pos);
 				if (barrel < 0 || barrel >= 4)
 					continue;
-				encoded |= (type & 63) << (barrel * 8);
+				int shell = ShellTypeAt(ctx, pos);
+				encoded |= (shell & 63) << (barrel * 8);
 			}
 
-			// no barrel sets (0): the reload follows the sticky type, which is the type loaded
-			action.RestoreSavedBarrelState(encoded, 0, type);
+			// no barrel sets (0): the reload follows the sticky type, the shell fired first
+			action.RestoreSavedBarrelState(encoded, 0, ShellTypeAt(ctx, 0));
 		}
 		else
 		{

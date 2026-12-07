@@ -1,0 +1,472 @@
+SizeLayoutWidgetClass {
+ Name "KitRunRow"
+ components {
+  RK29_MarqueeOnHover "{AB29C0FFEEC2A001}" {
+   m_sFrameWidget "NameFrame"
+   m_sContentWidget "NameContent"
+  }
+ }
+ Slot LayoutSlot "{AB29C0FFEEC2A002}" {
+  Padding 0 0 0 4
+ }
+ "Ignore Cursor" 0
+ AllowHeightOverride 1
+ HeightOverride 40
+ {
+  OverlayWidgetClass "{AB29C0FFEEC2A003}" {
+   Name "RowFrame"
+   Slot AlignableSlot "{AB29C0FFEEC2A004}" {
+    HorizontalAlign 3
+    VerticalAlign 3
+   }
+   {
+    ImageWidgetClass "{AB29C0FFEEC2A005}" {
+     Name "RowBase"
+     Slot OverlayWidgetSlot "{AB29C0FFEEC2A006}" {
+      HorizontalAlign 3
+      VerticalAlign 3
+     }
+     Opacity 0.4
+     Color 0 0 0 0.502
+    }
+    HorizontalLayoutWidgetClass "{AB29C0FFEEC2A007}" {
+     Name "RowLine"
+     Slot OverlayWidgetSlot "{AB29C0FFEEC2A008}" {
+      HorizontalAlign 3
+      VerticalAlign 3
+      Padding 8 0 8 0
+     }
+     {
+      SizeLayoutWidgetClass "{AB29C0FFEEC2A009}" {
+       Name "RunIndexBox"
+       Slot LayoutSlot "{AB29C0FFEEC2A00A}" {
+        VerticalAlign 1
+        Padding 0 0 6 0
+       }
+       AllowWidthOverride 1
+       WidthOverride 24
+       {
+        RichTextWidgetClass "{AB29C0FFEEC2A00B}" {
+         Name "RunIndex"
+         Slot AlignableSlot "{AB29C0FFEEC2A00C}" {
+          HorizontalAlign 3
+          VerticalAlign 3
+         }
+         Color 0.741 0.741 0.737 1
+         Text ""
+         "Font Size" 16
+         "Min Font Size" 14
+         FontProperties FontProperties "{AB29C0FFEEC2A00D}" {
+          Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+         }
+         "Horizontal Alignment" Center
+         "Vertical Alignment" Center
+        }
+       }
+      }
+      SizeLayoutWidgetClass "{AB29C0FFEEC2A00E}" {
+       Name "RunShellSize"
+       Slot LayoutSlot "{AB29C0FFEEC2A00F}" {
+        VerticalAlign 3
+        SizeMode Fill
+       }
+       {
+        ButtonWidgetClass "{AB29C0FFEEC2A010}" {
+         Name "RunShell"
+         Slot AlignableSlot "{AB29C0FFEEC2A011}" {
+          HorizontalAlign 3
+          VerticalAlign 3
+         }
+         components {
+          SCR_ModularButtonComponent "{AB29C0FFEEC2A012}" {
+           m_aEffects {
+            SCR_ButtonEffectSound "{AB29C0FFEEC2A013}" : "{D0EF588033B1793A}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Confirm.conf" {
+            }
+            SCR_ButtonEffectSound "{AB29C0FFEEC2A014}" : "{A96BD3D75E106FC5}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Focused.conf" {
+            }
+            SCR_ButtonEffectSound "{AB29C0FFEEC2A015}" : "{F66E5F9DD84911A8}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Hovered.conf" {
+            }
+           }
+           m_eEventReturnValue 2147483599
+           m_bCanBeToggled 0
+          }
+         }
+         style blank
+         {
+          HorizontalLayoutWidgetClass "{AB29C0FFEEC2A016}" {
+           Name "RunShellLine"
+           Slot ButtonWidgetSlot "{AB29C0FFEEC2A017}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           {
+            SizeLayoutWidgetClass "{AB29C0FFEEC2A018}" {
+             Name "RowItemPreviewSize"
+             Slot LayoutSlot "{AB29C0FFEEC2A019}" {
+              VerticalAlign 1
+              Padding 0 0 6 0
+             }
+             "Is Visible" 0
+             AllowWidthOverride 1
+             WidthOverride 40
+             AllowHeightOverride 1
+             HeightOverride 32
+             {
+              ItemPreviewWidgetClass "{AB29C0FFEEC2A01A}" {
+               Name "RowItemPreview"
+               Slot AlignableSlot "{AB29C0FFEEC2A01B}" {
+                HorizontalAlign 3
+                VerticalAlign 3
+               }
+               "Is Visible" 0
+               "Use Engine Scale" 0
+               Filter Bilinear
+               Format LDR
+               "Clear Color" 0 0 0 0
+               "Blend mode" Blend
+              }
+             }
+            }
+            HorizontalLayoutWidgetClass "{AB29C0FFEEC2A01C}" {
+             Name "TraitIcons"
+             Slot LayoutSlot "{AB29C0FFEEC2A01D}" {
+              VerticalAlign 1
+              Padding 0 0 6 0
+             }
+            }
+            HorizontalLayoutWidgetClass "{AB29C0FFEEC2A01E}" {
+             Name "NameClip"
+             Slot LayoutSlot "{AB29C0FFEEC2A01F}" {
+              VerticalAlign 3
+              SizeMode Fill
+             }
+             Clipping True
+             {
+              FrameWidgetClass "{AB29C0FFEEC2A020}" {
+               Name "NameFrame"
+               Slot LayoutSlot "{AB29C0FFEEC2A021}" {
+                VerticalAlign 1
+                SizeMode Fill
+               }
+               Clipping True
+               components {
+                RK29_ScrollAnimation "{AB29C0FFEEC2A022}" {
+                 m_sAnimationContentWidget "NameContent"
+                 m_fAnimationSpeedPxPerSec 30
+                 m_fWaitTimeLeftSec 1
+                 m_fWaitTimeRightSec 1
+                }
+               }
+               {
+                OverlayWidgetClass "{AB29C0FFEEC2A023}" {
+                 Name "NameContent"
+                 Slot FrameWidgetSlot "{AB29C0FFEEC2A024}" {
+                  Anchor 0 0.5 0 0.5
+                  PositionX 0
+                  OffsetLeft 0
+                  OffsetTop 0
+                  SizeX 0
+                  OffsetRight 0
+                  SizeY 0
+                  OffsetBottom 0
+                  Alignment 0 0.5
+                  SizeToContent 1
+                 }
+                 {
+                  RichTextWidgetClass "{AB29C0FFEEC2A025}" {
+                   Name "RowName"
+                   Slot OverlayWidgetSlot "{AB29C0FFEEC2A026}" {
+                    HorizontalAlign 3
+                    VerticalAlign 3
+                   }
+                   Color 1 1 1 1
+                   Text ""
+                   "Font Size" 18
+                   "Min Font Size" 18
+                   FontProperties FontProperties "{AB29C0FFEEC2A027}" {
+                    Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+                   }
+                   "Vertical Alignment" Center
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+            RichTextWidgetClass "{AB29C0FFEEC2A028}" {
+             Name "RowMoreHint"
+             Slot LayoutSlot "{AB29C0FFEEC2A029}" {
+              VerticalAlign 1
+              Padding 8 0 6 0
+             }
+             "Is Visible" 0
+             Opacity 0.6
+             Color 0.741 0.741 0.737 1
+             Text ""
+             "Font Size" 14
+             "Min Font Size" 12
+             FontProperties FontProperties "{AB29C0FFEEC2A02A}" {
+              Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+             }
+             "Horizontal Alignment" Right
+             "Vertical Alignment" Center
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+      HorizontalLayoutWidgetClass "{AB29C0FFEEC2A02B}" {
+       Name "RunSteppers"
+       Slot LayoutSlot "{AB29C0FFEEC2A02C}" {
+        VerticalAlign 3
+       }
+       {
+        SizeLayoutWidgetClass "{AB29C0FFEEC2A04D}" {
+         Name "BtnRemoveSize"
+         Slot LayoutSlot "{AB29C0FFEEC2A04E}" {
+          VerticalAlign 1
+         }
+         AllowWidthOverride 1
+         WidthOverride 30
+         AllowHeightOverride 1
+         HeightOverride 36
+         {
+          ButtonWidgetClass "{AB29C0FFEEC2A04F}" {
+           Name "BtnRemove"
+           Slot AlignableSlot "{AB29C0FFEEC2A050}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           components {
+            SCR_ModularButtonComponent "{AB29C0FFEEC2A051}" {
+             m_aEffects {
+              SCR_ButtonEffectColor "{AB29C0FFEEC2A080}" : "{C5E2E5A4650334DC}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Color_ButtonBackground.conf" {
+               m_eEvents 6159
+               m_sWidgetName "BtnRemoveBase"
+               m_cDefault 0 0 0 0
+               m_cHovered 0.761 0.386 0.08 0.6
+               m_cActivated 0 0 0 0
+               m_cActivatedHovered 0.761 0.386 0.08 0.6
+               m_cFocusGained 0.761 0.386 0.08 0.6
+               m_cFocusLost 0 0 0 0
+               m_cToggledOn 0 0 0 0
+               m_cToggledOff 0 0 0 0
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A052}" : "{D0EF588033B1793A}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Confirm.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A053}" : "{A96BD3D75E106FC5}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Focused.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A054}" : "{F66E5F9DD84911A8}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Hovered.conf" {
+              }
+             }
+             m_eEventReturnValue 2147483599
+             m_bCanBeToggled 0
+            }
+           }
+           style blank
+           {
+            OverlayWidgetClass "{AB29C0FFEEC2A081}" {
+             Name "BtnRemoveFrame"
+             Slot ButtonWidgetSlot "{AB29C0FFEEC2A082}" {
+              HorizontalAlign 3
+              VerticalAlign 3
+             }
+             {
+              ImageWidgetClass "{AB29C0FFEEC2A083}" {
+               Name "BtnRemoveBase"
+               Slot OverlayWidgetSlot "{AB29C0FFEEC2A084}" {
+                HorizontalAlign 3
+                VerticalAlign 3
+               }
+               Color 0 0 0 0
+              }
+              RichTextWidgetClass "{AB29C0FFEEC2A055}" {
+               Name "BtnRemoveLabel"
+               Slot OverlayWidgetSlot "{AB29C0FFEEC2A056}" {
+                HorizontalAlign 3
+                VerticalAlign 3
+                Padding 0 0 0 4
+               }
+               Color 0.741 0.741 0.737 1
+               Text "x"
+               "Font Size" 20
+               "Min Font Size" 16
+               FontProperties FontProperties "{AB29C0FFEEC2A057}" {
+                Font "{E2CBA6F76AAA42AF}UI/Fonts/Roboto/Roboto_Regular.fnt"
+               }
+               "Horizontal Alignment" Center
+               "Vertical Alignment" Center
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+        SizeLayoutWidgetClass "{AB29C0FFEEC2A02D}" {
+         Name "BtnMinusSize"
+         Slot LayoutSlot "{AB29C0FFEEC2A02E}" {
+          VerticalAlign 1
+         }
+         AllowWidthOverride 1
+         WidthOverride 30
+         AllowHeightOverride 1
+         HeightOverride 36
+         {
+          ButtonWidgetClass "{AB29C0FFEEC2A02F}" {
+           Name "BtnMinus"
+           Slot AlignableSlot "{AB29C0FFEEC2A030}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           components {
+            SCR_ModularButtonComponent "{AB29C0FFEEC2A031}" {
+             m_aEffects {
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A032}" : "{D0EF588033B1793A}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Confirm.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A033}" : "{A96BD3D75E106FC5}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Focused.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A034}" : "{F66E5F9DD84911A8}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Hovered.conf" {
+              }
+             }
+             m_eEventReturnValue 2147483599
+             m_bCanBeToggled 0
+            }
+           }
+           style blank
+           {
+            RichTextWidgetClass "{AB29C0FFEEC2A035}" {
+             Name "BtnMinusLabel"
+             Slot ButtonWidgetSlot "{AB29C0FFEEC2A036}" {
+              HorizontalAlign 3
+              VerticalAlign 3
+             }
+             Color 0.741 0.741 0.737 1
+             Text "-"
+             "Font Size" 22
+             "Min Font Size" 18
+             FontProperties FontProperties "{AB29C0FFEEC2A037}" {
+              Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+             }
+             "Horizontal Alignment" Center
+             "Vertical Alignment" Center
+            }
+           }
+          }
+         }
+        }
+        SizeLayoutWidgetClass "{AB29C0FFEEC2A038}" {
+         Name "RowCountSize"
+         Slot LayoutSlot "{AB29C0FFEEC2A039}" {
+          VerticalAlign 3
+         }
+         AllowWidthOverride 1
+         WidthOverride 34
+         {
+          OverlayWidgetClass "{AB29C0FFEEC2A03A}" {
+           Name "RowCountStack"
+           Slot AlignableSlot "{AB29C0FFEEC2A03B}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           {
+            RichTextWidgetClass "{AB29C0FFEEC2A03C}" {
+             Name "RowCount"
+             Slot OverlayWidgetSlot "{AB29C0FFEEC2A03D}" {
+              HorizontalAlign 3
+              VerticalAlign 3
+             }
+             "Is Visible" 0
+             Color 1 1 1 1
+             Text ""
+             "Font Size" 18
+             "Min Font Size" 15
+             FontProperties FontProperties "{AB29C0FFEEC2A03E}" {
+              Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+             }
+             "Horizontal Alignment" Center
+             "Vertical Alignment" Center
+            }
+            EditBoxWidgetClass "{AB29C0FFEEC2A03F}" {
+             Name "RowCountEdit"
+             Slot OverlayWidgetSlot "{AB29C0FFEEC2A040}" {
+              HorizontalAlign 3
+              VerticalAlign 3
+             }
+             Clipping True
+             "Ignore Cursor" 0
+             style blank
+             Color 1 1 1 1
+             "Font Size" 18
+             FontProperties FontProperties "{AB29C0FFEEC2A041}" {
+              Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+             }
+             "Horizontal alignment" Center
+            }
+           }
+          }
+         }
+        }
+        SizeLayoutWidgetClass "{AB29C0FFEEC2A042}" {
+         Name "BtnPlusSize"
+         Slot LayoutSlot "{AB29C0FFEEC2A043}" {
+          VerticalAlign 1
+         }
+         AllowWidthOverride 1
+         WidthOverride 30
+         AllowHeightOverride 1
+         HeightOverride 36
+         {
+          ButtonWidgetClass "{AB29C0FFEEC2A044}" {
+           Name "BtnPlus"
+           Slot AlignableSlot "{AB29C0FFEEC2A045}" {
+            HorizontalAlign 3
+            VerticalAlign 3
+           }
+           components {
+            SCR_ModularButtonComponent "{AB29C0FFEEC2A046}" {
+             m_aEffects {
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A047}" : "{D0EF588033B1793A}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Confirm.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A048}" : "{A96BD3D75E106FC5}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Focused.conf" {
+              }
+              SCR_ButtonEffectSound "{AB29C0FFEEC2A049}" : "{F66E5F9DD84911A8}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Hovered.conf" {
+              }
+             }
+             m_eEventReturnValue 2147483599
+             m_bCanBeToggled 0
+            }
+           }
+           style blank
+           {
+            RichTextWidgetClass "{AB29C0FFEEC2A04A}" {
+             Name "BtnPlusLabel"
+             Slot ButtonWidgetSlot "{AB29C0FFEEC2A04B}" {
+              HorizontalAlign 3
+              VerticalAlign 3
+             }
+             Color 0.741 0.741 0.737 1
+             Text "+"
+             "Font Size" 22
+             "Min Font Size" 18
+             FontProperties FontProperties "{AB29C0FFEEC2A04C}" {
+              Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+             }
+             "Horizontal Alignment" Center
+             "Vertical Alignment" Center
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

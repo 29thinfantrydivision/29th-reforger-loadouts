@@ -34,7 +34,10 @@ enum RK29_EMenuRowKind
 	MODE_TAB,
 	//! a garment attachment's row in the tile column - navigates to the garment it seats on rather
 	//! than opening anything itself. Shares TILE's book, so its index addresses m_aTileGroup
-	GARMENT_LINK
+	GARMENT_LINK,
+	LOAD_ORDER_SWITCH,
+	RUN_ADD,
+	RUN_REMOVE
 }
 
 //------------------------------------------------------------------------------------------------
@@ -62,6 +65,8 @@ class RK29_MenuRowRef
 
 	//! "" for a row that names no entry of its own: the None row, and the two folded tiles.
 	string m_sEntry;
+
+	int m_iRun = -1;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -285,6 +290,22 @@ class RK29_MenuRowKit
 			RK29_WidgetUtil.RevealPair(row, "HeaderLockSize", "HeaderLockIcon", true);
 
 		return row.FindAnyWidget("HeaderButton");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static Widget StampActionHeader(Widget parent, string caption, string action)
+	{
+		if (!parent)
+			return null;
+
+		Widget row = GetGame().GetWorkspace().CreateWidgets(HEADER_LAYOUT, parent);
+		if (!row)
+			return null;
+
+		RK29_WidgetUtil.SetText(row, "HeaderText", caption);
+		RK29_WidgetUtil.SetText(row, "HeaderActionText", action);
+		RK29_WidgetUtil.RevealPair(row, "HeaderActionSize", "HeaderAction", true);
+		return row;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -523,7 +544,7 @@ class RK29_MenuRowKit
 	//------------------------------------------------------------------------------------------------
 	//! Only the two folded tiles ever show the hint: a row of an open list is one of the answers
 	//! being counted, not a door onto them. A count below one shows nothing rather than "+0 more".
-	//! Tile rows only - RowMoreHint is authored on TILE_ROW_LAYOUT and nowhere else.
+	//! RowMoreHint is authored on TILE_ROW_LAYOUT and RK29_RunRow.layout only.
 	static void ShowMoreHint(notnull Widget row, int count)
 	{
 		if (count < 1)
@@ -957,7 +978,7 @@ class RK29_MenuRowKit
 	//------------------------------------------------------------------------------------------------
 	//! Affordance only: the button keeps its handler either way and the clamp in OnCountStep no-ops.
 	//! Greyed means "you are standing on a bound"; which bound is named by that button's own hover
-	//! tip. Count rows only - BtnMinus and BtnPlus are RK29_CountRow.layout's alone.
+	//! tip. BtnMinus and BtnPlus are authored on RK29_CountRow.layout and RK29_RunRow.layout only.
 	static void DimStepper(notnull Widget row, string buttonName, bool enabled)
 	{
 		Widget button = row.FindAnyWidget(buttonName);
@@ -1153,8 +1174,8 @@ class RK29_MenuRowKit
 	//! The ammo-type glyphs vanilla's inventory puts on a magazine - AP, tracer, subsonic - on the
 	//! count row for the same magazine. On such a row these are the only picture, so the item render
 	//! is hidden rather than a second box put beside them. Takes flags the caller already resolved:
-	//! it has to ask AmmoTypeFlagsOf anyway, and asking twice would load the prefab twice. Count rows
-	//! only - TraitIcons is RK29_CountRow.layout's alone.
+	//! it has to ask AmmoTypeFlagsOf anyway, and asking twice would load the prefab twice.
+	//! TraitIcons is authored on RK29_CountRow.layout and RK29_RunRow.layout only.
 	static void StampTraitIcons(notnull Widget row, int flags)
 	{
 		Widget box = row.FindAnyWidget("TraitIcons");

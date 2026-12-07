@@ -7,6 +7,12 @@
 class RK29_MenuDetailPanel
 {
 	protected static const ResourceName COUNT_ROW_LAYOUT = "{AB29C0FFEEB21500}UI/KitSystem/RK29_CountRow.layout";
+	protected static const ResourceName RUN_ROW_LAYOUT = "{AB29C0FFEEC2A000}UI/KitSystem/RK29_RunRow.layout";
+	protected static const ResourceName ADD_ROW_LAYOUT = "{AB29C0FFEEC2A0A0}UI/KitSystem/RK29_AddRow.layout";
+	protected static const ResourceName WARNING_IMAGESET = "{2EFEA2AF1F38E7F0}UI/Textures/Icons/icons_wrapperUI-64.imageset";
+	protected static const string LOAD_ORDER_CAPTION = "Load order";
+	protected static const string LOAD_ORDER_UNIFORM = "Uniform";
+	protected static const string LOAD_ORDER_CUSTOM = "Custom";
 
 	//! Typing convenience only - OnCountEdited clamps whatever is typed to the row's real bounds.
 	static const int COUNT_EDIT_MAX_CHARS = 3;
@@ -759,7 +765,14 @@ class RK29_MenuDetailPanel
 		// worked out once for the whole group rather than per row: the spend is the sum over every entry,
 		// and the selector over these same entries is what the rows' LOADED toggles pick into
 		int spend = GroupSpend(g);
-		RK29_ResolvedGroup loadedGroup = LoadedSiblingOf(g);
+
+		array<ref RK29_LoadRun> runs = {};
+		int capacity = LoadOrderCapacityOf(g);
+		bool custom = capacity > 0 && RK29_LoadOrder.ReadRuns(g, m_Menu.Picks(), runs);
+
+		RK29_ResolvedGroup loadedGroup = null;
+		if (!custom)
+			loadedGroup = LoadedSiblingOf(g);
 		string loadedId = SeatedEntryIdOf(loadedGroup);
 
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
@@ -777,6 +790,245 @@ class RK29_MenuDetailPanel
 
 			StampCountRow(g, e, bounds);
 		}
+
+		if (capacity > 0)
+			StampLoadOrderHeader(g, custom);
+
+		if (custom)
+			BuildRunList(g, runs, capacity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int LoadOrderCapacityOf(notnull RK29_ResolvedGroup g)
+	{
+		if (!g.m_bOffersLoadOrder)
+			return 0;
+
+		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		if (!setup)
+			return 0;
+
+		RK29_WeaponDef def = setup.FindWeaponDef(g.m_sOwnerWeapon);
+		if (!def)
+			return 0;
+
+		return RK29_LoadOrder.CapacityOf(def.m_sPrefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampLoadOrderHeader(notnull RK29_ResolvedGroup g, bool custom)
+	{
+		string state = LOAD_ORDER_UNIFORM;
+		if (custom)
+			state = LOAD_ORDER_CUSTOM;
+
+		Widget header = RK29_MenuRowKit.StampActionHeader(m_wColDetail, "",
+			LOAD_ORDER_CAPTION + ": " + state);
+		if (!header)
+			return;
+
+		int index = PushDetailRow(g.m_sId, "");
+		m_Menu.AttachHandler(header, "HeaderAction", RK29_EMenuRowKind.LOAD_ORDER_SWITCH, index,
+			m_aDetailHandlers);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BuildRunList(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs,
+		int capacity)
+	{
+		array<int> carried = {};
+		CarriedOf(g, carried);
+
+		foreach (int run, RK29_LoadRun each : runs)
+		{
+			StampRunRow(g, runs, run, carried, capacity);
+			if (m_sOpenAttachmentGroup == RK29_LoadOrder.RunPickId(g.m_sId, run))
+				StampRunShells(g, run, each.m_sEntry);
+		}
+
+		StampRunAdd(g, runs, capacity);
+		StampRunShortfall(g, runs, carried, capacity);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampRunRow(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs,
+		int run, notnull array<int> carried, int capacity)
+	{
+		RK29_LoadRun each = runs[run];
+		RK29_ResolvedEntry e = g.FindEntry(each.m_sEntry);
+		if (!e)
+			return;
+
+		Widget row = GetGame().GetWorkspace().CreateWidgets(RUN_ROW_LAYOUT, m_wColDetail);
+		if (!row)
+			return;
+
+		int index = PushDetailRow(g.m_sId, each.m_sEntry, run);
+
+		RK29_WidgetUtil.SetText(row, "RunIndex", (run + 1).ToString());
+		RK29_WidgetUtil.SetText(row, "RowName", m_Menu.EntryLabelIn(g, e));
+		StampCountRowPicture(row, g, e);
+		RK29_MenuRowKit.ShowMoreHint(row, RunShellChoices(g) - 1);
+		m_Menu.AttachHandler(row, "RunShell", RK29_EMenuRowKind.ATTACHMENT_FOLD, index,
+			m_aDetailHandlers);
+
+		if (!RK29_LoadOrder.IsLeadRun(runs, run))
+		{
+			StampCountCell(row, RK29_LoadOrder.RestLength(runs, capacity), true, index);
+
+			array<string> unused = {"BtnRemove", "BtnMinus", "BtnPlus"};
+			foreach (string name : unused)
+			{
+				Widget button = row.FindAnyWidget(name);
+				if (button)
+					button.SetVisible(false);
+			}
+			return;
+		}
+
+		int max = RK29_LoadOrder.RunMax(g, runs, run, carried, capacity);
+		StampCountCell(row, each.m_iLength, false, index);
+		RK29_MenuRowKit.DimStepper(row, "BtnMinus", each.m_iLength > 1);
+		RK29_MenuRowKit.DimStepper(row, "BtnPlus", each.m_iLength < max);
+
+		m_Menu.AttachHandler(row, "BtnMinus", RK29_EMenuRowKind.COUNT_MINUS, index, m_aDetailHandlers);
+		m_Menu.AttachHandler(row, "BtnPlus", RK29_EMenuRowKind.COUNT_PLUS, index, m_aDetailHandlers);
+		m_Menu.AttachHandler(row, "BtnRemove", RK29_EMenuRowKind.RUN_REMOVE, index, m_aDetailHandlers);
+
+		Widget minus = row.FindAnyWidget("BtnMinus");
+		if (minus)
+			m_Menu.HoverTip().AttachHoverTip(minus, "Min: 1", m_aDetailTipHandlers);
+
+		Widget plus = row.FindAnyWidget("BtnPlus");
+		if (plus)
+			m_Menu.HoverTip().AttachHoverTip(plus, "Max: " + max.ToString(), m_aDetailTipHandlers);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampRunShells(notnull RK29_ResolvedGroup g, int run, string current)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!RK29_LoadOrder.IsRunShell(e))
+				continue;
+
+			Widget row = RK29_MenuRowKit.StampSlimRow(m_wColDetail, "");
+			if (!row)
+				continue;
+
+			RK29_WidgetUtil.SetText(row, "RowName", m_Menu.EntryLabelIn(g, e));
+			int index = PushDetailRow(g.m_sId, e.m_sId, run);
+			m_Menu.SetPlateToggled(row, "RowButton", "RowBg", e.m_sId == current);
+			m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.DETAIL_ENTRY, index,
+				m_aDetailHandlers);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampRunAdd(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs,
+		int capacity)
+	{
+		Widget row = GetGame().GetWorkspace().CreateWidgets(ADD_ROW_LAYOUT, m_wColDetail);
+		if (!row)
+			return;
+
+		if (!RK29_LoadOrder.CanAddRun(runs, capacity))
+		{
+			Widget button = row.FindAnyWidget("BtnAdd");
+			if (!button)
+				return;
+
+			button.SetOpacity(BLOCKED_DIM);
+			SCR_ModularButtonComponent comp = SCR_ModularButtonComponent.FindComponent(button);
+			if (comp)
+				comp.IgnoreStandardInputs(true);
+			return;
+		}
+
+		int index = PushDetailRow(g.m_sId, "");
+		m_Menu.AttachHandler(row, "BtnAdd", RK29_EMenuRowKind.RUN_ADD, index, m_aDetailHandlers);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampRunShortfall(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs,
+		notnull array<int> carried, int capacity)
+	{
+		array<string> lines = {};
+		ShortfallLines(g, runs, carried, capacity, lines);
+		if (lines.IsEmpty())
+			return;
+
+		string text;
+		foreach (int i, string line : lines)
+		{
+			if (i > 0)
+				text += " | ";
+			text += line;
+		}
+
+		Widget row = RK29_MenuRowKit.StampSlimRow(m_wColDetail, "");
+		if (!row)
+			return;
+
+		RK29_WidgetUtil.SetText(row, "RowName", text);
+		RK29_MenuRowKit.MuteRowButtons(row);
+
+		ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowIcon"));
+		if (!icon)
+			return;
+
+		icon.LoadImageFromSet(0, WARNING_IMAGESET, "warning");
+		icon.SetSize(18, 18);
+		icon.SetVisible(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShortfallLines(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs,
+		notnull array<int> carried, int capacity, notnull array<string> outLines)
+	{
+		array<int> shortBy = {};
+		int seated = RK29_LoadOrder.EntryIndexOf(g, SeatedEntryIdOf(LoadedSiblingOf(g)));
+		RK29_LoadOrder.Shortfalls(g, carried, seated, runs, capacity, shortBy);
+
+		foreach (int i, int missing : shortBy)
+		{
+			if (missing <= 0 || !g.m_aEntries.IsIndexValid(i) || !g.m_aEntries[i])
+				continue;
+
+			outLines.Insert(RK29_LoadOrder.ShortfallLine(m_Menu.EntryLabelIn(g, g.m_aEntries[i]), missing));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void LoadOrderShortfallLines(notnull RK29_ResolvedGroup g, notnull array<string> outLines)
+	{
+		int capacity = LoadOrderCapacityOf(g);
+		array<ref RK29_LoadRun> runs = {};
+		if (capacity <= 0 || !RK29_LoadOrder.ReadRuns(g, m_Menu.Picks(), runs))
+			return;
+
+		array<int> carried = {};
+		CarriedOf(g, carried);
+		ShortfallLines(g, runs, carried, capacity, outLines);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CarriedOf(notnull RK29_ResolvedGroup g, notnull array<int> outCarried)
+	{
+		int overspend;
+		RK29_KitResolve.ResolveCounts(g, m_Menu.Picks(), outCarried, overspend);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int RunShellChoices(notnull RK29_ResolvedGroup g)
+	{
+		int choices = 0;
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (RK29_LoadOrder.IsRunShell(e))
+				choices++;
+		}
+		return choices;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1138,11 +1390,12 @@ class RK29_MenuDetailPanel
 	//! Books one stamped detail row and answers the index its handler must carry. The invariant lives
 	//! here: a row's handler index is its position in m_aDetailRows, so the ref is inserted and the
 	//! index read off one call - spelled out per stamp site it is two arrays kept parallel by hand.
-	protected int PushDetailRow(string groupId, string entryId)
+	protected int PushDetailRow(string groupId, string entryId, int run = -1)
 	{
 		RK29_MenuRowRef stamped = new RK29_MenuRowRef();
 		stamped.m_sGroup = groupId;
 		stamped.m_sEntry = entryId;
+		stamped.m_iRun = run;
 		m_aDetailRows.Insert(stamped);
 
 		return m_aDetailRows.Count() - 1;
@@ -1170,9 +1423,201 @@ class RK29_MenuDetailPanel
 		if (!stamped)
 			return;
 
+		if (stamped.m_iRun >= 0)
+		{
+			string fold = RK29_LoadOrder.RunPickId(stamped.m_sGroup, stamped.m_iRun);
+			if (m_sOpenAttachmentGroup == fold)
+				fold = "";
+			m_sOpenAttachmentGroup = fold;
+			BuildDetail();
+			return;
+		}
+
 		m_sOpenAttachmentGroup = stamped.m_sGroup;
 		m_bHostListOpen = false;
 		BuildDetail();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OnLoadOrderSwitch(int index)
+	{
+		RK29_MenuRowRef stamped = DetailRow(index);
+		if (!stamped)
+			return;
+
+		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), stamped.m_sGroup);
+		if (!g)
+			return;
+
+		array<ref RK29_LoadRun> runs = {};
+		bool custom = RK29_LoadOrder.ReadRuns(g, m_Menu.Picks(), runs);
+		runs.Clear();
+		if (!custom)
+		{
+			RK29_LoadRun seed = SeedRunOf(g);
+			if (!seed)
+				return;
+			runs.Insert(seed);
+		}
+
+		m_sOpenAttachmentGroup = "";
+		CommitRuns(g, runs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OnRunAdd(int index)
+	{
+		array<ref RK29_LoadRun> runs = {};
+		RK29_ResolvedGroup g = RunGroupOf(DetailRow(index), runs);
+		if (!g || !RK29_LoadOrder.CanAddRun(runs, LoadOrderCapacityOf(g)))
+			return;
+
+		RK29_LoadOrder.AddRun(g, runs);
+		m_sOpenAttachmentGroup = "";
+		CommitRuns(g, runs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OnRunRemove(int index)
+	{
+		RK29_MenuRowRef stamped = DetailRow(index);
+		array<ref RK29_LoadRun> runs = {};
+		RK29_ResolvedGroup g = RunGroupOf(stamped, runs);
+		if (!g || !RK29_LoadOrder.IsLeadRun(runs, stamped.m_iRun))
+			return;
+
+		runs.RemoveOrdered(stamped.m_iRun);
+		m_sOpenAttachmentGroup = "";
+		CommitRuns(g, runs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRunShellPicked(notnull RK29_MenuRowRef stamped)
+	{
+		array<ref RK29_LoadRun> runs = {};
+		RK29_ResolvedGroup g = RunGroupOf(stamped, runs);
+		if (!g || !runs.IsIndexValid(stamped.m_iRun)
+			|| !RK29_LoadOrder.IsRunShell(g.FindEntry(stamped.m_sEntry)))
+			return;
+
+		RK29_LoadRun picked = runs[stamped.m_iRun];
+		picked.m_sEntry = stamped.m_sEntry;
+		if (RK29_LoadOrder.IsLeadRun(runs, stamped.m_iRun))
+		{
+			int max = RunMaxOf(g, runs, stamped.m_iRun);
+			picked.m_iLength = Math.MinInt(picked.m_iLength, max);
+		}
+
+		m_sOpenAttachmentGroup = "";
+		CommitRuns(g, runs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRunStep(notnull RK29_MenuRowRef stamped, int step)
+	{
+		array<ref RK29_LoadRun> runs = {};
+		RK29_ResolvedGroup g = RunGroupOf(stamped, runs);
+		if (!g || !RK29_LoadOrder.IsLeadRun(runs, stamped.m_iRun))
+			return;
+
+		int current = runs[stamped.m_iRun].m_iLength;
+		int max = RunMaxOf(g, runs, stamped.m_iRun);
+		if (step > 0 && current >= max)
+			return;
+
+		int next = current + step * StepMultiplier();
+		if (next < 1)
+			next = 1;
+		if (step > 0 && next > max)
+			next = max;
+		if (next == current)
+			return;
+
+		runs[stamped.m_iRun].m_iLength = next;
+		CommitRuns(g, runs);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRunEdited(notnull RK29_MenuRowRef stamped, notnull EditBoxWidget edit)
+	{
+		array<ref RK29_LoadRun> runs = {};
+		RK29_ResolvedGroup g = RunGroupOf(stamped, runs);
+		if (!g || !RK29_LoadOrder.IsLeadRun(runs, stamped.m_iRun))
+			return;
+
+		int current = runs[stamped.m_iRun].m_iLength;
+		string typed = edit.GetText();
+		typed = typed.Trim();
+		if (!RK29_MenuRowKit.IsWholeNumber(typed))
+		{
+			EchoCount(edit, current);
+			return;
+		}
+
+		int max = RunMaxOf(g, runs, stamped.m_iRun);
+		int next = Math.ClampInt(typed.ToInt(), 1, max);
+		if (next == current)
+		{
+			EchoCount(edit, current);
+			return;
+		}
+
+		runs[stamped.m_iRun].m_iLength = next;
+		RK29_LoadOrder.WriteRuns(m_Menu.Picks(), g.m_sId, runs);
+		GetGame().GetCallqueue().CallLater(m_Menu.AfterPickChangedDeferred, 0, false);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected RK29_ResolvedGroup RunGroupOf(RK29_MenuRowRef stamped, notnull array<ref RK29_LoadRun> outRuns)
+	{
+		if (!stamped)
+			return null;
+
+		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), stamped.m_sGroup);
+		if (!g || !RK29_LoadOrder.ReadRuns(g, m_Menu.Picks(), outRuns))
+			return null;
+
+		return g;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected int RunMaxOf(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs, int run)
+	{
+		array<int> carried = {};
+		CarriedOf(g, carried);
+		return RK29_LoadOrder.RunMax(g, runs, run, carried, LoadOrderCapacityOf(g));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected RK29_LoadRun SeedRunOf(notnull RK29_ResolvedGroup g)
+	{
+		RK29_ResolvedEntry seed = g.FindEntry(SeatedEntryIdOf(LoadedSiblingOf(g)));
+		if (!RK29_LoadOrder.IsRunShell(seed))
+		{
+			seed = null;
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				if (RK29_LoadOrder.IsRunShell(e))
+				{
+					seed = e;
+					break;
+				}
+			}
+		}
+
+		if (!seed)
+			return null;
+
+		RK29_LoadRun run = new RK29_LoadRun();
+		run.m_sEntry = seed.m_sId;
+		return run;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CommitRuns(notnull RK29_ResolvedGroup g, notnull array<ref RK29_LoadRun> runs)
+	{
+		RK29_LoadOrder.WriteRuns(m_Menu.Picks(), g.m_sId, runs);
+		m_Menu.AfterPickChanged();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1237,6 +1682,12 @@ class RK29_MenuDetailPanel
 		RK29_MenuRowRef stamped = DetailRow(index);
 		if (!stamped)
 			return;
+
+		if (stamped.m_iRun >= 0)
+		{
+			OnRunShellPicked(stamped);
+			return;
+		}
 
 		// a pick folds the panel back up whichever list it came out of: the panel then shows what the
 		// newly chosen gun owns, and the answer just chosen is read on its own folded tile
@@ -1319,6 +1770,12 @@ class RK29_MenuDetailPanel
 		if (!stamped)
 			return;
 
+		if (stamped.m_iRun >= 0)
+		{
+			OnRunStep(stamped, step);
+			return;
+		}
+
 		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), stamped.m_sGroup);
 		if (!g)
 			return;
@@ -1375,6 +1832,12 @@ class RK29_MenuDetailPanel
 		RK29_MenuRowRef stamped = DetailRow(index);
 		if (!edit || !stamped)
 			return;
+
+		if (stamped.m_iRun >= 0)
+		{
+			OnRunEdited(stamped, edit);
+			return;
+		}
 
 		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), stamped.m_sGroup);
 		if (!g)

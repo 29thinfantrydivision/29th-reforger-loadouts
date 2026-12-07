@@ -25,6 +25,7 @@ class RK29_LoadedPick
 	bool m_bUnderbarrel;
 	ref RK29_WeaponLoader m_Loader; // set = this order is the gun's loader's, carried out by its Seat
 	int m_iRounds;                  // a loader's order: how many rounds go into the gun
+	ref array<ResourceName> m_aSequence;
 }
 
 //------------------------------------------------------------------------------------------------

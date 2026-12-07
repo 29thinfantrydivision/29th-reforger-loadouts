@@ -1261,6 +1261,7 @@ class RK29_KitResolve
 
 			RK29_WeaponLoader loader = LoaderOf(setup, g.m_sOwnerWeapon);
 			bool loaderOwned = loader && loader.TakesOver(g.m_eLoadedSeat);
+			g.m_bOffersLoadOrder = loaderOwned && loader.OffersLoadOrder(g.m_eLoadedSeat);
 			if (loaderOwned && !loader.OffersLoadedPick(g.m_eLoadedSeat))
 				continue;
 
@@ -1515,7 +1516,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! round = the prefab of the row loaded, for a Seat that reads its type; empty on a zero order.
-	protected static void AddLoaderOrder(notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags,
+	protected static RK29_LoadedPick AddLoaderOrder(notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags,
 		int slot, notnull RK29_WeaponLoader loader, int rounds, bool underbarrel, ResourceName round)
 	{
 		RK29_LoadedPick order = new RK29_LoadedPick();
@@ -1531,6 +1532,7 @@ class RK29_KitResolve
 			loadedMags.Set(slot, forSlot);
 		}
 		forSlot.Insert(order);
+		return order;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2893,6 +2895,7 @@ class RK29_KitResolve
 						AddPick(outFull, g.m_sId, row.m_sId, counts[i]);
 					}
 				}
+				RK29_LoadOrder.ExpandInto(g, picks, outFull);
 				continue;
 			}
 
@@ -3622,7 +3625,7 @@ class RK29_KitResolve
 	//! group and its loaded-round selector cannot disagree about how many of a row is carried.
 	//! outOverspend is what the picks would have spent, 0 when within budget - reported rather than
 	//! logged because the same group is resolved twice per apply.
-	protected static void ResolveCounts(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks,
+	static void ResolveCounts(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks,
 		notnull array<int> outCounts, out int outOverspend)
 	{
 		outCounts.Clear();
@@ -3860,21 +3863,21 @@ class RK29_KitResolve
 			ctx.m_Group = g;
 			ctx.m_aCounts = counts;
 			ctx.m_iSeatedEntry = seatedIdx;
+
 			// the core does the arithmetic: a loader can only move rounds the player picked
-			if (loader.PlanLoad(ctx) && counts.IsIndexValid(ctx.m_iEntry))
+			array<ref RK29_LoadRun> runs = {};
+			int capacity = RK29_LoadOrder.CapacityOf(ownerPrefab);
+			if (capacity > 0 && RK29_LoadOrder.ReadRuns(g, picks, runs))
+			{
+				AddSequenceOrder(kit, ctx, runs, capacity, loader, loaderSlot, underbarrel, outLoadedMags);
+			}
+			else if (loader.PlanLoad(ctx) && counts.IsIndexValid(ctx.m_iEntry))
 			{
 				int rounds = Math.ClampInt(ctx.m_iRounds, 0, counts[ctx.m_iEntry]);
 				counts[ctx.m_iEntry] = counts[ctx.m_iEntry] - rounds;
 
 				// the round the loader's Seat reads its type off; empty when it cannot resolve
-				ResourceName round = ResourceName.Empty;
-				RK29_ResolvedEntry loadedEntry = g.m_aEntries[ctx.m_iEntry];
-				RK29_EntryItem loadedItem;
-				if (loadedEntry)
-					loadedItem = RK29_EntryItem.Cast(loadedEntry.m_Def);
-				if (loadedItem)
-					round = ResolveItemPrefabFor(loadedItem, ownerPrefab,
-						setup.FindWeaponDef(g.m_sOwnerWeapon), kit.m_sFactionKey, setup);
+				ResourceName round = LoadedRoundOf(kit, ctx, ctx.m_iEntry);
 				AddLoaderOrder(outLoadedMags, loaderSlot, loader, rounds, underbarrel, round);
 			}
 		}
@@ -3892,6 +3895,45 @@ class RK29_KitResolve
 
 		if (!ammo.IsEmpty())
 			RK29_KitCompose.EmitAmmo(kit, ownerPrefab, ownerDef, ammo, setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddSequenceOrder(notnull RK29_KitStruct kit, notnull RK29_LoadContext ctx,
+		notnull array<ref RK29_LoadRun> runs, int capacity, notnull RK29_WeaponLoader loader, int slot,
+		bool underbarrel, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
+	{
+		array<int> positions = {};
+		RK29_LoadOrder.Plan(ctx, runs, capacity, positions);
+		if (positions.IsEmpty())
+			return;
+
+		array<ResourceName> sequence = {};
+		foreach (int entry : positions)
+		{
+			sequence.Insert(LoadedRoundOf(kit, ctx, entry));
+		}
+
+		RK29_LoadedPick order = AddLoaderOrder(loadedMags, slot, loader, sequence.Count(), underbarrel,
+			sequence[0]);
+		order.m_aSequence = sequence;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static ResourceName LoadedRoundOf(notnull RK29_KitStruct kit, notnull RK29_LoadContext ctx,
+		int entry)
+	{
+		if (!ctx.m_Group.m_aEntries.IsIndexValid(entry))
+			return ResourceName.Empty;
+
+		RK29_ResolvedEntry loadedEntry = ctx.m_Group.m_aEntries[entry];
+		RK29_EntryItem loadedItem;
+		if (loadedEntry)
+			loadedItem = RK29_EntryItem.Cast(loadedEntry.m_Def);
+		if (!loadedItem)
+			return ResourceName.Empty;
+
+		return ResolveItemPrefabFor(loadedItem, ctx.m_sWeapon,
+			ctx.m_Setup.FindWeaponDef(ctx.m_sWeaponId), kit.m_sFactionKey, ctx.m_Setup);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -21,6 +21,27 @@ class RK29_LoadContext
 	// the answer: m_iRounds of entry m_iEntry go into the gun. The core clamps to what was picked
 	int m_iEntry = -1;
 	int m_iRounds;
+
+	//------------------------------------------------------------------------------------------------
+	int FallbackEntry()
+	{
+		if (m_aCounts.IsIndexValid(m_iSeatedEntry) && m_aCounts[m_iSeatedEntry] > 0)
+			return m_iSeatedEntry;
+
+		foreach (int i, RK29_ResolvedEntry e : m_Group.m_aEntries)
+		{
+			if (e && e.m_bDefault && m_aCounts.IsIndexValid(i) && m_aCounts[i] > 0)
+				return i;
+		}
+
+		foreach (int j, int count : m_aCounts)
+		{
+			if (count > 0)
+				return j;
+		}
+
+		return -1;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -53,6 +74,12 @@ class RK29_WeaponLoader
 	//! chamber? Yes = the player's mark reaches PlanLoad as m_iSeatedEntry, and the mark is never
 	//! left on an empty row - a chamber this loader fills is never fielded empty on purpose.
 	bool OffersLoadedPick(RK29_ELoadedSeat seat)
+	{
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool OffersLoadOrder(RK29_ELoadedSeat seat)
 	{
 		return false;
 	}

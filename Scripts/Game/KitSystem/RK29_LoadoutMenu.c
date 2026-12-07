@@ -1515,6 +1515,21 @@ class RK29_LoadoutMenu
 			m_Detail.OnAttachmentGroupClicked(index);
 			return;
 		}
+		if (kind == RK29_EMenuRowKind.LOAD_ORDER_SWITCH)
+		{
+			m_Detail.OnLoadOrderSwitch(index);
+			return;
+		}
+		if (kind == RK29_EMenuRowKind.RUN_ADD)
+		{
+			m_Detail.OnRunAdd(index);
+			return;
+		}
+		if (kind == RK29_EMenuRowKind.RUN_REMOVE)
+		{
+			m_Detail.OnRunRemove(index);
+			return;
+		}
 		if (kind == RK29_EMenuRowKind.PRESET_STANDARD)
 		{
 			// a right-click on a saved kit row opens its menu rather than loading it, and Standard
@@ -1648,7 +1663,7 @@ class RK29_LoadoutMenu
 	//! RK29_LoadoutDialog.OnConfirm, BEFORE the dialog's own confirm runs - vanilla's OnConfirm
 	//! closes the menu, so a refusal that returned afterwards would be a message on a closing screen.
 	//!
-	//! Both refusals are client-side, and only the floor is re-read by the server: what does not fit
+	//! Every refusal is client-side, and only the floor is re-read by the server: what does not fit
 	//! can only be answered by dressing a body, which the menu has already done for its preview and
 	//! the server would have to do a second time to ask the same question.
 	bool RefuseApply()
@@ -1689,6 +1704,19 @@ class RK29_LoadoutMenu
 			named.Insert(g.m_sId);
 			outReasons.Insert(string.Format("%1: needs at least %2 supplies, has %3", g.m_sDisplayName,
 				g.m_iBudgetMin, spend));
+		}
+
+		array<string> ordered = {};
+		foreach (RK29_ResolvedGroup g : m_aOffer)
+		{
+			if (!g || !g.m_bOffersLoadOrder || ordered.Contains(g.m_sId))
+				continue;
+
+			ordered.Insert(g.m_sId);
+			array<string> shortLines = {};
+			m_Detail.LoadOrderShortfallLines(g, shortLines);
+			foreach (string shortLine : shortLines)
+				outReasons.Insert("Load order: " + shortLine);
 		}
 
 		// over the wire's caps the server refuses the whole list and issues every default in silence.
