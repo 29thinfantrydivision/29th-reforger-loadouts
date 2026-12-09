@@ -51,6 +51,7 @@ class RK29_SeatContext
 {
 	IEntity m_Weapon;
 	IEntity m_Seated;
+	BaseMuzzleComponent m_Muzzle;
 	RK29_LoadedPick m_Order;
 	int m_iPlayerId;
 }
@@ -97,5 +98,42 @@ class RK29_WeaponLoader
 	bool Seat(notnull RK29_SeatContext ctx)
 	{
 		return false;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+[BaseContainerProps()]
+class RK29_EmptyMagazineLoader : RK29_WeaponLoader
+{
+	//------------------------------------------------------------------------------------------------
+	override bool TakesOver(RK29_ELoadedSeat seat)
+	{
+		return seat == RK29_ELoadedSeat.OWN_MUZZLE;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Seat(notnull RK29_SeatContext ctx)
+	{
+		if (!ctx.m_Weapon || !ctx.m_Seated || !ctx.m_Muzzle)
+			return false;
+
+		RplComponent rpl = RplComponent.Cast(ctx.m_Seated.FindComponent(RplComponent));
+		if (rpl && rpl.IsProxy())
+			return false;
+
+		BaseMagazineComponent magazine = BaseMagazineComponent.Cast(
+			ctx.m_Seated.FindComponent(BaseMagazineComponent));
+		if (!magazine)
+			return false;
+
+		magazine.SetAmmoCount(0);
+
+		for (int i = 0, n = ctx.m_Muzzle.GetBarrelsCount(); i < n; i++)
+		{
+			if (ctx.m_Muzzle.IsBarrelChambered(i))
+				ctx.m_Muzzle.ClearChamber(i);
+		}
+
+		return true;
 	}
 }

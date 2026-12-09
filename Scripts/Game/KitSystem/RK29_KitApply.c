@@ -1791,6 +1791,7 @@ class RK29_KitApply
 			RK29_SeatContext ctx = new RK29_SeatContext();
 			ctx.m_Weapon = weapon;
 			ctx.m_Seated = magSlot.GetAttachedEntity();
+			ctx.m_Muzzle = BaseMuzzleComponent.Cast(magSlot.GetParentContainer());
 			ctx.m_Order = pick;
 			ctx.m_iPlayerId = playerId;
 			if (!pick.m_Loader.Seat(ctx))
