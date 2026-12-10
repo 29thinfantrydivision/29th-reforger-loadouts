@@ -506,7 +506,8 @@ class RK29_KitApply
 				handsCtrl.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate, true);
 		}
 
-		bool placed = Place(character, kit, droppedItems, loadedMags, orders, false, false, playerId);
+		RK29_KitStruct worn = RK29_HolidayGear.WithHolidayGear(kit);
+		bool placed = Place(character, worn, droppedItems, loadedMags, orders, false, false, playerId);
 
 		// full rebuild of the perceived-faction outfit scores - the strip can skip per-item remove
 		// hooks and the score map is incremental. Through the mod's helper, never

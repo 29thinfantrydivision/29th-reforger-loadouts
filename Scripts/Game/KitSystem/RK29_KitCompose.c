@@ -76,6 +76,7 @@ class RK29_KitCompose
 			kit.m_UIInfo = comp.m_UIInfo;
 
 		CopyTraits(comp, kit, cls.m_sComposition);
+		kit.m_bHolidayGear = comp.m_bHolidayGear;
 
 		// Nothing else is seeded from the body: gear comes from the choice groups at resolve, and
 		// apply strips every garment and equipment slot first, so a slot no group answers ends up

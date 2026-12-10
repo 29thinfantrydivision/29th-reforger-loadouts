@@ -37,4 +37,7 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 
 	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Which of the patterns in m_aFacePaint are marked Donor Only in the picker - the face paint rows are built from that list and have no entry to carry the flag themselves. DISPLAY ONLY, like the entry flag. A pattern named here and not offered above marks nothing. A faction kit restating the list REPLACES it", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
 	ref array<RK29_EFacePaint> m_aDonorFacePaint;
+
+	[Attribute("0", desc: "Holiday easter egg: during a holiday window (UTC, by the server's clock) the server dresses the body in that holiday's garment, replacing whatever the kit wears in that slot - the windows and garments are the table in RK29_HolidayGear. Never offered in the picker or shown in the preview; skipped silently if the garment's mod is not loaded", category: "29th")]
+	bool m_bHolidayGear;
 }
