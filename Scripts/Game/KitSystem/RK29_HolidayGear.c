@@ -29,7 +29,7 @@ class RK29_HolidayGear
 
 		s_aGarments = {};
 		s_aGarments.Insert(new RK29_HolidayGarment(1211, 108, "Back",
-			"{B935D6C77D639F8E}Prefabs/Items/Equipment/Accessories/XmasLights/XmasLights.et"));
+			"{AB29C0FFEE29E1A0}Prefabs/Items/Equipment/Accessories/29th_XmasLights_Static.et"));
 		return s_aGarments;
 	}
 
