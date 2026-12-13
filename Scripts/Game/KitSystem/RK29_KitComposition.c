@@ -32,11 +32,14 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "What this role is qualified at - a medic dresses wounds faster, a sapper builds faster. Declared on the shared role file so every faction's kits inherit it; a faction kit restating the list REPLACES it, and '+' appends. Applied to the body at kit apply, so re-kitting to another class drops them", enums: ParamEnumArray.FromEnum(RK29_ETrait), category: "29th")]
 	ref array<RK29_ETrait> m_aTraits;
 
-	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Face paint patterns this kit lets the player choose, as a Face Paint row on the Appearance tab: None plus every pattern listed, None being the standing answer. Empty = None only. Whatever is answered is applied at kit apply, None washing any paint back to the plain face, so re-kitting to another class takes it off. A faction kit restating the list REPLACES it", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
+	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Face paint patterns this kit lets the player choose, as a Face Paint row on the Appearance tab: None plus every pattern listed, None being the standing answer. Empty = what the side's roster lists. Whatever is answered is applied at kit apply, None washing any paint back to the plain face, so re-kitting to another class takes it off. A faction kit restating the list REPLACES it", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
 	ref array<RK29_EFacePaint> m_aFacePaint;
 
-	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Which of the patterns in m_aFacePaint are marked Donor Only in the picker - the face paint rows are built from that list and have no entry to carry the flag themselves. DISPLAY ONLY, like the entry flag. A pattern named here and not offered above marks nothing. A faction kit restating the list REPLACES it", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
+	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Which of the patterns in m_aFacePaint are marked Donor Only in the picker - the face paint rows are built from that list and have no entry to carry the flag themselves. DISPLAY ONLY, like the entry flag. A pattern named here and not offered above marks nothing. Empty = what the side's roster lists. A faction kit restating the list REPLACES it", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
 	ref array<RK29_EFacePaint> m_aDonorFacePaint;
+
+	[Attribute(desc: "What this kit does NOT take from its side's roster file: the name of one of the side's overrides, or 'face_paint'. Written on a role it holds for that role on every side; a faction kit appends with '+'", category: "29th")]
+	ref array<string> m_aSideOptOuts;
 
 	[Attribute("0", desc: "Holiday easter egg: during a holiday window (UTC, by the server's clock) the server dresses the body in that holiday's garment, replacing whatever the kit wears in that slot - the windows and garments are the table in RK29_HolidayGear. Never offered in the picker or shown in the preview; skipped silently if the garment's mod is not loaded", category: "29th")]
 	bool m_bHolidayGear;

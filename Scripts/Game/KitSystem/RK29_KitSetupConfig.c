@@ -91,13 +91,19 @@ class RK29_ClassSetup
 	[Attribute(desc: "This kit's composition. Empty = capture the kit prefab", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
-	//! The three below are stamped at load from the owning side config - a class row names neither
+	//! Everything below is stamped at load from the owning side config - a class row names neither
 	//! its faction nor its body.
 	string m_sSideFactionKey;
 
 	ResourceName m_sSideBodyPrefab;
 
 	string m_sSideDefaultKit;
+
+	ref array<ref RK29_OverrideStep> m_aSideOverrides;
+
+	ref array<RK29_EFacePaint> m_aSideFacePaint;
+
+	ref array<RK29_EFacePaint> m_aSideDonorFacePaint;
 
 	//------------------------------------------------------------------------------------------------
 	//! A method rather than a plain field read, so a per-class body override can come back in one
@@ -121,6 +127,15 @@ class RK29_SideSetup
 
 	[Attribute(desc: "Kit a player of this side gets before they have ever picked one - what Current Kit spawns on a first deploy. Must be a kit name from m_aClasses. Ignored when it names no class of this side (Current Kit then starts on the side's first class)", category: "29th")]
 	string m_sDefaultKitName;
+
+	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They only fill in what a kit leaves unsaid: where a kit or its role says something different about the same target, the kit wins", category: "29th")]
+	ref array<ref RK29_OverrideStep> m_aOverrides;
+
+	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Face paint patterns every kit of this side offers, unless the kit lists its own or opts out of 'face_paint'", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
+	ref array<RK29_EFacePaint> m_aFacePaint;
+
+	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Which of this side's patterns are marked Donor Only in the picker. DISPLAY ONLY", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
+	ref array<RK29_EFacePaint> m_aDonorFacePaint;
 
 	[Attribute(desc: "This side's classes", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;

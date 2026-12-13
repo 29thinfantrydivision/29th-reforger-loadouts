@@ -13,6 +13,8 @@ class RK29_KitLint
 		ReportUnloadedContent(setup);
 		VerifyAttachmentSeats(setup);
 		VerifySubstitutions(setup);
+		VerifySideSubstitutions(setup);
+		VerifySideOptOuts(setup);
 		VerifyOverrideTargets(setup);
 		VerifyDuplicateEntries(setup);
 		VerifyBudgets(setup);
@@ -1833,7 +1835,7 @@ class RK29_KitLint
 			if (!comp)
 				continue;
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(comp, setup, overrides);
+			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
 			foreach (RK29_Override p : overrides)
 			{
 				if (p.m_aAdjust)
@@ -1890,7 +1892,7 @@ class RK29_KitLint
 			// against - mirrors RK29_KitResolve.CollectSubstitutions, which is authored order
 			array<RK29_OverrideSubstitute> subs = {};
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(comp, setup, overrides);
+			RK29_KitResolve.CollectSteps(comp.m_aOverrides, setup, overrides);
 			foreach (RK29_Override step : overrides)
 			{
 				if (!step || !step.m_aSubstitute)
@@ -1911,7 +1913,8 @@ class RK29_KitLint
 			array<string> claimed = {};
 			foreach (RK29_OverrideSubstitute sub : subs)
 			{
-				bad += ComplainIfSubstitutionMisses(setup, cls.m_sKitName, sub, refs, claimed);
+				bad += ComplainIfSubstitutionMisses(setup,
+					"kit '" + cls.m_sKitName + "'", sub, refs, claimed);
 			}
 		}
 
@@ -1923,16 +1926,93 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void VerifySideSubstitutions(notnull RK29_KitSetup setup)
+	{
+		int bad = 0;
+		array<string> sides = {};
+		foreach (RK29_ClassSetup first : setup.m_aClasses)
+		{
+			if (!first || !first.m_aSideOverrides || sides.Contains(first.m_sSideFactionKey))
+				continue;
+			sides.Insert(first.m_sSideFactionKey);
+
+			array<string> refs = {};
+			foreach (RK29_ClassSetup cls : setup.m_aClasses)
+			{
+				if (!cls || cls.m_sSideFactionKey != first.m_sSideFactionKey)
+					continue;
+				RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+				if (comp)
+					CollectGroupRefs(setup, comp, refs);
+			}
+
+			array<RK29_Override> overrides = {};
+			RK29_KitResolve.CollectSteps(first.m_aSideOverrides, setup, overrides);
+			array<string> claimed = {};
+			foreach (RK29_Override step : overrides)
+			{
+				if (!step.m_aSubstitute)
+					continue;
+				foreach (RK29_OverrideSubstitute sub : step.m_aSubstitute)
+				{
+					if (sub)
+						bad += ComplainIfSubstitutionMisses(setup,
+							"side '" + first.m_sSideFactionKey + "'", sub, refs, claimed);
+				}
+			}
+		}
+
+		if (bad > 0)
+			Print(string.Format("[RK29] config ERROR - %1 side substitution(s) cannot run as"
+				+ " authored", bad), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifySideOptOuts(notnull RK29_KitSetup setup)
+	{
+		array<string> known = {};
+		known.Insert(RK29_KitResolve.FACE_PAINT_GROUP);
+		foreach (RK29_ClassSetup sideCls : setup.m_aClasses)
+		{
+			if (!sideCls)
+				continue;
+			array<RK29_Override> overrides = {};
+			RK29_KitResolve.CollectSteps(sideCls.m_aSideOverrides, setup, overrides);
+			foreach (RK29_Override step : overrides)
+			{
+				if (step.m_sId != "" && !known.Contains(step.m_sId))
+					known.Insert(step.m_sId);
+			}
+		}
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp || !comp.m_aSideOptOuts)
+				continue;
+			foreach (string optOut : comp.m_aSideOptOuts)
+			{
+				if (!known.Contains(optOut))
+					Print(string.Format("[RK29] config ERROR - kit '%1' opts out of '%2', which no"
+						+ " side's roster states - nothing is switched off", cls.m_sKitName, optOut),
+						LogLevel.ERROR);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! 1 per substitution that can never run, 0 otherwise. Warnings do not count: one that reaches
 	//! nothing is authored wrongly but is not malformed.
-	protected static int ComplainIfSubstitutionMisses(notnull RK29_KitSetup setup, string kitName,
+	protected static int ComplainIfSubstitutionMisses(notnull RK29_KitSetup setup, string place,
 		notnull RK29_OverrideSubstitute sub,
 		notnull array<string> refs, notnull array<string> claimed)
 	{
 		if (sub.m_sTarget == "")
 		{
-			Print(string.Format("[RK29] config ERROR - kit '%1' states a substitution with no"
-				+ " target - it addresses nothing", kitName), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 states a substitution with no"
+				+ " target - it addresses nothing", place), LogLevel.ERROR);
 			return 1;
 		}
 
@@ -1941,9 +2021,9 @@ class RK29_KitLint
 		// Empty is the removal form, and is how "this weapon takes irons" is authored
 		if (sub.m_sReplaceWith != "" && !setup.FindChoiceGroup(sub.m_sReplaceWith))
 		{
-			Print(string.Format("[RK29] config ERROR - kit '%1' substitutes '%2' with '%3',"
+			Print(string.Format("[RK29] config ERROR - %1 substitutes '%2' with '%3',"
 				+ " which is not in any catalog",
-				kitName, sub.m_sTarget, sub.m_sReplaceWith), LogLevel.ERROR);
+				place, sub.m_sTarget, sub.m_sReplaceWith), LogLevel.ERROR);
 			bad = 1;
 		}
 
@@ -1951,9 +2031,9 @@ class RK29_KitLint
 		RK29_KitResolve.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
 		if (subEntry != "")
 		{
-			Print(string.Format("[RK29] config ERROR - kit '%1' substitutes '%2', which names"
+			Print(string.Format("[RK29] config ERROR - %1 substitutes '%2', which names"
 				+ " an ENTRY - a substitution swaps whole groups, so this substitution will never run",
-				kitName, sub.m_sTarget), LogLevel.ERROR);
+				place, sub.m_sTarget), LogLevel.ERROR);
 			return bad + 1;
 		}
 
@@ -1972,19 +2052,19 @@ class RK29_KitLint
 			hits++;
 			if (claimed.Contains(offered))
 			{
-				Print(string.Format("[RK29] config WARNING - kit '%1' substitutes '%2' twice -"
+				Print(string.Format("[RK29] config WARNING - %1 substitutes '%2' twice -"
 					+ " '%3' loses to the earlier step, first wins",
-					kitName, offered, sub.m_sTarget), LogLevel.WARNING);
+					place, offered, sub.m_sTarget), LogLevel.WARNING);
 				continue;
 			}
 			claimed.Insert(offered);
 		}
 
 		if (hits == 0)
-			Print(string.Format("[RK29] config WARNING - kit '%1' substitutes '%2', which"
-				+ " matches no group this kit offers - the step does NOTHING, and a step meant to"
+			Print(string.Format("[RK29] config WARNING - %1 substitutes '%2', which"
+				+ " matches no group offered there - the step does NOTHING, and a step meant to"
 				+ " restrict a kit that does nothing hands the player more than the author"
-				+ " intended", kitName, sub.m_sTarget), LogLevel.WARNING);
+				+ " intended", place, sub.m_sTarget), LogLevel.WARNING);
 
 		return bad;
 	}

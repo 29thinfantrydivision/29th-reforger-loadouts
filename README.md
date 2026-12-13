@@ -88,7 +88,7 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_Choices · RK29_Magazines
                               RK29_Overrides · RK29_Weapons
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
@@ -107,6 +107,12 @@ UI/KitSystem/                 loadout menu and HUD layouts
 The `Kits/` path **is** the inheritance chain, read top to bottom: `Common` → `Roles` →
 `<FACTION>`. Editing `Roles/role_medic.conf` changes the medic on both sides; editing
 `US/us_medic.conf` changes only the American one.
+
+What is true of a whole faction lives in its roster file, `Rosters/RK29_Roster_<FACTION>.conf`:
+face paint, and the overrides every one of its kits takes (`donor_headgear`, `optional_armor`).
+They only fill in what a kit leaves unsaid, so a role or a kit that says otherwise wins. To keep a
+kit out of one, list its name in that kit's `m_aSideOptOuts` - the override's name, or
+`face_paint`. The same line in a role file keeps that role out on every side.
 
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
 clothing group is a garment the player cannot change, and a kit's own group on a worn slot

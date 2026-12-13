@@ -428,6 +428,9 @@ class RK29_KitManager
 				c.m_sSideFactionKey = side.m_sFactionKey;
 				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
 				c.m_sSideDefaultKit = side.m_sDefaultKitName;
+				c.m_aSideOverrides = side.m_aOverrides;
+				c.m_aSideFacePaint = side.m_aFacePaint;
+				c.m_aSideDonorFacePaint = side.m_aDonorFacePaint;
 				m_Setup.m_aClasses.Insert(c);
 			}
 		}

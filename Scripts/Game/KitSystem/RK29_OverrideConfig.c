@@ -186,7 +186,7 @@ class RK29_OverrideStep
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_Override : RK29_OverrideStep
 {
-	[Attribute(desc: "Name for this step, for reading the config - nothing addresses a step by it", category: "29th")]
+	[Attribute(desc: "Name for this step, for reading the config. On a side's override it is also what a kit writes in m_aSideOptOuts to go without it", category: "29th")]
 	string m_sId;
 
 	[Attribute(desc: "Group swaps - a weapon draws from a different group, or from none. Applied at group-build time, BEFORE the capability prune, so the replacement is screened against the owning weapon like any other offer", category: "29th")]

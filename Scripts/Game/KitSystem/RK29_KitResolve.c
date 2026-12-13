@@ -106,13 +106,15 @@ class RK29_KitResolve
 
 		// gathered once for the whole build. An exclusion naming nothing the kit offers is complained
 		// about at boot, not here, where the answer depends on which weapon was picked
+		array<RK29_Override> overrides = {};
+		CollectOverrides(cls, comp, setup, overrides);
 		array<RK29_OverrideSubstitute> subs = {};
-		CollectSubstitutions(comp, setup, subs);
+		CollectSubstitutions(cls, comp, setup, subs);
 
 		CollectKitLevelGroups(cls, comp, setup, subs, factionKey, outGroups);
-		CollectOverrideAdds(cls, comp, setup, subs, factionKey, outGroups);
+		CollectOverrideAdds(cls, overrides, setup, subs, factionKey, outGroups);
 
-		ApplyOverrides(comp, setup, outGroups);
+		ApplyOverrides(overrides, outGroups);
 
 		// a zero-capped weapon must leave before the loop below pulls its ammo and attachment groups
 		// in, or those stay owned by a gun the offer no longer fields and the substitute rifle spawns
@@ -123,25 +125,37 @@ class RK29_KitResolve
 		EnforceExclusions(outGroups, picks, comp, true);
 
 		PullWeaponOwnedGroups(cls, setup, subs, picks, factionKey, outGroups);
-		PullGearSetOwnedGroups(comp, setup, picks, factionKey, outGroups);
+		PullGearSetOwnedGroups(overrides, setup, picks, factionKey, outGroups);
 
-		FinalisePasses(comp, setup, picks, factionKey, outGroups);
+		FinalisePasses(comp, overrides, setup, picks, factionKey, outGroups);
 
 		OfferFacePaint(cls, comp, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Face paint as one EXCLUSIVE group, synthesized the way the loaded selectors are: nothing
-	//! authors it as a group, the kit's composition only lists patterns. None is always an answer
-	//! and the standing one, so a kit nobody touched washes the face. Not offered at all where it
-	//! lists none. After every pass on purpose: no override or exclusion can address it, and its
-	//! entries carry no item for a pass to weigh.
+	//! authors it as a group, the kit's composition or its side only lists patterns. None is always
+	//! an answer and the standing one, so a kit nobody touched washes the face. Not offered at all
+	//! where neither lists any. After every pass on purpose: no override or exclusion can address
+	//! it, and its entries carry no item for a pass to weigh.
 	protected static void OfferFacePaint(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
+		if (!comp)
+			return;
+
+		array<RK29_EFacePaint> authored = comp.m_aFacePaint;
+		array<RK29_EFacePaint> donorOnly = comp.m_aDonorFacePaint;
+		if (!OptsOutOfSide(comp, FACE_PAINT_GROUP))
+		{
+			if (!authored || authored.IsEmpty())
+				authored = cls.m_aSideFacePaint;
+			if (!donorOnly || donorOnly.IsEmpty())
+				donorOnly = cls.m_aSideDonorFacePaint;
+		}
+
 		array<RK29_EFacePaint> patterns = {};
-		if (comp)
-			CollectFacePaint(comp.m_aFacePaint, cls.m_sKitName, patterns);
+		CollectFacePaint(authored, cls.m_sKitName, patterns);
 		if (patterns.IsEmpty())
 			return;
 
@@ -162,8 +176,8 @@ class RK29_KitResolve
 			def.m_sId = "pattern_" + number.ToString();
 			def.m_sDisplayName = "Pattern " + number.ToString();
 			def.m_ePattern = pattern;
-			if (comp.m_aDonorFacePaint)
-				def.m_bDonorOnly = comp.m_aDonorFacePaint.Contains(pattern);
+			if (donorOnly)
+				def.m_bDonorOnly = donorOnly.Contains(pattern);
 
 			RK29_ResolvedEntry e = new RK29_ResolvedEntry();
 			e.m_sId = def.m_sId;
@@ -459,13 +473,11 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! What the kit's overrides bring in, last of the kit-level groups, so an override-added
 	//! group never out-ranks one the composition listed itself.
-	protected static void CollectOverrideAdds(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
-		notnull RK29_KitSetup setup, notnull array<RK29_OverrideSubstitute> subs, string factionKey,
+	protected static void CollectOverrideAdds(notnull RK29_ClassSetup cls,
+		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
+		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		array<RK29_Override> overrides = {};
-		CollectOverrides(comp, setup, overrides);
-
 		foreach (RK29_Override step : overrides)
 		{
 			if (!step.m_aAddGroups)
@@ -634,7 +646,7 @@ class RK29_KitResolve
 	//! The groups each picked gear set brings, pulled beside the weapons' and for the same reason:
 	//! which variant and which groups exist depends on the pick. A set an override capped to zero
 	//! already left in the DropZeroCeilingEntries before this pass.
-	protected static void PullGearSetOwnedGroups(RK29_KitComposition comp,
+	protected static void PullGearSetOwnedGroups(notnull array<RK29_Override> overrides,
 		notnull RK29_KitSetup setup, array<ref RK29_ChoicePick> picks, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -653,8 +665,8 @@ class RK29_KitResolve
 			if (!gearSet)
 				continue;
 
-			RK29_GearSetVariant variant = OfferGearSetVariants(comp, setup, g, chosen.m_sId, gearSet,
-				picks, factionKey, outGroups);
+			RK29_GearSetVariant variant = OfferGearSetVariants(overrides, setup, g, chosen.m_sId,
+				gearSet, picks, factionKey, outGroups);
 			OfferGearSetGroups(setup, g, chosen.m_sId, gearSet, variant, factionKey, outGroups);
 		}
 	}
@@ -692,7 +704,7 @@ class RK29_KitResolve
 	//! and answered here, because the variant's overrides are read from the answer. The kit's
 	//! overrides reach it first for that reason: a variant capped to zero must not be the one whose
 	//! changes apply. Null when the set has no variant left: it is carried as its groups say.
-	protected static RK29_GearSetVariant OfferGearSetVariants(RK29_KitComposition comp,
+	protected static RK29_GearSetVariant OfferGearSetVariants(notnull array<RK29_Override> overrides,
 		notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup host, string setId,
 		notnull RK29_EntryGearSet gearSet, array<ref RK29_ChoicePick> picks, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -721,7 +733,7 @@ class RK29_KitResolve
 
 		array<ref RK29_ResolvedGroup> alone = {};
 		alone.Insert(g);
-		ApplyOverrides(comp, setup, alone);
+		ApplyOverrides(overrides, alone);
 		DropZeroCeilingEntries(alone);
 		if (g.m_aEntries.IsEmpty())
 			return null;
@@ -812,10 +824,12 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The passes over a whole offer, in this order and no other. BuildOffer's header states the
 	//! order and why ApplyOverrides and DropZeroCeilingEntries repeat here.
-	protected static void FinalisePasses(RK29_KitComposition comp, notnull RK29_KitSetup setup, array<ref RK29_ChoicePick> picks, string factionKey,
+	protected static void FinalisePasses(RK29_KitComposition comp,
+		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
+		array<ref RK29_ChoicePick> picks, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		ApplyOverrides(comp, setup, outGroups);
+		ApplyOverrides(overrides, outGroups);
 		DropZeroCeilingEntries(outGroups);
 		SettleShedFloors(outGroups);
 		EnforceAttachmentLegality(outGroups, picks, setup, factionKey);
@@ -2352,14 +2366,11 @@ class RK29_KitResolve
 	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
-	//! Composition-chain doctrine in list order: adjusts assign rather than merge, so the last
-	//! statement wins - which is the one nearest the kit.
-	static void ApplyOverrides(RK29_KitComposition comp,
-		notnull RK29_KitSetup setup, notnull array<ref RK29_ResolvedGroup> groups)
+	//! Doctrine in list order: adjusts assign rather than merge, so the last statement wins - which
+	//! is the one nearest the kit.
+	protected static void ApplyOverrides(notnull array<RK29_Override> overrides,
+		notnull array<ref RK29_ResolvedGroup> groups)
 	{
-		array<RK29_Override> overrides = {};
-		CollectOverrides(comp, setup, overrides);
-
 		foreach (RK29_Override p : overrides)
 		{
 			ApplyOverride(p, groups);
@@ -2499,18 +2510,50 @@ class RK29_KitResolve
 	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
-	//! The one reader of a composition's override list, in authored order - an inline step and a
-	//! reference are ordered against each other by where they sit, not by their kind. Every walk
-	//! of a kit's doctrine comes through here, so adjust order (last wins) and substitution order
-	//! (first wins) can never disagree about what came first.
-	//! Borrowed pointers: the catalog and the composition both outlive the resolve.
-	static void CollectOverrides(RK29_KitComposition comp, RK29_KitSetup setup,
-		notnull array<RK29_Override> outOverrides)
+	//! A kit's doctrine as adjustments and adds read it: its side's steps, then its own. The side
+	//! only fills in what the kit leaves unsaid, so adjustments (last wins) read it first and
+	//! CollectSubstitutions (first wins) reads it last.
+	static void CollectOverrides(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
+		RK29_KitSetup setup, notnull array<RK29_Override> outOverrides)
 	{
-		if (!comp || !comp.m_aOverrides)
+		if (!comp)
 			return;
 
-		foreach (RK29_OverrideStep step : comp.m_aOverrides)
+		CollectSideOverrides(cls, comp, setup, outOverrides);
+		CollectSteps(comp.m_aOverrides, setup, outOverrides);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectSideOverrides(notnull RK29_ClassSetup cls,
+		notnull RK29_KitComposition comp, RK29_KitSetup setup,
+		notnull array<RK29_Override> outOverrides)
+	{
+		array<RK29_Override> side = {};
+		CollectSteps(cls.m_aSideOverrides, setup, side);
+		foreach (RK29_Override step : side)
+		{
+			if (!OptsOutOfSide(comp, step.m_sId))
+				outOverrides.Insert(step);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool OptsOutOfSide(notnull RK29_KitComposition comp, string sideId)
+	{
+		return comp.m_aSideOptOuts && comp.m_aSideOptOuts.Contains(sideId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The one reader of an authored override list, in authored order - an inline step and a
+	//! reference are ordered against each other by where they sit, not by their kind.
+	//! Borrowed pointers: the catalog, the class and the composition all outlive the resolve.
+	static void CollectSteps(array<ref RK29_OverrideStep> steps, RK29_KitSetup setup,
+		notnull array<RK29_Override> outOverrides)
+	{
+		if (!steps)
+			return;
+
+		foreach (RK29_OverrideStep step : steps)
 		{
 			if (!step)
 				continue;
@@ -2530,20 +2573,25 @@ class RK29_KitResolve
 			if (shared)
 				outOverrides.Insert(shared);
 			else
-				ComplainOnce(string.Format("[RK29] a kit names override '%1', which is in no override"
-					+ " catalog", byName.m_sOverride), LogLevel.ERROR);
+				ComplainOnce(string.Format("[RK29] a kit or side names override '%1', which is in no"
+					+ " override catalog", byName.m_sOverride), LogLevel.ERROR);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every substitution this composition's overrides state, flattened in authored override order.
-	//! Substitutions are first-wins where adjustments are last-wins; both read the one list in the
-	//! one order. Borrowed pointers: read, never written, and outliving the resolve.
-	protected static void CollectSubstitutions(RK29_KitComposition comp,
-		RK29_KitSetup setup, notnull array<RK29_OverrideSubstitute> outSubs)
+	//! Every substitution this kit's overrides state, flattened in authored override order, its
+	//! side's last - see CollectOverrides. Borrowed pointers: read, never written, and outliving
+	//! the resolve.
+	protected static void CollectSubstitutions(notnull RK29_ClassSetup cls,
+		RK29_KitComposition comp, RK29_KitSetup setup,
+		notnull array<RK29_OverrideSubstitute> outSubs)
 	{
+		if (!comp)
+			return;
+
 		array<RK29_Override> overrides = {};
-		CollectOverrides(comp, setup, overrides);
+		CollectSteps(comp.m_aOverrides, setup, overrides);
+		CollectSideOverrides(cls, comp, setup, overrides);
 		CollectFrom(overrides, outSubs);
 	}
 
