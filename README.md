@@ -90,7 +90,7 @@ Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
     Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists + faction-wide facts
-    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_Magazines
+    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_Overrides · RK29_Weapons
                               RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
@@ -176,6 +176,14 @@ and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where t
 what the kit starts on and there is no None, so a list never names a flash hider or iron sights. A
 spot with a single answer is not shown. A new kind of attachment, such as suppressors, is a new list
 in `RK29_AttachmentChoices.conf` plus its name on the guns that may take it.
+
+Where an item is packed and what gets left out of a kit that is too full is decided by its
+**type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
+only ever pushes out something with a higher number, never an equal one, so types that should not cost
+each other their place share a number. The type is named where the item's prefab is: `m_sType` on the
+item in `RK29_Aliases.conf`, `m_sType` on a row that names a prefab itself, and `m_sAmmoType` on a gun
+(`magazines` unless set, so a launcher must say `rockets`). Nothing else sets packing. An item that
+should pack differently from the rest of its type gets another type, or a new row in the table.
 
 `m_sKitName` in a roster is a kit's permanent ID: saved kits and the last-used kit are stored under
 it, so never change it. What players read is `m_sDisplayName`, which is free to change.

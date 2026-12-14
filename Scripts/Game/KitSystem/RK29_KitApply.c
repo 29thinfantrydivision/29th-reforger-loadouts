@@ -2154,30 +2154,6 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where this kind of item would ideally live, best first. Only a tie-break: feasibility and
-	//! scarcity decide first, so a preference can never cost an item its place - which is the only
-	//! reason the path test below is acceptable. See StacksTogether for what a path test costs
-	//! where it actually decides something.
-	protected static array<string> PreferredKinds(ResourceName item)
-	{
-		string path = "" + item;
-
-		// launcher rounds and explosives are bulk: the pack, then the rig, pockets last
-		if (path.Contains("/Launchers/") || path.Contains("Ammo_Rocket")
-			|| path.Contains("/Explosives/"))
-			return { KIND_PACK, KIND_RIG, KIND_TROUSER, KIND_UNIFORM };
-
-		// fighting load rides the rig and works outward; what you reach for between fights sits
-		// the other way round, so the rig stays free for ammo
-		bool combat = path.Contains("/Magazines/") || path.Contains("/Ammo/")
-			|| path.Contains("/Grenades/") || path.Contains("/Flares/");
-		if (combat)
-			return { KIND_RIG, KIND_PACK, KIND_TROUSER, KIND_UNIFORM };
-
-		return { KIND_UNIFORM, KIND_TROUSER, KIND_PACK, KIND_RIG };
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Constraint-first placement, eligibility from the engine's own fit test so no item or container
 	//! type knowledge lives here. Items with the fewest homes go first, and among containers that
 	//! accept an item we avoid space still-unplaced scarce items depend on.
@@ -2441,10 +2417,7 @@ class RK29_KitApply
 
 		int home = -1;
 		st.m_mStackHome.Find(item, home);
-		// authored placement wins; otherwise the category default
 		array<string> wanted = st.m_aPrefs[idx];
-		if (!wanted || wanted.IsEmpty())
-			wanted = PreferredKinds(item);
 
 		// an item with barely anywhere to go should take the space it needs rather than politely
 		// avoiding it, or belt boxes would step aside for each other and end up in the pack

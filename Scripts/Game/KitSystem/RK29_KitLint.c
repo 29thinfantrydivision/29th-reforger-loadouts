@@ -11,6 +11,7 @@ class RK29_KitLint
 	static void Run(notnull RK29_KitSetup setup)
 	{
 		ReportUnloadedContent(setup);
+		VerifyItemTypes(setup);
 		VerifyAttachmentSeats(setup);
 		VerifySubstitutions(setup);
 		VerifySideSubstitutions(setup);
@@ -2124,6 +2125,130 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A type that is not there packs an item by nothing: no container of its own, and the middling
+	//! number for what gives way. Worn rows go to a slot and need none.
+	protected static void VerifyItemTypes(notnull RK29_KitSetup setup)
+	{
+		array<string> seen = {};
+		foreach (RK29_ItemType type : setup.m_aItemTypes)
+		{
+			if (type.m_sId == "" || seen.Contains(type.m_sId))
+				Print(string.Format("[RK29] config ERROR - item type '%1' has no name, or one another"
+					+ " type already uses", type.m_sId), LogLevel.ERROR);
+			seen.Insert(type.m_sId);
+			if (!type.m_aPreferredContainers || type.m_aPreferredContainers.IsEmpty())
+				Print(string.Format("[RK29] config ERROR - item type '%1' names no container",
+					type.m_sId), LogLevel.ERROR);
+		}
+
+		ComplainIfNoSuchType(setup, RK29_KitResolve.STOWED_TYPE, "a stowed attachment");
+
+		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		{
+			if (alias.m_sType != "")
+				ComplainIfNoSuchType(setup, alias.m_sType, "item '" + alias.m_sAlias + "'");
+		}
+
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		{
+			string gun = "weapon '" + def.m_sId + "'";
+			ComplainIfNoSuchType(setup, def.m_sAmmoType, gun);
+			if (def.m_sAmmoType == MAGAZINE_TYPE && IsLauncher(def))
+				Print(string.Format("[RK29] config ERROR - %1 is a launcher, but its m_sAmmoType is"
+					+ " still '%2'", gun, MAGAZINE_TYPE), LogLevel.ERROR);
+			ComplainIfRowsUntyped(setup, def.m_AmmoGroup, gun + " ammo", def);
+		}
+
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			ComplainIfRowsUntyped(setup, g, "catalog");
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup g : inlineGroups)
+			ComplainIfRowsUntyped(setup, g, inlineWhere[i]);
+	}
+
+	//! RK29_WeaponDef.m_sAmmoType's default.
+	protected static const string MAGAZINE_TYPE = "magazines";
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfNoSuchType(notnull RK29_KitSetup setup, string typeId, string where)
+	{
+		if (!setup.FindItemType(typeId))
+			Print(string.Format("[RK29] config ERROR - %1 has the type '%2', which RK29_ItemTypes.conf"
+				+ " does not have", where, typeId), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! `gun` is the weapon whose own ammunition this is, null for a list that belongs to none. A
+	//! magazine variant always lands on a gun, whichever list offers it.
+	protected static void ComplainIfRowsUntyped(notnull RK29_KitSetup setup, RK29_ChoiceGroup group,
+		string where, RK29_WeaponDef gun = null)
+	{
+		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
+		if (!g || !g.m_aEntries || RK29_ClothingGroup.Cast(g) || RK29_GarmentAttachmentGroup.Cast(g))
+			return;
+
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			RK29_EntryItem row = RK29_EntryItem.Cast(e);
+			RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(e);
+			if (!row || (worn && worn.m_sSlot != ""))
+				continue;
+
+			string rowWhere = string.Format("%1 group '%2' row '%3'", where, g.m_sId,
+				RK29_KitResolve.EntryIdOf(row));
+			if (row.m_sPrefab != ResourceName.Empty)
+			{
+				if (row.m_sType != "")
+					ComplainIfNoSuchType(setup, row.m_sType, rowWhere);
+				else if (!gun)
+					Print(string.Format("[RK29] config ERROR - %1 names a prefab but no m_sType",
+						rowWhere), LogLevel.ERROR);
+				continue;
+			}
+
+			if (row.m_sType != "")
+				Print(string.Format("[RK29] config ERROR - %1 sets m_sType, which is only read beside"
+					+ " an m_sPrefab", rowWhere), LogLevel.ERROR);
+
+			bool ofTheGun = gun && RK29_KitCompose.DeclaresAmmo(gun, row.m_sAlias);
+			if (row.m_sAlias != "" && !ofTheGun && setup.ResolveAliasType(row.m_sAlias) == "")
+				Print(string.Format("[RK29] config ERROR - %1 carries item '%2', which has no m_sType",
+					rowWhere, row.m_sAlias), LogLevel.ERROR);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsLauncher(notnull RK29_WeaponDef def)
+	{
+		array<ResourceName> prefabs = {};
+		if (def.m_sPrefab != ResourceName.Empty)
+			prefabs.Insert(def.m_sPrefab);
+		if (def.m_aPerFaction)
+		{
+			foreach (RK29_WeaponFactionPrefab p : def.m_aPerFaction)
+			{
+				if (p && p.m_sPrefab != ResourceName.Empty)
+					prefabs.Insert(p.m_sPrefab);
+			}
+		}
+
+		foreach (ResourceName prefab : prefabs)
+		{
+			Resource res = Resource.Load(prefab);
+			if (!res.IsValid())
+				continue;
+			IEntityComponentSource weapon = SCR_BaseContainerTools.FindComponentSource(res, WeaponComponent);
+			EWeaponType kind;
+			if (weapon && weapon.Get("WeaponType", kind) && kind == EWeaponType.WT_ROCKETLAUNCHER)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Whether a target names the ammo group a weapon carries inline with no id of its own - the
 	//! resolver addresses that one as "<weapon>_ammo", so it is in no catalog and no composition.
 	protected static bool IsSynthesizedAmmoGroup(notnull RK29_KitSetup setup, string target)
@@ -2287,8 +2412,6 @@ class RK29_KitLint
 			return "m_iBudget";
 		if (item.m_iBudgetMin != 0)
 			return "m_iBudgetMin";
-		if (item.m_iKeepRank != -1)
-			return "m_iKeepRank";
 		return "";
 	}
 

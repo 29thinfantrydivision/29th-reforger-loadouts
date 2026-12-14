@@ -33,9 +33,6 @@ class RK29_ItemAliasEntry
 
 	[Attribute(desc: "Prefab for those factions, or for every faction when the list above is empty", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
-
-	[Attribute(desc: "Default placement for this faction's version, best first - e.g. the US flashlight belongs in the ALICE FlashlightSlot. Overridden by an item entry's own list", category: "29th")]
-	ref array<string> m_aPreferredContainers;
 }
 
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sAlias")]
@@ -47,8 +44,8 @@ class RK29_ItemAlias
 	[Attribute(desc: "Per-faction prefabs. An alias with nothing for this kit's faction does not resolve, which the caller logs as a config error", category: "29th")]
 	ref array<ref RK29_ItemAliasEntry> m_aPerFaction;
 
-	[Attribute("50", desc: "How important everything issued through this alias is when the kit does not fit: lower keeps its place, higher gives way to it. 50 is the default. Utilities sit at 10 and medical at 20, smokes and flares at 60, frags at 70, demolitions, mines and launcher rounds at 80. Placement itself is still solved by fit; this only decides what is taken out when something more important has no room. A choice group's own number overrides this, and an entry's overrides the group's", category: "29th")]
-	int m_iKeepRank;
+	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf - it decides where the item goes and what gives way when the kit does not fit. Required for anything carried; a hat or a jacket needs none", category: "29th")]
+	string m_sType;
 
 	[Attribute("0", desc: "Cargo only: never seated on a named mount such as a vest's FlashlightSlot, whatever the engine's type test says. For an item whose prefab claims a mount type it does not belong to - the Wirecutters mod types its cutters FLASHLIGHT, so every vest strap takes them and shows them. Dragging in game never picks the mount, which is why only the kit showed it", category: "29th")]
 	bool m_bCargoOnly;

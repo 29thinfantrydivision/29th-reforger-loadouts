@@ -384,6 +384,8 @@ class RK29_KitManager
 		// every list the merge Inserts into must exist first; an unauthored array arrives null
 		if (!m_Setup.m_aClasses)
 			m_Setup.m_aClasses = {};
+		if (!m_Setup.m_aItemTypes)
+			m_Setup.m_aItemTypes = {};
 		if (!m_Setup.m_aAliases)
 			m_Setup.m_aAliases = {};
 		if (!m_Setup.m_aMagazineSets)
@@ -409,7 +411,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Seven loops rather than one because Enforce cannot say "that field, of that type"
+	//! Eight loops rather than one because Enforce cannot say "that field, of that type"
 	//! generically.
 	protected void MergeCatalogs()
 	{
@@ -430,6 +432,19 @@ class RK29_KitManager
 				c.m_sSideDefaultKit = side.m_sDefaultKitName;
 				c.m_aSideOverrides = side.m_aOverrides;
 				m_Setup.m_aClasses.Insert(c);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aItemTypeConfigs, RK29_ItemTypeCatalog, "item type");
+		foreach (Managed typeRaw : catalogs)
+		{
+			RK29_ItemTypeCatalog tcat = RK29_ItemTypeCatalog.Cast(typeRaw);
+			if (!tcat.m_aItemTypes)
+				continue;
+			foreach (RK29_ItemType type : tcat.m_aItemTypes)
+			{
+				if (type)
+					m_Setup.m_aItemTypes.Insert(type);
 			}
 		}
 

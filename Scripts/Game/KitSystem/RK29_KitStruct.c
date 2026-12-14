@@ -4,8 +4,7 @@
 
 class RK29_KitItemBatch
 {
-	//! Placement preference, best first, from the item entry then the alias. Empty = the apply
-	//! pass decides.
+	//! Where it goes, best first, and what it gives way to - both its item type's (RK29_ItemType).
 	ref array<string> m_aPreferred;
 
 	//! How important this is when the kit does not fit: lower keeps its place, higher gives way to
@@ -146,12 +145,8 @@ class RK29_WeaponAmmo
 	//! Literal prefab, for ammo that is not a magazine of this weapon. Wins over everything else.
 	ResourceName m_sPrefab;
 
+	//! The row's own item type, "" where an alias or the gun answers for it.
+	string m_sType;
+
 	int m_iCount = 1;
-
-	//! The entry's own keep rank, else its group's; -1 = neither stated, so EmitCarriedRow falls
-	//! back to the alias's or the weapon's.
-	int m_iKeepRank = -1;
-
-	//! The entry's or its group's container preference (a gear set's rows); null = neither stated.
-	ref array<string> m_aPreferred;
 }

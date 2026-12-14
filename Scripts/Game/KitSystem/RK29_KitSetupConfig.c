@@ -48,11 +48,8 @@ class RK29_WeaponDef
 	[Attribute(desc: "Ammo types this weapon can field", category: "29th")]
 	ref array<ref RK29_WeaponAmmoDef> m_aAmmo;
 
-	[Attribute(desc: "Where THIS WEAPON'S magazines should go, best first - same tokens as an item's preferred containers (uniform, trouser, rig, pack, or part of a container name). Anything left off the list is still used, but only once everything listed is full: leaving \"pack\" off is how a magazine ends up in the backpack last rather than first", category: "29th")]
-	ref array<string> m_aPreferredContainers;
-
-	[Attribute("50", desc: "How important THIS WEAPON'S ammunition is when the kit does not fit: lower keeps its place, higher gives way to it. 50 is the default and the fighting load stays there. Utilities are authored at 10 and medical at 20 on their aliases, smokes and flares at 60, frags at 70; the AT launchers state 80 here so their rounds are the first to give way. A choice group's or entry's own number overrides this - the 40mm pools say 80 that way, so a grenadier's rifle magazines stay at 50", category: "29th")]
-	int m_iKeepRank;
+	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
+	string m_sAmmoType;
 
 	// Typed to RK29_AmmoGroup on purpose: a weapon group or attachment point here would deserialize
 	// happily and then offer the gun no magazines.
@@ -144,6 +141,9 @@ class RK29_KitSetup
 	[Attribute(desc: "Per-side class configs (Rosters folder)", params: "conf", category: "29th")]
 	ref array<ResourceName> m_aSideConfigs;
 
+	[Attribute(desc: "Item type catalogs (Catalogs folder)", params: "conf class=RK29_ItemTypeCatalog", category: "29th")]
+	ref array<ResourceName> m_aItemTypeConfigs;
+
 	[Attribute(desc: "Item alias catalogs (Catalogs folder)", params: "conf class=RK29_ItemAliasCatalog", category: "29th")]
 	ref array<ResourceName> m_aAliasConfigs;
 
@@ -171,6 +171,9 @@ class RK29_KitSetup
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aWeaponConfigs", category: "29th")]
 	ref array<ref RK29_WeaponDef> m_aWeaponDefs;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aItemTypeConfigs", category: "29th")]
+	ref array<ref RK29_ItemType> m_aItemTypes;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAliasConfigs", category: "29th")]
 	ref array<ref RK29_ItemAlias> m_aAliases;
@@ -203,6 +206,7 @@ class RK29_KitSetup
 	// parts read off guns, which no catalog lists; these own their values
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
 	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
+	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
 
@@ -334,13 +338,32 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Authored keep rank, or KEEP_RANK_DEFAULT for an alias that is not there.
-	int ResolveAliasKeepRank(string alias)
+	RK29_ItemType FindItemType(string id)
+	{
+		if (id == "" || !m_aItemTypes)
+			return null;
+
+		if (!m_mItemTypeIndex)
+		{
+			m_mItemTypeIndex = new map<string, RK29_ItemType>();
+			foreach (RK29_ItemType type : m_aItemTypes)
+			{
+				if (type && !m_mItemTypeIndex.Contains(type.m_sId))
+					m_mItemTypeIndex.Set(type.m_sId, type);
+			}
+		}
+
+		return m_mItemTypeIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The alias's own type, "" for an alias that is not there or states none.
+	string ResolveAliasType(string alias)
 	{
 		RK29_ItemAlias a = FindAlias(alias);
 		if (!a)
-			return RK29_KitItemBatch.KEEP_RANK_DEFAULT;
-		return a.m_iKeepRank;
+			return "";
+		return a.m_sType;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -349,29 +372,6 @@ class RK29_KitSetup
 	{
 		RK29_ItemAlias a = FindAlias(alias);
 		return a && a.m_bCargoOnly;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Alias-authored placement preference for this faction, or null. An item entry's own list beats
-	//! this - see the placement-precedence note on RK29_KitCompose.EmitAmmo.
-	array<string> ResolveAliasPreference(string alias, string factionKey)
-	{
-		RK29_ItemAlias a = FindAlias(alias);
-		if (!a || !a.m_aPerFaction)
-			return null;
-
-		// an exact faction entry wins wherever it sits; an entry naming no faction is the fallback
-		array<string> factionless;
-		foreach (RK29_ItemAliasEntry e : a.m_aPerFaction)
-		{
-			if (!e || !e.m_aPreferredContainers || e.m_aPreferredContainers.IsEmpty())
-				continue;
-			if (NamesFaction(e.m_aFactionKeys, factionKey))
-				return e.m_aPreferredContainers;
-			if (IsFactionless(e.m_aFactionKeys) && !factionless)
-				factionless = e.m_aPreferredContainers;
-		}
-		return factionless;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -134,8 +134,8 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute("1", desc: "BUDGETED only: what one costs against the group's m_iBudget. Ignored by EXCLUSIVE and COUNTED groups, which have no budget to spend against", category: "29th")]
 	int m_iCost;
 
-	[Attribute("-1", desc: "How important THIS ROW is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated here; the group's number applies, else the alias's, else the owning weapon's, else 50. Most specific wins. State it only where one row differs from its group", category: "29th")]
-	int m_iKeepRank;
+	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf. Only for a row that names a prefab itself: an alias brings its own type, and a gun's own ammunition takes the gun's", category: "29th")]
+	string m_sType;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -281,9 +281,6 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "BUDGETED: how much of the pool must be spent for the kit to be issued. 0 (the default) = no floor. The picker still lets a player drop below it while they trade rows around - Apply Kit is what refuses, naming the group. A minimum over the budget is clamped to it, and the authored defaults must reach it or every fresh kit would be refused", category: "29th")]
 	int m_iBudgetMin;
-
-	[Attribute("-1", desc: "How important everything in this group is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated; each row then takes its alias's number, else its owning weapon's, else 50. An entry's own number overrides this. A pool usually answers as one - the 40mm groups state 80 here, beside the launcher rockets and demolitions", category: "29th")]
-	int m_iKeepRank;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -438,12 +435,6 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;
-
-	[Attribute(desc: "Where this gear set's items go, best first - same tokens as a weapon's (uniform, trouser, rig, pack, or part of a container name)", category: "29th")]
-	ref array<string> m_aPreferredContainers;
-
-	[Attribute("-1", desc: "How important this gear set's items are when the kit does not fit: lower keeps its place, higher gives way. -1 = 50. A group's own number wins over this, and a row's own number over both - state 50 on the launcher row of a set whose pods sit at 80", category: "29th")]
-	int m_iKeepRank;
 }
 
 //------------------------------------------------------------------------------------------------

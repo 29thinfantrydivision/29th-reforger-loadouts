@@ -112,10 +112,8 @@ class RK29_KitCompose
 	//! An ammo list into item batches, and the choice path's only exit - every group's picks arrive
 	//! here through RK29_KitResolve.ApplyItemGroup - so placement is decided once.
 	//!
-	//! Placement precedence: the weapon definition wins, then the row's own (a gear set's, which has
-	//! no weapon), and an item alias's own m_aPreferredContainers fills in only where neither
-	//! states anything. The alias half is load-bearing: kit-level groups have no weapon definition,
-	//! so without it every choice item (bandages, frags, smokes) was placed by nothing at all.
+	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
+	//! (a row naming a prefab), else the alias's, else the gun's for its own ammunition.
 	static void EmitAmmo(notnull RK29_KitStruct kit, ResourceName weapon, RK29_WeaponDef def,
 		array<ref RK29_WeaponAmmo> ammoList, notnull RK29_KitSetup setup)
 	{
@@ -160,17 +158,14 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Placement follows EmitAmmo's placement precedence note.
 	protected static void EmitCarriedRow(notnull RK29_KitStruct kit, ResourceName weapon,
 		RK29_WeaponDef def, notnull RK29_WeaponAmmo ammo, notnull RK29_KitSetup setup)
 	{
 		// literal, then the weapon's own ammo table, then the faction item catalog, then a
 		// magazine variant, then the weapon's authored default
 		ResourceName round;
-		array<string> aliasPreferred = null;
-		int aliasRank = RK29_KitItemBatch.KEEP_RANK_DEFAULT;
+		string typeId = ammo.m_sType;
 		bool cargoOnly = false;
-		bool viaAlias = false;
 		if (ammo.m_sPrefab != ResourceName.Empty)
 			round = ammo.m_sPrefab;
 		else if (ammo.m_sAlias != "" && def && DeclaresAmmo(def, ammo.m_sAlias))
@@ -178,11 +173,8 @@ class RK29_KitCompose
 		else if (ammo.m_sAlias != "")
 		{
 			round = setup.ResolveAlias(ammo.m_sAlias, kit.m_sFactionKey);
-			// the same alias that produced the prefab, so a row is never placed by another
-			aliasPreferred = setup.ResolveAliasPreference(ammo.m_sAlias, kit.m_sFactionKey);
-			aliasRank = setup.ResolveAliasKeepRank(ammo.m_sAlias);
+			typeId = setup.ResolveAliasType(ammo.m_sAlias);
 			cargoOnly = setup.ResolveAliasCargoOnly(ammo.m_sAlias);
-			viaAlias = true;
 			if (round == ResourceName.Empty)
 				Print(string.Format("[RK29] config ERROR - ammo '%1' is neither declared by"
 					+ " %2 nor an item alias (%3)",
@@ -202,23 +194,15 @@ class RK29_KitCompose
 
 		RK29_KitItemBatch batch = new RK29_KitItemBatch();
 
-		// without a preference the solver's "start a stack where all of it fits" rule pulls small
-		// stacks into the biggest container - pistol magazines in the pack, pockets empty
-		if (def && def.m_aPreferredContainers && !def.m_aPreferredContainers.IsEmpty())
-			batch.m_aPreferred = def.m_aPreferredContainers;
-		else if (ammo.m_aPreferred && !ammo.m_aPreferred.IsEmpty())
-			batch.m_aPreferred = ammo.m_aPreferred;
-		else if (aliasPreferred && !aliasPreferred.IsEmpty())
-			batch.m_aPreferred = aliasPreferred;
+		if (typeId == "" && def)
+			typeId = def.m_sAmmoType;
 
-		// Most specific wins: a rank the entry or its group stated, else the alias's for an
-		// alias-resolved round, else the gun's for its own ammunition, else the default
-		if (ammo.m_iKeepRank >= 0)
-			batch.m_iKeepRank = ammo.m_iKeepRank;
-		else if (viaAlias)
-			batch.m_iKeepRank = aliasRank;
-		else if (def)
-			batch.m_iKeepRank = def.m_iKeepRank;
+		RK29_ItemType type = setup.FindItemType(typeId);
+		if (type)
+		{
+			batch.m_aPreferred = type.m_aPreferredContainers;
+			batch.m_iKeepRank = type.m_iKeepRank;
+		}
 
 		batch.m_bCargoOnly = cargoOnly;
 
@@ -228,7 +212,7 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool DeclaresAmmo(RK29_WeaponDef def, string alias)
+	static bool DeclaresAmmo(RK29_WeaponDef def, string alias)
 	{
 		if (!def || !def.m_aAmmo)
 			return false;

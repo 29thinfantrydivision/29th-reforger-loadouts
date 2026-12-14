@@ -729,9 +729,6 @@ class RK29_KitResolve
 				g.m_sDisplayName = g.m_sId;
 
 			OwnByGearSet(g, host, setId, gearSet);
-			if (g.m_iKeepRank < 0)
-				g.m_iKeepRank = gearSet.m_iKeepRank;
-			g.m_aPreferred = gearSet.m_aPreferredContainers;
 			setGroups.Insert(g);
 		}
 
@@ -1470,6 +1467,9 @@ class RK29_KitResolve
 	//! Entry id of a gun's own part where its list does not name that part itself.
 	static const string STANDARD_ENTRY = "standard";
 
+	//! Item type of an attachment carried loose because its group answered None (m_bCarryWhenUnfitted).
+	static const string STOWED_TYPE = "heavy_tools";
+
 	//------------------------------------------------------------------------------------------------
 	protected static string LoadedIdOf(string groupId)
 	{
@@ -1962,7 +1962,6 @@ class RK29_KitResolve
 			g.m_iBudget = itemDef.m_iBudget;
 			g.m_iBudgetMin = itemDef.m_iBudgetMin;
 			ClampBudgetMin(g);
-			g.m_iKeepRank = itemDef.m_iKeepRank;
 			// the seat is not copied - DeriveGroupLoadedSeat derives it once the entries are known
 			return;
 		}
@@ -2350,17 +2349,8 @@ class RK29_KitResolve
 		row.m_sAlias = item.m_sAlias;
 		row.m_sVariant = item.m_sVariant;
 		row.m_sPrefab = item.m_sPrefab;
+		row.m_sType = item.m_sType;
 		row.m_iCount = count;
-
-		// most specific wins: the row's own rank, else the pool's; the alias and weapon fallbacks
-		// are EmitCarriedRow's, which sees neither the entry nor the group
-		row.m_iKeepRank = item.m_iKeepRank;
-		if (row.m_iKeepRank < 0)
-			row.m_iKeepRank = g.m_iKeepRank;
-
-		// placement - a gear set's list: the row's weapon's own list beats it, it beats the alias's
-		// (RK29_KitCompose.EmitCarriedRow)
-		row.m_aPreferred = g.m_aPreferred;
 
 		RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(entry.m_Def);
 		if (worn)
@@ -2402,6 +2392,7 @@ class RK29_KitResolve
 
 		RK29_WeaponAmmo row = new RK29_WeaponAmmo();
 		row.m_sPrefab = def.m_sPrefab;
+		row.m_sType = STOWED_TYPE;
 		row.m_iCount = 1;
 
 		array<ref RK29_WeaponAmmo> single = {};
