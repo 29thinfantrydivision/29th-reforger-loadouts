@@ -32,7 +32,7 @@ class RK29_WeaponFactionPrefab
 
 //------------------------------------------------------------------------------------------------
 //! The order here is the order guns are listed in. Configs store the name, so a type can be put in
-//! anywhere; keep the whole list under RK29_KitResolve.BADGE_GUNS.
+//! anywhere; keep the whole list under RK29_MenuDetailPanel.BADGE_GUNS.
 enum RK29_EGunType
 {
 	NONE,
@@ -188,6 +188,9 @@ class RK29_KitSetup
 
 	[Attribute(desc: "Override catalogs - steps a kit names by id rather than copying", category: "29th")]
 	ref array<ResourceName> m_aOverrideConfigs;
+
+	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
+	ref array<string> m_aSectionOrder;
 
 	//============================================================================================
 	// Runtime - merge destinations. RK29_KitManager.LoadSetup appends to these at boot, so

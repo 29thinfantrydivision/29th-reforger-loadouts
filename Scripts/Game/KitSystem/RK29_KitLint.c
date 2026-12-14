@@ -23,6 +23,7 @@ class RK29_KitLint
 		VerifyDuplicateEntries(setup);
 		VerifyNoneEntries(setup);
 		VerifyStarts(setup);
+		VerifySorting(setup);
 		VerifyBudgets(setup);
 		VerifyFactionKeys(setup);
 		VerifyExclusions(setup);
@@ -1523,10 +1524,10 @@ class RK29_KitLint
 				continue;
 			holdsNone = true;
 
-			if (noneEntry.m_sId != "" || noneEntry.m_sDisplayName != "" || noneEntry.m_iOrder != 0
+			if (noneEntry.m_sId != "" || noneEntry.m_sDisplayName != ""
 				|| noneEntry.m_bDonorOnly || noneEntry.m_eBadge != RK29_EBadge.NONE)
 			{
-				Print(string.Format("[RK29] config ERROR - %1 '%2': its None entry sets an id, order,"
+				Print(string.Format("[RK29] config ERROR - %1 '%2': its None entry sets an id,"
 					+ " name, donor mark or badge - None only reads the faction keys, and on an"
 					+ " attachment the default flag", where, g.m_sId), LogLevel.ERROR);
 				bad++;
@@ -1596,6 +1597,82 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void VerifySorting(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		VerifySectionOrder(setup, said);
+
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			ComplainIfSortWrong(g, "catalog", said);
+
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		{
+			if (def)
+				ComplainIfSortWrong(def.m_AmmoGroup, "weapon '" + def.m_sId + "' ammo", said);
+		}
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
+			ComplainIfSortWrong(inlined, inlineWhere[i] + " group", said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifySectionOrder(notnull RK29_KitSetup setup, notnull array<string> said)
+	{
+		if (!setup.m_aSectionOrder || !setup.m_aSectionOrder.Contains(RK29_KitResolve.GUN_SECTIONS))
+		{
+			Complain("m_aSectionOrder in RK29_KitSetup.conf does not name '"
+				+ RK29_KitResolve.GUN_SECTIONS + "', so nothing can sit above the guns", said);
+			return;
+		}
+
+		if (setup.FindChoiceGroup(RK29_KitResolve.GUN_SECTIONS))
+			Complain("a list has the id '" + RK29_KitResolve.GUN_SECTIONS
+				+ "', which m_aSectionOrder uses for the gun tiles", said);
+
+		array<string> seen = {};
+		foreach (string id : setup.m_aSectionOrder)
+		{
+			if (seen.Contains(id))
+				Complain("m_aSectionOrder names '" + id + "' twice", said);
+			seen.Insert(id);
+
+			if (id != RK29_KitResolve.GUN_SECTIONS && !setup.FindChoiceGroup(id))
+				Complain("m_aSectionOrder names '" + id + "', which is not a list in any catalog", said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A sort that cannot read the rows would leave them as written without a word.
+	protected static void ComplainIfSortWrong(RK29_ChoiceGroup g, string where,
+		notnull array<string> said)
+	{
+		if (!g || g.RefId() != "")
+			return;
+
+		string reads;
+		if (g.m_eSort == RK29_ESort.GUN_TYPE && !RK29_WeaponGroup.Cast(g))
+			reads = "guns";
+		else if (g.m_eSort == RK29_ESort.ZOOM && !RK29_AttachmentGroup.Cast(g))
+			reads = "sights";
+		else if (g.m_eSort == RK29_ESort.STORAGE && !HoldsPacks(g))
+			reads = "what is worn in the Back slot";
+
+		if (reads != "")
+			Complain(string.Format("%1 '%2' is sorted by %3, which only reads %4", where, g.m_sId,
+				typename.EnumToString(RK29_ESort, g.m_eSort), reads), said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsPacks(notnull RK29_ChoiceGroup g)
+	{
+		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(g);
+		return worn && worn.m_sSlot == "Back";
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfStartWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
 		string where, notnull array<string> said)
 	{
@@ -1643,8 +1720,6 @@ class RK29_KitLint
 	{
 		if (e.m_bDefault)
 			Complain(place + " sets m_bDefault - name it in the list's m_aStartsOn instead", said);
-		if (RK29_EntryWeapon.Cast(e) && e.m_iOrder != 0)
-			Complain(place + " sets m_iOrder, which guns do not read - their m_eType places them", said);
 
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
 		if (!gearSet || !gearSet.m_aVariants)
@@ -2549,8 +2624,8 @@ class RK29_KitLint
 			return "m_aIncludeGroups";
 		if (line.m_aStartsOn && !line.m_aStartsOn.IsEmpty())
 			return "m_aStartsOn";
-		if (line.m_iOrder != 0)
-			return "m_iOrder";
+		if (line.m_eSort != RK29_ESort.AS_WRITTEN)
+			return "m_eSort";
 
 		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(line);
 		if (worn && worn.m_sSlot != "")

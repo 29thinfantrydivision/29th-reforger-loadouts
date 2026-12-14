@@ -133,9 +133,20 @@ that side starts on. A gear set names its starting variant in `m_aVariantStartsO
 attachments are the exception: there `m_bDefault` on a row marks the loaded round or the part the
 spot starts on.
 
-Guns have no order number. Each one states what it is in `m_eType` (`RK29_Weapons.conf`), types are
-listed in the order of `RK29_EGunType`, and guns of one type go by name. Guns with a badge come after
-those and donor guns last, by the marks on their row. Other lists still use `m_iOrder`.
+No list uses order numbers. Each one states how the menu sorts it in `m_eSort`:
+
+- `AS_WRITTEN`: the order of its entries in the file, then included lists, then what overrides add.
+- `NAME`: by the name the player reads.
+- `STORAGE`: packs, smallest first. The size comes from the pack's own prefab.
+- `ZOOM`: sights, lowest first, by their highest magnification.
+- `GUN_TYPE`: by `m_eType` (`RK29_Weapons.conf`) in the order of `RK29_EGunType`, then by name. Guns
+  with a badge come after the others.
+
+Donor entries come last in every list, whatever its sort. Entries that tie keep the order of the file.
+A combined list's own setting sorts everything in it.
+
+Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
+bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.
 
 A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aStartsOn` when
 the kit starts that way. It can name factions like any other entry. Including a group does not bring its

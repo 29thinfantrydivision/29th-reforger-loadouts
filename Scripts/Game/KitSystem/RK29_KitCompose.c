@@ -48,6 +48,7 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, ref array<ResourceName>> s_mFilledPartCache = new map<ResourceName, ref array<ResourceName>>();
 	protected static ref map<ResourceName, bool> s_mReadableCache = new map<ResourceName, bool>();
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
+	protected static ref map<ResourceName, float> s_mStorageCache = new map<ResourceName, float>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
 
 	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
@@ -784,6 +785,7 @@ class RK29_KitCompose
 		s_mFilledPartCache.Clear();
 		s_mReadableCache.Clear();
 		s_mZoomCache.Clear();
+		s_mStorageCache.Clear();
 		s_mClothSlotCache.Clear();
 		s_mCompositionCache.Clear();
 	}
@@ -1122,6 +1124,37 @@ class RK29_KitCompose
 
 		s_mMagCapacityCache.Set(magazine, capacity);
 		return capacity;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the item's own storage holds in cm3, off its prefab; 0 for one without any. Right for
+	//! packs, which have one storage and state its size. NOT for vests: theirs is in the pouches on
+	//! them, and some of those state no size.
+	static float StorageSizeOf(ResourceName prefab)
+	{
+		if (prefab == ResourceName.Empty)
+			return 0;
+
+		float size;
+		if (s_mStorageCache.Find(prefab, size))
+			return size;
+
+		size = 0;
+		Resource res = Resource.Load(prefab);
+		if (!res.IsValid())
+			return 0;
+
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (src)
+		{
+			IEntityComponentSource storage = SCR_BaseContainerTools.FindComponentSource(src,
+				SCR_UniversalInventoryStorageComponent);
+			if (storage && SourceEnabled(storage))
+				storage.Get("MaxCumulativeVolume", size);
+		}
+
+		s_mStorageCache.Set(prefab, size);
+		return size;
 	}
 
 	//------------------------------------------------------------------------------------------------

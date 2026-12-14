@@ -18,6 +18,21 @@ enum RK29_EChoiceKind
 }
 
 //------------------------------------------------------------------------------------------------
+//! How a list is put in order for the player. Donor rows are last in every one of these, and rows
+//! that tie keep their written order.
+enum RK29_ESort
+{
+	AS_WRITTEN,
+	NAME,
+	//! Storage of the item's own prefab, smallest first.
+	STORAGE,
+	//! Highest magnification, lowest first.
+	ZOOM,
+	//! RK29_EGunType, badge guns after the others, then name.
+	GUN_TYPE,
+}
+
+//------------------------------------------------------------------------------------------------
 class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -76,9 +91,6 @@ class RK29_ChoiceEntryBase
 	[Attribute(desc: "Id overrides and the wire address this entry by (\"group/entry\"). Empty = derived from the payload - an item stating BOTH a prefab and an alias is addressed by the ALIAS while the prefab still supplies what is issued - fine until an override needs to name it", category: "29th")]
 	string m_sId;
 
-	[Attribute("0", desc: "Where this entry sits in its group's list. NOT for guns: their m_eType in the weapon catalog places them. Higher sinks; equal numbers keep authored order (own entries, then includes). Bands: ammo 100 ball / 200 AP / 300 mixed / 400 tracer; optics = max zoom x10; packs = capacity/100; garments = +1000 donor, +100 protective (helmets, body armour) so soft items lead, tens the model (1 the issued one, then alternates), ones the build-up step (bare, cover, accessory, net/scrim; a state change - rolled, ears up, folded - right after its plain version; colours alphabetical, dirty after clean)", category: "29th")]
-	int m_iOrder;
-
 	// RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
 	// selector, so on a weapon's COUNTED ammo group it also names the chambered round - invisible
 	// from the group it is authored on, which resolves its own contents by the counts.
@@ -95,8 +107,8 @@ class RK29_ChoiceEntryBase
 	[Attribute("1", desc: "Offer this entry. Clear it to PARK the entry - it stays authored, with its numbers and its id, but resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	// Anyone may still take the entry: nothing reads this but the menu and RK29_KitResolve.RankGuns,
-	// which lists donor guns last. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
+	// Anyone may still take the entry: nothing reads this but the menu and
+	// RK29_KitResolve.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
 
@@ -247,8 +259,8 @@ class RK29_ChoiceGroup
 	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
 	ref array<string> m_aStartsOn;
 
-	[Attribute("0", desc: "Where this group sits in the detail column, and in the tile column. Higher SINKS; groups sharing a number keep the order they were offered in, which is the authored order for kit groups and the weapon order after them. Exists because the offer is built in resolution order - weapon groups arrive last - and that is not the order a player reads in. Utilities sits at the bottom this way. In the TILE column the weapon tiles occupy a band of their own around -50 (ordered by body slot, never by this number), so 0 and up - where every unauthored group sits - is below the guns and BELOW -50 is above them: that is how a group which governs what the guns may be gets read first", category: "29th")]
-	int m_iOrder;
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries, included lists and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then included lists, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
+	RK29_ESort m_eSort;
 
 	//------------------------------------------------------------------------------------------------
 	//! The catalog id this element points at, on a *Ref subclass. "" means the group is defined

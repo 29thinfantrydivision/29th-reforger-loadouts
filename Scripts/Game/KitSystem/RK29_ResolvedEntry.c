@@ -11,7 +11,6 @@ class RK29_ResolvedEntry
 	//! -1 = uncapped. Only ITEM entries copy a cap.
 	int m_iMax = -1;
 	int m_iCost = 1;
-	int m_iOrder;
 
 	//! The catalog group this entry arrived through by m_aIncludeGroups; empty for the group's own. An
 	//! exclusion naming an included group's id reaches only these - RK29_KitResolve.TargetReaches. A

@@ -56,7 +56,7 @@ class RK29_KitResolve
 	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
 	//!   -> PullGearSetOwnedGroups -> FinalisePasses
 	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceExclusions (the rest),
-	//!   OfferLoadedSelectors, DropEmptyGroups, SortOfferByOrder).
+	//!   OfferLoadedSelectors, DropEmptyGroups, SortOfferByPlace).
 	//!
 	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
@@ -72,7 +72,7 @@ class RK29_KitResolve
 	//!   Mark only - EnforceAttachmentLegality sets m_bBlocked and leaves the row on screen;
 	//!     EnforceExclusions does the same for the kit's own rulings and stamps m_sExcludes on the
 	//!     rows that cause them.
-	//!   Reorder - SortEntriesByOrder inside ResolveGroup (entries), SortOfferByOrder last (groups).
+	//!   Reorder - PutDonorsLast wherever entries arrive (entries), SortOfferByPlace last (groups).
 	//!
 	//! Substitution rewrites each group reference - to what override says it draws from, or to nothing
 	//! at all - before that group is resolved, so a swapped-in group is screened exactly as the
@@ -628,7 +628,7 @@ class RK29_KitResolve
 		g.m_sOwnerGearSetLabel = gearSet.m_sDisplayName;
 		if (g.m_sOwnerGearSetLabel == "")
 			g.m_sOwnerGearSetLabel = setId;
-		g.m_iOrder = host.m_iOrder;
+		g.m_iPlace = host.m_iPlace;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -678,7 +678,7 @@ class RK29_KitResolve
 				continue;
 			g.m_aEntries.Insert(e);
 		}
-		SortEntriesByOrder(g);
+		PutDonorsLast(g);
 
 		array<ref RK29_ResolvedGroup> alone = {};
 		alone.Insert(g);
@@ -789,7 +789,7 @@ class RK29_KitResolve
 		EnforceExclusions(outGroups, picks, comp, false);
 		OfferLoadedSelectors(outGroups, setup);
 		DropEmptyGroups(outGroups);
-		SortOfferByOrder(outGroups);
+		SortOfferByPlace(outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1294,8 +1294,8 @@ class RK29_KitResolve
 	//! gun's loader takes over (RK29_WeaponLoader.TakesOver), unless that loader still offers the
 	//! pick (OffersLoadedPick) - its selector then never stands on an empty row (m_bNeverEmpty).
 	//!
-	//! Directly after its totals group, not appended: the pair shares an m_iOrder, so their array
-	//! order is what the stable SortOfferByOrder preserves, and Apply emits in that same order.
+	//! Directly after its totals group, not appended: the pair shares an m_iPlace, so their array
+	//! order is what the stable SortOfferByPlace preserves, and Apply emits in that same order.
 	//!
 	//! One selector per chamber, not per group: a later group feeding the same muzzle of the same
 	//! gun (the 40mm smoke and flare pools after the explosive pool) adds its rows to the selector
@@ -1465,8 +1465,11 @@ class RK29_KitResolve
 	//! allows no None, so a typo cannot read as a working rule.
 	static const string NONE_ENTRY = "none";
 
-	protected static const int BADGE_GUNS = 100;
-	protected static const int DONOR_GUNS = 200;
+	//! The word in RK29_KitSetup.m_aSectionOrder that stands for the gun tiles.
+	static const string GUN_SECTIONS = "guns";
+
+	//! Added to the place of what sits above the guns: past RK29_MenuTileColumn.WEAPON_BAND.
+	protected static const int ABOVE_GUNS = -100;
 
 	//! Entry id of a gun's own part where its list does not name that part itself.
 	static const string STANDARD_ENTRY = "standard";
@@ -1883,7 +1886,8 @@ class RK29_KitResolve
 		if (g.m_sDisplayName == "")
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
-		g.m_iOrder = def.m_iOrder;
+		g.m_iPlace = PlaceOf(setup, def.m_sId);
+		g.m_eSort = def.m_eSort;
 
 		CopyGroupShape(def, g);
 		if (def.m_aStartsOn)
@@ -1919,11 +1923,9 @@ class RK29_KitResolve
 		if (MergeIncludedGroups(def, g, factionKey, setup))
 			shedDefault = true;
 
-		// entries are final here, and this is the one place their order is decided
-		RankGuns(g, setup);
-		SortEntriesByOrder(g);
+		PutDonorsLast(g);
 
-		// after the sort, so the flag lands on the row the player reads first
+		// after donors, so the flag does not land on a donor row
 		if (startsOnNone)
 			ClearFlaggedDefaults(g);
 		else if (shedDefault)
@@ -2125,8 +2127,8 @@ class RK29_KitResolve
 		// the destination travels with the selector: an underbarrel group's selector seats there
 		g.m_eLoadedSeat = ammoGroup.m_eLoadedSeat;
 		g.m_sOwnerWeapon = ammoGroup.m_sOwnerWeapon;
-		// same band as the group it spends from, so the stable sort keeps it directly after it
-		g.m_iOrder = ammoGroup.m_iOrder;
+		// same place as the group it spends from, so the stable sort keeps it directly after it
+		g.m_iPlace = ammoGroup.m_iPlace;
 
 		AppendSelectorEntries(g, ammoGroup);
 
@@ -2172,7 +2174,6 @@ class RK29_KitResolve
 		RK29_ResolvedEntry e = new RK29_ResolvedEntry();
 		e.m_sId = EntryIdOf(def);
 		e.m_bDefault = def.m_bDefault;
-		e.m_iOrder = def.m_iOrder;
 		e.m_Def = def;
 
 		RK29_EntryItem item = RK29_EntryItem.Cast(def);
@@ -2253,11 +2254,28 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! m_iOrder is the one statement about where a section sits, and this is the only place it is
-	//! honoured. Insertion sort, stable by construction (an element moves only past a strictly
+	//! Where a group sits among the sections: 0 right under the guns, which is also where a group
+	//! the list does not name goes. Positive sinks, negative is above the guns.
+	protected static int PlaceOf(notnull RK29_KitSetup setup, string groupId)
+	{
+		if (!setup.m_aSectionOrder)
+			return 0;
+
+		int at = setup.m_aSectionOrder.Find(groupId);
+		if (at < 0)
+			return 0;
+
+		int place = at - setup.m_aSectionOrder.Find(GUN_SECTIONS);
+		if (place < 0)
+			place += ABOVE_GUNS;
+		return place;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The only place m_iPlace is honoured for the offer. Insertion sort, stable by construction (an element moves only past a strictly
 	//! greater order): a synthesized "<id>_loaded" selector sits directly after its ammo group, and
 	//! an unstable sort would part them.
-	protected static void SortOfferByOrder(notnull array<ref RK29_ResolvedGroup> groups)
+	protected static void SortOfferByPlace(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		for (int i = 1, n = groups.Count(); i < n; i++)
 		{
@@ -2266,7 +2284,7 @@ class RK29_KitResolve
 				continue;
 
 			int j = i - 1;
-			while (j >= 0 && groups[j] && groups[j].m_iOrder > g.m_iOrder)
+			while (j >= 0 && groups[j] && groups[j].m_iPlace > g.m_iPlace)
 			{
 				groups.Set(j + 1, groups[j]);
 				j--;
@@ -2276,59 +2294,25 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Guns state no number: their place comes from their type and from the row's badge or donor
-	//! mark. Guns of one type keep the order they arrived in here, so the server and every client
-	//! fall back on the same gun; the menu sorts those by name as it draws them.
-	protected static void RankGuns(notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
+	//! Donor rows after the others, both keeping the order they arrived in. The one place that rule
+	//! is held, for every list and every sort. The rest of the sorting is the menu's, as it draws
+	//! (RK29_MenuDetailPanel.CollectRows): names differ per language and the other sorts read
+	//! prefabs, while this order has to be the same on the server and every client.
+	protected static void PutDonorsLast(notnull RK29_ResolvedGroup g)
 	{
-		if (!g.IsWeaponGroup())
-			return;
-
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		array<ref RK29_ResolvedEntry> donors = {};
+		for (int i = g.m_aEntries.Count() - 1; i >= 0; i--)
 		{
-			RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-			if (!gun)
+			RK29_ResolvedEntry e = g.m_aEntries[i];
+			if (!e || !e.m_Def || !e.m_Def.m_bDonorOnly)
 				continue;
 
-			RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
-			if (!def)
-				continue;
-
-			e.m_iOrder = def.m_eType;
-			if (gun.m_bDonorOnly)
-				e.m_iOrder += DONOR_GUNS;
-			else if (gun.m_eBadge != RK29_EBadge.NONE)
-				e.m_iOrder += BADGE_GUNS;
+			donors.InsertAt(e, 0);
+			g.m_aEntries.RemoveOrdered(i);
 		}
-	}
 
-	//------------------------------------------------------------------------------------------------
-	//! The entry-level twin of SortOfferByOrder, stable for the same reason: entries sharing a
-	//! number keep the order they arrived in (own entries, then includes). One key - no tie-break on
-	//! capacity, zoom or name.
-	protected static void SortEntriesByOrder(notnull RK29_ResolvedGroup g)
-	{
-		array<ref RK29_ResolvedEntry> entries = g.m_aEntries;
-		for (int i = 1, n = entries.Count(); i < n; i++)
-		{
-			RK29_ResolvedEntry e = entries[i];
-			int order = EntryOrderOf(e);
-			int j = i - 1;
-			while (j >= 0 && EntryOrderOf(entries[j]) > order)
-			{
-				entries.Set(j + 1, entries[j]);
-				j--;
-			}
-			entries.Set(j + 1, e);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static int EntryOrderOf(RK29_ResolvedEntry e)
-	{
-		if (!e)
-			return 0;
-		return e.m_iOrder;
+		foreach (RK29_ResolvedEntry donor : donors)
+			g.m_aEntries.Insert(donor);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2548,8 +2532,7 @@ class RK29_KitResolve
 
 		foreach (string what : change.m_aAdd)
 			AddToGroup(what, setup, factionKey, g, result);
-		RankGuns(g, setup);
-		SortEntriesByOrder(g);
+		PutDonorsLast(g);
 		return result;
 	}
 

@@ -43,7 +43,8 @@ class RK29_ResolvedGroup
 	bool m_bNeverEmpty;      // loaded selector over a loader that refuses an empty chamber: LOADED_PICK_EMPTY is ignored
 	bool m_bOffersLoadOrder;
 	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
-	int m_iOrder;                    // detail-column placement; higher sinks
+	int m_iPlace;                    // place among the sections, higher sinks - see RK29_KitResolve.PlaceOf
+	RK29_ESort m_eSort;              // how the menu sorts the rows; m_aEntries itself keeps the written order
 	string m_sWornSlot;              // CLOTHING groups: the garment slot every entry fills
 	string m_sGarmentSlot;           // GARMENT_ATTACHMENT groups: loadout slot of the host garment (Hat)
 	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)

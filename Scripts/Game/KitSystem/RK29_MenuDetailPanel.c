@@ -18,6 +18,9 @@ class RK29_MenuDetailPanel
 	static const int COUNT_EDIT_MAX_CHARS = 3;
 	protected static const float BLOCKED_DIM = 0.35;
 
+	//! Puts badge guns after every RK29_EGunType.
+	protected static const int BADGE_GUNS = 100;
+
 	//! The layout's own grey: the seated row overwrites it with black and nothing else puts it back.
 	protected static const ref Color LOADED_IDLE = UIColors.NEUTRAL_ACTIVE_STANDBY;
 
@@ -421,7 +424,7 @@ class RK29_MenuDetailPanel
 	//! other single choice the gun makes - so no group in the offer is unreachable - then its counted
 	//! groups. one walk, three buckets. An EXCLUSIVE group with one answer is not shown, and the
 	//! synthesized loaded-magazine group is never a section: it is each count row's LOADED toggle.
-	//! Sections come out in catalog order - the offer is sorted by m_iOrder, hence the seat first.
+	//! Sections come out in offer order, which RK29_KitSetup.m_aSectionOrder decides.
 	protected void StampOwnedGroups(string weaponId)
 	{
 		array<RK29_ResolvedGroup> seats = {};
@@ -518,33 +521,71 @@ class RK29_MenuDetailPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Guns of one type go by name. Drawing only: names differ per language, so the list itself must
-	//! not be reordered.
+	//! The rows as RK29_ResolvedGroup.m_eSort wants them, donors still last. Drawing only: see
+	//! RK29_KitResolve.PutDonorsLast. Insertion, so rows that tie keep the order of m_aEntries.
 	protected void CollectRows(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> outRows)
 	{
+		bool byName = g.m_eSort == RK29_ESort.NAME || g.m_eSort == RK29_ESort.GUN_TYPE;
+		array<float> ranks = {};
 		array<string> names = {};
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
 			if (!e)
 				continue;
 
-			int at = outRows.Count();
+			bool donorOnly = RK29_MenuRowKit.IsDonorOnly(e);
+			float rank = SortRankOf(g, e);
 			string name;
-			if (g.IsWeaponGroup())
-			{
+			if (byName)
 				name = m_Menu.EntryLabelIn(g, e);
-				while (at > 0 && outRows[at - 1].m_iOrder == e.m_iOrder
-					&& name.Compare(names[at - 1], false) < 0)
-					at--;
-			}
+
+			int at = outRows.Count();
+			while (at > 0 && RK29_MenuRowKit.IsDonorOnly(outRows[at - 1]) == donorOnly
+				&& (rank < ranks[at - 1] || (byName && rank == ranks[at - 1]
+				&& name.Compare(names[at - 1], false) < 0)))
+				at--;
+
 			outRows.InsertAt(e, at);
+			ranks.InsertAt(rank, at);
 			names.InsertAt(name, at);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected float SortRankOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
+	{
+		if (g.m_eSort == RK29_ESort.STORAGE)
+			return RK29_KitCompose.StorageSizeOf(m_Menu.EntryPreviewPrefab(e, g));
+
+		if (g.m_eSort == RK29_ESort.ZOOM)
+		{
+			float minZoom;
+			float maxZoom;
+			RK29_KitCompose.ReadZoomRange(m_Menu.EntryPreviewPrefab(e, g), minZoom, maxZoom);
+			return maxZoom;
+		}
+
+		if (g.m_eSort != RK29_ESort.GUN_TYPE)
+			return 0;
+
+		RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
+		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		if (!gun || !setup)
+			return 0;
+
+		RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
+		if (!def)
+			return 0;
+
+		int rank = def.m_eType;
+		if (gun.m_eBadge != RK29_EBadge.NONE)
+			rank += BADGE_GUNS;
+		return rank;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The optic seat's answers as one flat list under StampOwnedChoice's caption, in the order the
-	//! catalog authored (m_iOrder = max magnification x10, so irons and collimators lead). The badge
+	//! group sorts them (by zoom, so irons and collimators lead). The badge
 	//! is asked per row through IsMagnifiedEntry, so order and badging are independent facts - the
 	//! list is deliberately not split into 1x and magnified halves, which would order by inference.
 	protected void BuildOpticDetail(notnull RK29_ResolvedGroup g)
@@ -552,10 +593,11 @@ class RK29_MenuDetailPanel
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
 		RK29_ResolvedEntry current = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
 		StampNoneRow(g, current);
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+		foreach (RK29_ResolvedEntry e : rows)
 		{
-			if (!e)
-				continue;
 			Widget row = StampEntryRow(g, e, current);
 			if (row && setup && RK29_KitResolve.IsMagnifiedEntry(setup, g, e))
 				RK29_MenuRowKit.ShowMagnifiedBadge(row, "RowMagIcon");
@@ -802,9 +844,11 @@ class RK29_MenuDetailPanel
 			loadedGroup = LoadedSiblingOf(g);
 		string loadedId = SeatedEntryIdOf(loadedGroup);
 
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+		foreach (RK29_ResolvedEntry e : rows)
 		{
-			if (!e || !RK29_EntryItem.Cast(e.m_Def))
+			if (!RK29_EntryItem.Cast(e.m_Def))
 				continue;
 
 			RK29_CountRowBounds bounds = new RK29_CountRowBounds();
@@ -934,7 +978,9 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	protected void StampRunShells(notnull RK29_ResolvedGroup g, int run, string current)
 	{
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+		foreach (RK29_ResolvedEntry e : rows)
 		{
 			if (!RK29_LoadOrder.IsRunShell(e))
 				continue;

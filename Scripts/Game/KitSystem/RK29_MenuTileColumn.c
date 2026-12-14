@@ -153,8 +153,8 @@ class RK29_MenuTileColumn
 		}
 
 		// one list and one order: a weapon group is placed by its slot inside WEAPON_BAND and
-		// everything else by its authored m_iOrder, so a group that governs what sits under it can
-		// be authored above the guns instead of being stuck below them by the stamping order
+		// everything else by its place in m_aSectionOrder, so a group that governs what sits under
+		// it can be named above the guns instead of being stuck below them by the stamping order
 		array<RK29_ResolvedGroup> tiles = {};
 		foreach (RK29_ResolvedGroup g : m_Menu.Offer())
 		{
@@ -389,8 +389,8 @@ class RK29_MenuTileColumn
 	//! inside each. A group a weapon owns falls into neither and is skipped - the weapon panel reads
 	//! those off the offer itself, keyed by the weapon its open group resolves to.
 	//! Where one tile sits in the column: a weapon group by the body slot it claimed, inside
-	//! WEAPON_BAND; everything else by the order its config authored. Deliberately NOT written back
-	//! onto m_iOrder - the detail column reads that for its own sections, and a group means one
+	//! WEAPON_BAND; everything else by its place in m_aSectionOrder. Deliberately NOT written back
+	//! onto m_iPlace - the detail column reads that for its own sections, and a group means one
 	//! thing there and another here.
 	protected int TileOrderOf(RK29_ResolvedGroup g, notnull map<string, int> slots)
 	{
@@ -398,7 +398,7 @@ class RK29_MenuTileColumn
 			return 0;
 
 		if (!g.IsWeaponGroup())
-			return g.m_iOrder;
+			return g.m_iPlace;
 
 		int slot = RK29_MenuRowKit.ClaimedSlotOf(g, slots);
 		if (slot < 0 || slot > WEAPON_BAND_SINK)
@@ -411,7 +411,7 @@ class RK29_MenuTileColumn
 	//! Body-slot order for the guns - primary, secondary, sidearm, then whatever claimed no slot -
 	//! and authored order for the rest, in one pass. Insertion sort because it is stable: groups
 	//! sharing a number keep offer order instead of swapping per rebuild, the same reason
-	//! RK29_KitResolve.SortOfferByOrder is one.
+	//! RK29_KitResolve.SortOfferByPlace is one.
 	protected void SortTiles(notnull array<RK29_ResolvedGroup> groups,
 		notnull map<string, int> slots)
 	{
