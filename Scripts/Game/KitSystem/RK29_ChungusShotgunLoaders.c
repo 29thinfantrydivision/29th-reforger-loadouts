@@ -148,7 +148,7 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 }
 
 //------------------------------------------------------------------------------------------------
-//! M870, Ithaca 37: the tube stack and the chamber, through Chungus's own restore entry point.
+//! M870, Ithaca 37, Auto-5: tube stack and chamber, through Chungus's own restore entry point.
 [BaseContainerProps()]
 class RK29_ChungusPumpLoader : RK29_ChungusShotgunLoader
 {
