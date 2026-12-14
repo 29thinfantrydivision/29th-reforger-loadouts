@@ -90,8 +90,9 @@ Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
     Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists + faction-wide facts
-    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_Choices · RK29_Magazines
+    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_Magazines
                               RK29_Overrides · RK29_Weapons
+                              RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -115,7 +116,7 @@ The role and the kit come after them, so what those say wins. `donor_headgear` a
 whatever hat list a kit wears, its own included; `optional_armor` lets a kit go without. To keep a
 kit out of one, list the override's name in that kit's `m_aSideOptOuts`. The same line in a role
 file keeps that role out on every side (`role_parade.conf`). The face paint list itself is at the
-end of `RK29_Choices.conf` and must keep the id `face_paint`.
+end of `RK29_ClothingChoices.conf` and must keep the id `face_paint`.
 
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
 clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
@@ -160,7 +161,7 @@ setting on a line where only `m_sRef` is read, an opt-out from something the sid
 Start the game once after every change and look for that text.
 
 The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
-reaches them. Their clothes sit in the `parade_` lists of `RK29_Choices.conf`, one row per side.
+reaches them. Their clothes sit in the `parade_` lists of the `Choices` files, one row per side.
 Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
 lists is for officers.
 
@@ -174,7 +175,7 @@ of its own. A gun only some kits get a scope for stays plain: it names the empty
 and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where the gun itself comes with a part on that spot, that part is
 what the kit starts on and there is no None, so a list never names a flash hider or iron sights. A
 spot with a single answer is not shown. A new kind of attachment, such as suppressors, is a new list
-in `RK29_Choices.conf` plus its name on the guns that may take it.
+in `RK29_AttachmentChoices.conf` plus its name on the guns that may take it.
 
 `m_sKitName` in a roster is a kit's permanent ID: saved kits and the last-used kit are stored under
 it, so never change it. What players read is `m_sDisplayName`, which is free to change.

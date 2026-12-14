@@ -1,5 +1,5 @@
 MetaFileClass {
- Name "{AB29C0FFEEB21000}Configs/KitSystem/Catalogs/RK29_Choices.conf"
+ Name "{AB29C0FFEEE83104}Configs/KitSystem/Catalogs/RK29_ItemChoices.conf"
  Configurations {
   CONFResourceClass PC {
   }
