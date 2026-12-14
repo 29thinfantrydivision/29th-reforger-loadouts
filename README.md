@@ -161,8 +161,11 @@ Start the game once after every change and look for that text.
 
 The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
 reaches them. Their clothes sit in the `parade_` lists of `RK29_Choices.conf`, one row per side.
-The enlisted rules go by id, so an officer-only piece must be called `hat_officer`,
-`jacket_officer`, `pants_officer` or `vest_officer`.
+Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
+lists is for officers.
+
+A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
+or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
 
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.

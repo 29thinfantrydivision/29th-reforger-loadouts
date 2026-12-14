@@ -1161,27 +1161,25 @@ class RK29_KitLint
 				if (!exclusion)
 					continue;
 				bad += ComplainIfNoSuchGroup(setup, cls, exclusion.m_sWhen, "watches");
-				bad += ComplainIfNoSuchGroup(setup, cls, exclusion.m_sBlock, "blocks");
 				bad += ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sWhen, "watches");
-				bad += ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sBlock, "blocks");
 				bad += ComplainIfExclusionCannotFire(setup, cls, comp, exclusion);
-				if (IsWeaponGroupTarget(setup, comp, exclusion.m_sBlock)
-					&& (IsWeaponOwnedTarget(setup, exclusion.m_sWhen)
-					|| IsGearSetOwnedTarget(setup, cls, exclusion.m_sWhen)))
+
+				array<string> targets = {};
+				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
+				if ((exclusion.m_sBlock == "") != allowOnly)
 				{
-					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3': a"
-						+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
-						+ " a weapon or gear set brings, which exists only after the weapons are chosen",
-						cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
+					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion on '%2' must say what"
+						+ " it blocks or what it allows only, one of the two", cls.m_sKitName,
+						exclusion.m_sWhen), LogLevel.ERROR);
 					bad++;
+					continue;
 				}
-				if (IsGearSetChoiceTarget(setup, cls, exclusion.m_sBlock))
+				foreach (string aimed : targets)
 				{
-					Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3': a gear"
-						+ " set and its variant are answered before exclusions run, so the blocked one's"
-						+ " items are still issued - take it out with an override's m_aContents instead",
-						cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
-					bad++;
+					bad += ComplainIfNoSuchGroup(setup, cls, aimed, "rules on");
+					if (!allowOnly)
+						bad += ComplainIfNoneTargetIsWrong(setup, cls, aimed, "blocks");
+					bad += ComplainIfAimedTooLate(setup, cls, comp, exclusion.m_sWhen, aimed);
 				}
 			}
 		}
@@ -1189,6 +1187,47 @@ class RK29_KitLint
 		if (bad > 0)
 			Print(string.Format("[RK29] config ERROR - %1 exclusion(s) cannot fire as written",
 				bad), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What an exclusion reaches for, true where that is a list of what it leaves.
+	protected static bool ExclusionTargetsOf(notnull RK29_Exclusion exclusion,
+		notnull array<string> outTargets)
+	{
+		if (exclusion.m_aAllowOnly && !exclusion.m_aAllowOnly.IsEmpty())
+		{
+			foreach (string path : exclusion.m_aAllowOnly)
+				outTargets.Insert(path);
+			return true;
+		}
+		if (exclusion.m_sBlock != "")
+			outTargets.Insert(exclusion.m_sBlock);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int ComplainIfAimedTooLate(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp, string when, string aimed)
+	{
+		int bad = 0;
+		if (IsWeaponGroupTarget(setup, comp, aimed)
+			&& (IsWeaponOwnedTarget(setup, when) || IsGearSetOwnedTarget(setup, cls, when)))
+		{
+			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion on '%2' reaches '%3': a"
+				+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
+				+ " a weapon or gear set brings, which exists only after the weapons are chosen",
+				cls.m_sKitName, when, aimed), LogLevel.ERROR);
+			bad++;
+		}
+		if (IsGearSetChoiceTarget(setup, cls, aimed))
+		{
+			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion on '%2' reaches '%3': a gear"
+				+ " set and its variant are answered before exclusions run, so the ruled-out one's"
+				+ " items are still issued - take it out with an override's m_aContents instead",
+				cls.m_sKitName, when, aimed), LogLevel.ERROR);
+			bad++;
+		}
+		return bad;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1237,9 +1276,9 @@ class RK29_KitLint
 		int bad = 0;
 		if (exclusion.m_iOver > 0 && SourceIsExclusive(setup, comp, whenGroup))
 		{
-			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3' asks for more"
-				+ " than %4 of an EXCLUSIVE choice, which holds at most one - the exclusion can never"
-				+ " fire; use 0", cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock, exclusion.m_iOver),
+			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion on '%2' asks for more"
+				+ " than %3 of an EXCLUSIVE choice, which holds at most one - the exclusion can never"
+				+ " fire; use 0", cls.m_sKitName, exclusion.m_sWhen, exclusion.m_iOver),
 				LogLevel.ERROR);
 			bad++;
 		}
@@ -1249,6 +1288,20 @@ class RK29_KitLint
 			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion '%2 blocks %3' blocks its own"
 				+ " trigger, so it undoes itself on the next resolve",
 				cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), LogLevel.ERROR);
+			bad++;
+		}
+		if (!exclusion.m_aAllowOnly)
+			return bad;
+
+		foreach (string path : exclusion.m_aAllowOnly)
+		{
+			string keptWeapon, keptGroup, keptEntry;
+			RK29_KitResolve.SplitTarget(path, keptWeapon, keptGroup, keptEntry);
+			if (keptGroup != whenGroup || keptWeapon != whenWeapon)
+				continue;
+			Print(string.Format("[RK29] config ERROR - kit '%1' exclusion on '%2' allows only '%3', in"
+				+ " the very list that triggers it, so it can undo itself", cls.m_sKitName,
+				exclusion.m_sWhen, path), LogLevel.ERROR);
 			bad++;
 		}
 		return bad;
@@ -2002,14 +2055,14 @@ class RK29_KitLint
 	protected static int ComplainIfMaxZero(RK29_ChoiceGroup group, string where)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
-		if (!g || g.m_eKind == RK29_EChoiceKind.EXCLUSIVE || !g.m_aEntries)
+		if (!g || !g.m_bEnabled || g.m_eKind == RK29_EChoiceKind.EXCLUSIVE || !g.m_aEntries)
 			return 0;
 
 		int bad = 0;
 		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 		{
 			RK29_EntryItem item = RK29_EntryItem.Cast(e);
-			if (!item || item.m_iMax != 0)
+			if (!item || !item.m_bEnabled || item.m_iMax != 0)
 				continue;
 			Print(string.Format("[RK29] config ERROR - %1 group '%2' entry '%3' has a max of 0 - clear"
 				+ " its m_bEnabled, or take it out with an override's m_aContents", where, g.m_sId,
@@ -2268,12 +2321,17 @@ class RK29_KitLint
 			{
 				if (!exclusion)
 					continue;
-				string rule = string.Format("exclusion '%1 blocks %2' names '", exclusion.m_sWhen,
-					exclusion.m_sBlock);
+				string rule = string.Format("exclusion on '%1' names '", exclusion.m_sWhen);
 				TallyChange(rule + exclusion.m_sWhen + "'" + NO_KIT_HAS_IT,
 					KitReaches(setup, cls, own, subs, exclusion.m_sWhen), hits, misses);
-				TallyChange(rule + exclusion.m_sBlock + "'" + NO_KIT_HAS_IT,
-					KitReaches(setup, cls, own, subs, exclusion.m_sBlock), hits, misses);
+
+				array<string> targets = {};
+				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
+				foreach (string aimed : targets)
+					TallyChange(rule + aimed + "'" + NO_KIT_HAS_IT,
+						KitReaches(setup, cls, own, subs, aimed), hits, misses);
+				if (allowOnly)
+					ComplainIfNothingAllowed(cls, exclusion, own, said);
 			}
 		}
 
@@ -2285,6 +2343,33 @@ class RK29_KitLint
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 change(s) or rule(s) that do nothing",
 				said.Count()), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An allow-only rule that leaves one of the kit's lists with no answer at all.
+	protected static void ComplainIfNothingAllowed(notnull RK29_ClassSetup cls,
+		notnull RK29_Exclusion exclusion, notnull array<ref RK29_ResolvedGroup> own,
+		notnull array<string> said)
+	{
+		foreach (string path : exclusion.m_aAllowOnly)
+		{
+			string weaponId, groupId, entryId;
+			RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+			RK29_ResolvedGroup g = RK29_KitResolve.FindGroupOwnedBy(own, weaponId, groupId);
+			if (!g || g.m_bShedUnloaded || g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+				continue;
+
+			bool answered = g.m_bAllowEmpty
+				&& RK29_KitResolve.AllowedByName(exclusion.m_aAllowOnly, own, g, null);
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				if (e && RK29_KitResolve.AllowedByName(exclusion.m_aAllowOnly, own, g, e))
+					answered = true;
+			}
+			if (!answered)
+				Complain(string.Format("kit '%1' exclusion on '%2' leaves list '%3' with nothing to"
+					+ " pick", cls.m_sKitName, exclusion.m_sWhen, g.m_sId), said);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2303,6 +2388,8 @@ class RK29_KitLint
 			RK29_ResolvedGroup g = RK29_KitResolve.FindGroupOwnedBy(own, "", groupId);
 			if (g)
 				return OwnGroupHolds(g, groupId, entryId);
+			if (IsListUnloaded(setup, groupId, cls.m_sSideFactionKey))
+				return true;
 		}
 
 		foreach (RK29_ResolvedGroup picks : own)
@@ -2324,6 +2411,27 @@ class RK29_KitLint
 			}
 		}
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Such a list is never offered, so nothing the kit resolves to tells it from one the kit lacks.
+	protected static bool IsListUnloaded(notnull RK29_KitSetup setup, string groupId, string factionKey)
+	{
+		RK29_ChoiceGroup def = setup.FindChoiceGroup(groupId);
+		if (!def || !def.m_aEntries || (def.m_aIncludeGroups && !def.m_aIncludeGroups.IsEmpty()))
+			return false;
+
+		bool any = false;
+		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+		{
+			if (!e || !e.m_bEnabled || RK29_EntryNone.Cast(e)
+				|| !RK29_KitResolve.EntryServesFaction(e, factionKey))
+				continue;
+			if (!RK29_KitResolve.IsEntryUnloaded(e, "", factionKey, setup))
+				return false;
+			any = true;
+		}
+		return any;
 	}
 
 	//------------------------------------------------------------------------------------------------

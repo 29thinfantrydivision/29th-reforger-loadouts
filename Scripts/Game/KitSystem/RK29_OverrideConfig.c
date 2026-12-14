@@ -196,6 +196,29 @@ class RK29_OverrideContents
 }
 
 //------------------------------------------------------------------------------------------------
+class RK29_ExclusionTitle : BaseContainerCustomTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
+	{
+		string when = "";
+		source.Get("m_sWhen", when);
+		array<string> allowed = {};
+		source.Get("m_aAllowOnly", allowed);
+		if (!allowed.IsEmpty())
+		{
+			title = when + " allows only " + SCR_StringHelper.Join(", ", allowed);
+			return true;
+		}
+
+		string blocked = "";
+		source.Get("m_sBlock", blocked);
+		title = when + " blocks " + blocked;
+		return true;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 //! One choice ruling out another - kit doctrine, not physics (physics is read off the prefabs by
 //! the attachment legality pass).
 //!
@@ -205,7 +228,7 @@ class RK29_OverrideContents
 //!
 //! Do not add a "requires": a requirement that blocks makes kit-building order-dependent (take the
 //! mine before the detonator and the mine is dead). If ever wanted, it must warn, not forbid.
-[BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sWhen", "m_sBlock"}, "%1 blocks %2")]
+[BaseContainerProps(), RK29_ExclusionTitle()]
 class RK29_Exclusion
 {
 	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun. Naming a group without an entry counts everything in it; naming a group merged into a wider one through m_aIncludeGroups counts only what that group contributed. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
@@ -216,6 +239,9 @@ class RK29_Exclusion
 
 	[Attribute(desc: "What that rules out: \"group/entry\" for one option, or a bare \"group\" to rule out all of it. A group merged into a wider one through m_aIncludeGroups rules out only what it contributed - how a whole family is blocked without listing it, so a later addition to the family is covered. Same weapon-qualified form. The reserved entry \"group/none\" WITHHOLDS the bare answer, so a slot that may be left empty by some kits must be filled in this one; a bare \"group\" never takes None away, which is what makes FORCING None spellable as blocking everything else", category: "29th")]
 	string m_sBlock;
+
+	[Attribute(desc: "Use instead of m_sBlock to say what is LEFT: every list named here keeps only what is named, None included. \"list\" keeps all its entries but not None, \"list/entry\" keeps one, \"list/none\" keeps None; name a list more than once to keep several things. Whatever is added to those lists later is ruled out until it is named here. Lists not named are left alone", category: "29th")]
+	ref array<string> m_aAllowOnly;
 }
 
 //------------------------------------------------------------------------------------------------
