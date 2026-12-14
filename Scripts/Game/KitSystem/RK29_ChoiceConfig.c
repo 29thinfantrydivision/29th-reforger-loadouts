@@ -121,7 +121,7 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	ResourceName m_sPrefab;
 
 	// A kit-level EXCLUSIVE item group is picked, not counted (ApplyItemGroup dispatches on kind),
-	// so these three are inert there; None on such a group is RK29_ItemGroup.m_bAllowEmpty.
+	// so these three are inert there; None on such a group is an RK29_EntryNone.
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): fewest the player may take", category: "29th")]
 	int m_iMin;
 
@@ -136,6 +136,25 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 
 	[Attribute("-1", desc: "How important THIS ROW is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated here; the group's number applies, else the alias's, else the owning weapon's, else 50. Most specific wins. State it only where one row differs from its group", category: "29th")]
 	int m_iKeepRank;
+}
+
+//------------------------------------------------------------------------------------------------
+class RK29_NoneEntryTitle : RK29_ChoiceEntryTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadTitle(BaseContainer source)
+	{
+		return "None";
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
+//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
+//! group.
+[BaseContainerProps(), RK29_NoneEntryTitle()]
+class RK29_EntryNone : RK29_ChoiceEntryBase
+{
 }
 
 //------------------------------------------------------------------------------------------------
@@ -219,7 +238,7 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, flagged as the default if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
 	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first; the first default-flagged entry (include order matters) is the default. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
@@ -265,12 +284,6 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 
 	[Attribute("-1", desc: "How important everything in this group is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated; each row then takes its alias's number, else its owning weapon's, else 50. An entry's own number overrides this. A pool usually answers as one - the 40mm groups state 80 here, beside the launcher rockets and demolitions", category: "29th")]
 	int m_iKeepRank;
-
-	//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
-	//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
-	//! group.
-	[Attribute("0", desc: "EXCLUSIVE only (inert on COUNTED/BUDGETED): taking nothing is a legal pick - the group shows a 'None' row, and picking it issues nothing from this group (on a clothing slot, the slot is left empty). Off means one entry is always issued. A group that allows None and flags NO default entry starts on None", category: "29th")]
-	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -323,12 +336,6 @@ class RK29_AmmoGroup : RK29_ItemGroup
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_WeaponGroup : RK29_ChoiceGroup
 {
-	//! Same contract as the clothing flag - None is a deliberate pick, distinct from not answering -
-	//! with one trap of its own: RK29_ResolvedGroup.DefaultEntry answers null for a group that allows
-	//! None and flags no default, so a slot that must still arrive armed needs m_bDefault on the gun
-	//! it arrives with.
-	[Attribute("0", desc: "Taking nothing is a legal pick on this slot - rendered as a 'None' row. Off means the slot must be filled. A group that allows None and flags NO default entry issues no weapon by default, so flag the gun that should stay the standing answer. This is the AUTHORED offer; an exclusion blocking \"<group>/none\" withholds it per kit, so one class can be denied the empty slot another class may choose", category: "29th")]
-	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -349,9 +356,6 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 	// no optics class, and is a sight all the same.
 	[Attribute("0", desc: "This point holds SIGHTS: its picks badge as magnified, carry zoom text, sort first among the gun's attachment sections, feed the mannequin's preview sight, and count toward the squad magnified tally. DOCTRINE - the physical seat is derived from the entries and is never authored", category: "29th")]
 	bool m_bIsOpticsPoint;
-
-	[Attribute("0", desc: "Taking nothing is a legal pick on this point - a bare seat, rendered as a 'None' row. Off means the point must be filled", category: "29th")]
-	bool m_bAllowEmpty;
 
 	[Attribute("0", desc: "Answering None STOWS the item instead of leaving it behind - a bayonet not fixed to the rifle is on the belt. Covers the deliberate None only: an item another pick makes unfittable (the suppressor blocking the bayonet) is dropped from the kit, not stowed. Do not set this on a point that is genuinely optional. Needs no capability check of its own: a weapon that cannot seat the thing loses this whole group to pruning, so there is nothing left to stow", category: "29th")]
 	bool m_bCarryWhenUnfitted;

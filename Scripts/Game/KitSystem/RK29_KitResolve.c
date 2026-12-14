@@ -342,11 +342,9 @@ class RK29_KitResolve
 	//! standing round. An override flagging a default later still wins; it runs after this.
 	protected static void InheritShedDefault(notnull RK29_ResolvedGroup g)
 	{
-		foreach (RK29_ResolvedEntry flagged : g.m_aEntries)
-		{
-			if (flagged && flagged.m_bDefault)
-				return;
-		}
+		if (HasFlaggedDefault(g))
+			return;
+
 		foreach (RK29_ResolvedEntry first : g.m_aEntries)
 		{
 			if (first)
@@ -355,6 +353,37 @@ class RK29_KitResolve
 				return;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HasFlaggedDefault(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && e.m_bDefault)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ClearFlaggedDefaults(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e)
+				e.m_bDefault = false;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool OffersNone(notnull RK29_ResolvedGroup g, notnull RK29_EntryNone noneEntry,
+		string factionKey)
+	{
+		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE || g.m_eGroupType == RK29_EGroupType.GEAR_SET)
+			return false;
+
+		return EntryServesFaction(noneEntry, factionKey) && !IsEntryParked(noneEntry);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1382,7 +1411,7 @@ class RK29_KitResolve
 	static const string LOADED_SUFFIX = "_loaded";
 
 	//! Reserved entry id addressing a group's None answer from an exclusion - "<group>/none". No
-	//! entry ever carries it: None is not a row in m_aEntries, so a block against it sets
+	//! resolved entry ever carries it: None is not a row in m_aEntries, so a block against it sets
 	//! RK29_ResolvedGroup.m_bNoneBlocked instead. Note the near-miss spelling: "optics_none" is a
 	//! GROUP id (an entry-less placeholder substituted in to deny a seat), one character of
 	//! punctuation from "optics/none", which is this. The lint refuses the id on a group that
@@ -1803,10 +1832,23 @@ class RK29_KitResolve
 		CopyGroupShape(def, g);
 
 		bool shedDefault = false;
+		bool startsOnNone = false;
 		if (def.m_aEntries)
 		{
 			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 			{
+				RK29_EntryNone noneEntry = RK29_EntryNone.Cast(e);
+				if (noneEntry)
+				{
+					if (OffersNone(g, noneEntry, factionKey))
+					{
+						g.m_bAllowEmpty = true;
+						if (noneEntry.m_bDefault && !HasFlaggedDefault(g))
+							startsOnNone = true;
+					}
+					continue;
+				}
+
 				bool shed;
 				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, ownerWeapon, factionKey, setup, shed);
 				if (shed)
@@ -1823,7 +1865,9 @@ class RK29_KitResolve
 		SortEntriesByOrder(g);
 
 		// after the sort, so the flag lands on the row the player reads first
-		if (shedDefault)
+		if (startsOnNone)
+			ClearFlaggedDefaults(g);
+		else if (shedDefault)
 			InheritShedDefault(g);
 
 		// last: the seat is read off the entries the includes have only just finished contributing
@@ -1863,9 +1907,6 @@ class RK29_KitResolve
 				g.m_bSignpostInLoadout = onDef.m_bSignpostInLoadout;
 			}
 			g.m_eKind = itemDef.m_eKind;
-			// None is an EXCLUSIVE answer only: a counted group carrying the flag would pad
-			// SelectableCount with a row it never stamps
-			g.m_bAllowEmpty = itemDef.m_bAllowEmpty && itemDef.m_eKind == RK29_EChoiceKind.EXCLUSIVE;
 			g.m_iBudget = itemDef.m_iBudget;
 			g.m_iBudgetMin = itemDef.m_iBudgetMin;
 			ClampBudgetMin(g);
@@ -1877,7 +1918,6 @@ class RK29_KitResolve
 		if (attDef)
 		{
 			g.m_eGroupType = RK29_EGroupType.ATTACHMENT;
-			g.m_bAllowEmpty = attDef.m_bAllowEmpty;
 			g.m_bIsOpticsPoint = attDef.m_bIsOpticsPoint;
 			g.m_bCarryWhenUnfitted = attDef.m_bCarryWhenUnfitted;
 			g.m_bMagnifiedExempt = attDef.m_bMagnifiedExempt;
@@ -1891,14 +1931,9 @@ class RK29_KitResolve
 			return;
 		}
 
-		// EXCLUSIVE is already the zero value of m_eKind, so the empty flag is all a weapon group has
-		// to copy
-		RK29_WeaponGroup weaponDef = RK29_WeaponGroup.Cast(def);
-		if (weaponDef)
-		{
+		// EXCLUSIVE is already the zero value of m_eKind, so the type is all a weapon group copies
+		if (RK29_WeaponGroup.Cast(def))
 			g.m_eGroupType = RK29_EGroupType.WEAPON;
-			g.m_bAllowEmpty = weaponDef.m_bAllowEmpty;
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1943,6 +1978,8 @@ class RK29_KitResolve
 				if (!EntryServesFaction(incEntry, factionKey))
 					continue;
 				if (IsEntryParked(incEntry))
+					continue;
+				if (RK29_EntryNone.Cast(incEntry))
 					continue;
 				RK29_ResolvedEntry merged = ResolveEntry(incEntry);
 				if (g.FindEntry(merged.m_sId))
@@ -2081,7 +2118,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! An empty list is "everybody", not "nobody". A list rather than one key because factions
 	//! overlap: a rifle two factions field is one entry naming both, not a copy per faction.
-	protected static bool EntryServesFaction(notnull RK29_ChoiceEntryBase e, string factionKey)
+	static bool EntryServesFaction(notnull RK29_ChoiceEntryBase e, string factionKey)
 	{
 		if (!e.m_aFactionKeys || e.m_aFactionKeys.IsEmpty())
 			return true;
@@ -2339,6 +2376,8 @@ class RK29_KitResolve
 	//! both a prefab and an alias is addressed by the alias while the prefab supplies what is issued.
 	static string EntryIdOf(notnull RK29_ChoiceEntryBase def)
 	{
+		if (RK29_EntryNone.Cast(def))
+			return NONE_ENTRY;
 		if (def.m_sId != "")
 			return def.m_sId;
 
@@ -2428,11 +2467,7 @@ class RK29_KitResolve
 		// setting one without clearing the rest is answered by whichever came first
 		if (adj.m_bDefault)
 		{
-			foreach (RK29_ResolvedEntry other : g.m_aEntries)
-			{
-				if (other)
-					other.m_bDefault = false;
-			}
+			ClearFlaggedDefaults(g);
 			e.m_bDefault = true;
 		}
 	}

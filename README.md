@@ -118,6 +118,10 @@ Everything a kit wears or carries is a **choice group**, including fixed dress: 
 clothing group is a garment the player cannot change, and a kit's own group on a worn slot
 replaces the shared group on that slot. There are no fixed clothing or item lists.
 
+A pick-one group that may be left empty holds an `RK29_EntryNone`, marked as the default when the
+kit starts that way. It can name factions like any other entry. Including a group does not bring its
+None along, so `back_medic` must be filled although the `back` it includes may be empty.
+
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.
 

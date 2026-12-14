@@ -17,6 +17,7 @@ class RK29_KitLint
 		VerifySideOptOuts(setup);
 		VerifyOverrideTargets(setup);
 		VerifyDuplicateEntries(setup);
+		VerifyNoneEntries(setup);
 		VerifyBudgets(setup);
 		VerifyFactionKeys(setup);
 		VerifyExclusions(setup);
@@ -343,7 +344,7 @@ class RK29_KitLint
 
 			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 			{
-				if (e && RK29_KitResolve.EntryIdOf(e) == entryId)
+				if (e && !RK29_EntryNone.Cast(e) && RK29_KitResolve.EntryIdOf(e) == entryId)
 					return true;
 			}
 			return false;
@@ -1304,23 +1305,172 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this authored group offer a None row at all? The flag lives on the three subclasses that
-	//! have one rather than on the base, so the answer is three casts and not a field read. An item
-	//! group's flag means None only where it is EXCLUSIVE, exactly as CopyGroupShape reads it.
-	protected static bool GroupAllowsNone(RK29_ChoiceGroup def)
+	protected static RK29_EntryNone FindNoneEntry(notnull RK29_ChoiceGroup def, string factionKey)
 	{
-		RK29_WeaponGroup weapon = RK29_WeaponGroup.Cast(def);
-		if (weapon)
-			return weapon.m_bAllowEmpty;
-
-		RK29_AttachmentGroup attachment = RK29_AttachmentGroup.Cast(def);
-		if (attachment)
-			return attachment.m_bAllowEmpty;
-
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(def);
-		if (item)
-			return item.m_bAllowEmpty && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE;
+		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			return null;
+		if (!def.m_aEntries || RK29_GearSetGroup.Cast(def))
+			return null;
 
+		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+		{
+			RK29_EntryNone noneEntry = RK29_EntryNone.Cast(e);
+			if (!noneEntry || !noneEntry.m_bEnabled)
+				continue;
+			if (RK29_KitResolve.EntryServesFaction(noneEntry, factionKey))
+				return noneEntry;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsARow(notnull RK29_ChoiceGroup def)
+	{
+		if (def.m_aIncludeGroups && !def.m_aIncludeGroups.IsEmpty())
+			return true;
+		if (!def.m_aEntries)
+			return false;
+
+		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
+		{
+			if (e && !RK29_EntryNone.Cast(e))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyNoneEntries(notnull RK29_KitSetup setup)
+	{
+		array<string> sides = {};
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (cls && cls.m_sSideFactionKey != "" && !sides.Contains(cls.m_sSideFactionKey))
+				sides.Insert(cls.m_sSideFactionKey);
+		}
+
+		int bad = 0;
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			bad += ComplainIfNoneWrong(setup, g, "catalog", sides);
+
+		if (setup.m_aWeaponDefs)
+		{
+			foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
+			{
+				if (wdef)
+					bad += ComplainIfNoneWrong(setup, wdef.m_AmmoGroup, "weapon '" + wdef.m_sId
+						+ "' ammo", sides);
+			}
+		}
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
+			bad += ComplainIfNoneWrong(setup, inlined, inlineWhere[i] + " group", sides);
+
+		if (bad > 0)
+			Print(string.Format("[RK29] config ERROR - %1 None entry mistake(s)", bad),
+				LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int ComplainIfNoneWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
+		string where, notnull array<string> sides)
+	{
+		if (!g || !g.m_bEnabled || !g.m_aEntries || RK29_GearSetGroup.Cast(g))
+			return 0;
+
+		int bad = 0;
+		bool holdsNone = false;
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			RK29_EntryNone noneEntry = RK29_EntryNone.Cast(e);
+			if (!noneEntry || !noneEntry.m_bEnabled)
+				continue;
+			holdsNone = true;
+
+			if (noneEntry.m_sId != "" || noneEntry.m_sDisplayName != "" || noneEntry.m_iOrder != 0
+				|| noneEntry.m_bDonorOnly || noneEntry.m_eBadge != RK29_EBadge.NONE)
+			{
+				Print(string.Format("[RK29] config ERROR - %1 '%2': its None entry sets an id, order,"
+					+ " name, donor mark or badge - None only reads the default flag and the faction"
+					+ " keys", where, g.m_sId), LogLevel.ERROR);
+				bad++;
+			}
+		}
+		if (!holdsNone)
+			return bad;
+
+		RK29_ItemGroup item = RK29_ItemGroup.Cast(g);
+		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+		{
+			Print(string.Format("[RK29] config ERROR - %1 '%2' is counted or budgeted, so its None"
+				+ " entry does nothing - take zero of each row instead", where, g.m_sId),
+				LogLevel.ERROR);
+			return bad + 1;
+		}
+
+		foreach (string side : sides)
+		{
+			RK29_EntryNone offered = FindNoneEntry(g, side);
+			if (!offered)
+				continue;
+
+			bool holdsRow = false;
+			if (offered.m_bDefault && FlagsADefault(g, side, holdsRow))
+			{
+				Print(string.Format("[RK29] config ERROR - %1 '%2' flags both None and an entry as the"
+					+ " default for %3 - clear one of them", where, g.m_sId, side), LogLevel.ERROR);
+				bad++;
+			}
+			if (offered.m_bDefault || StatesAStart(setup, g, side))
+				continue;
+
+			Print(string.Format("[RK29] config ERROR - %1 '%2' allows None but flags no default for"
+				+ " %3, so it starts on None without saying so - flag None or the entry it should"
+				+ " start on", where, g.m_sId, side), LogLevel.ERROR);
+			bad++;
+		}
+		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool StatesAStart(notnull RK29_KitSetup setup, notnull RK29_ChoiceGroup g,
+		string side)
+	{
+		bool holdsRow = false;
+		if (FlagsADefault(g, side, holdsRow))
+			return true;
+		if (!g.m_aIncludeGroups)
+			return !holdsRow;
+
+		foreach (string includeId : g.m_aIncludeGroups)
+		{
+			RK29_ChoiceGroup inc = setup.FindChoiceGroup(includeId);
+			if (inc && inc.m_bEnabled && FlagsADefault(inc, side, holdsRow))
+				return true;
+		}
+		return !holdsRow;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool FlagsADefault(notnull RK29_ChoiceGroup g, string side, inout bool holdsRow)
+	{
+		if (!g.m_aEntries)
+			return false;
+
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			if (!e || !e.m_bEnabled || RK29_EntryNone.Cast(e))
+				continue;
+			if (!RK29_KitResolve.EntryServesFaction(e, side))
+				continue;
+			holdsRow = true;
+			if (e.m_bDefault)
+				return true;
+		}
 		return false;
 	}
 
@@ -1337,8 +1487,8 @@ class RK29_KitLint
 			return 0;
 
 		Print(string.Format("[RK29] config ERROR - kit '%1' adjusts '%2', but None is not a row and"
-			+ " has no bounds to change - to make None the standing answer, clear m_bDefault on the"
-			+ " group's entries; to withhold it, use an exclusion blocking '%3/none'",
+			+ " has no bounds to change - to make None the standing answer, flag the group's None"
+			+ " entry as the default; to withhold it, use an exclusion blocking '%3/none'",
 			cls.m_sKitName, path, groupId), LogLevel.ERROR);
 		return 1;
 	}
@@ -1362,15 +1512,15 @@ class RK29_KitLint
 		if (!def)
 			return 0;
 
-		if (!GroupAllowsNone(def))
+		if (!FindNoneEntry(def, cls.m_sSideFactionKey))
 		{
 			Print(string.Format("[RK29] config ERROR - kit '%1' %2 '%3', but group '%4' offers no"
-				+ " None to address - set m_bAllowEmpty on it, or the rule can never take effect",
+				+ " None to address - give it an RK29_EntryNone, or the rule can never take effect",
 				cls.m_sKitName, role, path, groupId), LogLevel.ERROR);
 			return 1;
 		}
 
-		if (role == "blocks" && (!def.m_aEntries || def.m_aEntries.IsEmpty()))
+		if (role == "blocks" && !HoldsARow(def))
 		{
 			Print(string.Format("[RK29] config ERROR - kit '%1' blocks '%2', but group '%3' has no"
 				+ " entries, so None is its whole offer - blocking it leaves the group with no legal"
@@ -1584,12 +1734,12 @@ class RK29_KitLint
 		for (int i = 0; i < n; i++)
 		{
 			RK29_ChoiceEntryBase a = g.m_aEntries[i];
-			if (!a || !a.m_bEnabled || !a.m_bDefault)
+			if (!a || !a.m_bEnabled || !a.m_bDefault || RK29_EntryNone.Cast(a))
 				continue;
 			for (int j = i + 1; j < n; j++)
 			{
 				RK29_ChoiceEntryBase b = g.m_aEntries[j];
-				if (!b || !b.m_bEnabled || !b.m_bDefault)
+				if (!b || !b.m_bEnabled || !b.m_bDefault || RK29_EntryNone.Cast(b))
 					continue;
 				if (!RK29_KitResolve.FactionsOverlap(a, b))
 					continue;
