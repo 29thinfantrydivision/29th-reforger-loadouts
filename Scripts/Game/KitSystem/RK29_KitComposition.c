@@ -26,7 +26,7 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 	[Attribute(desc: "Choices this kit rules out on account of other choices - the belt gun forbidding the magazine rig. Applied in array order after the offer is whole, and a blocked entry counts as nothing, so an exclusion can never be answered by something an earlier exclusion already ruled out", category: "29th")]
 	ref array<ref RK29_Exclusion> m_aExclusions;
 
-	[Attribute(desc: "Icon, preview image and browser labels for this role - what it IS, stated beside its traits rather than in the roster. Faction kits inherit it and add only what differs (preview image, faction). The roster keeps m_sDisplayName, the short picker label", category: "29th")]
+	[Attribute(desc: "Icon, preview image and browser labels for this role - what it IS, stated beside its traits rather than in the roster. Faction kits inherit it and add at most a preview image. Leave the faction and its label out, they come from the roster that lists the kit. The roster keeps m_sDisplayName, the short picker label", category: "29th")]
 	ref SCR_EditableEntityUIInfo m_UIInfo;
 
 	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "What this role is qualified at - a medic dresses wounds faster, a sapper builds faster. Declared on the shared role file so every faction's kits inherit it; a faction kit restating the list REPLACES it, and '+' appends. Applied to the body at kit apply, so re-kitting to another class drops them", enums: ParamEnumArray.FromEnum(RK29_ETrait), category: "29th")]

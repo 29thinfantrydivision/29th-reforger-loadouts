@@ -8,11 +8,15 @@ class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 {
 	protected ref SCR_UIInfo m_RK29_Delegate;
 
+	//! From the kit's roster, so no kit file states its own side.
+	protected FactionKey m_sRK29_FactionKey;
+
 	//------------------------------------------------------------------------------------------------
 	static RK29_KitUIInfo RK29_Create(notnull RK29_KitStruct kit)
 	{
 		RK29_KitUIInfo info = new RK29_KitUIInfo();
 		info.m_RK29_Delegate = kit.m_UIInfo;
+		info.m_sRK29_FactionKey = kit.m_sFactionKey;
 
 		if (!info.m_RK29_Delegate)
 			Print(string.Format("[RK29] kit '%1' has no usable m_UIInfo - icon will be blank",
@@ -54,6 +58,9 @@ class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 	//------------------------------------------------------------------------------------------------
 	override bool HasEntityLabel(EEditableEntityLabel label)
 	{
+		if (label != EEditableEntityLabel.NONE && label == RK29_FactionLabel())
+			return true;
+
 		SCR_EditableEntityUIInfo d = RK29_EditableDelegate();
 		if (d)
 			return d.HasEntityLabel(label);
@@ -65,8 +72,47 @@ class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 	{
 		SCR_EditableEntityUIInfo d = RK29_EditableDelegate();
 		if (d)
-			return d.GetEntityLabels(entityLabels);
-		return super.GetEntityLabels(entityLabels);
+			d.GetEntityLabels(entityLabels);
+		else
+			super.GetEntityLabels(entityLabels);
+
+		EEditableEntityLabel side = RK29_FactionLabel();
+		if (side != EEditableEntityLabel.NONE && !entityLabels.Contains(side))
+			entityLabels.Insert(side);
+		return entityLabels.Count();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected EEditableEntityLabel RK29_FactionLabel()
+	{
+		SCR_Faction faction = SCR_Faction.Cast(GetFaction());
+		if (!faction)
+			return EEditableEntityLabel.NONE;
+		return faction.GetFactionLabel();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName GetIconPath()
+	{
+		if (m_RK29_Delegate)
+			return m_RK29_Delegate.GetIconPath();
+		return super.GetIconPath();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName GetImageSetPath()
+	{
+		if (m_RK29_Delegate)
+			return m_RK29_Delegate.GetImageSetPath();
+		return super.GetImageSetPath();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string GetIconSetName()
+	{
+		if (m_RK29_Delegate)
+			return m_RK29_Delegate.GetIconSetName();
+		return super.GetIconSetName();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -81,6 +127,9 @@ class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 	//------------------------------------------------------------------------------------------------
 	override FactionKey GetFactionKey()
 	{
+		if (m_sRK29_FactionKey != "")
+			return m_sRK29_FactionKey;
+
 		SCR_EditableEntityUIInfo d = RK29_EditableDelegate();
 		if (d)
 			return d.GetFactionKey();

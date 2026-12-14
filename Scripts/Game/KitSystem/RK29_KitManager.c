@@ -2062,7 +2062,7 @@ class RK29_KitManager
 	//! The manager-owned identity for one kit, shared by every body wearing it because consumers
 	//! cache the reference: a body that swaps kit is re-pointed rather than having its own
 	//! mutated.
-	protected RK29_KitUIInfo KitInfo(notnull RK29_KitStruct kit)
+	RK29_KitUIInfo KitInfo(notnull RK29_KitStruct kit)
 	{
 		RK29_KitUIInfo info = m_mKitInfos.Get(kit.m_sKitName);
 		if (info)

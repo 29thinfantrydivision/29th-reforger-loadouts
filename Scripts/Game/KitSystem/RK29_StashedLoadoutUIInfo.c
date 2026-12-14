@@ -9,21 +9,20 @@ class RK29_StashedLoadoutUIInfo
 	static SCR_EditableEntityUIInfo Resolve(SCR_BasePlayerLoadout loadout)
 	{
 		RK29_KitStruct kit = ResolveKit(loadout);
-		if (!kit)
+		RK29_KitManager mgr = RK29_KitManager.GetInstance();
+		if (!kit || !kit.m_UIInfo || !mgr)
 			return null;
 
-		SCR_EditableEntityUIInfo info = SCR_EditableEntityUIInfo.Cast(kit.m_UIInfo);
-		if (!info)
-			return null;
+		SCR_EditableEntityUIInfo info = mgr.KitInfo(kit);
 
 		// SCR_LoadoutButton.SetLoadout() does entityUIInfo.GetFaction().GetFactionColor() unguarded, so a
-		// UIInfo with an unset or unknown m_sFaction takes the deploy menu down the moment a row is
+		// UIInfo whose side this world does not have takes the deploy menu down the moment a row is
 		// built. Refusing to hand ours over falls back to the prefab icon.
 		if (!info.GetFaction())
 		{
-			Print(string.Format("[RK29] kit '%1' has a UIInfo with no usable m_sFaction -"
-				+ " falling back to the prefab icon. Set m_sFaction in its composition",
-				kit.m_sKitName), LogLevel.WARNING);
+			Print(string.Format("[RK29] kit '%1' is on side '%2', which this world does not have -"
+				+ " falling back to the prefab icon", kit.m_sKitName, kit.m_sFactionKey),
+				LogLevel.WARNING);
 			return null;
 		}
 

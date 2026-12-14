@@ -2327,6 +2327,11 @@ class RK29_KitLint
 			if (!comp)
 				continue;
 
+			if (comp.m_UIInfo && comp.m_UIInfo.GetFactionKey() != "")
+				Complain(string.Format("kit '%1' states the side '%2' in its UI info - leave it out, the"
+					+ " roster that lists the kit says its side", cls.m_sKitName,
+					comp.m_UIInfo.GetFactionKey()), said);
+
 			array<RK29_ChoiceGroup> lists = {};
 			array<RK29_ChoiceGroup> lines = {};
 			comp.Collect(lines);
