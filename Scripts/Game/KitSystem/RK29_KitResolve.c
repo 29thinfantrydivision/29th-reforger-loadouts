@@ -39,7 +39,7 @@ class RK29_KitResolve
 	//! silent gear loss. Optional extras (the RPG's PG-7VL/VR rows) need this usable floor.
 	protected static const int COUNT_IMPLIED_FLOOR = 4;
 
-	//! The synthesized face paint group's id, which is also its spelling in saved kits.
+	//! The id the Appearance page looks for; the catalog's face paint list must carry it.
 	static const string FACE_PAINT_GROUP = "face_paint";
 
 	//============================================================================================
@@ -53,12 +53,10 @@ class RK29_KitResolve
 	//! The pipeline is stated here and nowhere else - the passes below carry no numbering of their
 	//! own. Call order:
 	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyContents -> ApplyOverrides
-	//!   -> DropZeroCeilingEntries
 	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
 	//!   -> PullGearSetOwnedGroups -> FinalisePasses
-	//!   (ApplyOverrides, DropZeroCeilingEntries, SettleShedFloors, EnforceAttachmentLegality,
-	//!   EnforceExclusions (the rest), OfferLoadedSelectors, DropEmptyGroups, SortOfferByOrder)
-	//!   -> OfferFacePaint.
+	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceExclusions (the rest),
+	//!   OfferLoadedSelectors, DropEmptyGroups, SortOfferByOrder).
 	//!
 	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
@@ -68,9 +66,9 @@ class RK29_KitResolve
 	//!
 	//! What each kind of pass may do:
 	//!   Remove - PruneUnmountable and, through it, PruneMissingVariants drop entries (only over a
-	//!     weapon's referenced groups, in OfferWeaponReferencedGroups); DropZeroCeilingEntries drops
-	//!     entries anywhere; DropEmptyGroups drops whole groups; ApplyContents drops either, from the
-	//!     kit's own groups. Nothing else removes anything.
+	//!     weapon's referenced groups, in OfferWeaponReferencedGroups); DropEmptyGroups drops
+	//!     whole groups; ApplyContents drops either, from the kit's own groups, and a gear set's
+	//!     variant from that set's. Nothing else removes anything.
 	//!   Mark only - EnforceAttachmentLegality sets m_bBlocked and leaves the row on screen;
 	//!     EnforceExclusions does the same for the kit's own rulings and stamps m_sExcludes on the
 	//!     rows that cause them.
@@ -81,9 +79,9 @@ class RK29_KitResolve
 	//! authored one would have been. The numeric adjustments cannot move up to join it: they name
 	//! entries, and which entries exist is not settled until the prunes have run.
 	//!
-	//! The ApplyOverrides/DropZeroCeilingEntries pair before PullWeaponOwnedGroups is deliberate: a
-	//! weapon capped at zero must leave the offer before its ammo and attachment groups are pulled
-	//! in. Both are idempotent, which is why FinalisePasses runs them again over the widened offer.
+	//! The ApplyOverrides before PullWeaponOwnedGroups is deliberate: it settles which gun the kit
+	//! starts on, and so whose ammo and attachment groups are pulled in. It is idempotent, which is
+	//! why FinalisePasses runs it again over the widened offer.
 	//! An exclusion that blocks a WEAPON runs there too, for the same reason: blocked after the pull,
 	//! the gun's ammo would already be in the offer and the substitute would spawn without any.
 	//! Such an exclusion can only be triggered by a kit-level group - the lint refuses the other kind.
@@ -118,20 +116,13 @@ class RK29_KitResolve
 
 		ApplyOverrides(overrides, outGroups);
 
-		// a zero-capped weapon must leave before the loop below pulls its ammo and attachment groups
-		// in, or those stay owned by a gun the offer no longer fields and the substitute rifle spawns
-		// with no magazines - see the header
-		DropZeroCeilingEntries(outGroups);
-
-		// same reason, for an exclusion that rules a WEAPON out: the pull below must not see it
+		// an exclusion that rules a WEAPON out: the pull below must not see it - see the header
 		EnforceExclusions(outGroups, picks, comp, true);
 
 		PullWeaponOwnedGroups(cls, setup, subs, picks, factionKey, outGroups);
 		PullGearSetOwnedGroups(overrides, setup, picks, factionKey, outGroups);
 
 		FinalisePasses(comp, overrides, setup, picks, factionKey, outGroups);
-
-		OfferFacePaint(cls, comp, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -144,95 +135,6 @@ class RK29_KitResolve
 
 		CollectKitLevelGroups(cls, comp, setup, subs, cls.m_sSideFactionKey, outGroups);
 		CollectOverrideAdds(cls, overrides, setup, subs, cls.m_sSideFactionKey, outGroups);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Face paint as one EXCLUSIVE group, synthesized the way the loaded selectors are: nothing
-	//! authors it as a group, the kit's composition or its side only lists patterns. None is always
-	//! an answer and the standing one, so a kit nobody touched washes the face. Not offered at all
-	//! where neither lists any. After every pass on purpose: no override or exclusion can address
-	//! it, and its entries carry no item for a pass to weigh.
-	protected static void OfferFacePaint(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
-		notnull array<ref RK29_ResolvedGroup> outGroups)
-	{
-		if (!comp)
-			return;
-
-		array<RK29_EFacePaint> authored = comp.m_aFacePaint;
-		array<RK29_EFacePaint> donorOnly = comp.m_aDonorFacePaint;
-		if (!OptsOutOfSide(comp, FACE_PAINT_GROUP))
-		{
-			if (!authored || authored.IsEmpty())
-				authored = cls.m_aSideFacePaint;
-			if (!donorOnly || donorOnly.IsEmpty())
-				donorOnly = cls.m_aSideDonorFacePaint;
-		}
-
-		array<RK29_EFacePaint> patterns = {};
-		CollectFacePaint(authored, cls.m_sKitName, patterns);
-		if (patterns.IsEmpty())
-			return;
-
-		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
-		g.m_sId = FACE_PAINT_GROUP;
-		g.m_sDisplayName = "Face Paint";
-		g.m_eKind = RK29_EChoiceKind.EXCLUSIVE;
-		g.m_eGroupType = RK29_EGroupType.FACE_PAINT;
-		g.m_bAllowEmpty = true;
-
-		foreach (RK29_EFacePaint pattern : patterns)
-		{
-			int number = pattern;
-
-			// built here, so none of the attribute defaults a conf load would have set; only the
-			// four fields below are read off it
-			RK29_EntryFacePaint def = new RK29_EntryFacePaint();
-			def.m_sId = "pattern_" + number.ToString();
-			def.m_sDisplayName = "Pattern " + number.ToString();
-			def.m_ePattern = pattern;
-			if (donorOnly)
-				def.m_bDonorOnly = donorOnly.Contains(pattern);
-
-			RK29_ResolvedEntry e = new RK29_ResolvedEntry();
-			e.m_sId = def.m_sId;
-			e.m_Def = def;
-			g.m_aEntries.Insert(e);
-		}
-
-		outGroups.Insert(g);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The authored list into the patterns on offer, each once and in enum order whatever order it
-	//! states them in. NONE is the zero value, so an unfilled row reads as one and is a config
-	//! fault.
-	protected static void CollectFacePaint(array<RK29_EFacePaint> authored, string kitName,
-		notnull array<RK29_EFacePaint> outPatterns)
-	{
-		if (!authored)
-			return;
-
-		foreach (RK29_EFacePaint pattern : authored)
-		{
-			if (pattern == RK29_EFacePaint.NONE)
-			{
-				ComplainOnce(string.Format("[RK29] '%1' is offered an unset face paint row", kitName),
-					LogLevel.WARNING);
-				continue;
-			}
-			if (outPatterns.Contains(pattern))
-				continue;
-
-			int at = 0;
-			while (at < outPatterns.Count() && outPatterns[at] < pattern)
-				at++;
-
-			// InsertAt's contract wants an index below Count(), so the last one appends instead
-			if (at < outPatterns.Count())
-				outPatterns.InsertAt(pattern, at);
-			else
-				outPatterns.Insert(pattern);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -690,8 +592,8 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! The groups each picked gear set brings, pulled beside the weapons' and for the same reason:
-	//! which variant and which groups exist depends on the pick. A set an override capped to zero
-	//! already left in the DropZeroCeilingEntries before this pass.
+	//! which variant and which groups exist depends on the pick. A set an override took out of the
+	//! list left in ApplyContents.
 	protected static void PullGearSetOwnedGroups(notnull array<RK29_Override> overrides,
 		notnull RK29_KitSetup setup, array<ref RK29_ChoicePick> picks, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -748,8 +650,8 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The variant pick, synthesized the way a loaded selector is - nothing authors it as a group -
 	//! and answered here, because the variant's overrides are read from the answer. The kit's
-	//! overrides reach it first for that reason: a variant capped to zero must not be the one whose
-	//! changes apply. Null when the set has no variant left: it is carried as its groups say.
+	//! overrides reach it first for that reason: they may say which variant it starts on. Null when
+	//! the set has no variant left: it is carried as its groups say.
 	protected static RK29_GearSetVariant OfferGearSetVariants(notnull array<RK29_Override> overrides,
 		notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup host, string setId,
 		notnull RK29_EntryGearSet gearSet, array<ref RK29_ChoicePick> picks, string factionKey,
@@ -780,7 +682,6 @@ class RK29_KitResolve
 		array<ref RK29_ResolvedGroup> alone = {};
 		alone.Insert(g);
 		ApplyOverrides(overrides, alone);
-		DropZeroCeilingEntries(alone);
 		if (g.m_aEntries.IsEmpty())
 			return null;
 
@@ -794,11 +695,10 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! The set's own item groups, resolved like any kit-level group, then the picked variant's
-	//! adjustments laid over them. Layered catalog -> variant -> kit: the kit's overrides come after,
-	//! in FinalisePasses, exactly as for any other group - and so does the zero-cap drop, which takes
-	//! out a row a variant set to max 0.
+	//! changes laid over them. Layered catalog -> variant -> kit: the kit's overrides come after,
+	//! in FinalisePasses, exactly as for any other group.
 	//!
-	//! The variant's adjustments are handed these groups and nothing else, so a variant can never
+	//! The variant's changes are handed these groups and nothing else, so a variant can never
 	//! reach outside its own set - nor its own variant pick, which is not in the list.
 	protected static void OfferGearSetGroups(notnull RK29_KitSetup setup,
 		notnull RK29_ResolvedGroup host, string setId, notnull RK29_EntryGearSet gearSet,
@@ -835,6 +735,15 @@ class RK29_KitResolve
 			setGroups.Insert(g);
 		}
 
+		if (variant && variant.m_aContents)
+		{
+			foreach (RK29_OverrideContents change : variant.m_aContents)
+			{
+				if (change)
+					ApplyContentsChange(change, setup, factionKey, setGroups);
+			}
+		}
+
 		if (variant && variant.m_aAdjust)
 		{
 			foreach (RK29_OverrideAdjust adj : variant.m_aAdjust)
@@ -869,14 +778,13 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! The passes over a whole offer, in this order and no other. BuildOffer's header states the
-	//! order and why ApplyOverrides and DropZeroCeilingEntries repeat here.
+	//! order and why ApplyOverrides repeats here.
 	protected static void FinalisePasses(RK29_KitComposition comp,
 		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		ApplyOverrides(overrides, outGroups);
-		DropZeroCeilingEntries(outGroups);
 		SettleShedFloors(outGroups);
 		EnforceAttachmentLegality(outGroups, picks, setup, factionKey);
 		EnforceGarmentSlots(outGroups, picks, setup, factionKey);
@@ -1447,7 +1355,7 @@ class RK29_KitResolve
 	static const string AMMO_SUFFIX = "_ammo";
 
 	//------------------------------------------------------------------------------------------------
-	protected static string AmmoIdOf(string weaponId)
+	static string AmmoIdOf(string weaponId)
 	{
 		return weaponId + AMMO_SUFFIX;
 	}
@@ -1480,7 +1388,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! Appends the ids of every group a set brings, read off the definition rather than the offer:
-	//! a group the picked variant zero-capped away is not offered, and its pick must still go.
+	//! a group the picked variant took away is not offered, and its pick must still go.
 	//! Without the variant id it names only what a variant governs, which is what a variant switch
 	//! clears.
 	static void GearSetGroupIdsOf(notnull RK29_EntryGearSet gearSet, notnull array<string> outIds,
@@ -1941,6 +1849,12 @@ class RK29_KitResolve
 			return;
 		}
 
+		if (RK29_FacePaintGroup.Cast(def))
+		{
+			g.m_eGroupType = RK29_EGroupType.FACE_PAINT;
+			return;
+		}
+
 		// EXCLUSIVE with no None - the zero values - so the type is all a gear set group copies
 		if (RK29_GearSetGroup.Cast(def))
 		{
@@ -2247,26 +2161,6 @@ class RK29_KitResolve
 		if (!e)
 			return 0;
 		return e.m_iOrder;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! An entry capped at zero is not offered at all (-1 carries "no cap authored") - what makes one
-	//! shared group per family workable, each kit raising only its own item off zero. Runs after
-	//! overrides and over every kind.
-	protected static void DropZeroCeilingEntries(notnull array<ref RK29_ResolvedGroup> groups)
-	{
-		foreach (RK29_ResolvedGroup g : groups)
-		{
-			if (!g)
-				continue;
-
-			for (int i = g.m_aEntries.Count() - 1; i >= 0; i--)
-			{
-				RK29_ResolvedEntry e = g.m_aEntries[i];
-				if (e && e.m_iMax == 0)
-					g.m_aEntries.RemoveOrdered(i);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2656,6 +2550,8 @@ class RK29_KitResolve
 			return RK29_WeaponGroup.Cast(from) != null;
 		if (g.IsGearSetGroup())
 			return RK29_GearSetGroup.Cast(from) != null;
+		if (g.IsFacePaintGroup())
+			return RK29_FacePaintGroup.Cast(from) != null;
 
 		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(from);
 		if (g.IsClothingGroup())
@@ -2897,7 +2793,7 @@ class RK29_KitResolve
 	//! Every substitution this kit's overrides state, flattened in authored override order, its
 	//! side's last - see CollectOverrides. Borrowed pointers: read, never written, and outliving
 	//! the resolve.
-	protected static void CollectSubstitutions(notnull RK29_ClassSetup cls,
+	static void CollectSubstitutions(notnull RK29_ClassSetup cls,
 		RK29_KitComposition comp, RK29_KitSetup setup,
 		notnull array<RK29_OverrideSubstitute> outSubs)
 	{
@@ -2936,7 +2832,7 @@ class RK29_KitResolve
 	//! First-wins: the earliest step whose target covers this reference decides. A second substitution over
 	//! the same reference, and an entry axis (ignored - a substitution swaps whole groups), are both
 	//! named at boot by RK29_KitLint.VerifySubstitutions, never here.
-	protected static bool SubstitutedGroupId(notnull array<RK29_OverrideSubstitute> subs,
+	static bool SubstitutedGroupId(notnull array<RK29_OverrideSubstitute> subs,
 		string ownerWeapon, string groupId, out string outGroupId)
 	{
 		outGroupId = groupId;

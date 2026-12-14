@@ -110,11 +110,12 @@ The `Kits/` path **is** the inheritance chain, read top to bottom: `Common` → 
 `US/us_medic.conf` changes only the American one.
 
 What is true of a whole faction lives in its roster file, `Rosters/RK29_Roster_<FACTION>.conf`:
-face paint, and the overrides every one of its kits takes (`donor_headgear`, `optional_armor`).
+the overrides every one of its kits takes (`face_paint`, `donor_headgear`, `optional_armor`).
 The role and the kit come after them, so what those say wins. `donor_headgear` adds the donor hats to
 whatever hat list a kit wears, its own included; `optional_armor` lets a kit go without. To keep a
-kit out of one, list its name in that kit's `m_aSideOptOuts` - the override's name, or
-`face_paint`. The same line in a role file keeps that role out on every side.
+kit out of one, list the override's name in that kit's `m_aSideOptOuts`. The same line in a role
+file keeps that role out on every side (`role_parade.conf`). The face paint list itself is at the
+end of `RK29_Choices.conf` and must keep the id `face_paint`.
 
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
 clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
@@ -149,8 +150,19 @@ list and adds `medical_packs`, `pack_required` removes `none`, and `big_pack` se
 Items that are only ever added, like `medical_packs` and `donor_hats`, sit in small catalog lists.
 
 It reaches the kit's own lists only: for a gun's ammo and attachments use `m_aSubstitute` and
-`m_aAdjust`. The override needs a name that says why it is there. A change that does nothing is
-named in the log as `[RK29] config ERROR` when the game starts.
+`m_aAdjust`. A gear set's variant has the same block for that set's own lists: the assistants go
+without the gun that way. Never set a max of 0 to take something away. The override needs a name
+that says why it is there.
+
+When the game starts it checks all of this and names each mistake in the log as `[RK29] config
+ERROR`: a change or rule that does nothing on any kit that has it, two lists for one worn slot, a
+setting on a line where only `m_sRef` is read, an opt-out from something the side does not have.
+Start the game once after every change and look for that text.
+
+The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
+reaches them. Their clothes sit in the `parade_` lists of `RK29_Choices.conf`, one row per side.
+The enlisted rules go by id, so an officer-only piece must be called `hat_officer`,
+`jacket_officer`, `pants_officer` or `vest_officer`.
 
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.

@@ -128,7 +128,7 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): how many the default kit carries. Also what a BUDGETED group falls back to wholesale when picks overspend its budget", category: "29th")]
 	int m_iDefault;
 
-	[Attribute("-1", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): most the player may take. -1 (the default) = no cap authored, which implies a ceiling of twice the default and at least 4, so an entry you never capped still cannot be asked for in absurd numbers. ZERO means zero: the entry is not offered and its row never appears, which is how a catalog can hold something nobody gets by default and let individual kits opt in by raising the cap. A hard ceiling caps every entry regardless, and the group budget, if any, still binds", category: "29th")]
+	[Attribute("-1", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): most the player may take. -1 (the default) = no cap authored, which implies a ceiling of twice the default and at least 4, so an entry you never capped still cannot be asked for in absurd numbers. Never 0: to take an entry away, use an override's m_aContents. A hard ceiling caps every entry regardless, and the group budget, if any, still binds", category: "29th")]
 	int m_iMax;
 
 	[Attribute("1", desc: "BUDGETED only: what one costs against the group's m_iBudget. Ignored by EXCLUSIVE and COUNTED groups, which have no budget to spend against", category: "29th")]
@@ -174,10 +174,10 @@ class RK29_EntryAttachment : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! One face paint pattern as an answer. Never authored - no BaseContainerProps, so no Workbench
-//! list offers it: RK29_KitResolve.OfferFacePaint builds one per pattern the kit's composition lists.
+[BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryFacePaint : RK29_ChoiceEntryBase
 {
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Which of the side's painted heads this puts on", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
 	RK29_EFacePaint m_ePattern;
 }
 
@@ -378,6 +378,9 @@ class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
 		BaseContainerList changes = source.GetObjectArray("m_aAdjust");
 		if (changes)
 			count = changes.Count();
+		changes = source.GetObjectArray("m_aContents");
+		if (changes)
+			count += changes.Count();
 
 		if (count == 1)
 			title += " (1 change)";
@@ -400,9 +403,12 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 	[Attribute(desc: "Icon name in that imageset", category: "29th")]
 	string m_sIconName;
 
-	// Fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
+	// Both fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
 	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
-	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/launcher\" with max 0 takes the launcher away from the Assistant, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
+	[Attribute(desc: "What this variant goes without, or has on top: the same blocks a kit's overrides hold, reaching ONLY this gear set's own groups. m_sGroup \"tow_items\" without \"launcher\" takes the launcher away from the Assistant. Runs before m_aAdjust", category: "29th")]
+	ref array<ref RK29_OverrideContents> m_aContents;
+
+	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/pod\" changes that row's numbers, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
 	ref array<ref RK29_OverrideAdjust> m_aAdjust;
 }
 
@@ -444,6 +450,12 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 //! The pick of one gear set. Always answers - no None - and its entries are RK29_EntryGearSet.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GearSetGroup : RK29_ChoiceGroup
+{
+}
+
+//------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_ChoiceGroupTitle()]
+class RK29_FacePaintGroup : RK29_ChoiceGroup
 {
 }
 
@@ -593,6 +605,9 @@ class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 	[Attribute(desc: "Attachment groups - what mounts on a weapon; a weapon def names them by id", category: "29th")]
 	ref array<ref RK29_AttachmentGroup> m_aAttachments;
 
+	[Attribute(desc: "Face paint lists - a side's 'face_paint' override adds one to its kits", category: "29th")]
+	ref array<ref RK29_FacePaintGroup> m_aFacePaint;
+
 	//------------------------------------------------------------------------------------------------
 	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
@@ -608,6 +623,14 @@ class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 		if (m_aAttachments)
 		{
 			foreach (RK29_AttachmentGroup g : m_aAttachments)
+			{
+				if (g)
+					outGroups.Insert(g);
+			}
+		}
+		if (m_aFacePaint)
+		{
+			foreach (RK29_FacePaintGroup g : m_aFacePaint)
 			{
 				if (g)
 					outGroups.Insert(g);

@@ -6,7 +6,7 @@
 
 //------------------------------------------------------------------------------------------------
 //! Title for an adjustment: its target and what it changes - "tow_items/pod: default 6, max 6",
-//! "tow_items/launcher: hidden", "m252_shells: budget 30" - so a list of them reads as a summary.
+//! "m252_shells: budget 30" - so a list of them reads as a summary.
 //! Only the numbers the path form reads are named, matching RK29_KitResolve.ApplyAdjust.
 class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 {
@@ -23,14 +23,6 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 		array<string> changes = {};
 		if (target.IndexOf("/") >= 0)
 		{
-			int maxValue = -1;
-			source.Get("m_iMax", maxValue);
-			if (maxValue == 0)
-			{
-				title = target + ": hidden";
-				return true;
-			}
-
 			AppendChange(source, "m_iMin", "min", changes);
 			AppendChange(source, "m_iDefault", "default", changes);
 			AppendChange(source, "m_iMax", "max", changes);
@@ -90,7 +82,7 @@ class RK29_OverrideAdjust
 	[Attribute("-1", desc: "ENTRY targets: new default count for the entry (-1 = keep)", category: "29th")]
 	int m_iDefault;
 
-	[Attribute("-1", desc: "ENTRY targets: new max for the entry (-1 = keep)", category: "29th")]
+	[Attribute("-1", desc: "ENTRY targets: new max for the entry (-1 = keep). Never 0: to take an entry away, use m_aContents", category: "29th")]
 	int m_iMax;
 
 	[Attribute("0", desc: "ENTRY targets on an EXCLUSIVE group: make THIS entry the one the kit starts on. Counts mean nothing to an exclusive group - it answers with an entry - so this is the only adjustment that reaches one. \"group/none\" starts the kit on None, where the group allows it. Setting it clears the flag from the group's other entries, because the default is whichever flagged entry comes first", category: "29th")]
