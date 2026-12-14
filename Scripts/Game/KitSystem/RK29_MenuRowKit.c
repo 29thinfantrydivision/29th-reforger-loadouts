@@ -581,6 +581,17 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool HasBlockedEntry(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && e.m_bBlocked)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! How many things a group would actually let the player add. Never the None row, which is what
 	//! separates this from SelectableCount: an empty group is already answering None, so counting it
 	//! advertises the state the row is in - the night vision group would offer "5 available" over

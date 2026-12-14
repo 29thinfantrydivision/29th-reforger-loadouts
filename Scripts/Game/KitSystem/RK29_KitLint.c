@@ -982,6 +982,7 @@ class RK29_KitLint
 					array<string> siblingSeats = {};
 					SeatsOfOtherGroups(setup, wdef, att.m_sId, gun, siblingSeats);
 					bad += ComplainIfTwoSeats(setup, wdef.m_sId, att.m_sId, gun, ids, siblingSeats);
+					ComplainIfTwoDefaults(att, "weapon '" + wdef.m_sId + "' attachment", setup, gun);
 				}
 			}
 		}
@@ -1849,12 +1850,25 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static bool GunRefuses(notnull RK29_KitSetup setup, ResourceName gun,
+		notnull RK29_ChoiceEntryBase e)
+	{
+		RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
+		if (!att)
+			return false;
+		RK29_AttachmentDef def = setup.FindAttachmentDef(att.m_sAttachment);
+		return def && RK29_KitCompose.WeaponRejectsAttachment(gun, def.m_sPrefab);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Two entries flagged as the default and reachable by one faction: DefaultEntry returns the
 	//! first, so the second flag does nothing. Faction-aware because sniper_ammo flags a US and a
 	//! USSR round.
-	protected static void ComplainIfTwoDefaults(RK29_ChoiceGroup g, string where)
+	//! An attachment list flags one default per gun it serves, so it is asked about one gun.
+	protected static void ComplainIfTwoDefaults(RK29_ChoiceGroup g, string where,
+		RK29_KitSetup setup = null, ResourceName gun = "")
 	{
-		if (!g || !g.m_aEntries)
+		if (!g || !g.m_aEntries || (!setup && RK29_AttachmentGroup.Cast(g)))
 			return;
 		int n = g.m_aEntries.Count();
 		for (int i = 0; i < n; i++)
@@ -1868,6 +1882,8 @@ class RK29_KitLint
 				if (!b || !b.m_bEnabled || !b.m_bDefault || RK29_EntryNone.Cast(b))
 					continue;
 				if (!RK29_KitResolve.FactionsOverlap(a, b))
+					continue;
+				if (setup && (GunRefuses(setup, gun, a) || GunRefuses(setup, gun, b)))
 					continue;
 				Print(string.Format("[RK29] config WARNING - %1 group '%2' flags both '%3' and"
 					+ " '%4' as the default; the first wins and the second flag does nothing",

@@ -167,6 +167,18 @@ lists is for officers.
 A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
 or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
 
+A gun's line in `RK29_Weapons.conf` names the attachment lists it takes: `optics` (rifles and
+machine guns), `sniper_optics`, `launcher_optics`, `bayonets`, `chokes`. Of those lists only what
+physically fits the gun is offered, so a new sight goes into the list for its kind and needs no list
+of its own. A gun only some kits get a scope for stays plain: it names the empty list `optics_none`,
+and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where the gun itself comes with a part on that spot, that part is
+what the kit starts on and there is no None, so a list never names a flash hider or iron sights. A
+spot with a single answer is not shown. A new kind of attachment, such as suppressors, is a new list
+in `RK29_Choices.conf` plus its name on the guns that may take it.
+
+`m_sKitName` in a roster is a kit's permanent ID: saved kits and the last-used kit are stored under
+it, so never change it. What players read is `m_sDisplayName`, which is free to change.
+
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.
 

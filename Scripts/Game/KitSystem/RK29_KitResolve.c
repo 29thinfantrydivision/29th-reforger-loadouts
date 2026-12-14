@@ -1384,8 +1384,45 @@ class RK29_KitResolve
 
 		// the seat this group speaks for is the seat its survivors fill
 		DeriveSeatTypes(group, setup);
+		OfferStandardPart(group, weaponPrefab, setup);
 
 		return !group.m_aEntries.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A seat the gun comes with filled starts on that part and has no None: None would strip it,
+	//! and a muzzle without its flash hider is not something anyone means to pick.
+	protected static void OfferStandardPart(notnull RK29_ResolvedGroup group,
+		ResourceName weaponPrefab, notnull RK29_KitSetup setup)
+	{
+		ResourceName part = RK29_KitCompose.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
+		if (part == ResourceName.Empty)
+			return;
+
+		group.m_bAllowEmpty = false;
+
+		RK29_ResolvedEntry standard;
+		foreach (RK29_ResolvedEntry e : group.m_aEntries)
+		{
+			if (!e)
+				continue;
+			RK29_AttachmentDef def = AttachmentDefOf(setup, e);
+			if (def && def.m_sPrefab == part)
+				standard = e;
+		}
+
+		if (!standard)
+		{
+			RK29_EntryAttachment made = new RK29_EntryAttachment();
+			made.m_sId = STANDARD_ENTRY;
+			made.m_sAttachment = setup.StandardPartId(part);
+			standard = ResolveEntry(made);
+			group.m_aEntries.InsertAt(standard, 0);
+			DeriveSeatTypes(group, setup);
+		}
+
+		if (!HasFlaggedDefault(group))
+			standard.m_bDefault = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1429,6 +1466,9 @@ class RK29_KitResolve
 	//! punctuation from "optics/none", which is this. The lint refuses the id on a group that
 	//! allows no None, so a typo cannot read as a working rule.
 	static const string NONE_ENTRY = "none";
+
+	//! Entry id of a gun's own part where its list does not name that part itself.
+	static const string STANDARD_ENTRY = "standard";
 
 	//------------------------------------------------------------------------------------------------
 	protected static string LoadedIdOf(string groupId)
@@ -3273,7 +3313,7 @@ class RK29_KitResolve
 
 			if (g.IsAttachmentGroup())
 			{
-				if (HasExplicitBarePick(picks, g.m_sId))
+				if (g.NoneAllowed() && HasExplicitBarePick(picks, g.m_sId))
 				{
 					AddPick(outFull, g.m_sId, "", 1);
 					continue;

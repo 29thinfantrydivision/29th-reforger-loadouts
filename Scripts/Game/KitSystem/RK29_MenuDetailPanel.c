@@ -439,7 +439,12 @@ class RK29_MenuDetailPanel
 				continue;
 			}
 
-			if (g.m_bLoaded || RK29_MenuRowKit.SelectableCount(g) < 2)
+			if (g.m_bLoaded)
+				continue;
+
+			// an attachment another pick rules out stays in sight, greyed with its reason
+			bool ruledOut = g.IsAttachmentGroup() && RK29_MenuRowKit.HasBlockedEntry(g);
+			if (RK29_MenuRowKit.SelectableCount(g) < 2 && !ruledOut)
 				continue;
 
 			if (g.IsAttachmentGroup())

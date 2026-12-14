@@ -82,10 +82,10 @@ class RK29_WeaponCatalog
 [BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sDisplayName", "m_sKitName"}, "%1 - %2")]
 class RK29_ClassSetup
 {
-	[Attribute(desc: "This kit's name. Matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row of its own; with no match it is a picker-only kit - offered in the kit menu, spawned through the Current Kit row", category: "29th")]
+	[Attribute(desc: "This kit's permanent id: saved kits are stored under it, so do not change it - change m_sDisplayName instead. Matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row of its own; with no match it is a picker-only kit - offered in the kit menu, spawned through the Current Kit row", category: "29th")]
 	string m_sKitName;
 
-	[Attribute(desc: "Short display name for picker/HUD rows (kit names are long)", category: "29th")]
+	[Attribute(desc: "The name players read, everywhere", category: "29th")]
 	string m_sDisplayName;
 
 	[Attribute(desc: "This kit's composition. Empty = capture the kit prefab", params: "conf class=RK29_KitComposition", category: "29th")]
@@ -200,6 +200,8 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ChoiceGroup> m_mChoiceGroupIndex;
 	protected ref map<string, RK29_Override> m_mOverrideIndex;
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentIndex;
+	// parts read off guns, which no catalog lists; these own their values
+	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
 	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
@@ -258,7 +260,24 @@ class RK29_KitSetup
 			}
 		}
 
-		return m_mAttachmentIndex.Get(id);
+		RK29_AttachmentDef found = m_mAttachmentIndex.Get(id);
+		if (found)
+			return found;
+		return m_mStandardParts.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The id FindAttachmentDef answers for a part a gun comes with.
+	string StandardPartId(ResourceName part)
+	{
+		if (!m_mStandardParts.Contains(part))
+		{
+			RK29_AttachmentDef def = new RK29_AttachmentDef();
+			def.m_sId = part;
+			def.m_sPrefab = part;
+			m_mStandardParts.Set(part, def);
+		}
+		return part;
 	}
 
 	//------------------------------------------------------------------------------------------------

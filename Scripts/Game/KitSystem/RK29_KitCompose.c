@@ -44,6 +44,8 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, ref array<string>> s_mObstructedCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<string>> s_mRequiredCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<string>> s_mMountedCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<string>> s_mFilledSeatCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<ResourceName>> s_mFilledPartCache = new map<ResourceName, ref array<ResourceName>>();
 	protected static ref map<ResourceName, bool> s_mReadableCache = new map<ResourceName, bool>();
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
@@ -482,6 +484,77 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The part the weapon prefab already has on a seat any of these mounts would take. Empty when
+	//! every such seat is bare.
+	static ResourceName StandardPartFor(ResourceName weapon, notnull array<string> mounts)
+	{
+		array<string> seats = s_mFilledSeatCache.Get(weapon);
+		if (!seats)
+		{
+			seats = {};
+			array<ResourceName> found = {};
+			Resource res = Resource.Load(weapon);
+			if (res.IsValid())
+			{
+				IEntitySource src = res.GetResource().ToEntitySource();
+				if (src)
+				{
+					for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+						WalkFilledSeats(src.GetComponent(i), seats, found, 0);
+				}
+			}
+			s_mFilledSeatCache.Set(weapon, seats);
+			s_mFilledPartCache.Set(weapon, found);
+		}
+
+		array<ResourceName> parts = s_mFilledPartCache.Get(weapon);
+		foreach (int at, string seat : seats)
+		{
+			foreach (string mount : mounts)
+			{
+				if (MountFits(mount, seat))
+					return parts[at];
+			}
+		}
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Seat type and seated part, index-paired. A bare seat is left out.
+	protected static void WalkFilledSeats(BaseContainer c, notnull array<string> outSeats,
+		notnull array<ResourceName> outParts, int depth)
+	{
+		if (!c || depth > PREFAB_WALK_DEPTH)
+			return;
+
+		BaseContainer seatType = c.GetObject("AttachmentType");
+		BaseContainer slot = c.GetObject("AttachmentSlot");
+		if (seatType && slot)
+		{
+			ResourceName seated;
+			if (SourceEnabled(c) && slot.Get("Prefab", seated) && seated != ResourceName.Empty)
+			{
+				outSeats.Insert(seatType.GetClassName());
+				outParts.Insert(seated);
+			}
+			return;
+		}
+
+		for (int i = 0, n = c.GetNumVars(); i < n; i++)
+		{
+			string varName = c.GetVarName(i);
+			BaseContainer sub = c.GetObject(varName);
+			if (sub)
+				WalkFilledSeats(sub, outSeats, outParts, depth + 1);
+			BaseContainerList list = c.GetObjectArray(varName);
+			if (!list)
+				continue;
+			for (int j = 0, m = list.Count(); j < m; j++)
+				WalkFilledSeats(list.Get(j), outSeats, outParts, depth + 1);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Both rule arrays out of one recursion. Neither is descended into: its members are the
 	//! AttachmentType classes, so recursing finds nothing while costing the walk.
 	protected static void WalkAttachmentRules(BaseContainer c, notnull array<string> outObstructed,
@@ -723,6 +796,8 @@ class RK29_KitCompose
 		s_mObstructedCache.Clear();
 		s_mRequiredCache.Clear();
 		s_mMountedCache.Clear();
+		s_mFilledSeatCache.Clear();
+		s_mFilledPartCache.Clear();
 		s_mReadableCache.Clear();
 		s_mZoomCache.Clear();
 		s_mClothSlotCache.Clear();
