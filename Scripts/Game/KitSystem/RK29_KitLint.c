@@ -22,6 +22,7 @@ class RK29_KitLint
 		VerifyContents(setup);
 		VerifyDuplicateEntries(setup);
 		VerifyNoneEntries(setup);
+		VerifyStarts(setup);
 		VerifyBudgets(setup);
 		VerifyFactionKeys(setup);
 		VerifyExclusions(setup);
@@ -387,6 +388,15 @@ class RK29_KitLint
 					if (!SetGroupHasRow(setup, gearSet, change.m_sGroup, goneId, true))
 						Complain(string.Format("%1 removes '%2' from '%3', which does not hold it", place,
 							goneId, change.m_sGroup), said);
+				}
+			}
+			if (change.m_aStartsOn && (!change.m_aAdd || change.m_aAdd.IsEmpty()))
+			{
+				foreach (string startId : change.m_aStartsOn)
+				{
+					if (!SetGroupHasRow(setup, gearSet, change.m_sGroup, startId, true))
+						Complain(string.Format("%1 starts '%2' on '%3', which it does not hold", place,
+							change.m_sGroup, startId), said);
 				}
 			}
 			if (!change.m_aAdd)
@@ -1517,8 +1527,8 @@ class RK29_KitLint
 				|| noneEntry.m_bDonorOnly || noneEntry.m_eBadge != RK29_EBadge.NONE)
 			{
 				Print(string.Format("[RK29] config ERROR - %1 '%2': its None entry sets an id, order,"
-					+ " name, donor mark or badge - None only reads the default flag and the faction"
-					+ " keys", where, g.m_sId), LogLevel.ERROR);
+					+ " name, donor mark or badge - None only reads the faction keys, and on an"
+					+ " attachment the default flag", where, g.m_sId), LogLevel.ERROR);
 				bad++;
 			}
 		}
@@ -1533,6 +1543,10 @@ class RK29_KitLint
 				LogLevel.ERROR);
 			return bad + 1;
 		}
+
+		// the others name their start, see VerifyStarts
+		if (!RK29_AttachmentGroup.Cast(g))
+			return bad;
 
 		foreach (string side : sides)
 		{
@@ -1556,6 +1570,137 @@ class RK29_KitLint
 			bad++;
 		}
 		return bad;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyStarts(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			ComplainIfStartWrong(setup, g, "catalog", said);
+
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		{
+			if (!def)
+				continue;
+			if (def.m_eType == RK29_EGunType.NONE)
+				Complain("weapon '" + def.m_sId + "' has no m_eType, which says where it is listed", said);
+			ComplainIfStartWrong(setup, def.m_AmmoGroup, "weapon '" + def.m_sId + "' ammo", said);
+		}
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
+			ComplainIfStartWrong(setup, inlined, inlineWhere[i] + " group", said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfStartWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
+		string where, notnull array<string> said)
+	{
+		if (!g || g.RefId() != "")
+			return;
+
+		string place = string.Format("%1 '%2'", where, g.m_sId);
+		bool names = g.m_aStartsOn && !g.m_aStartsOn.IsEmpty();
+		if (RK29_AmmoGroup.Cast(g) || RK29_AttachmentGroup.Cast(g))
+		{
+			if (names)
+				Complain(place + " sets m_aStartsOn - ammunition and attachments flag the row with"
+					+ " m_bDefault instead", said);
+			return;
+		}
+
+		if (g.m_aEntries)
+		{
+			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+			{
+				if (e)
+					ComplainIfRowStartWrong(e, place + " row '" + RK29_KitResolve.EntryIdOf(e) + "'", said);
+			}
+		}
+		if (!names)
+			return;
+
+		RK29_ItemGroup item = RK29_ItemGroup.Cast(g);
+		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+		{
+			Complain(place + " sets m_aStartsOn, but in a list of amounts the amounts say it", said);
+			return;
+		}
+
+		foreach (string startId : g.m_aStartsOn)
+		{
+			if (!HoldsId(setup, g, startId))
+				Complain(string.Format("%1 starts on '%2', which it does not hold", place, startId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfRowStartWrong(notnull RK29_ChoiceEntryBase e, string place,
+		notnull array<string> said)
+	{
+		if (e.m_bDefault)
+			Complain(place + " sets m_bDefault - name it in the list's m_aStartsOn instead", said);
+		if (RK29_EntryWeapon.Cast(e) && e.m_iOrder != 0)
+			Complain(place + " sets m_iOrder, which guns do not read - their m_eType places them", said);
+
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+		if (!gearSet || !gearSet.m_aVariants)
+			return;
+
+		array<string> variantIds = {};
+		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
+		{
+			if (!v)
+				continue;
+			variantIds.Insert(v.m_sId);
+			if (v.m_bDefault)
+				Complain(string.Format("%1 variant '%2' sets m_bDefault - name it in the gear set's"
+					+ " m_aVariantStartsOn instead", place, v.m_sId), said);
+		}
+
+		if (!gearSet.m_aVariantStartsOn || gearSet.m_aVariantStartsOn.IsEmpty())
+		{
+			if (variantIds.Count() > 1)
+				Complain(place + " does not say which variant it starts on - set m_aVariantStartsOn", said);
+			return;
+		}
+		foreach (string startId : gearSet.m_aVariantStartsOn)
+		{
+			if (!variantIds.Contains(startId))
+				Complain(string.Format("%1 starts on variant '%2', which it does not have", place,
+					startId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsId(notnull RK29_KitSetup setup, notnull RK29_ChoiceGroup g, string id)
+	{
+		if (g.m_aEntries)
+		{
+			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+			{
+				if (e && RK29_KitResolve.EntryIdOf(e) == id)
+					return true;
+			}
+		}
+		if (!g.m_aIncludeGroups || id == RK29_KitResolve.NONE_ENTRY)
+			return false;
+
+		foreach (string includeId : g.m_aIncludeGroups)
+		{
+			RK29_ChoiceGroup inc = setup.FindChoiceGroup(includeId);
+			if (!inc || !inc.m_aEntries)
+				continue;
+			foreach (RK29_ChoiceEntryBase incEntry : inc.m_aEntries)
+			{
+				if (incEntry && RK29_KitResolve.EntryIdOf(incEntry) == id)
+					return true;
+			}
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1606,8 +1751,8 @@ class RK29_KitLint
 			return 0;
 
 		Print(string.Format("[RK29] config ERROR - kit '%1' adjusts '%2', but None has no"
-			+ " numbers to change - set m_bDefault to start the kit on it, or take 'none' out of"
-			+ " '%3' with m_aContents",
+			+ " numbers to change - to start on it or take it out of '%3', use m_aStartsOn or"
+			+ " m_aRemove in m_aContents",
 			cls.m_sKitName, path, groupId), LogLevel.ERROR);
 		return 1;
 	}
@@ -1865,11 +2010,12 @@ class RK29_KitLint
 	//! Two entries flagged as the default and reachable by one faction: DefaultEntry returns the
 	//! first, so the second flag does nothing. Faction-aware because sniper_ammo flags a US and a
 	//! USSR round.
-	//! An attachment list flags one default per gun it serves, so it is asked about one gun.
+	//! An attachment list flags one default per gun it serves, so it is asked about one gun. Only
+	//! ammunition and attachments flag rows, see VerifyStarts.
 	protected static void ComplainIfTwoDefaults(RK29_ChoiceGroup g, string where,
 		RK29_KitSetup setup = null, ResourceName gun = "")
 	{
-		if (!g || !g.m_aEntries || (!setup && RK29_AttachmentGroup.Cast(g)))
+		if (!g || !g.m_aEntries || (!setup && !RK29_AmmoGroup.Cast(g)))
 			return;
 		int n = g.m_aEntries.Count();
 		for (int i = 0; i < n; i++)
@@ -2401,6 +2547,8 @@ class RK29_KitLint
 			return "m_aEntries";
 		if (line.m_aIncludeGroups && !line.m_aIncludeGroups.IsEmpty())
 			return "m_aIncludeGroups";
+		if (line.m_aStartsOn && !line.m_aStartsOn.IsEmpty())
+			return "m_aStartsOn";
 		if (line.m_iOrder != 0)
 			return "m_iOrder";
 
@@ -2771,14 +2919,6 @@ class RK29_KitLint
 			array<ref RK29_ResolvedGroup> groups = {};
 			RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, setup, groups);
 
-			array<ref RK29_ResolvedGroup> adjusted = {};
-			foreach (RK29_ResolvedGroup own : groups)
-			{
-				if (StartIsAdjusted(overrides, groups, own))
-					adjusted.Insert(own);
-			}
-
-			array<ref RK29_ResolvedGroup> startless = {};
 			foreach (RK29_Override step : overrides)
 			{
 				if (!step.m_aContents)
@@ -2794,17 +2934,13 @@ class RK29_KitLint
 					ComplainIfCannotAdd(cls, change, step.m_sId, result, said);
 					TallyAdds(change, step.m_sId, result, hits, misses);
 					TallyRemovals(change, step.m_sId, result, hits, misses);
-					if (result.m_bStartRemoved && !startless.Contains(result.m_Group))
-						startless.Insert(result.m_Group);
+					TallyStarts(change, step.m_sId, result, hits, misses, said);
 				}
 			}
 
-			foreach (RK29_ResolvedGroup wasAdjusted : adjusted)
-			{
-				if (!startless.Contains(wasAdjusted))
-					startless.Insert(wasAdjusted);
-			}
-			ComplainIfStartless(cls, overrides, groups, startless, said);
+			ComplainIfStartAdjusted(overrides, groups, said);
+			foreach (RK29_ResolvedGroup own : groups)
+				WarnIfStartless(cls, own);
 			ComplainIfWornListEmpty(cls, groups, said);
 		}
 
@@ -2851,15 +2987,16 @@ class RK29_KitLint
 
 		bool removes = change.m_aRemove && !change.m_aRemove.IsEmpty();
 		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
-		if (change.m_bRemoveAll && (removes || adds))
+		bool starts = change.m_aStartsOn && !change.m_aStartsOn.IsEmpty();
+		if (change.m_bRemoveAll && (removes || adds || starts))
 		{
-			Complain(place + ": it takes the whole list away, so what else it adds or"
-				+ " removes is ignored", said);
+			Complain(place + ": it takes the whole list away, so whatever else it says is ignored",
+				said);
 			return true;
 		}
-		if (!change.m_bRemoveAll && !removes && !adds)
+		if (!change.m_bRemoveAll && !removes && !adds && !starts)
 		{
-			Complain(place + " but adds and removes nothing", said);
+			Complain(place + " but adds nothing, removes nothing and names no start", said);
 			return true;
 		}
 		return false;
@@ -2935,23 +3072,32 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfStartless(notnull RK29_ClassSetup cls,
-		notnull array<RK29_Override> overrides, notnull array<ref RK29_ResolvedGroup> groups,
-		notnull array<ref RK29_ResolvedGroup> startless, notnull array<string> said)
+	//! A shared override may name one start per side, so a name is wrong only where no kit using it
+	//! has that entry.
+	protected static void TallyStarts(notnull RK29_OverrideContents change, string stepId,
+		notnull RK29_ContentsResult result, notnull array<string> hits, notnull array<string> misses,
+		notnull array<string> said)
 	{
-		foreach (RK29_ResolvedGroup g : startless)
+		if (change.m_bRemoveAll || !change.m_aStartsOn)
+			return;
+
+		RK29_ResolvedGroup g = result.m_Group;
+		string place = string.Format("override '%1' starts %2", stepId, ContentsWhere(change));
+		foreach (string startId : change.m_aStartsOn)
 		{
-			if (!groups.Contains(g) || g.m_bShedUnloaded || StartIsAdjusted(overrides, groups, g))
-				continue;
-			Complain(string.Format("kit '%1' loses what its list '%2' starts on and no"
-				+ " override says what it starts on instead - add an m_aAdjust with m_bDefault",
-				cls.m_sKitName, g.m_sId), said);
+			if (g && g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+				Complain(place + " on '" + startId + "', but that is a list of amounts", said);
+
+			bool hit = g && (g.m_bShedUnloaded || g.FindEntry(startId) != null);
+			if (g && startId == RK29_KitResolve.NONE_ENTRY)
+				hit = g.m_bAllowEmpty;
+			TallyChange(place + " on '" + startId + "'" + NO_KIT_HAS_IT, hit, hits, misses);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool StartIsAdjusted(notnull array<RK29_Override> overrides,
-		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_ResolvedGroup g)
+	protected static void ComplainIfStartAdjusted(notnull array<RK29_Override> overrides,
+		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
 	{
 		foreach (RK29_Override step : overrides)
 		{
@@ -2965,13 +3111,37 @@ class RK29_KitLint
 
 				string weaponId, groupId, entryId;
 				RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
-				if (RK29_KitResolve.FindGroupOwnedBy(groups, weaponId, groupId) != g)
-					continue;
-				if (g.FindEntry(entryId) || (entryId == RK29_KitResolve.NONE_ENTRY && g.m_bAllowEmpty))
-					return true;
+				if (RK29_KitResolve.FindGroupOwnedBy(groups, weaponId, groupId))
+					Complain(string.Format("override '%1' sets m_bDefault on '%2', one of the kit's own"
+						+ " lists - name it in m_aStartsOn under m_aContents instead", step.m_sId,
+						adj.m_sTarget), said);
 			}
 		}
-		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfStartless(notnull RK29_ClassSetup cls, notnull RK29_ResolvedGroup g)
+	{
+		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			return;
+
+		string named = g.NamedStart();
+		if (named != "" && named != g.m_sUnnamedStart)
+			return;
+
+		int answers = g.m_aEntries.Count();
+		if (g.m_bAllowEmpty)
+			answers++;
+		if (answers < 2)
+			return;
+
+		string startId = RK29_KitResolve.NONE_ENTRY;
+		RK29_ResolvedEntry start = g.DefaultEntry();
+		if (start)
+			startId = start.m_sId;
+		Print(string.Format("[RK29] config WARNING - kit '%1' has nothing that list '%2' names in"
+			+ " m_aStartsOn and this session loads, so it starts on '%3'", cls.m_sKitName, g.m_sId, startId),
+			LogLevel.WARNING);
 	}
 
 	//------------------------------------------------------------------------------------------------

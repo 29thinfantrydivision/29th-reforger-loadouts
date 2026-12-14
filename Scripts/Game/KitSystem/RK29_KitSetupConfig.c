@@ -31,6 +31,30 @@ class RK29_WeaponFactionPrefab
 }
 
 //------------------------------------------------------------------------------------------------
+//! The order here is the order guns are listed in. Configs store the name, so a type can be put in
+//! anywhere; keep the whole list under RK29_KitResolve.BADGE_GUNS.
+enum RK29_EGunType
+{
+	NONE,
+	SIDEARM,
+	ASSAULT_RIFLE,
+	BATTLE_RIFLE,
+	MARKSMAN_RIFLE,
+	BOLT_ACTION_RIFLE,
+	CARBINE,
+	SMG,
+	DOUBLE_BARREL_SHOTGUN,
+	SEMI_AUTO_SHOTGUN,
+	PUMP_SHOTGUN,
+	GRENADE_LAUNCHER,
+	AUTOMATIC_RIFLE,
+	LIGHT_MACHINE_GUN,
+	GENERAL_PURPOSE_MACHINE_GUN,
+	DISPOSABLE_LAUNCHER,
+	REUSABLE_LAUNCHER,
+}
+
+//------------------------------------------------------------------------------------------------
 //! A weapon, defined once and referenced by id. Holds only what is true of the weapon everywhere -
 //! gear belongs to the class fielding it, since shared rifles would otherwise fight over dress.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
@@ -38,6 +62,9 @@ class RK29_WeaponDef
 {
 	[Attribute(desc: "Id options refer to, e.g. \"m249\"", category: "29th")]
 	string m_sId;
+
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "What kind of gun this is. Required: guns are listed by type, then by name, with badge guns and donor guns after the rest", enums: ParamEnumArray.FromEnum(RK29_EGunType), category: "29th")]
+	RK29_EGunType m_eType;
 
 	[Attribute(desc: "Weapon prefab. Leave empty and use m_aPerFaction when each faction fields a different weapon under this id", params: "et", category: "29th")]
 	ResourceName m_sPrefab;

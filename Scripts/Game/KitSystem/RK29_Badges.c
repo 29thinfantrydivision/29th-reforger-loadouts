@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 //! Unit badges a choice entry can be marked with in the picker (RK29_ChoiceEntryBase.m_eBadge).
-//! A mark and nothing more, like Donor Only: no resolver, validator or apply path reads it.
+//! A mark, like Donor Only: it moves a gun down its list and stops nobody from taking it.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------

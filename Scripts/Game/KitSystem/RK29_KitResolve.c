@@ -253,9 +253,8 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! The flagged default was shed and nothing surviving is flagged: the first row takes the flag.
-	//! Without this a group that allows None would answer None by default - a rifle slot arriving
-	//! empty because the author's first choice is not loaded - and a chamber would lose its
-	//! standing round. An override flagging a default later still wins; it runs after this.
+	//! Without this a chamber would lose its standing round. Ammunition and attachments only: every
+	//! other group has backups in m_aStartsOn. An override flagging a default later still wins; it runs after this.
 	protected static void InheritShedDefault(notnull RK29_ResolvedGroup g)
 	{
 		if (HasFlaggedDefault(g))
@@ -667,6 +666,8 @@ class RK29_KitResolve
 			g.m_sDisplayName = g.m_sId;
 		g.m_eGroupType = RK29_EGroupType.GEAR_SET;
 		OwnByGearSet(g, host, setId, gearSet);
+		if (gearSet.m_aVariantStartsOn)
+			g.m_aStartsOn.Copy(gearSet.m_aVariantStartsOn);
 
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
@@ -1464,6 +1465,9 @@ class RK29_KitResolve
 	//! allows no None, so a typo cannot read as a working rule.
 	static const string NONE_ENTRY = "none";
 
+	protected static const int BADGE_GUNS = 100;
+	protected static const int DONOR_GUNS = 200;
+
 	//! Entry id of a gun's own part where its list does not name that part itself.
 	static const string STANDARD_ENTRY = "standard";
 
@@ -1882,6 +1886,8 @@ class RK29_KitResolve
 		g.m_iOrder = def.m_iOrder;
 
 		CopyGroupShape(def, g);
+		if (def.m_aStartsOn)
+			g.m_aStartsOn.Copy(def.m_aStartsOn);
 
 		bool shedDefault = false;
 		bool startsOnNone = false;
@@ -1914,6 +1920,7 @@ class RK29_KitResolve
 			shedDefault = true;
 
 		// entries are final here, and this is the one place their order is decided
+		RankGuns(g, setup);
 		SortEntriesByOrder(g);
 
 		// after the sort, so the flag lands on the row the player reads first
@@ -1994,10 +2001,9 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Included catalog groups contribute their entries after this group's own. First duplicate id
-	//! wins; the first default flag in merged order is the default. one level only - an include that
-	//! itself includes is skipped with a complaint rather than recursed. True when an entry flagged
-	//! as the default was shed as unloaded - see ResolveGroup.
+	//! Included catalog groups contribute their entries, and what they start on, after this group's
+	//! own. First duplicate id wins. One level only - an include that itself includes is skipped with
+	//! a complaint. True when an entry flagged as the default was shed as unloaded - see ResolveGroup.
 	protected static bool MergeIncludedGroups(notnull RK29_ChoiceGroup def,
 		notnull RK29_ResolvedGroup g, string factionKey, notnull RK29_KitSetup setup)
 	{
@@ -2027,6 +2033,15 @@ class RK29_KitResolve
 				continue;
 
 			g.m_aIncludedGroups.Insert(inc.m_sId);
+			if (inc.m_aStartsOn)
+			{
+				foreach (string startId : inc.m_aStartsOn)
+				{
+					if (startId != NONE_ENTRY)
+						g.m_aStartsOn.Insert(startId);
+				}
+			}
+
 			// its own copy loop, not a recursive ResolveGroup, so the filters are restated here
 			foreach (RK29_ChoiceEntryBase incEntry : inc.m_aEntries)
 			{
@@ -2261,9 +2276,36 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Guns state no number: their place comes from their type and from the row's badge or donor
+	//! mark. Guns of one type keep the order they arrived in here, so the server and every client
+	//! fall back on the same gun; the menu sorts those by name as it draws them.
+	protected static void RankGuns(notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
+	{
+		if (!g.IsWeaponGroup())
+			return;
+
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
+			if (!gun)
+				continue;
+
+			RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
+			if (!def)
+				continue;
+
+			e.m_iOrder = def.m_eType;
+			if (gun.m_bDonorOnly)
+				e.m_iOrder += DONOR_GUNS;
+			else if (gun.m_eBadge != RK29_EBadge.NONE)
+				e.m_iOrder += BADGE_GUNS;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The entry-level twin of SortOfferByOrder, stable for the same reason: entries sharing a
-	//! number keep the order they arrived in (own entries, then includes). One key, authored - no
-	//! derived tie-break on capacity, zoom or name; a shared number is an authoring omission.
+	//! number keep the order they arrived in (own entries, then includes). One key - no tie-break on
+	//! capacity, zoom or name.
 	protected static void SortEntriesByOrder(notnull RK29_ResolvedGroup g)
 	{
 		array<ref RK29_ResolvedEntry> entries = g.m_aEntries;
@@ -2462,8 +2504,6 @@ class RK29_KitResolve
 		if (!g)
 			return result;
 
-		string startId = PinStart(g);
-
 		if (change.m_bRemoveAll)
 		{
 			RemoveAllContents(change, g, groups);
@@ -2477,37 +2517,40 @@ class RK29_KitResolve
 			}
 		}
 
-		if (startId == NONE_ENTRY)
-			result.m_bStartRemoved = !g.m_bAllowEmpty;
-		else if (startId != "")
-			result.m_bStartRemoved = !g.FindEntry(startId);
+		if (change.m_bRemoveAll)
+			return result;
 
-		if (change.m_bRemoveAll || !change.m_aAdd)
+		// settled on what is left before anything is added, or an added row the list happens to name
+		// would take over
+		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
+		string startId = g.NamedStart();
+		if (startId == "" && adds && g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+		{
+			RK29_ResolvedEntry start = g.DefaultEntry();
+			if (start)
+				startId = start.m_sId;
+			else if (g.m_bAllowEmpty)
+				startId = NONE_ENTRY;
+			g.m_sUnnamedStart = startId;
+		}
+		if (startId != "")
+			g.StartOn(startId);
+		if (change.m_aStartsOn)
+		{
+			if (change.m_aStartsOn.Contains(g.m_sUnnamedStart))
+				g.m_sUnnamedStart = "";
+			for (int i = change.m_aStartsOn.Count() - 1; i >= 0; i--)
+				g.StartOn(change.m_aStartsOn[i]);
+		}
+
+		if (!adds)
 			return result;
 
 		foreach (string what : change.m_aAdd)
-			AddToGroup(what, change.m_iAddOrder, setup, factionKey, g, result);
+			AddToGroup(what, setup, factionKey, g, result);
+		RankGuns(g, setup);
 		SortEntriesByOrder(g);
 		return result;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Flags what a pick-one group starts on today, so nothing added later becomes the start by
-	//! sorting first or by allowing None. Answers its id, "" for a group that starts on counts.
-	protected static string PinStart(notnull RK29_ResolvedGroup g)
-	{
-		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
-			return "";
-
-		RK29_ResolvedEntry start = g.DefaultEntry();
-		if (start)
-		{
-			start.m_bDefault = true;
-			return start.m_sId;
-		}
-		if (g.m_bAllowEmpty)
-			return NONE_ENTRY;
-		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2575,7 +2618,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void AddToGroup(string what, int order, notnull RK29_KitSetup setup,
+	protected static void AddToGroup(string what, notnull RK29_KitSetup setup,
 		string factionKey, notnull RK29_ResolvedGroup g, notnull RK29_ContentsResult result)
 	{
 		if (what == NONE_ENTRY)
@@ -2643,8 +2686,6 @@ class RK29_KitResolve
 				RK29_ResolvedEntry copy = ResolveEntry(e);
 				copy.m_bDefault = false;
 				copy.m_sFromGroup = from.m_sId;
-				if (order >= 0)
-					copy.m_iOrder = order;
 				g.m_aEntries.Insert(copy);
 				added++;
 			}
@@ -2743,7 +2784,10 @@ class RK29_KitResolve
 		if (entryId == NONE_ENTRY)
 		{
 			if (adj.m_bDefault && g.m_bAllowEmpty)
+			{
 				ClearFlaggedDefaults(g);
+				g.StartOn(NONE_ENTRY);
+			}
 			return;
 		}
 
@@ -2757,13 +2801,16 @@ class RK29_KitResolve
 		if (adj.m_iMax >= 0)
 			e.m_iMax = adj.m_iMax;
 
-		// the other flags must be cleared: DefaultEntry returns the first flagged entry, so
-		// setting one without clearing the rest is answered by whichever came first
-		if (adj.m_bDefault)
-		{
-			ClearFlaggedDefaults(g);
+		if (!adj.m_bDefault)
+			return;
+
+		// ammunition goes by the flags, which its loaded selector copies; the first flagged one is
+		// the round in the chamber
+		ClearFlaggedDefaults(g);
+		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+			g.StartOn(entryId);
+		else
 			e.m_bDefault = true;
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------

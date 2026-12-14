@@ -511,12 +511,34 @@ class RK29_MenuDetailPanel
 
 		StampNoneRow(g, current);
 
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+		foreach (RK29_ResolvedEntry e : rows)
+			StampEntryRow(g, e, current);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Guns of one type go by name. Drawing only: names differ per language, so the list itself must
+	//! not be reordered.
+	protected void CollectRows(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> outRows)
+	{
+		array<string> names = {};
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
 			if (!e)
 				continue;
 
-			StampEntryRow(g, e, current);
+			int at = outRows.Count();
+			string name;
+			if (g.IsWeaponGroup())
+			{
+				name = m_Menu.EntryLabelIn(g, e);
+				while (at > 0 && outRows[at - 1].m_iOrder == e.m_iOrder
+					&& name.Compare(names[at - 1], false) < 0)
+					at--;
+			}
+			outRows.InsertAt(e, at);
+			names.InsertAt(name, at);
 		}
 	}
 

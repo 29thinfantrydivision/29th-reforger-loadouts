@@ -85,7 +85,7 @@ class RK29_OverrideAdjust
 	[Attribute("-1", desc: "ENTRY targets: new max for the entry (-1 = keep). Never 0: to take an entry away, use m_aContents", category: "29th")]
 	int m_iMax;
 
-	[Attribute("0", desc: "ENTRY targets on an EXCLUSIVE group: make THIS entry the one the kit starts on. Counts mean nothing to an exclusive group - it answers with an entry - so this is the only adjustment that reaches one. \"group/none\" starts the kit on None, where the group allows it. Setting it clears the flag from the group's other entries, because the default is whichever flagged entry comes first", category: "29th")]
+	[Attribute("0", desc: "ENTRY targets: make THIS entry the start, in a list that comes with a gun or a gear set: a gun's sight, the round it is loaded with, \"tow_variant/assistant\". \"group/none\" starts on None, where the list allows it. For one of the kit's own lists use m_aStartsOn in m_aContents", category: "29th")]
 	bool m_bDefault;
 
 	[Attribute("-1", desc: "GROUP targets: new budget for a BUDGETED group (-1 = keep)", category: "29th")]
@@ -168,6 +168,11 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 			title += ", without " + SCR_StringHelper.Join(", ", removed);
 		if (!added.IsEmpty())
 			title += ", with " + SCR_StringHelper.Join(", ", added);
+
+		array<string> starts = {};
+		source.Get("m_aStartsOn", starts);
+		if (!starts.IsEmpty())
+			title += ", starts on " + SCR_StringHelper.Join(", ", starts);
 		return true;
 	}
 }
@@ -182,14 +187,14 @@ class RK29_OverrideContents
 	[Attribute(desc: "Id of the list this changes, for a list that is not worn. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
 	string m_sGroup;
 
-	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. Taking out the entry the kit starts on needs an m_aAdjust with m_bDefault to say what it starts on instead", category: "29th")]
+	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. If the kit started on it, the next entry the list names in m_aStartsOn takes over, unless this says otherwise", category: "29th")]
 	ref array<string> m_aRemove;
 
-	[Attribute(desc: "What to put in: \"list\" for everything in a catalog list, \"list/entry\" for one entry of it, or \"none\" to let the list go unanswered. A list's own None never comes along. Nothing added becomes the starting choice - say that with an m_aAdjust - but in a list of amounts each added entry starts at its own count", category: "29th")]
+	[Attribute(desc: "What to put in: \"list\" for everything in a catalog list, \"list/entry\" for one entry of it, or \"none\" to let the list go unanswered. A list's own None never comes along. Nothing added becomes what the kit starts on - say that with m_aStartsOn - but in a list of amounts each added entry starts at its own count", category: "29th")]
 	ref array<string> m_aAdd;
 
-	[Attribute("-1", desc: "m_iOrder for what this adds, -1 = keep each entry's own", category: "29th")]
-	int m_iAddOrder;
+	[Attribute(desc: "Entry ids the kit should start on, best first, \"none\" included. They go ahead of the ones the list names itself; the first one the kit has wins, so a shared override can name one per side. Leave empty to keep the start as it is", category: "29th")]
+	ref array<string> m_aStartsOn;
 
 	[Attribute("0", desc: "Take the whole list away. On a worn slot the slot stays empty", category: "29th")]
 	bool m_bRemoveAll;

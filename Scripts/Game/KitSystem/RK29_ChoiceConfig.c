@@ -76,13 +76,13 @@ class RK29_ChoiceEntryBase
 	[Attribute(desc: "Id overrides and the wire address this entry by (\"group/entry\"). Empty = derived from the payload - an item stating BOTH a prefab and an alias is addressed by the ALIAS while the prefab still supplies what is issued - fine until an override needs to name it", category: "29th")]
 	string m_sId;
 
-	[Attribute("0", desc: "Where this entry sits in its group's list. Higher sinks; equal numbers keep authored order (own entries, then includes). Bands: ammo 100 ball / 200 AP / 300 mixed / 400 tracer; optics = max zoom x10; packs = capacity/100; garments = +1000 donor, +100 protective (helmets, body armour) so soft items lead, tens the model (1 the issued one, then alternates), ones the build-up step (bare, cover, accessory, net/scrim; a state change - rolled, ears up, folded - right after its plain version; colours alphabetical, dirty after clean); weapons = +1000 badge / +2000 donor, hundreds type (1 rifle 2 marksman 3 carbine 4 SMG 5 shotgun 6 LMG 7 GPMG 8 disposable 9 reusable launcher), tens caliber step smallest first, ones alphabetical by shown name", category: "29th")]
+	[Attribute("0", desc: "Where this entry sits in its group's list. NOT for guns: their m_eType in the weapon catalog places them. Higher sinks; equal numbers keep authored order (own entries, then includes). Bands: ammo 100 ball / 200 AP / 300 mixed / 400 tracer; optics = max zoom x10; packs = capacity/100; garments = +1000 donor, +100 protective (helmets, body armour) so soft items lead, tens the model (1 the issued one, then alternates), ones the build-up step (bare, cover, accessory, net/scrim; a state change - rolled, ears up, folded - right after its plain version; colours alphabetical, dirty after clean)", category: "29th")]
 	int m_iOrder;
 
-	// Second job: RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
+	// RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
 	// selector, so on a weapon's COUNTED ammo group it also names the chambered round - invisible
 	// from the group it is authored on, which resolves its own contents by the counts.
-	[Attribute("0", desc: "The canonical pick, in three cases. EXCLUSIVE: what the kit resolves to when the player changes nothing (first flagged wins, else the first entry). A weapon's COUNTED ammo group: the synthesized \"<id>_loaded\" selector inherits this flag, so it also names the round the gun starts chambered with. Any other COUNTED/BUDGETED group: nothing reads it - counts decide", category: "29th")]
+	[Attribute("0", desc: "Ammunition and attachments ONLY. Ammunition: the round the gun starts loaded with. Attachments: what the spot starts on, the first flagged one that fits the gun. Every other list names its start in its own m_aStartsOn, and setting this there is a startup error", category: "29th")]
 	bool m_bDefault;
 
 	[Attribute(desc: "Picker label override. Empty = the resolved item's own display name", category: "29th")]
@@ -95,8 +95,8 @@ class RK29_ChoiceEntryBase
 	[Attribute("1", desc: "Offer this entry. Clear it to PARK the entry - it stays authored, with its numbers and its id, but resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	// A mark and nothing more: no resolver, validator or apply path reads it, so anyone may still
-	// take the entry. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
+	// Anyone may still take the entry: nothing reads this but the menu and RK29_KitResolve.RankGuns,
+	// which lists donor guns last. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
 
@@ -238,11 +238,14 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, flagged as the default if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aStartsOn if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first; the first default-flagged entry (include order matters) is the default. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
+	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aStartsOn. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
 	ref array<string> m_aIncludeGroups;
+
+	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
+	ref array<string> m_aStartsOn;
 
 	[Attribute("0", desc: "Where this group sits in the detail column, and in the tile column. Higher SINKS; groups sharing a number keep the order they were offered in, which is the authored order for kit groups and the weapon order after them. Exists because the offer is built in resolution order - weapon groups arrive last - and that is not the order a player reads in. Utilities sits at the bottom this way. In the TILE column the weapon tiles occupy a band of their own around -50 (ordered by body slot, never by this number), so 0 and up - where every unauthored group sits - is below the guns and BELOW -50 is above them: that is how a group which governs what the guns may be gets read first", category: "29th")]
 	int m_iOrder;
@@ -432,6 +435,9 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 
 	[Attribute(desc: "The ways this gear set is carried; the player picks one under the set. Empty = carried one way only, as the groups are authored", category: "29th")]
 	ref array<ref RK29_GearSetVariant> m_aVariants;
+
+	[Attribute(desc: "Variant ids the gear set starts on, best first. The first one the side has wins", category: "29th")]
+	ref array<string> m_aVariantStartsOn;
 
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;

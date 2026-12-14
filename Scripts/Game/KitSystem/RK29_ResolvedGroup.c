@@ -56,6 +56,13 @@ class RK29_ResolvedGroup
 	//! group that includes nothing.
 	ref array<string> m_aIncludedGroups = {};
 
+	//! What the group starts on, best first; a name it does not hold is passed over.
+	ref array<string> m_aStartsOn = {};
+
+	//! Where the kit would have started had an override not added to a list that names nothing it
+	//! has. Pinned in m_aStartsOn so the addition does not take over; RK29_KitLint warns of it.
+	string m_sUnnamedStart;
+
 	//! Every mount type this group's surviving entries declare, filled by
 	//! RK29_KitResolve.DeriveSeatTypes and authored by nobody - a hand-stated slot type could be
 	//! wrong (smaw_optics said AttachmentOptics for a sight seating in RHS's AttachmentMBS).
@@ -86,9 +93,45 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The canonical pick: the flagged entry, else bare (when legal), else the first entry.
+	//! The first name in m_aStartsOn that can be answered here, None's included, or "".
+	string NamedStart()
+	{
+		foreach (string id : m_aStartsOn)
+		{
+			if (id == RK29_KitResolve.NONE_ENTRY)
+			{
+				if (NoneAllowed())
+					return id;
+				continue;
+			}
+
+			RK29_ResolvedEntry e = FindEntry(id);
+			if (e && !e.m_bBlocked)
+				return id;
+		}
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void StartOn(string id)
+	{
+		int at = m_aStartsOn.Find(id);
+		if (at >= 0)
+			m_aStartsOn.RemoveOrdered(at);
+		m_aStartsOn.InsertAt(id, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The canonical pick: the named start, else the flagged entry (ammunition and attachments), else
+	//! bare (when legal), else the first entry.
 	RK29_ResolvedEntry DefaultEntry()
 	{
+		string named = NamedStart();
+		if (named == RK29_KitResolve.NONE_ENTRY)
+			return null;
+		if (named != "")
+			return FindEntry(named);
+
 		foreach (RK29_ResolvedEntry e : m_aEntries)
 		{
 			if (e && e.m_bDefault && !e.m_bBlocked)

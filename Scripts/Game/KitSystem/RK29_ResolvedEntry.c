@@ -42,6 +42,5 @@ class RK29_ContentsResult
 	ref array<string> m_aNotFound = {};
 	ref array<string> m_aFaults = {};
 	int m_iAdded;
-	bool m_bStartRemoved;
 	bool m_bShedUnloaded;
 }

@@ -67,8 +67,8 @@ config today, both aliases in `Catalogs/RK29_Aliases.conf`: ACE Medical's epinep
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
 nothing, and a group left with nothing (a kit's own hat group whose every helmet is missing) is not
-offered and leaves the group it was written to replace in place. A default that is missing hands
-its flag to the first row left, and a budget floor comes down to what the remaining defaults spend.
+offered and leaves the group it was written to replace in place. A kit whose start is missing takes
+the next one its list names, and a budget floor comes down to what the remaining defaults spend.
 
 - **Add a mod's gear:** put the mod on the server's mod list and name its prefabs in the
   catalogs or kits. Do **not** add it to `addon.gproj`.
@@ -118,11 +118,27 @@ kit out of one, list the override's name in that kit's `m_aSideOptOuts`. The sam
 file keeps that role out on every side (`role_parade.conf`). The face paint list itself is at the
 end of `RK29_ClothingChoices.conf` and must keep the id `face_paint`.
 
+The roster also says which side its kits are on. A kit file never states a faction or a
+`FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
+the role.
+
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
 clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
 
-A pick-one group that may be left empty holds an `RK29_EntryNone`, marked as the default when the
-kit starts that way. It can name factions like any other entry. Including a group does not bring its
+A pick-one group names what a kit starts on in `m_aStartsOn`, best first. The first entry the kit
+really has wins, so one list serves every side and the later names are the backups:
+`m_aStartsOn { "m16a3" "ak74n" "l1a1" }`. Names from included groups come after its own, so a combined
+group only names what differs. Giving a side an entry that is named before its own start changes what
+that side starts on. A gear set names its starting variant in `m_aVariantStartsOn`. Ammunition and
+attachments are the exception: there `m_bDefault` on a row marks the loaded round or the part the
+spot starts on.
+
+Guns have no order number. Each one states what it is in `m_eType` (`RK29_Weapons.conf`), types are
+listed in the order of `RK29_EGunType`, and guns of one type go by name. Guns with a badge come after
+those and donor guns last, by the marks on their row. Other lists still use `m_iOrder`.
+
+A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aStartsOn` when
+the kit starts that way. It can name factions like any other entry. Including a group does not bring its
 None along, so `back_at` must be filled although the `back` it includes may be empty.
 
 When a role or a kit needs a **different** list, change the line it inherits instead of writing a
@@ -138,21 +154,22 @@ or by id (`m_sGroup`), then says what to take out and what to put in:
 
 - `m_aRemove`: entry ids. `none` makes the list one that must be answered.
 - `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
+- `m_aStartsOn`: what the kit starts on, best first, ahead of the names the list gives itself.
 - `m_bRemoveAll`: take the whole list away. A worn slot then stays empty (`coveralls`, for
   suits that cover the legs).
 
 The side's overrides run first, then the role's, then the kit's, and the later one wins. In a
-pick-one list nothing added becomes what the kit starts on; say that with an `m_aAdjust` that sets
-`m_bDefault` on `list/entry`, or on `list/none`. In a list of amounts an added entry brings its own
-counts.
+pick-one list nothing added becomes what the kit starts on unless `m_aStartsOn` names it. Taking the
+start out moves the kit on to the next name it has; name another one only if that is the wrong one.
+In a list of amounts an added entry brings its own counts.
 
 The medic shows all of it: `medic_bag` in `role_medic.conf` takes the plain M5 out of the backpack
 list and adds `medical_packs`, `pack_required` removes `none`, and `big_pack` sets what it starts on.
 Items that are only ever added, like `medical_packs` and `donor_hats`, sit in small catalog lists.
 
 It reaches the kit's own lists only: for a gun's ammo and attachments use `m_aSubstitute` and
-`m_aAdjust`. A gear set's variant has the same block for that set's own lists: the assistants go
-without the gun that way. Never set a max of 0 to take something away. The override needs a name
+`m_aAdjust`, whose `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
+set's variant has the same block for that set's own lists: the assistants go without the gun that way. Never set a max of 0 to take something away. The override needs a name
 that says why it is there.
 
 When the game starts it checks all of this and names each mistake in the log as `[RK29] config
