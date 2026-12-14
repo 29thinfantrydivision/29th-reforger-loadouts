@@ -1,6 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! Override: the three verbs a kit uses to bend a shared offer to its own doctrine - substitute a
-//! group, adjust its numbers, add another - plus the exclusions one choice imposes on another.
+//! Override: the four verbs a kit uses to bend a shared offer to its own doctrine - substitute a
+//! group, change what one holds, adjust its numbers, add another - plus the exclusions one choice
+//! imposes on another.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
@@ -92,7 +93,7 @@ class RK29_OverrideAdjust
 	[Attribute("-1", desc: "ENTRY targets: new max for the entry (-1 = keep)", category: "29th")]
 	int m_iMax;
 
-	[Attribute("0", desc: "ENTRY targets on an EXCLUSIVE group: make THIS entry the one the kit starts on. Counts mean nothing to an exclusive group - it answers with an entry - so this is the only adjustment that reaches one. Setting it clears the flag from the group's other entries, because the default is whichever flagged entry comes first", category: "29th")]
+	[Attribute("0", desc: "ENTRY targets on an EXCLUSIVE group: make THIS entry the one the kit starts on. Counts mean nothing to an exclusive group - it answers with an entry - so this is the only adjustment that reaches one. \"group/none\" starts the kit on None, where the group allows it. Setting it clears the flag from the group's other entries, because the default is whichever flagged entry comes first", category: "29th")]
 	bool m_bDefault;
 
 	[Attribute("-1", desc: "GROUP targets: new budget for a BUDGETED group (-1 = keep)", category: "29th")]
@@ -144,6 +145,65 @@ class RK29_OverrideSubstitute
 }
 
 //------------------------------------------------------------------------------------------------
+class RK29_OverrideContentsTitle : BaseContainerCustomTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
+	{
+		string slot = "";
+		source.Get("m_sSlot", slot);
+		string target = "";
+		source.Get("m_sGroup", target);
+		if (slot != "")
+			target = slot + " slot";
+		if (target == "")
+			target = "(no target)";
+
+		bool removeAll = false;
+		if (source.Get("m_bRemoveAll", removeAll) && removeAll)
+		{
+			title = target + ": removed";
+			return true;
+		}
+
+		array<string> removed = {};
+		source.Get("m_aRemove", removed);
+		array<string> added = {};
+		source.Get("m_aAdd", added);
+
+		title = target;
+		if (!removed.IsEmpty())
+			title += ", without " + SCR_StringHelper.Join(", ", removed);
+		if (!added.IsEmpty())
+			title += ", with " + SCR_StringHelper.Join(", ", added);
+		return true;
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_OverrideContentsTitle()]
+class RK29_OverrideContents
+{
+	[Attribute(desc: "The worn slot whose list this changes - Hat, Back, HandWear - whatever that list is called in this kit. Fill this or m_sGroup, never both", category: "29th")]
+	string m_sSlot;
+
+	[Attribute(desc: "Id of the list this changes, for a list that is not worn. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
+	string m_sGroup;
+
+	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. Taking out the entry the kit starts on needs an m_aAdjust with m_bDefault to say what it starts on instead", category: "29th")]
+	ref array<string> m_aRemove;
+
+	[Attribute(desc: "What to put in: \"list\" for everything in a catalog list, \"list/entry\" for one entry of it, or \"none\" to let the list go unanswered. A list's own None never comes along. Nothing added becomes the starting choice - say that with an m_aAdjust - but in a list of amounts each added entry starts at its own count", category: "29th")]
+	ref array<string> m_aAdd;
+
+	[Attribute("-1", desc: "m_iOrder for what this adds, -1 = keep each entry's own", category: "29th")]
+	int m_iAddOrder;
+
+	[Attribute("0", desc: "Take the whole list away. On a worn slot the slot stays empty", category: "29th")]
+	bool m_bRemoveAll;
+}
+
+//------------------------------------------------------------------------------------------------
 //! One choice ruling out another - kit doctrine, not physics (physics is read off the prefabs by
 //! the attachment legality pass).
 //!
@@ -186,11 +246,14 @@ class RK29_OverrideStep
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_Override : RK29_OverrideStep
 {
-	[Attribute(desc: "Name for this step, for reading the config. On a side's override it is also what a kit writes in m_aSideOptOuts to go without it", category: "29th")]
+	[Attribute(desc: "Name for this step, saying why it is there. Required where it has m_aContents. On a side's override it is also what a kit writes in m_aSideOptOuts to go without it", category: "29th")]
 	string m_sId;
 
 	[Attribute(desc: "Group swaps - a weapon draws from a different group, or from none. Applied at group-build time, BEFORE the capability prune, so the replacement is screened against the owning weapon like any other offer", category: "29th")]
 	ref array<ref RK29_OverrideSubstitute> m_aSubstitute;
+
+	[Attribute(desc: "What one of the kit's own lists holds: entries taken out or put in. Runs before m_aAdjust whatever the step order, so an adjustment may name an entry added here", category: "29th")]
+	ref array<ref RK29_OverrideContents> m_aContents;
 
 	[Attribute(desc: "Targeted bound/default changes", category: "29th")]
 	ref array<ref RK29_OverrideAdjust> m_aAdjust;

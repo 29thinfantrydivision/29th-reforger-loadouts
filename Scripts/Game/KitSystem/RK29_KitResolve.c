@@ -52,7 +52,8 @@ class RK29_KitResolve
 	//!
 	//! The pipeline is stated here and nowhere else - the passes below carry no numbering of their
 	//! own. Call order:
-	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyOverrides -> DropZeroCeilingEntries
+	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyContents -> ApplyOverrides
+	//!   -> DropZeroCeilingEntries
 	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
 	//!   -> PullGearSetOwnedGroups -> FinalisePasses
 	//!   (ApplyOverrides, DropZeroCeilingEntries, SettleShedFloors, EnforceAttachmentLegality,
@@ -68,7 +69,8 @@ class RK29_KitResolve
 	//! What each kind of pass may do:
 	//!   Remove - PruneUnmountable and, through it, PruneMissingVariants drop entries (only over a
 	//!     weapon's referenced groups, in OfferWeaponReferencedGroups); DropZeroCeilingEntries drops
-	//!     entries anywhere; DropEmptyGroups drops whole groups. Nothing else removes anything.
+	//!     entries anywhere; DropEmptyGroups drops whole groups; ApplyContents drops either, from the
+	//!     kit's own groups. Nothing else removes anything.
 	//!   Mark only - EnforceAttachmentLegality sets m_bBlocked and leaves the row on screen;
 	//!     EnforceExclusions does the same for the kit's own rulings and stamps m_sExcludes on the
 	//!     rows that cause them.
@@ -111,8 +113,8 @@ class RK29_KitResolve
 		array<RK29_OverrideSubstitute> subs = {};
 		CollectSubstitutions(cls, comp, setup, subs);
 
-		CollectKitLevelGroups(cls, comp, setup, subs, factionKey, outGroups);
-		CollectOverrideAdds(cls, overrides, setup, subs, factionKey, outGroups);
+		CollectKitOwnGroups(cls, comp, overrides, setup, outGroups);
+		ApplyContents(overrides, setup, factionKey, outGroups);
 
 		ApplyOverrides(overrides, outGroups);
 
@@ -130,6 +132,18 @@ class RK29_KitResolve
 		FinalisePasses(comp, overrides, setup, picks, factionKey, outGroups);
 
 		OfferFacePaint(cls, comp, outGroups);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void CollectKitOwnGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
+		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
+		array<RK29_OverrideSubstitute> subs = {};
+		CollectSubstitutions(cls, comp, setup, subs);
+
+		CollectKitLevelGroups(cls, comp, setup, subs, cls.m_sSideFactionKey, outGroups);
+		CollectOverrideAdds(cls, overrides, setup, subs, cls.m_sSideFactionKey, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -380,10 +394,13 @@ class RK29_KitResolve
 	protected static bool OffersNone(notnull RK29_ResolvedGroup g, notnull RK29_EntryNone noneEntry,
 		string factionKey)
 	{
-		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE || g.m_eGroupType == RK29_EGroupType.GEAR_SET)
-			return false;
+		return CanOfferNone(g) && EntryServesFaction(noneEntry, factionKey) && !IsEntryParked(noneEntry);
+	}
 
-		return EntryServesFaction(noneEntry, factionKey) && !IsEntryParked(noneEntry);
+	//------------------------------------------------------------------------------------------------
+	protected static bool CanOfferNone(notnull RK29_ResolvedGroup g)
+	{
+		return g.m_eKind == RK29_EChoiceKind.EXCLUSIVE && !g.IsGearSetGroup();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2100,6 +2117,7 @@ class RK29_KitResolve
 		RK29_ResolvedEntry e = new RK29_ResolvedEntry();
 		e.m_sId = EntryIdOf(def);
 		e.m_bDefault = def.m_bDefault;
+		e.m_iOrder = def.m_iOrder;
 		e.m_Def = def;
 
 		RK29_EntryItem item = RK29_EntryItem.Cast(def);
@@ -2226,15 +2244,15 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	protected static int EntryOrderOf(RK29_ResolvedEntry e)
 	{
-		if (!e || !e.m_Def)
+		if (!e)
 			return 0;
-		return e.m_Def.m_iOrder;
+		return e.m_iOrder;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! An entry capped at zero is not offered at all (-1 carries "no cap authored") - what makes one
 	//! shared group per family workable, each kit raising only its own item off zero. Runs after
-	//! overrides and over every kind, which makes it the only way to take something out of an offer.
+	//! overrides and over every kind.
 	protected static void DropZeroCeilingEntries(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
@@ -2405,6 +2423,261 @@ class RK29_KitResolve
 	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
+	static void ApplyContents(notnull array<RK29_Override> overrides,
+		notnull RK29_KitSetup setup, string factionKey, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		foreach (RK29_Override step : overrides)
+		{
+			if (!step.m_aContents)
+				continue;
+
+			foreach (RK29_OverrideContents change : step.m_aContents)
+			{
+				if (change)
+					ApplyContentsChange(change, setup, factionKey, groups);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What went wrong is returned for RK29_KitLint, never printed here.
+	static RK29_ContentsResult ApplyContentsChange(notnull RK29_OverrideContents change,
+		notnull RK29_KitSetup setup, string factionKey, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		RK29_ContentsResult result = new RK29_ContentsResult();
+		RK29_ResolvedGroup g = ContentsTarget(change, groups);
+		result.m_Group = g;
+		if (!g)
+			return result;
+
+		string startId = PinStart(g);
+
+		if (change.m_bRemoveAll)
+		{
+			RemoveAllContents(change, g, groups);
+		}
+		else if (change.m_aRemove)
+		{
+			foreach (string goneId : change.m_aRemove)
+			{
+				if (!RemoveFromGroup(goneId, change, g))
+					result.m_aNotFound.Insert(goneId);
+			}
+		}
+
+		if (startId == NONE_ENTRY)
+			result.m_bStartRemoved = !g.m_bAllowEmpty;
+		else if (startId != "")
+			result.m_bStartRemoved = !g.FindEntry(startId);
+
+		if (change.m_bRemoveAll || !change.m_aAdd)
+			return result;
+
+		foreach (string what : change.m_aAdd)
+			AddToGroup(what, change.m_iAddOrder, setup, factionKey, g, result);
+		SortEntriesByOrder(g);
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Flags what a pick-one group starts on today, so nothing added later becomes the start by
+	//! sorting first or by allowing None. Answers its id, "" for a group that starts on counts.
+	protected static string PinStart(notnull RK29_ResolvedGroup g)
+	{
+		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			return "";
+
+		RK29_ResolvedEntry start = g.DefaultEntry();
+		if (start)
+		{
+			start.m_bDefault = true;
+			return start.m_sId;
+		}
+		if (g.m_bAllowEmpty)
+			return NONE_ENTRY;
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static RK29_ResolvedGroup ContentsTarget(notnull RK29_OverrideContents change,
+		notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		if (change.m_sSlot == "")
+		{
+			if (change.m_sGroup == "")
+				return null;
+			return FindGroupOwnedBy(groups, "", change.m_sGroup);
+		}
+
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (g && g.m_sWornSlot == change.m_sSlot)
+				return g;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ContentsReach(notnull RK29_OverrideContents change,
+		notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
+	{
+		return change.m_sSlot != "" || TargetReaches(g, e, change.m_sGroup, "");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RemoveAllContents(notnull RK29_OverrideContents change,
+		notnull RK29_ResolvedGroup g, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		if (change.m_sSlot != "" || g.m_sId == change.m_sGroup)
+		{
+			groups.RemoveOrdered(groups.Find(g));
+			return;
+		}
+
+		for (int i = g.m_aEntries.Count() - 1; i >= 0; i--)
+		{
+			if (ContentsReach(change, g, g.m_aEntries[i]))
+				g.m_aEntries.RemoveOrdered(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RemoveFromGroup(string entryId, notnull RK29_OverrideContents change,
+		notnull RK29_ResolvedGroup g)
+	{
+		if (entryId == NONE_ENTRY)
+		{
+			if (change.m_sSlot == "" && g.m_sId != change.m_sGroup)
+				return false;
+			bool allowed = g.m_bAllowEmpty;
+			g.m_bAllowEmpty = false;
+			return allowed;
+		}
+
+		RK29_ResolvedEntry e = g.FindEntry(entryId);
+		if (!e || !ContentsReach(change, g, e))
+			return false;
+
+		g.m_aEntries.RemoveOrdered(g.m_aEntries.Find(e));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddToGroup(string what, int order, notnull RK29_KitSetup setup,
+		string factionKey, notnull RK29_ResolvedGroup g, notnull RK29_ContentsResult result)
+	{
+		if (what == NONE_ENTRY)
+		{
+			if (!CanOfferNone(g))
+				result.m_aFaults.Insert("'none' only works in a list where one thing is picked");
+			else if (g.m_bAllowEmpty)
+				result.m_aFaults.Insert("'none' is already in the list");
+			else
+				result.m_iAdded++;
+			g.m_bAllowEmpty = g.m_bAllowEmpty || CanOfferNone(g);
+			return;
+		}
+
+		string weaponId, listId, entryId;
+		SplitTarget(what, weaponId, listId, entryId);
+		RK29_ChoiceGroup from = setup.FindChoiceGroup(listId);
+		if (weaponId != "" || !from)
+		{
+			result.m_aFaults.Insert("'" + what + "' names no catalog list");
+			return;
+		}
+		if (entryId == "" && from.m_aIncludeGroups && !from.m_aIncludeGroups.IsEmpty())
+		{
+			result.m_aFaults.Insert("'" + what + "' includes other lists - add those by name");
+			return;
+		}
+		if (!ListFits(g, from))
+		{
+			result.m_aFaults.Insert("'" + what + "' is not the kind of thing this list holds");
+			return;
+		}
+		if (IsParked(from))
+			return;
+
+		int matched = 0;
+		int duplicates = 0;
+		int added = 0;
+		if (from.m_aEntries)
+		{
+			foreach (RK29_ChoiceEntryBase e : from.m_aEntries)
+			{
+				if (!e || RK29_EntryNone.Cast(e) || (entryId != "" && EntryIdOf(e) != entryId))
+					continue;
+				matched++;
+				if (!EntryServesFaction(e, factionKey) || IsEntryParked(e))
+					continue;
+				if (NeedsAGun(e))
+				{
+					result.m_aFaults.Insert("'" + what + "' holds magazines only a gun can name");
+					return;
+				}
+				if (g.FindEntry(EntryIdOf(e)))
+				{
+					duplicates++;
+					continue;
+				}
+				if (IsEntryUnloaded(e, "", factionKey, setup))
+				{
+					g.m_bShedUnloaded = true;
+					result.m_bShedUnloaded = true;
+					continue;
+				}
+
+				RK29_ResolvedEntry copy = ResolveEntry(e);
+				copy.m_bDefault = false;
+				copy.m_sFromGroup = from.m_sId;
+				if (order >= 0)
+					copy.m_iOrder = order;
+				g.m_aEntries.Insert(copy);
+				added++;
+			}
+		}
+
+		if (matched == 0)
+			result.m_aFaults.Insert("'" + what + "' names nothing in the catalog");
+		else if (added == 0 && duplicates > 0)
+			result.m_aFaults.Insert("'" + what + "' is already in the list");
+
+		result.m_iAdded += added;
+		if (added > 0 && !g.m_aIncludedGroups.Contains(from.m_sId))
+			g.m_aIncludedGroups.Insert(from.m_sId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Garments, grenades and magazines are all RK29_EntryItem, so the list they come from is asked.
+	protected static bool ListFits(notnull RK29_ResolvedGroup g, notnull RK29_ChoiceGroup from)
+	{
+		if (g.IsWeaponGroup())
+			return RK29_WeaponGroup.Cast(from) != null;
+		if (g.IsGearSetGroup())
+			return RK29_GearSetGroup.Cast(from) != null;
+
+		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(from);
+		if (g.IsClothingGroup())
+			return worn && worn.m_sSlot == g.m_sWornSlot;
+
+		RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(from);
+		if (g.IsGarmentAttachmentGroup())
+			return on && on.m_sGarmentSlot == g.m_sGarmentSlot && on.m_sSlot == g.m_sSlotOnGarment;
+
+		return RK29_ItemGroup.Cast(from) && !worn && !on;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A magazine variant resolves through a gun, and the kit's own lists have none.
+	protected static bool NeedsAGun(notnull RK29_ChoiceEntryBase e)
+	{
+		RK29_EntryItem item = RK29_EntryItem.Cast(e);
+		return item && item.m_sVariant != "" && item.m_sAlias == ""
+			&& item.m_sPrefab == ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Doctrine in list order: adjusts assign rather than merge, so the last statement wins - which
 	//! is the one nearest the kit.
 	protected static void ApplyOverrides(notnull array<RK29_Override> overrides,
@@ -2450,6 +2723,13 @@ class RK29_KitResolve
 			// either number may have moved, and a kit that lowered only the budget must not be
 			// left with a floor above it
 			ClampBudgetMin(g);
+			return;
+		}
+
+		if (entryId == NONE_ENTRY)
+		{
+			if (adj.m_bDefault && g.m_bAllowEmpty)
+				ClearFlaggedDefaults(g);
 			return;
 		}
 

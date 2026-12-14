@@ -12,6 +12,7 @@ class RK29_ResolvedEntry
 	//! to 0: 0 means "not offered" and the zero-cap drop would delete every weapon group.
 	int m_iMax = -1;
 	int m_iCost = 1;
+	int m_iOrder;
 
 	//! The catalog group this entry arrived through by m_aIncludeGroups; empty for the group's own. An
 	//! exclusion naming an included group's id reaches only these - RK29_KitResolve.TargetReaches. A
@@ -33,4 +34,15 @@ class RK29_ResolvedEntry
 	//! the exclusion is firing - the player must see the consequence before the click, so it cannot be
 	//! derived from what is already blocked.
 	string m_sExcludes;
+}
+
+//------------------------------------------------------------------------------------------------
+class RK29_ContentsResult
+{
+	ref RK29_ResolvedGroup m_Group;
+	ref array<string> m_aNotFound = {};
+	ref array<string> m_aFaults = {};
+	int m_iAdded;
+	bool m_bStartRemoved;
+	bool m_bShedUnloaded;
 }

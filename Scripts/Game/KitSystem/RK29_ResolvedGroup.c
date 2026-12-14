@@ -54,7 +54,7 @@ class RK29_ResolvedGroup
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
 
 	//! Catalog groups this one absorbed through m_aIncludeGroups, by id. An override or exclusion addressed
-	//! to "back" must still reach the superset that swallowed it (back_medic). Empty on a
+	//! to "back" must still reach the superset that swallowed it (back_at). Empty on a
 	//! group that includes nothing.
 	ref array<string> m_aIncludedGroups = {};
 

@@ -128,7 +128,7 @@ class RK29_SideSetup
 	[Attribute(desc: "Kit a player of this side gets before they have ever picked one - what Current Kit spawns on a first deploy. Must be a kit name from m_aClasses. Ignored when it names no class of this side (Current Kit then starts on the side's first class)", category: "29th")]
 	string m_sDefaultKitName;
 
-	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They only fill in what a kit leaves unsaid: where a kit or its role says something different about the same target, the kit wins", category: "29th")]
+	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They come before the role and the kit, so where one of those says something different about the same target, it wins. One that changes a worn slot reaches a kit's own list on that slot too", category: "29th")]
 	ref array<ref RK29_OverrideStep> m_aOverrides;
 
 	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Face paint patterns every kit of this side offers, unless the kit lists its own or opts out of 'face_paint'", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
