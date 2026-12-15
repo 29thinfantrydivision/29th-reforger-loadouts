@@ -656,6 +656,16 @@ class RK29_KitTags
 		RK29_WeaponDef gun = setup.FindWeaponDef(ownerWeapon);
 		bool ofTheGun = item.m_sAlias != "" && RK29_KitCompose.DeclaresAmmo(gun, item.m_sAlias);
 
+		string ammoName;
+		if (item.m_sPrefab == ResourceName.Empty)
+		{
+			if (ofTheGun)
+				ammoName = item.m_sAlias;
+			else if (item.m_sAlias == "")
+				ammoName = item.m_sVariant;
+		}
+		AddAll(setup.FindAmmoTags(ammoName), outTags);
+
 		string typeId = item.m_sType;
 		if (item.m_sAlias != "" && !ofTheGun)
 		{

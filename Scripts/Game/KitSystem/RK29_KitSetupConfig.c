@@ -217,6 +217,9 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
 	ref array<ref RK29_MagazineSet> m_aMagazineSets;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
+	ref array<ref RK29_AmmoTags> m_aAmmoTags;
+
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aSideConfigs", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;
 
@@ -249,6 +252,7 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
 	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
+	protected ref map<string, RK29_AmmoTags> m_mAmmoTagsIndex;
 
 	//------------------------------------------------------------------------------------------------
 	RK29_ChoiceGroup FindChoiceGroup(string id)
@@ -413,6 +417,29 @@ class RK29_KitSetup
 		}
 
 		return m_mTagDefIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<string> FindAmmoTags(string name)
+	{
+		if (name == "" || !m_aAmmoTags)
+			return null;
+
+		if (!m_mAmmoTagsIndex)
+		{
+			m_mAmmoTagsIndex = new map<string, RK29_AmmoTags>();
+			foreach (RK29_AmmoTags entry : m_aAmmoTags)
+			{
+				if (entry && !m_mAmmoTagsIndex.Contains(entry.m_sName))
+					m_mAmmoTagsIndex.Set(entry.m_sName, entry);
+			}
+		}
+
+		RK29_AmmoTags found = m_mAmmoTagsIndex.Get(name);
+		if (!found)
+			return null;
+
+		return found.m_aTags;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -223,9 +223,14 @@ vanilla loadouts spawned from their body prefab and never appear in the kit menu
 
 A tag says what a piece of gear is, so a script can take that kind of gear away from a side
 and a role, or give it back, without touching a kit file. The tag names live in
-`Catalogs/RK29_Tags.conf`; gear lists the ones it has in `m_aTags`, on the gun, the sight, the
-item or a single row. An item can have several: the MAAWS is a `reusable_launcher` (its gun type)
-and `heavy_anti_tank`.
+`Catalogs/RK29_Tags.conf`; gear lists the ones it has in `m_aTags`, on the gun, the sight or the
+item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type) and
+`heavy_anti_tank`.
+
+Ammunition is tagged by name, once, in `m_aAmmoTags` at the end of `Catalogs/RK29_Magazines.conf`.
+The name is a magazine variant's (`ap`) or the one a gun gives its own round (`pg7vl`), and every
+gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. A row has its own
+`m_aTags` only where it names a prefab directly, or is a gear set.
 
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the

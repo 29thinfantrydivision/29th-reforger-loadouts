@@ -391,6 +391,8 @@ class RK29_KitManager
 			m_Setup.m_aAliases = {};
 		if (!m_Setup.m_aMagazineSets)
 			m_Setup.m_aMagazineSets = {};
+		if (!m_Setup.m_aAmmoTags)
+			m_Setup.m_aAmmoTags = {};
 		if (!m_Setup.m_aChoiceGroups)
 			m_Setup.m_aChoiceGroups = {};
 		if (!m_Setup.m_aAttachments)
@@ -468,6 +470,14 @@ class RK29_KitManager
 		foreach (Managed magRaw : catalogs)
 		{
 			RK29_MagazineSetCatalog mcat = RK29_MagazineSetCatalog.Cast(magRaw);
+			if (mcat.m_aAmmoTags)
+			{
+				foreach (RK29_AmmoTags ammoTags : mcat.m_aAmmoTags)
+				{
+					if (ammoTags)
+						m_Setup.m_aAmmoTags.Insert(ammoTags);
+				}
+			}
 			if (!mcat.m_aMagazineSets)
 				continue;
 			foreach (RK29_MagazineSet magSet : mcat.m_aMagazineSets)

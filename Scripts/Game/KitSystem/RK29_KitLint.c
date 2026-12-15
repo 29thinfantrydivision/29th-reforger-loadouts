@@ -87,6 +87,20 @@ class RK29_KitLint
 			if (alias)
 				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried, said);
 		}
+		array<string> seenAmmo = {};
+		foreach (RK29_AmmoTags ammoTags : setup.m_aAmmoTags)
+		{
+			if (!ammoTags)
+				continue;
+			string ammoPlace = "ammunition name '" + ammoTags.m_sName + "'";
+			if (seenAmmo.Contains(ammoTags.m_sName))
+				Complain(ammoPlace + " is tagged twice in the magazine catalog", said);
+			seenAmmo.Insert(ammoTags.m_sName);
+			if (!IsAmmoName(setup, ammoTags.m_sName))
+				Complain(ammoPlace + " has tags, but no magazine variant and no gun's own"
+					+ " ammunition is called that", said);
+			ComplainIfUnknownTags(setup, ammoTags.m_aTags, ammoPlace, carried, said);
+		}
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
 			string where = inlineWhere[i];
@@ -116,6 +130,29 @@ class RK29_KitLint
 			else
 				ComplainIfBadName(role, "role '" + role + "'", said);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsAmmoName(notnull RK29_KitSetup setup, string name)
+	{
+		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		{
+			if (!magSet || !magSet.m_aVariants)
+				continue;
+			foreach (RK29_MagVariant magVariant : magSet.m_aVariants)
+			{
+				if (magVariant && magVariant.m_sName == name)
+					return true;
+			}
+		}
+
+		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		{
+			if (gun && RK29_KitCompose.DeclaresAmmo(gun, name))
+				return true;
+		}
+
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
