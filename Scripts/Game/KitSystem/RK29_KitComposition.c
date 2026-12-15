@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A kit's groups are its five
+//! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A kit's groups are its four
 //! sections: a *Ref element points at a catalog group by id, anything else is defined inline. A
 //! later clothing group on a slot replaces an earlier one, and parent-conf elements come before
 //! the child's, so a kit's own hat beats the shared hat. A worn slot nothing answers stays empty.
@@ -23,7 +23,7 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 	[Attribute(desc: "Which role this kit is, e.g. rifleman: what a script taking gear tags away from a role reaches. Stated once on the shared role file; faction kits inherit it", category: "29th")]
 	string m_sRole;
 
-	[Attribute(desc: "This kit's doctrine, in ONE ordered list: an RK29_Override written inline, or an RK29_OverrideRef naming one from an override catalog. Applied in list order, so a role can set doctrine (mag bounds on 'assault_ammo') that every inheriting faction kit gets and a faction kit appends its exceptions with '+'. Later wins for adjustments, FIRST wins for substitutions - the position in this list decides both, whether the step is inline or referenced", category: "29th")]
+	[Attribute(desc: "This kit's doctrine, in ONE ordered list: an RK29_Override written inline, or an RK29_OverrideRef naming one from an override catalog. Applied in list order, so a role can set doctrine (mag bounds on 'assault_ammo') that every inheriting faction kit gets and a faction kit appends its exceptions with '+'. The later step wins, for adjustments and substitutions alike - the position in this list decides, whether the step is inline or referenced", category: "29th")]
 	ref array<ref RK29_OverrideStep> m_aOverrides;
 
 	[Attribute(desc: "Choices this kit rules out on account of other choices - the belt gun forbidding the magazine rig. Applied in array order after the offer is whole, and a blocked entry counts as nothing, so an exclusion can never be answered by something an earlier exclusion already ruled out", category: "29th")]

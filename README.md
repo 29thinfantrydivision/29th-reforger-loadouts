@@ -66,9 +66,8 @@ config today, both aliases in `Catalogs/RK29_Aliases.conf`: ACE Medical's epinep
 (`5B2FD067D70C1E8F`) and Wirecutters 2's wirecutters (`42232FFE6E7AC415`). Everything else the
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
-nothing, and a group left with nothing (a kit's own hat group whose every helmet is missing) is not
-offered and leaves the group it was written to replace in place. A kit whose start is missing takes
-the next one its list names, and a budget floor comes down to what the remaining defaults spend.
+nothing, and a group left with nothing is not offered. A kit whose start is missing takes the next
+one its list names, and a budget floor comes down to what the remaining defaults spend.
 
 - **Add a mod's gear:** put the mod on the server's mod list and name its prefabs in the
   catalogs or kits. Do **not** add it to `addon.gproj`.
@@ -107,16 +106,17 @@ UI/KitSystem/                 loadout menu and HUD layouts
 ```
 
 The `Kits/` path **is** the inheritance chain, read top to bottom: `Common` → `Roles` →
-`<FACTION>`. Editing `Roles/role_medic.conf` changes the medic on both sides; editing
+`<FACTION>`. Editing `Roles/role_medic.conf` changes the medic on every side; editing
 `US/us_medic.conf` changes only the American one.
 
 What is true of a whole faction lives in its roster file, `Rosters/RK29_Roster_<FACTION>.conf`:
-the overrides every one of its kits takes (`face_paint`, `donor_headgear`, `optional_armor`).
-The role and the kit come after them, so what those say wins. `donor_headgear` adds the donor hats to
-whatever hat list a kit wears, its own included; `optional_armor` lets a kit go without. To keep a
-kit out of one, list the override's name in that kit's `m_aSideOptOuts`. The same line in a role
-file keeps that role out on every side (`role_parade.conf`). The face paint list itself is at the
-end of `RK29_ClothingChoices.conf` and must keep the id `face_paint`.
+the overrides every one of its kits takes (`face_paint` on US and UK, `donor_headgear` on USSR and
+FIA, `optional_armor` and `leather_gloves` on IRR). The role and the kit come after them, so what
+those say wins. `donor_headgear` adds the donor hats to whatever hat list a kit wears, its own
+included; `optional_armor` lets a kit go without. To keep a kit out of one, list the override's
+name in that kit's `m_aSideOptOuts`. The same line in a role file keeps that role out on every
+side (`role_parade.conf`). The face paint list itself is at the end of
+`RK29_ClothingChoices.conf`; the `face_paint` override adds it by its id.
 
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
@@ -238,9 +238,10 @@ Gear with a tag that is off for a kit is left out of the kit's lists as if its m
 loaded. A list left empty is not offered. A kit already worn keeps its gear until it is issued
 again. Every kit's role file states its role in `m_sRole`, which is what a switch for a role reaches.
 
-From a script, on the server: `RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`,
-`RK29_KitTags.Add_S(...)` and `RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all.
-Each answers `""` when done, else the reason. Switches last the session and reach every machine.
+From a script, on the server of a Game Master game mode:
+`RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`, `RK29_KitTags.Add_S(...)` and
+`RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all. Each answers `""` when done,
+else the reason. Switches last the session and reach every machine.
 
 ## Saved kits
 

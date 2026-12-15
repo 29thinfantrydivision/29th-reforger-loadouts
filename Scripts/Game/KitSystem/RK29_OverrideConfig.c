@@ -184,7 +184,7 @@ class RK29_OverrideContents
 	[Attribute(desc: "The worn slot whose list this changes - Hat, Back, HandWear - whatever that list is called in this kit. Fill this or m_sGroup, never both", category: "29th")]
 	string m_sSlot;
 
-	[Attribute(desc: "Id of the list this changes, for a list that is not worn. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
+	[Attribute(desc: "Id of the list this changes, where m_sSlot is not used. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
 	string m_sGroup;
 
 	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. If the kit started on it, the next entry the list names in m_aStartsOn takes over, unless this says otherwise", category: "29th")]
@@ -264,8 +264,7 @@ class RK29_OverrideStep
 //!
 //! The two verb sets do not run at the same moment: substitutions decide which group a reference
 //! resolves to and run before capability pruning, adjustments change numbers in groups that already
-//! exist and run after. Both still read in step order, so a later step's substitution loses to an
-//! earlier one over the same reference - first-wins.
+//! exist and run after. Both still read in step order, and for both the later step wins.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_Override : RK29_OverrideStep
 {

@@ -69,7 +69,7 @@ class RK29_WeaponDef
 	[Attribute(desc: "Weapon prefab. Leave empty and use m_aPerFaction when each faction fields a different weapon under this id", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	[Attribute(desc: "Per-faction prefabs, for an id both sides field differently (sidearm)", category: "29th")]
+	[Attribute(desc: "Per-faction prefabs, for an id the sides field differently (sidearm)", category: "29th")]
 	ref array<ref RK29_WeaponFactionPrefab> m_aPerFaction;
 
 	[Attribute(desc: "Ammo types this weapon can field", category: "29th")]
@@ -115,7 +115,7 @@ class RK29_ClassSetup
 	[Attribute(desc: "The name players read, everywhere", category: "29th")]
 	string m_sDisplayName;
 
-	[Attribute(desc: "This kit's composition. Empty = capture the kit prefab", params: "conf class=RK29_KitComposition", category: "29th")]
+	[Attribute(desc: "This kit's composition. Left empty, the kit is not built", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
 	//! Everything below is stamped at load from the owning side config - a class row names neither

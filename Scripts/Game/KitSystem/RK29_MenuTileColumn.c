@@ -239,8 +239,15 @@ class RK29_MenuTileColumn
 	//! thing wherever it is read. No picture - a pattern is a material on the head, not a prefab.
 	protected void StampFacePaintTile()
 	{
-		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(),
-			RK29_KitResolve.FACE_PAINT_GROUP);
+		RK29_ResolvedGroup g = null;
+		foreach (RK29_ResolvedGroup candidate : m_Menu.Offer())
+		{
+			if (candidate && candidate.IsFacePaintGroup())
+			{
+				g = candidate;
+				break;
+			}
+		}
 		bool locked = !g || RK29_MenuRowKit.GroupFullyPinned(g);
 
 		RK29_MenuRowKit.StampHeader(m_wColTiles, "FACE PAINT", RK29_MenuRowKit.LockFlag(locked));

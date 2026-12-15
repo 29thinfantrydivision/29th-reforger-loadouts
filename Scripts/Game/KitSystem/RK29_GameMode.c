@@ -121,16 +121,9 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every offer any machine cached was built under the old switches.
 	protected void OnRK29TagsChanged()
 	{
-		RK29_KitResolve.ForgetOffers();
-
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (mgr)
-			mgr.OnTagsChanged();
-
-		RK29_LoadoutMenu.OnOfferChanged();
+		RK29_KitTags.OnChanged();
 	}
 
 	//------------------------------------------------------------------------------------------------

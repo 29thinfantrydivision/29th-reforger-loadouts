@@ -632,11 +632,7 @@ modded class SCR_PlayerController
 		if (line.Length() > RK29_TAG_LINE_MAX_CHARS)
 			return;
 
-		string answer;
-		if (RK29_KitTags.MaySwitch_S(GetPlayerId()))
-			answer = RK29_KitTags.Command_S(line);
-		else
-			answer = "Switching kit tags needs an admin or a Game Master";
+		string answer = RK29_KitTags.Ask_S(GetPlayerId(), line);
 		Rpc(RK29_RpcDo_KitTagAnswer, answer);
 	}
 

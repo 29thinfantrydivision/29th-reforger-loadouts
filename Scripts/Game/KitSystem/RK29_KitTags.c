@@ -40,8 +40,7 @@ class RK29_TagRule
 	//! This rule reaches every kit `other` does, so `other` can never decide anything again.
 	bool Covers(notnull RK29_TagRule other)
 	{
-		return m_sTag == other.m_sTag && (m_sFactionKey == "" || m_sFactionKey == other.m_sFactionKey)
-			&& (m_sRole == "" || m_sRole == other.m_sRole);
+		return Reaches(other.m_sTag, other.m_sFactionKey, other.m_sRole);
 	}
 }
 
@@ -49,6 +48,9 @@ class RK29_TagRule
 //! Every switch made this session, oldest first: the last one that reaches a kit decides.
 class RK29_TagRules
 {
+	static const string RULE_SEPARATOR = ";";
+	static const string FIELD_SEPARATOR = ":";
+
 	protected ref array<ref RK29_TagRule> m_aRules = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -116,11 +118,12 @@ class RK29_TagRules
 		foreach (RK29_TagRule rule : m_aRules)
 		{
 			if (wire != "")
-				wire += ";";
+				wire += RULE_SEPARATOR;
 			string on = "0";
 			if (rule.m_bOn)
 				on = "1";
-			wire += string.Format("%1:%2:%3:%4", rule.m_sTag, on, rule.m_sFactionKey, rule.m_sRole);
+			wire += rule.m_sTag + FIELD_SEPARATOR + on + FIELD_SEPARATOR + rule.m_sFactionKey + FIELD_SEPARATOR
+				+ rule.m_sRole;
 		}
 		return wire;
 	}
@@ -132,11 +135,11 @@ class RK29_TagRules
 	{
 		m_aRules.Clear();
 		array<string> records = {};
-		wire.Split(";", records, true);
+		wire.Split(RULE_SEPARATOR, records, true);
 		foreach (string record : records)
 		{
 			array<string> fields = {};
-			record.Split(":", fields, false);
+			record.Split(FIELD_SEPARATOR, fields, false);
 			if (fields.Count() < 2 || fields.Count() > 4 || fields[0] == "")
 				continue;
 			while (fields.Count() < 4)
@@ -164,7 +167,9 @@ class RK29_KitTags
 	//! A word in a switch that means every side or every role.
 	static const string EVERY = "all";
 
-	protected static const string USAGE = "/kittag add|remove <tag> [side] [role], /kittag reset, /kittag list, /kittag tags";
+	protected static const string USAGE = "/kittag add|remove <tag> [side|all] [role|all], /kittag reset, /kittag list, /kittag tags";
+	protected static const string NOT_SWITCHED_HERE = "tags are switched on the server of a Game Master game mode";
+	protected static const string NO_RIGHTS = "Switching kit tags needs an admin or a Game Master";
 
 	//============================================================================================
 	// Switching - server
@@ -190,9 +195,9 @@ class RK29_KitTags
 	//! Every switch undone: the tags are as the catalog says. Answers "" when done, else why not.
 	static string Reset_S()
 	{
-		SCR_GameModeEditor gm = SCR_GameModeEditor.Cast(GetGame().GetGameMode());
+		SCR_GameModeEditor gm = Holder();
 		if (!Replication.IsServer() || !gm)
-			return "tags are switched on the server of a Game Master game mode";
+			return NOT_SWITCHED_HERE;
 
 		gm.RK29_SetTagWire_S("");
 		Print("[RK29] kit tags: reset to the catalog", LogLevel.NORMAL);
@@ -202,10 +207,10 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	protected static string Switch_S(string tag, bool on, string factionKey, string role)
 	{
-		SCR_GameModeEditor gm = SCR_GameModeEditor.Cast(GetGame().GetGameMode());
+		SCR_GameModeEditor gm = Holder();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (!Replication.IsServer() || !gm || !mgr || !mgr.Setup())
-			return "tags are switched on the server of a Game Master game mode";
+			return NOT_SWITCHED_HERE;
 
 		RK29_KitSetup setup = mgr.Setup();
 		if (!IsKnown(setup, tag))
@@ -229,9 +234,19 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A chat line after "/kittag", from a player the caller has already let switch tags. Answers
+	//! A chat line after "/kittag" from this player, carried out if they may switch tags. Answers
 	//! what to tell them.
-	static string Command_S(string line)
+	static string Ask_S(int playerId, string line)
+	{
+		if (MaySwitch_S(playerId))
+			return Command_S(line);
+		return NO_RIGHTS;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A chat line after "/kittag", from a player Ask_S has already let switch tags. Answers what
+	//! to tell them.
+	protected static string Command_S(string line)
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (!mgr || !mgr.Setup())
@@ -291,7 +306,7 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	//! Admins and anyone holding a full Game Master editor. Anyone at all in Workbench, where the
 	//! test session's player is often neither.
-	static bool MaySwitch_S(int playerId)
+	protected static bool MaySwitch_S(int playerId)
 	{
 		bool anyone = false;
 #ifdef WORKBENCH
@@ -326,7 +341,9 @@ class RK29_KitTags
 			verb.ToLower();
 		}
 
-		if (verb == "" || verb == "help")
+		bool known = verb == "add" || verb == "remove" || verb == "reset" || verb == "list"
+			|| verb == "tags";
+		if (!known)
 			return USAGE;
 
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -347,6 +364,17 @@ class RK29_KitTags
 		SCR_ChatPanelManager chat = SCR_ChatPanelManager.GetInstance();
 		if (chat)
 			chat.ShowHelpMessage(text);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every offer any machine cached was built under the old switches.
+	static void OnChanged()
+	{
+		RK29_KitResolve.ForgetOffers();
+
+		RK29_KitManager mgr = RK29_KitManager.GetInstance();
+		if (mgr)
+			mgr.OnTagsChanged();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -443,10 +471,17 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	protected static RK29_TagRules Rules()
 	{
-		SCR_GameModeEditor gm = SCR_GameModeEditor.Cast(GetGame().GetGameMode());
+		SCR_GameModeEditor gm = Holder();
 		if (!gm)
 			return null;
 		return gm.RK29_GetTagRules();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The game mode that holds the switches, null outside a Game Master game mode.
+	protected static SCR_GameModeEditor Holder()
+	{
+		return SCR_GameModeEditor.Cast(GetGame().GetGameMode());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -484,17 +519,9 @@ class RK29_KitTags
 	{
 		if (tag == "")
 			return false;
-		if (tag == MAGNIFIED || tag == DONOR || setup.FindItemType(tag))
-			return true;
-
-		array<int> values = {};
-		SCR_Enum.GetEnumValues(RK29_EGunType, values);
-		foreach (int value : values)
-		{
-			if (value != RK29_EGunType.NONE && GunTypeTag(value) == tag)
-				return true;
-		}
-		return false;
+		array<string> builtIns = {};
+		CollectBuiltIns(setup, builtIns);
+		return builtIns.Contains(tag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -507,6 +534,12 @@ class RK29_KitTags
 				outTags.Insert(def.m_sId);
 		}
 
+		CollectBuiltIns(setup, outTags);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectBuiltIns(notnull RK29_KitSetup setup, notnull array<string> outTags)
+	{
 		array<int> values = {};
 		SCR_Enum.GetEnumValues(RK29_EGunType, values);
 		foreach (int value : values)

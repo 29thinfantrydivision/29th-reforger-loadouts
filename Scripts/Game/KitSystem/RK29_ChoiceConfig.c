@@ -555,7 +555,7 @@ class RK29_ChoiceGroupSet
 	[Attribute(desc: "Weapon groups - what fills a weapon slot", category: "29th")]
 	ref array<ref RK29_WeaponGroup> m_aWeapons;
 
-	[Attribute(desc: "Clothing groups - one per worn slot; on a kit, a group written later on a slot replaces one written earlier, so its own hat beats a shared hat listed above it", category: "29th")]
+	[Attribute(desc: "Clothing groups - one per worn slot. To wear a different list on a slot, open the inherited line and change its m_sRef; a second list on the same slot is a startup error", category: "29th")]
 	ref array<ref RK29_ClothingGroup> m_aClothing;
 
 	[Attribute(desc: "Item groups - carried items, counted or pick-one", category: "29th")]
