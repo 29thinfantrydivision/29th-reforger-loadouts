@@ -82,6 +82,14 @@ class RK29_MenuInfoBand
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A saved kit's changed count was measured against the offer as it was.
+	void ForgetStaleCounts()
+	{
+		m_mPresetStaleCache.Clear();
+		m_mPresetStaleTips.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The deferred rebuild is armed in this class and taken back in this class - see
 	//! OnPresetNameCommitted; the menu's teardown calls this and nothing else removes it.
 	void Release()

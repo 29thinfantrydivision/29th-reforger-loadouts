@@ -9,8 +9,8 @@ class RK29_KitResolve
 	//! merged WeaponSlotType per weapon prefab - the answer cannot change inside a session
 	protected static ref map<ResourceName, string> s_mSlotTypeCache = new map<ResourceName, string>();
 
-	//! "<kit>|<wire>" -> ExpandedWire, and kit -> the empty list's expansion. Config cannot change
-	//! inside a session; each uncached answer builds a whole offer.
+	//! "<kit>|<wire>" -> ExpandedWire, and kit -> the empty list's expansion. Only a tag switch changes
+	//! them inside a session (ForgetOffers); each uncached answer builds a whole offer.
 	protected static ref map<string, string> s_mExpandedWires = new map<string, string>();
 	protected static ref map<string, string> s_mStandardWires = new map<string, string>();
 
@@ -19,6 +19,10 @@ class RK29_KitResolve
 	//! offers, so two players on the same scope key differently and nothing is ever shared.
 	//! Repetition per PLAYER is RK29_KitManager's memo to answer, not this map.
 	protected static ref map<string, int> s_mStandardMagnified = new map<string, int>();
+
+	//! The tags off for the kit BuildOffer is building, empty outside it - so a startup check that
+	//! resolves a list by itself reads it whole. Set and emptied in BuildOffer only.
+	protected static ref array<string> s_aWithheldTags = {};
 
 	//! The sanity ceiling that cannot be forgotten in config: no request, however built, turns into
 	//! an absurd number of entities. Config is exactly where a cap gets omitted.
@@ -60,9 +64,10 @@ class RK29_KitResolve
 	//!
 	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
-	//! so overrides and exclusions naming it find nothing and do nothing. A group left with no entry
-	//! by that is not offered and evicts nothing (IsWhollyShed); SettleShedFloors is the one pass
-	//! that answers for what was shed.
+	//! so overrides and exclusions naming it find nothing and do nothing. Gear with a tag that is off
+	//! for this kit is left out the same way (IsEntryWithheld). A group left with no entry by either
+	//! is not offered and evicts nothing (IsWhollyShed); SettleShedFloors is the one pass that
+	//! answers for what was shed.
 	//!
 	//! What each kind of pass may do:
 	//!   Remove - PruneUnmountable and, through it, PruneMissingVariants drop entries (only over a
@@ -104,6 +109,9 @@ class RK29_KitResolve
 
 		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
 
+		s_aWithheldTags.Clear();
+		RK29_KitTags.CollectOff(setup, factionKey, RK29_KitTags.RoleOf(cls), s_aWithheldTags);
+
 		// gathered once for the whole build. An exclusion naming nothing the kit offers is complained
 		// about at boot, not here, where the answer depends on which weapon was picked
 		array<RK29_Override> overrides = {};
@@ -123,6 +131,8 @@ class RK29_KitResolve
 		PullGearSetOwnedGroups(overrides, setup, picks, factionKey, outGroups);
 
 		FinalisePasses(comp, overrides, setup, picks, factionKey, outGroups);
+
+		s_aWithheldTags.Clear();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -191,6 +201,58 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Does this row carry a tag that is off for the kit being built? `g` is the list it is copied
+	//! into - whether a sight counts as magnified is the list's to say.
+	protected static bool IsEntryWithheld(notnull RK29_ChoiceEntryBase e, notnull RK29_ResolvedGroup g,
+		string ownerWeapon, notnull RK29_KitSetup setup)
+	{
+		if (s_aWithheldTags.IsEmpty())
+			return false;
+
+		array<string> tags = {};
+		RK29_KitTags.TagsOf(setup, g, e, ownerWeapon, tags);
+		foreach (string tag : tags)
+		{
+			if (s_aWithheldTags.Contains(tag))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Unloaded or withheld: either way the row is left out, and the list remembers it shed one.
+	protected static bool IsEntryLeftOut(notnull RK29_ChoiceEntryBase e, notnull RK29_ResolvedGroup g,
+		string ownerWeapon, string factionKey, notnull RK29_KitSetup setup)
+	{
+		return IsEntryUnloaded(e, ownerWeapon, factionKey, setup) || IsEntryWithheld(e, g, ownerWeapon, setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The part a gun comes with is gear like any other: a withheld one is not put back as the
+	//! list's standard row.
+	protected static bool IsPartWithheld(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
+		ResourceName part)
+	{
+		if (s_aWithheldTags.IsEmpty())
+			return false;
+
+		foreach (RK29_AttachmentDef def : setup.m_aAttachments)
+		{
+			if (!def || def.m_sPrefab != part)
+				continue;
+
+			array<string> tags = {};
+			RK29_KitTags.AttachmentTagsOf(def, g, tags);
+			foreach (string tag : tags)
+			{
+				if (s_aWithheldTags.Contains(tag))
+					return true;
+			}
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The prefab an entry issues, by the same precedence the emit path uses, or empty wherever
 	//! that cannot be told here. Silent throughout: an unknown weapon or attachment id is
 	//! complained about by the pass that reads it, not twice.
@@ -243,12 +305,12 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A group that lost every entry to unloaded content resolves as if parked: not offered, and it
-	//! evicts nothing. Only the shed ones - an authored entry-less group (the worn slot that exists
+	//! A group that lost every entry to unloaded content or an off tag resolves as if parked: not
+	//! offered, and it evicts nothing. Only the shed ones - an authored entry-less group (the worn slot that exists
 	//! to go empty) keeps its meaning.
 	protected static bool IsWhollyShed(notnull RK29_ResolvedGroup g)
 	{
-		return g.m_bShedUnloaded && g.m_aEntries.IsEmpty();
+		return g.m_bShed && g.m_aEntries.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -671,7 +733,7 @@ class RK29_KitResolve
 
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
-			if (!v || !EntryServesFaction(v, factionKey) || IsEntryParked(v))
+			if (!v || !EntryServesFaction(v, factionKey) || IsEntryParked(v) || IsEntryWithheld(v, g, "", setup))
 				continue;
 			RK29_ResolvedEntry e = ResolveEntry(v);
 			if (e.m_sId == "" || g.FindEntry(e.m_sId))
@@ -1394,7 +1456,7 @@ class RK29_KitResolve
 		ResourceName weaponPrefab, notnull RK29_KitSetup setup)
 	{
 		ResourceName part = RK29_KitCompose.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
-		if (part == ResourceName.Empty)
+		if (part == ResourceName.Empty || IsPartWithheld(setup, group, part))
 			return;
 
 		group.m_bAllowEmpty = false;
@@ -1658,14 +1720,13 @@ class RK29_KitResolve
 	//! several groups can offer glass for one seat, and OR-ing them onto the seat stops one rail
 	//! counting twice. Whether a seat's glass counts is IsMagnifiedEntry's answer and only its.
 	//!
-	//! Pure - cls and setup are loaded config, the picks are the caller's, and nothing body-side
-	//! is read - which is what lets both callers cache the answer for the session.
+	//! Pure but for the tags - cls and setup are loaded config, the picks are the caller's, and
+	//! nothing body-side is read - which is what lets both callers cache the answer.
 	//!
-	//! DO NOT make this read runtime state: a GM-flipped tag or side mask, a live entity, a game
-	//! mode setting. Both callers cache the answer and there is deliberately NO invalidation hook
-	//! anywhere in the mod; the only thing that makes that sound is every input here being config.
-	//! A gate inside BuildOffer - the direction memory/tag-gating-wired.md points - breaks both
-	//! caches silently, with only the verification sweep to notice and nothing once it is off.
+	//! The one runtime state BuildOffer reads is the kit tags, and a tag switch empties both caches
+	//! (ForgetOffers, RK29_KitManager.OnTagsChanged). DO NOT make it read anything else at runtime -
+	//! a live entity, a game mode setting: nothing else clears them, and a cache that lies is caught
+	//! only by the verification sweep, and by nothing once it is off.
 	//!
 	//! outOffered says whether the class offered anything to count at all, and EVERY caller that
 	//! keeps the answer must gate on it. False marks a nothing-to-count zero - no class, no setup,
@@ -1828,6 +1889,14 @@ class RK29_KitResolve
 	{
 		s_aComplained.Clear();
 		s_mSlotTypeCache.Clear();
+		ForgetOffers();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every cached answer an offer build gave. A tag switch calls this: it changes what each kit
+	//! offers.
+	static void ForgetOffers()
+	{
 		s_mExpandedWires.Clear();
 		s_mStandardWires.Clear();
 		s_mStandardMagnified.Clear();
@@ -1846,7 +1915,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! One authored entry copied for `g`, or null where it never makes the copy: wrong faction, parked,
-	//! a twin of an id already copied, or a prefab this session does not load. First wins, the same
+	//! a twin of an id already copied, a prefab this session does not load, or a tag that is off. First wins, the same
 	//! rule the include merge uses; the twin is usually not a typo - bare-brace arrays in a child conf
 	//! merge with the parent's, so restating an entry to "override" it appends a second copy.
 	//! `outShedDefault` says the entry shed as unloaded was the group's default.
@@ -1863,9 +1932,9 @@ class RK29_KitResolve
 			return null;
 
 		// after the twin test: a twin was never going to be offered, so it sheds nothing
-		if (IsEntryUnloaded(e, ownerWeapon, factionKey, setup))
+		if (IsEntryLeftOut(e, g, ownerWeapon, factionKey, setup))
 		{
-			g.m_bShedUnloaded = true;
+			g.m_bShed = true;
 			outShedDefault = e.m_bDefault;
 			return null;
 		}
@@ -2058,9 +2127,9 @@ class RK29_KitResolve
 				RK29_ResolvedEntry merged = ResolveEntry(incEntry);
 				if (g.FindEntry(merged.m_sId))
 					continue;
-				if (IsEntryUnloaded(incEntry, g.m_sOwnerWeapon, factionKey, setup))
+				if (IsEntryLeftOut(incEntry, g, g.m_sOwnerWeapon, factionKey, setup))
 				{
-					g.m_bShedUnloaded = true;
+					g.m_bShed = true;
 					if (incEntry.m_bDefault)
 						shedDefault = true;
 					continue;
@@ -2272,9 +2341,9 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The only place m_iPlace is honoured for the offer. Insertion sort, stable by construction (an element moves only past a strictly
-	//! greater order): a synthesized "<id>_loaded" selector sits directly after its ammo group, and
-	//! an unstable sort would part them.
+	//! The only place m_iPlace is honoured for the offer. Stable by construction (a group moves only
+	//! past a strictly greater place): a synthesized "<id>_loaded" selector sits directly after its
+	//! ammo group, and an unstable sort would part them.
 	protected static void SortOfferByPlace(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		for (int i = 1, n = groups.Count(); i < n; i++)
@@ -2327,7 +2396,7 @@ class RK29_KitResolve
 	{
 		foreach (RK29_ResolvedGroup g : groups)
 		{
-			if (!g || !g.m_bShedUnloaded || g.m_eKind != RK29_EChoiceKind.BUDGETED)
+			if (!g || !g.m_bShed || g.m_eKind != RK29_EChoiceKind.BUDGETED)
 				continue;
 			if (g.m_iBudgetMin <= 0)
 				continue;
@@ -2659,10 +2728,10 @@ class RK29_KitResolve
 					duplicates++;
 					continue;
 				}
-				if (IsEntryUnloaded(e, "", factionKey, setup))
+				if (IsEntryLeftOut(e, g, "", factionKey, setup))
 				{
-					g.m_bShedUnloaded = true;
-					result.m_bShedUnloaded = true;
+					g.m_bShed = true;
+					result.m_bShed = true;
 					continue;
 				}
 

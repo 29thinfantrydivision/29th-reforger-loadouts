@@ -17,7 +17,8 @@ class RK29_PlayerSelection
 //! reads that it cannot have moved. The selection is held by REFERENCE on purpose: the request
 //! path always builds a fresh RK29_PlayerSelection and never edits a stored one, so a different
 //! object is exactly "these picks changed" and there is no invalidation for any site to forget.
-//! A null m_Selection is a legitimate stamp - that player is on the kit's authored defaults.
+//! A null m_Selection is a legitimate stamp - that player is on the kit's authored defaults. The
+//! one other thing a count reads is the kit tags, and a tag switch drops every memo (OnTagsChanged).
 class RK29_MagnifiedMemo
 {
 	ref RK29_PlayerSelection m_Selection;
@@ -398,6 +399,8 @@ class RK29_KitManager
 			m_Setup.m_aWeaponDefs = {};
 		if (!m_Setup.m_aOverrides)
 			m_Setup.m_aOverrides = {};
+		if (!m_Setup.m_aTagDefs)
+			m_Setup.m_aTagDefs = {};
 
 		MergeCatalogs();
 
@@ -411,7 +414,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Eight loops rather than one because Enforce cannot say "that field, of that type"
+	//! Nine loops rather than one because Enforce cannot say "that field, of that type"
 	//! generically.
 	protected void MergeCatalogs()
 	{
@@ -538,6 +541,19 @@ class RK29_KitManager
 			{
 				if (adef)
 					m_Setup.m_aAttachments.Insert(adef);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aTagConfigs, RK29_TagCatalog, "tag");
+		foreach (Managed tagRaw : catalogs)
+		{
+			RK29_TagCatalog tagCat = RK29_TagCatalog.Cast(tagRaw);
+			if (!tagCat.m_aTags)
+				continue;
+			foreach (RK29_TagDef tagDef : tagCat.m_aTags)
+			{
+				if (tagDef)
+					m_Setup.m_aTagDefs.Insert(tagDef);
 			}
 		}
 	}
@@ -1779,6 +1795,16 @@ class RK29_KitManager
 			return;
 
 		plc.RK29_AssignLoadout_S(loadout);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A tag switch changes what every kit offers, so every count stamped before it is stale.
+	void OnTagsChanged()
+	{
+		if (!Replication.IsServer())
+			return;
+		m_mMagnified_S.Clear();
+		QueueRecompute_S();
 	}
 
 	// ============================================================================= counting

@@ -49,6 +49,9 @@ class RK29_ItemAlias
 
 	[Attribute("0", desc: "Cargo only: never seated on a named mount such as a vest's FlashlightSlot, whatever the engine's type test says. For an item whose prefab claims a mount type it does not belong to - the Wirecutters mod types its cutters FLASHLIGHT, so every vest strap takes them and shows them. Dragging in game never picks the mount, which is why only the kit showed it", category: "29th")]
 	bool m_bCargoOnly;
+
+	[Attribute(desc: "What kind of gear this is beyond its type, names from RK29_Tags.conf, e.g. heavy_anti_tank - a script can take tagged gear away from a side and a role. Its item type is a tag already", category: "29th")]
+	ref array<string> m_aTags;
 }
 
 [BaseContainerProps(configRoot: true)]

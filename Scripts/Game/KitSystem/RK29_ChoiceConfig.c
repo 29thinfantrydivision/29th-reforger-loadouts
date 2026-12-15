@@ -115,6 +115,9 @@ class RK29_ChoiceEntryBase
 	// The same kind of mark as m_bDonorOnly. Read off m_Def by RK29_MenuRowKit.BadgeOf.
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Mark this entry with the unit badge it asks for: the badge's icon just left of the donor bar on its row, and on the tile summarising it while it is the standing pick. One badge per entry. DISPLAY ONLY - nothing stops a player without the badge taking it; the unit polices that", enums: RK29_Badges.ParamEnums(), category: "29th")]
 	RK29_EBadge m_eBadge;
+
+	[Attribute(desc: "Tags this row has on top of its gun's, sight's or item's, names from RK29_Tags.conf - for what only the row says, such as a tracer magazine. A script can take tagged gear away from a side and a role. A donor row has donor already", category: "29th")]
+	ref array<string> m_aTags;
 }
 
 //------------------------------------------------------------------------------------------------

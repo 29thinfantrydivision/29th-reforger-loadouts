@@ -18,6 +18,9 @@ class RK29_AttachmentDef
 
 	[Attribute("0", desc: "This optic magnifies - drives the picker's magnified badge and the HUD magnified tally. Whether an OFFER of it counts is the attachment group's m_bMagnifiedExempt, not a property of the glass", category: "29th")]
 	bool m_bMagnified;
+
+	[Attribute(desc: "What kind of gear this is, names from RK29_Tags.conf, e.g. bayonet - a script can take tagged gear away from a side and a role. A magnified sight has magnified_sight already, where the magnified tally counts it", category: "29th")]
+	ref array<string> m_aTags;
 }
 
 //------------------------------------------------------------------------------------------------

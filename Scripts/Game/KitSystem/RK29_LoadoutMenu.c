@@ -257,6 +257,18 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! What the kits offer has changed under an open menu (a tag switch): rebuilt from the picks as
+	//! they stand, which drops any pick the kit no longer offers.
+	static void OnOfferChanged()
+	{
+		if (!s_Instance || s_Instance.m_bTornDown || !s_Instance.m_bOpened)
+			return;
+
+		s_Instance.m_Info.ForgetStaleCounts();
+		s_Instance.RefreshAll(false);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void Toggle()
 	{
 		if (s_Instance)

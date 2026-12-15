@@ -91,7 +91,7 @@ Configs/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
     Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
-                              RK29_Overrides · RK29_Weapons
+                              RK29_Overrides · RK29_Tags · RK29_Weapons
                               RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
@@ -219,6 +219,29 @@ it, so never change it. What players read is `m_sDisplayName`, which is free to 
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.
 
+## Gear tags
+
+A tag says what a piece of gear is, so a script can take that kind of gear away from a side
+and a role, or give it back, without touching a kit file. The tag names live in
+`Catalogs/RK29_Tags.conf`; gear lists the ones it has in `m_aTags`, on the gun, the sight, the
+item or a single row. An item can have several: the MAAWS is a `reusable_launcher` (its gun type)
+and `heavy_anti_tank`.
+
+Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
+`pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
+magnified tally counts, and `donor` on a donor row. A catalog tag can stand for others, one level
+deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`,
+`sight` and `smoke` work the same way. `m_bOffAtStart` keeps a tag's gear out of every kit until
+it is given back; `night_vision` starts off.
+
+Gear with a tag that is off for a kit is left out of the kit's lists as if its mod were not
+loaded. A list left empty is not offered. A kit already worn keeps its gear until it is issued
+again. Every kit's role file states its role in `m_sRole`, which is what a switch for a role reaches.
+
+From a script, on the server: `RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`,
+`RK29_KitTags.Add_S(...)` and `RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all.
+Each answers `""` when done, else the reason. Switches last the session and reach every machine.
+
 ## Saved kits
 
 Players can save their picks as named kits (up to 12 per class) and load them from the kit
@@ -250,6 +273,10 @@ Chat commands:
 | Command | Does |
 | --- | --- |
 | `kitmenu` | Toggles the loadout menu (local, ungated, same as F4) |
+| `kittag remove <tag> [side] [role]` | Takes a gear tag away, e.g. `kittag remove anti_tank US rifleman`; `all` or nothing means every side or role. Admins and Game Masters only (anyone in Workbench) |
+| `kittag add <tag> [side] [role]` | Gives it back the same way |
+| `kittag reset` | Undoes every switch |
+| `kittag list` / `kittag tags` | What is switched now / every tag, side and role (local, ungated) |
 
 `m_bVerboseLogging` in `RK29_KitSetup.conf` turns on the per-item apply trace (~100 lines
 per kit). **Leave it off on a live server** — a briefing applies kits for the whole roster

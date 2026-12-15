@@ -20,6 +20,9 @@ enum RK29_EFacePaint
 [BaseContainerProps(configRoot: true)]
 class RK29_KitComposition : RK29_ChoiceGroupSet
 {
+	[Attribute(desc: "Which role this kit is, e.g. rifleman: what a script taking gear tags away from a role reaches. Stated once on the shared role file; faction kits inherit it", category: "29th")]
+	string m_sRole;
+
 	[Attribute(desc: "This kit's doctrine, in ONE ordered list: an RK29_Override written inline, or an RK29_OverrideRef naming one from an override catalog. Applied in list order, so a role can set doctrine (mag bounds on 'assault_ammo') that every inheriting faction kit gets and a faction kit appends its exceptions with '+'. Later wins for adjustments, FIRST wins for substitutions - the position in this list decides both, whether the step is inline or referenced", category: "29th")]
 	ref array<ref RK29_OverrideStep> m_aOverrides;
 

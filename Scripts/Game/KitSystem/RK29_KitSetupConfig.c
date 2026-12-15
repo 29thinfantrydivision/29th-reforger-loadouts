@@ -86,6 +86,9 @@ class RK29_WeaponDef
 	[Attribute(desc: "Leave EMPTY for the standard loading steps (loaded-magazine picker, delete-and-spawn into the well). Set only for a gun those steps get wrong - a tube shotgun - to hand its loading to that loader class", category: "29th")]
 	ref RK29_WeaponLoader m_Loader;
 
+	[Attribute(desc: "What kind of gear this is beyond its type, names from RK29_Tags.conf, e.g. heavy_anti_tank - a script can take tagged gear away from a side and a role. Its gun type is a tag already", category: "29th")]
+	ref array<string> m_aTags;
+
 	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business", category: "29th")]
 	ref array<string> m_aGroups;
 }
@@ -189,6 +192,9 @@ class RK29_KitSetup
 	[Attribute(desc: "Override catalogs - steps a kit names by id rather than copying", category: "29th")]
 	ref array<ResourceName> m_aOverrideConfigs;
 
+	[Attribute(desc: "Gear tag catalogs (Catalogs folder)", params: "conf class=RK29_TagCatalog", category: "29th")]
+	ref array<ResourceName> m_aTagConfigs;
+
 	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
 	ref array<string> m_aSectionOrder;
 
@@ -223,6 +229,9 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aOverrideConfigs", category: "29th")]
 	ref array<ref RK29_Override> m_aOverrides;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aTagConfigs", category: "29th")]
+	ref array<ref RK29_TagDef> m_aTagDefs;
+
 	//============================================================================================
 	// ID indices, built on first ask and never invalidated. Lazy is safe only because
 	// RK29_KitManager.LoadSetup finishes every catalog merge before any Find is asked and assigns
@@ -239,6 +248,7 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
+	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
 
 	//------------------------------------------------------------------------------------------------
 	RK29_ChoiceGroup FindChoiceGroup(string id)
@@ -387,6 +397,25 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
+	RK29_TagDef FindTagDef(string id)
+	{
+		if (id == "" || !m_aTagDefs)
+			return null;
+
+		if (!m_mTagDefIndex)
+		{
+			m_mTagDefIndex = new map<string, RK29_TagDef>();
+			foreach (RK29_TagDef def : m_aTagDefs)
+			{
+				if (def && !m_mTagDefIndex.Contains(def.m_sId))
+					m_mTagDefIndex.Set(def.m_sId, def);
+			}
+		}
+
+		return m_mTagDefIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The alias's own type, "" for an alias that is not there or states none.
 	string ResolveAliasType(string alias)
 	{
@@ -405,7 +434,7 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected RK29_ItemAlias FindAlias(string alias)
+	RK29_ItemAlias FindAlias(string alias)
 	{
 		if (!m_aAliases)
 			return null;

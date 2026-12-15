@@ -32,6 +32,134 @@ class RK29_KitLint
 		VerifyChungusFloors(setup);
 		VerifyWireIds(setup);
 		VerifyGearSets(setup);
+		VerifyTags(setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The wire RK29_TagRules sends splits on ':' and ';', so neither may sit in a tag or a role.
+	protected static void VerifyTags(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		array<string> seen = {};
+		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		{
+			if (!def)
+				continue;
+			string place = "tag '" + def.m_sId + "'";
+			if (seen.Contains(def.m_sId))
+				Complain(place + " is written twice in the tag catalog", said);
+			seen.Insert(def.m_sId);
+			ComplainIfBadName(def.m_sId, place, said);
+			if (!def.m_aStandsFor)
+				continue;
+			foreach (string inner : def.m_aStandsFor)
+			{
+				RK29_TagDef innerDef = setup.FindTagDef(inner);
+				if (inner == def.m_sId || !RK29_KitTags.IsKnown(setup, inner))
+					Complain(string.Format("%1 stands for '%2', which is not another tag", place, inner), said);
+				else if (innerDef && innerDef.m_aStandsFor && !innerDef.m_aStandsFor.IsEmpty())
+					Complain(string.Format("%1 stands for '%2', which stands for others itself - one"
+						+ " level only", place, inner), said);
+			}
+		}
+
+		array<string> carried = {};
+		foreach (RK29_WeaponDef weapon : setup.m_aWeaponDefs)
+		{
+			if (!weapon)
+				continue;
+			ComplainIfUnknownTags(setup, weapon.m_aTags, "gun '" + weapon.m_sId + "'", carried, said);
+			ComplainIfRowTagsUnknown(setup, weapon.m_AmmoGroup, "gun '" + weapon.m_sId + "' ammo", carried, said);
+		}
+		foreach (RK29_AttachmentDef att : setup.m_aAttachments)
+		{
+			if (att)
+				ComplainIfUnknownTags(setup, att.m_aTags, "attachment '" + att.m_sId + "'", carried, said);
+		}
+		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		{
+			if (alias)
+				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried, said);
+		}
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+			ComplainIfRowTagsUnknown(setup, g, "catalog", carried, said);
+
+		array<RK29_ChoiceGroup> inlineGroups = {};
+		array<string> inlineWhere = {};
+		CollectInlineGroups(setup, inlineGroups, inlineWhere);
+		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
+			ComplainIfRowTagsUnknown(setup, inlined, inlineWhere[i], carried, said);
+
+		foreach (RK29_TagDef unused : setup.m_aTagDefs)
+		{
+			if (unused && (!unused.m_aStandsFor || unused.m_aStandsFor.IsEmpty())
+				&& !carried.Contains(unused.m_sId) && !RK29_KitTags.IsBuiltIn(setup, unused.m_sId))
+				Print(string.Format("[RK29] config WARNING - tag '%1' is on no gear, so switching it"
+					+ " does nothing", unused.m_sId), LogLevel.WARNING);
+		}
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls || cls.m_sComposition == ResourceName.Empty)
+				continue;
+			string role = RK29_KitTags.RoleOf(cls);
+			if (role == "")
+				Complain(string.Format("kit '%1' has no m_sRole, so no tag switch for a role"
+					+ " reaches it", cls.m_sKitName), said);
+			else
+				ComplainIfBadName(role, "role '" + role + "'", said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfBadName(string name, string place, notnull array<string> said)
+	{
+		string lower = name;
+		lower.ToLower();
+		if (name == "" || lower != name || name.Contains(":") || name.Contains(";") || name.Contains(" "))
+			Complain(place + " needs a lower case name without spaces, ':' or ';'", said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The rows of a list, a gear set's variants among them.
+	protected static void ComplainIfRowTagsUnknown(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
+		string where, notnull array<string> carried, notnull array<string> said)
+	{
+		if (!g || !g.m_aEntries)
+			return;
+
+		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+		{
+			if (!e)
+				continue;
+			string place = string.Format("%1 list '%2' row '%3'", where, g.m_sId, RK29_KitResolve.EntryIdOf(e));
+			ComplainIfUnknownTags(setup, e.m_aTags, place, carried, said);
+
+			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
+			if (!gearSet || !gearSet.m_aVariants)
+				continue;
+			foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
+			{
+				if (v)
+					ComplainIfUnknownTags(setup, v.m_aTags, place + " variant '" + v.m_sId + "'", carried, said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfUnknownTags(notnull RK29_KitSetup setup, array<string> tags,
+		string place, notnull array<string> carried, notnull array<string> said)
+	{
+		if (!tags)
+			return;
+
+		foreach (string tag : tags)
+		{
+			if (!RK29_KitTags.IsKnown(setup, tag))
+				Complain(string.Format("%1 has the tag '%2', which is not a tag", place, tag), said);
+			if (!carried.Contains(tag))
+				carried.Insert(tag);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1857,7 +1985,7 @@ class RK29_KitLint
 		if (offered)
 		{
 			allowsNone = offered.m_bAllowEmpty;
-			holdsRow = !offered.m_aEntries.IsEmpty() || offered.m_bShedUnloaded;
+			holdsRow = !offered.m_aEntries.IsEmpty() || offered.m_bShed;
 		}
 
 		if (!allowsNone)
@@ -2723,7 +2851,7 @@ class RK29_KitLint
 			string weaponId, groupId, entryId;
 			RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
 			RK29_ResolvedGroup g = RK29_KitResolve.FindGroupOwnedBy(own, weaponId, groupId);
-			if (!g || g.m_bShedUnloaded || g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			if (!g || g.m_bShed || g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 				continue;
 
 			bool answered = g.m_bAllowEmpty
@@ -2763,7 +2891,7 @@ class RK29_KitLint
 		{
 			if (!picks.IsWeaponGroup() && !picks.IsGearSetGroup())
 				continue;
-			if (picks.m_bShedUnloaded)
+			if (picks.m_bShed)
 				return true;
 			foreach (RK29_ResolvedEntry e : picks.m_aEntries)
 			{
@@ -2804,7 +2932,7 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static bool OwnGroupHolds(notnull RK29_ResolvedGroup g, string groupId, string entryId)
 	{
-		if (entryId == "" || g.m_bShedUnloaded)
+		if (entryId == "" || g.m_bShed)
 			return true;
 		if (entryId == RK29_KitResolve.NONE_ENTRY)
 			return g.m_bAllowEmpty;
@@ -3107,7 +3235,7 @@ class RK29_KitLint
 		string what = string.Format("override '%1' adds '%2' to %3, but on every kit using it that is"
 			+ " for another side or switched off", stepId, SCR_StringHelper.Join("', '", change.m_aAdd),
 			ContentsWhere(change));
-		bool hit = result.m_iAdded > 0 || result.m_bShedUnloaded || !result.m_aFaults.IsEmpty();
+		bool hit = result.m_iAdded > 0 || result.m_bShed || !result.m_aFaults.IsEmpty();
 		TallyChange(what, hit, hits, misses);
 	}
 
@@ -3130,7 +3258,7 @@ class RK29_KitLint
 		foreach (string goneId : change.m_aRemove)
 		{
 			bool hit = result.m_Group
-				&& (result.m_Group.m_bShedUnloaded || !result.m_aNotFound.Contains(goneId));
+				&& (result.m_Group.m_bShed || !result.m_aNotFound.Contains(goneId));
 			TallyChange(place + " removes '" + goneId + "' from " + ContentsWhere(change)
 				+ NO_KIT_HAS_IT, hit, hits, misses);
 		}
@@ -3163,7 +3291,7 @@ class RK29_KitLint
 			if (g && g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 				Complain(place + " on '" + startId + "', but that is a list of amounts", said);
 
-			bool hit = g && (g.m_bShedUnloaded || g.FindEntry(startId) != null);
+			bool hit = g && (g.m_bShed || g.FindEntry(startId) != null);
 			if (g && startId == RK29_KitResolve.NONE_ENTRY)
 				hit = g.m_bAllowEmpty;
 			TallyChange(place + " on '" + startId + "'" + NO_KIT_HAS_IT, hit, hits, misses);
@@ -3225,7 +3353,7 @@ class RK29_KitLint
 	{
 		foreach (RK29_ResolvedGroup g : groups)
 		{
-			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || g.m_bShedUnloaded)
+			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || g.m_bShed)
 				continue;
 
 			bool anyoneCanWear = false;
