@@ -12,8 +12,9 @@ carries.
   rebinds are backed up to `$profile:RK29_Keybinds.json` and restored if a session without the
   mod wipes them from the engine's input settings)
 - **Factions:** US, USSR, UK (British Forces), FIA, IRR (Irregular — the faction itself lives in
-  29th Game Master), USAF and AFRF (RHS's modern US and Russian factions, keys `RHS_USAF` and
-  `RHS_AFRF`, defined by RHS) · **Classes:** 12 each, Parade included; IRR has 9 (no Leadership,
+  29th Game Master), USAF, AFRF and ION (RHS's modern US and Russian factions and its private
+  military company, keys `RHS_USAF`, `RHS_AFRF` and `RHS_ION`, defined by RHS; RHS leaves ION
+  unplayable until a Game Master enables it) · **Classes:** 12 each, Parade included; IRR has 9 (no Leadership,
   Crewman or Pilot)
 - **Default kit** for a player who has not picked one: *Parade*, on every side (`m_sDefaultKitName`
   in the roster)
@@ -37,8 +38,8 @@ RHS is a hard dependency on both sides: `RK29_RadioSourceComponent` is a `modded
 the M40 magazines by GUID. British Forces is one because the British body prefab
 (`29th_Character_UK_BaseLoadout.et`) inherits from its `Character_UK_Base.et` and wears its
 uniform, and because the UK kits are built almost entirely out of its gear. RHS is also why the
-USAF and AFRF sides exist: the factions are RHS's, and their body prefabs inherit from RHS's
-`Character_RHS_USAF_Base.et` and `Character_RHS_AFRF_Base.et`. No other body prefab here
+USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs inherit from RHS's
+`Character_RHS_USAF_Base.et`, `Character_RHS_AFRF_Base.et` and `Character_RHS_ION_base.et`. No other body prefab here
 inherits from a mod — the US, USSR and FIA bases are vanilla. 29th Arsenal is one because it
 owns every 29th weapon, ammo, vest, backpack and item prefab the kits hand out, the overrides of
 other mods' gear (M240, ACOG, 12ga shells, barmine, medical kit) and the M1 Garand anim graph;
@@ -91,7 +92,7 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF>    per-faction class lists + faction-wide facts
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_Overrides · RK29_Tags · RK29_Weapons
                               RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
@@ -246,7 +247,7 @@ magnified tally counts, and `donor` on a donor row. A catalog tag can stand for 
 deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`,
 `sight`, `smoke` and `suppressor` work the same way. `m_bOffAtStart` keeps a tag's gear out of
 every kit until it is given back; `night_vision`, `anti_air`, `detachable_suppressor` and
-`integral_suppressor` start off. Only USAF and AFRF have night vision rows.
+`integral_suppressor` start off. Only USAF, AFRF and ION have night vision rows.
 
 Every gun that can take a vanilla or RHS suppressor lists `suppressors` (shown as **Suppressor**,
 in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
