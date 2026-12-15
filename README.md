@@ -241,8 +241,28 @@ Gear also has some tags nobody writes: its gun type in lower case (`light_machin
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
 magnified tally counts, and `donor` on a donor row. A catalog tag can stand for others, one level
 deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`,
-`sight` and `smoke` work the same way. `m_bOffAtStart` keeps a tag's gear out of every kit until
-it is given back; `night_vision` and `anti_air` start off.
+`sight`, `smoke` and `suppressor` work the same way. `m_bOffAtStart` keeps a tag's gear out of
+every kit until it is given back; `night_vision`, `anti_air`, `detachable_suppressor` and
+`integral_suppressor` start off.
+
+Every gun that can take a vanilla or RHS suppressor lists `suppressors` (shown as **Suppressor**,
+in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
+Each gun keeps only the suppressors that fit it and starts on its own muzzle part, or None. Every
+suppressor is tagged `detachable_suppressor`, so the list is hidden until that tag is given back.
+On the M16s and AKs a suppressor greys the bayonet, and the Mark 3 is not offered on the carbine's
+M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). Left out on purpose: the RHS PBS-4
+(a copy of the vanilla one), the SR-3M suppressor (9x39; RHS's data also names a 5.45 mount, which
+would put it on the AK-74) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its
+own gun).
+
+A gun with a built-in suppressor is its own gun, tagged `integral_suppressor`, and sits in every
+list its plain version is in, for the same sides: the MP5SD1 and MP5SD3 beside the MP5, the L34A1
+beside the L2A3, the suppressed M/45 beside the M/45, the suppressed Precision Marksman beside the
+Precision Marksman, and the Welrod in `sidearms` for the UK. Each copies its plain version's
+magazines under its own list id, so an override on the plain gun's ammunition must name the copy
+too (`reduced_rifle_ammo` does, for the L34A1 and both MP5SDs). `suppressor` stands for
+`detachable_suppressor` and `integral_suppressor`, so giving it back offers both. RHS has no
+built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `suppressors`.
 
 A kit's guns sit on three slot entries in `Kits/Common/infantry.conf`, the way its clothing does:
 primary, secondary and sidearm, in that order. A role names its own list by re-opening the entry
