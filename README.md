@@ -242,7 +242,21 @@ Gear also has some tags nobody writes: its gun type in lower case (`light_machin
 magnified tally counts, and `donor` on a donor row. A catalog tag can stand for others, one level
 deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`,
 `sight` and `smoke` work the same way. `m_bOffAtStart` keeps a tag's gear out of every kit until
-it is given back; `night_vision` starts off.
+it is given back; `night_vision` and `anti_air` start off.
+
+A kit's guns sit on three slot entries in `Kits/Common/infantry.conf`, the way its clothing does:
+primary, secondary and sidearm, in that order. A role names its own list by re-opening the entry
+under the same GUID: every role re-opens the primary; the combat engineer re-opens the secondary
+with `launchers`, the UK and IRR grenadiers with `grenade_launchers`. One list per slot, so a kit
+can never hold more guns than the body has slots. Parade does not inherit the file.
+
+A tag can only hide or return what a kit's lists already hold. To make a weapon something a
+switch can hand to any kit, put it in the list of the slot it takes. The secondary entry's own
+list is `secondary` (shown as **Drill weapon**, in `Catalogs/RK29_WeaponChoices.conf`): it starts
+on None, and `launchers` and `grenade_launchers` include it, so the engineer and those grenadiers
+pick it instead of their launcher. It holds the Stinger (US, UK) and the Igla (USSR, FIA, IRR),
+both `anti_air`, so none of it shows until `anti_air` is given back. A switchable sidearm goes
+straight into `sidearms`; a switchable primary needs its own list, included by every primary list.
 
 Gear with a tag that is off for a kit is left out of the kit's lists as if its mod were not
 loaded. A list left empty is not offered. A kit already worn keeps its gear until it is issued
