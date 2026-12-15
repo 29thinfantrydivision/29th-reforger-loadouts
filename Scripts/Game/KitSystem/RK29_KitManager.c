@@ -988,7 +988,7 @@ class RK29_KitManager
 		LogApplied_S(playerId, sel.m_sKitName, "spawn");
 		// nothing stamps the body here - ApplyTraits_S is the one owner of the stamp
 
-		RequestSpawnDraw_S(playerId, body);
+		RequestSpawnDraw_S(playerId, body, edited);
 
 		m_mSpawnApplied_S.Set(playerId, BumpApplyGen(playerId));
 		return true;
@@ -1000,7 +1000,7 @@ class RK29_KitManager
 	//! the spawn pass never held on a dedicated server. Vanilla needs neither because its prefabs
 	//! carry a weapon in slot 0 with DefaultWeaponIndex 0, so every machine's engine arms the body
 	//! at init; our body is the side's BaseLoadout with slot 0 empty.
-	protected void RequestSpawnDraw_S(int playerId, notnull IEntity body)
+	protected void RequestSpawnDraw_S(int playerId, notnull IEntity body, RK29_KitStruct kit)
 	{
 		SCR_ChimeraCharacter spawnChar = SCR_ChimeraCharacter.Cast(body);
 		if (!spawnChar)
@@ -1010,7 +1010,7 @@ class RK29_KitManager
 		if (!ctrl)
 			return;
 
-		IEntity primary = PrimaryWeaponOf(ctrl);
+		IEntity primary = PrimaryWeaponOf(ctrl, kit);
 		if (!primary)
 			return;
 
@@ -1024,8 +1024,9 @@ class RK29_KitManager
 	//! ApplyCharacterDataLoadoutString uses when the saved slot is gone. Gun slots only:
 	//! GetWeaponsSlots lists the grenade and throwable slots too, and Character_Base declares them
 	//! BEFORE the gun slots, so without the index test a kit with no gun would draw a grenade
-	//! (vanilla's own restore filters the same way, SCR_PlayerArsenalLoadout: slotIdx < 3).
-	protected IEntity PrimaryWeaponOf(CharacterControllerComponent ctrl)
+	//! (vanilla's own restore filters the same way, SCR_PlayerArsenalLoadout: slotIdx < 3). With a
+	//! kit, only the slots its guns claimed: a full pack can park an item in an empty one.
+	protected IEntity PrimaryWeaponOf(CharacterControllerComponent ctrl, RK29_KitStruct kit)
 	{
 		BaseWeaponManagerComponent wm = ctrl.GetWeaponManagerComponent();
 		if (!wm)
@@ -1040,6 +1041,8 @@ class RK29_KitManager
 			if (!slot || !slot.GetWeaponEntity())
 				continue;
 			if (slot.GetWeaponSlotIndex() >= FIRST_THROWABLE_SLOT)
+				continue;
+			if (kit && !kit.m_mWeapons.Contains(slot.GetWeaponSlotIndex()))
 				continue;
 			if (slot.GetWeaponSlotIndex() == 0)
 				return slot.GetWeaponEntity();
@@ -1145,10 +1148,15 @@ class RK29_KitManager
 				groups.RK29_TuneToGroupFrequency_S(pending.m_iPlayerId, character);
 		}
 
+		RK29_KitStruct dressed;
+		if (applied)
+			dressed = pending.m_Edited;
+
 		SCR_PlayerController pc = PlayerControllerOf(pending.m_iPlayerId);
 		if (pc)
 			pc.RK29_NotifyRestoreState_S(pending.m_iStance, pending.m_fDynStance,
-				DrawTargetAfterApply(character, pending.m_iHeldSlot, pending.m_bHeldThrowable),
+				DrawTargetAfterApply(character, pending.m_iHeldSlot, pending.m_bHeldThrowable,
+					dressed),
 				RplIdOf(character));
 
 		// even when Place refused the body: the request itself was good, and a spawn dresses from it
@@ -1165,21 +1173,24 @@ class RK29_KitManager
 	//! was holding a grenade is not a restore. Throwable-ness travels as a flag because the
 	//! grenade slot and the hand-weapon slot share index 3 on Character_Base.
 	protected RplId DrawTargetAfterApply(notnull SCR_ChimeraCharacter character, int heldSlot,
-		bool heldThrowable)
+		bool heldThrowable, RK29_KitStruct kit)
 	{
 		if (heldSlot < 0)
 			return RplId.Invalid();
 
-		RplId inSlot = WeaponRplIdInSlot(character, heldSlot, heldThrowable);
-		if (inSlot.IsValid())
-			return inSlot;
+		if (heldThrowable || !kit || kit.m_mWeapons.Contains(heldSlot))
+		{
+			RplId inSlot = WeaponRplIdInSlot(character, heldSlot, heldThrowable);
+			if (inSlot.IsValid())
+				return inSlot;
+		}
 		if (heldThrowable)
 			return RplId.Invalid();
 
 		CharacterControllerComponent ctrl = character.GetCharacterController();
 		if (!ctrl)
 			return RplId.Invalid();
-		return RplIdOf(PrimaryWeaponOf(ctrl));
+		return RplIdOf(PrimaryWeaponOf(ctrl, kit));
 	}
 
 	//------------------------------------------------------------------------------------------------

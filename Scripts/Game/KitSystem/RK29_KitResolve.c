@@ -6,9 +6,6 @@
 //------------------------------------------------------------------------------------------------
 class RK29_KitResolve
 {
-	//! merged WeaponSlotType per weapon prefab - the answer cannot change inside a session
-	protected static ref map<ResourceName, string> s_mSlotTypeCache = new map<ResourceName, string>();
-
 	//! "<kit>|<wire>" -> ExpandedWire, and kit -> the empty list's expansion. Only a tag switch changes
 	//! them inside a session (ForgetOffers); each uncached answer builds a whole offer.
 	protected static ref map<string, string> s_mExpandedWires = new map<string, string>();
@@ -1875,12 +1872,11 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The complaint ledger and the prefab read behind it. Called at every world start beside
+	//! The complaint ledger and the cached offers. Called at every world start beside
 	//! RK29_KitCompose.ClearCaches, so a config fixed between sessions is read afresh.
 	static void ClearSessionState()
 	{
 		s_aComplained.Clear();
-		s_mSlotTypeCache.Clear();
 		ForgetOffers();
 	}
 
@@ -4573,14 +4569,6 @@ class RK29_KitResolve
 	protected static int ClaimSlot(ResourceName weapon, notnull array<int> claimed)
 	{
 		string slotType = SlotTypeOf(weapon);
-
-		if (slotType == "secondary")
-		{
-			if (claimed.Contains(2))
-				return -1;
-			claimed.Insert(2);
-			return 2;
-		}
 		if (slotType == "grenade" || slotType == "throwable")
 		{
 			// the message carries the weapon, so ComplainOnce's ledger keys per weapon
@@ -4589,50 +4577,23 @@ class RK29_KitResolve
 				weapon), LogLevel.ERROR);
 			return -1;
 		}
+		if (slotType != "secondary")
+			slotType = "primary";
 
-		if (!claimed.Contains(0))
-		{
-			claimed.Insert(0);
-			return 0;
-		}
-		if (!claimed.Contains(1))
-		{
-			claimed.Insert(1);
-			return 1;
-		}
-		return -1;
+		int slot = RK29_KitCompose.FreeWeaponSlot(slotType, claimed);
+		if (slot >= 0)
+			claimed.Insert(slot);
+		return slot;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Merged WeaponSlotType off the weapon prefab (Weapon_Base authors "primary", handguns
-	//! "secondary"). One read per prefab per session.
+	//! "secondary"); a prefab with no weapon component, or one that will not load, reads as primary.
 	protected static string SlotTypeOf(ResourceName weapon)
 	{
-		string cached;
-		if (s_mSlotTypeCache.Find(weapon, cached))
-			return cached;
-
-		string slotType = "primary";
-		Resource res = Resource.Load(weapon);
-		if (res.IsValid())
-		{
-			IEntitySource src = res.GetResource().ToEntitySource();
-			if (src)
-			{
-				for (int i = 0, n = src.GetComponentCount(); i < n; i++)
-				{
-					IEntityComponentSource comp = src.GetComponent(i);
-					if (!comp || comp.GetClassName() != "WeaponComponent")
-						continue;
-					string authored;
-					if (comp.Get("WeaponSlotType", authored) && authored != "")
-						slotType = authored;
-					break;
-				}
-			}
-		}
-
-		s_mSlotTypeCache.Set(weapon, slotType);
+		string slotType = RK29_KitCompose.WeaponSlotTypeOf(weapon);
+		if (slotType == "")
+			return "primary";
 		return slotType;
 	}
 }

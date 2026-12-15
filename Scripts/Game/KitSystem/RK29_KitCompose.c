@@ -50,6 +50,7 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
 	protected static ref map<ResourceName, float> s_mStorageCache = new map<ResourceName, float>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, string> s_mWeaponSlotTypeCache = new map<ResourceName, string>();
 
 	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
 	//! write to a composition or to anything hanging off one - entries, choice groups, override steps,
@@ -787,7 +788,64 @@ class RK29_KitCompose
 		s_mZoomCache.Clear();
 		s_mStorageCache.Clear();
 		s_mClothSlotCache.Clear();
+		s_mWeaponSlotTypeCache.Clear();
 		s_mCompositionCache.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string WeaponSlotTypeOf(ResourceName prefab)
+	{
+		string slotType;
+		if (s_mWeaponSlotTypeCache.Find(prefab, slotType))
+			return slotType;
+
+		Resource res = Resource.Load(prefab);
+		if (!res.IsValid())
+			return string.Empty;
+
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (!src)
+			return string.Empty;
+
+		slotType = string.Empty;
+		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+		{
+			IEntityComponentSource comp = src.GetComponent(i);
+			if (!comp)
+				continue;
+
+			typename type = comp.GetClassName().ToType();
+			if (!type || !type.IsInherited(WeaponComponent))
+				continue;
+
+			slotType = "primary";
+			string authored;
+			if (comp.Get("WeaponSlotType", authored) && authored != "")
+				slotType = authored;
+			break;
+		}
+
+		s_mWeaponSlotTypeCache.Set(prefab, slotType);
+		return slotType;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int FreeWeaponSlot(string slotType, notnull array<int> claimed)
+	{
+		if (slotType == "secondary")
+		{
+			if (claimed.Contains(2))
+				return -1;
+			return 2;
+		}
+
+		if (slotType != "primary")
+			return -1;
+		if (!claimed.Contains(0))
+			return 0;
+		if (!claimed.Contains(1))
+			return 1;
+		return -1;
 	}
 
 	//------------------------------------------------------------------------------------------------

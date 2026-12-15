@@ -213,6 +213,11 @@ item in `RK29_Aliases.conf`, `m_sType` on a row that names a prefab itself, and 
 (`magazines` unless set, so a launcher must say `rockets`). Nothing else sets packing. An item that
 should pack differently from the rest of its type gets another type, or a new row in the table.
 
+When something is still left out, a weapon slot the kit's guns left empty takes the largest item
+that is itself a weapon (an AT mine, a spare launcher tube), and what was left out gets one more
+try in the room that frees. It never takes a slot a gun of the kit uses, and it is never drawn
+into the hands.
+
 `m_sKitName` in a roster is a kit's permanent ID: saved kits and the last-used kit are stored under
 it, so never change it. What players read is `m_sDisplayName`, which is free to change.
 

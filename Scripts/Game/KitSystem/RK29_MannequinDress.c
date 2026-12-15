@@ -38,7 +38,9 @@ class RK29_MannequinDress
 
 		RK29_KitApply.ApplyFacePaint(body, kit.m_eFacePaint, true);
 
-		IEntity primary = WeaponAt(body, 0);
+		IEntity primary;
+		if (kit.m_mWeapons.Contains(0))
+			primary = WeaponAt(body, 0);
 		if (primary)
 			SelectPrimary(body, primary);
 

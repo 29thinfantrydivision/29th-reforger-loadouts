@@ -128,6 +128,7 @@ class RK29_KitApply
 	//! at world start with the other prefab caches, or a Workbench edit to an item's dimensions
 	//! would place by last session's size.
 	protected static ref map<ResourceName, float> s_mDimCache = new map<ResourceName, float>();
+	protected static ref map<ResourceName, float> s_mVolumeCache = new map<ResourceName, float>();
 
 	//! Mass of one live copy per prefab, -1 where no copy would spawn - see LiveWeight.
 	protected static ref map<ResourceName, float> s_mLiveWeight = new map<ResourceName, float>();
@@ -136,6 +137,7 @@ class RK29_KitApply
 	static void ClearCaches()
 	{
 		s_mDimCache.Clear();
+		s_mVolumeCache.Clear();
 		s_mMountFit.Clear();
 		s_mLiveWeight.Clear();
 	}
@@ -1953,7 +1955,8 @@ class RK29_KitApply
 	//! cohesion out). The ladder per item is ChooseContainer -> EvictAndPlace (one occupant moves
 	//! aside, re-issued at its new home) -> MakeRoomByRank (something less important comes out, one
 	//! at a time and from one container) -> one last retry of everything displaced, with no right to
-	//! displace in turn. Only then is it a drop.
+	//! displace in turn. Only then is it a drop - unless a weapon slot the kit left empty can take the
+	//! largest item that is a weapon, freeing its container for another retry (HoldOverflowInWeaponSlots).
 
 	//------------------------------------------------------------------------------------------------
 	//! Largest-first so bulky items claim pouch space before filler. Prefabs that fit nowhere land
@@ -1990,6 +1993,7 @@ class RK29_KitApply
 		// no plan cache: replaying an earlier solve saved a few ms of a fifteen-ms apply - the
 		// entity churn is the cost, not the solve - and was a second path that could disagree
 		SolvePlacement(manager, st, droppedItems);
+		HoldOverflowInWeaponSlots(manager, weaponStorage, kit, st, droppedItems);
 
 		if (!droppedItems.IsEmpty())
 			Note(string.Format("[RK29] %1 item(s) did not fit and were dropped",
@@ -2188,6 +2192,95 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void HoldOverflowInWeaponSlots(SCR_InventoryStorageManagerComponent manager,
+		EquipedWeaponStorageComponent weaponStorage, notnull RK29_KitStruct kit,
+		notnull RK29_PlacementState st, notnull array<ResourceName> droppedItems)
+	{
+		if (!weaponStorage || droppedItems.IsEmpty())
+			return;
+
+		array<int> claimed = {};
+		foreach (int used, ResourceName weapon : kit.m_mWeapons)
+			claimed.Insert(used);
+
+		array<int> held = {};
+		while (!droppedItems.IsEmpty())
+		{
+			int best = -1;
+			int bestSlot = -1;
+			for (int i = 0, n = st.m_aItems.Count(); i < n; i++)
+			{
+				if (held.Contains(i))
+					continue;
+
+				int slot = RK29_KitCompose.FreeWeaponSlot(
+					RK29_KitCompose.WeaponSlotTypeOf(st.m_aItems[i]), claimed);
+				if (slot < 0 || (best != -1 && !HoldsBetter(st, i, best)))
+					continue;
+
+				best = i;
+				bestSlot = slot;
+			}
+			if (best == -1)
+				return;
+
+			claimed.Insert(bestSlot);
+			IEntity spawned;
+			if (!SpawnInto(manager, st.m_aItems[best], weaponStorage, bestSlot, spawned))
+				continue;
+
+			held.Insert(best);
+			if (!st.m_aPlaced[best])
+			{
+				droppedItems.RemoveItemOrdered(st.m_aItems[best]);
+				continue;
+			}
+
+			TakeOut(manager, st, best);
+			RetryDropped(manager, st, held, droppedItems);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RetryDropped(SCR_InventoryStorageManagerComponent manager,
+		notnull RK29_PlacementState st, notnull array<int> held,
+		notnull array<ResourceName> droppedItems)
+	{
+		array<int> dropped = {};
+		for (int i = 0, n = st.m_aItems.Count(); i < n; i++)
+		{
+			if (!st.m_aPlaced[i] && !held.Contains(i))
+				dropped.Insert(i);
+		}
+
+		int displacedBefore = st.m_aDisplaced.Count();
+		foreach (int again : dropped)
+		{
+			if (PlaceOne(manager, st, again, false))
+				droppedItems.RemoveItemOrdered(st.m_aItems[again]);
+		}
+
+		for (int d = displacedBefore, dn = st.m_aDisplaced.Count(); d < dn; d++)
+		{
+			int lost = st.m_aDisplaced[d];
+			if (st.m_aPlaced[lost] || held.Contains(lost) || dropped.Contains(lost))
+				continue;
+			if (!PlaceOne(manager, st, lost, false))
+				droppedItems.Insert(st.m_aItems[lost]);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsBetter(notnull RK29_PlacementState st, int candidate, int incumbent)
+	{
+		float candidateVolume = ItemVolume(st.m_aItems[candidate]);
+		float incumbentVolume = ItemVolume(st.m_aItems[incumbent]);
+		if (candidateVolume != incumbentVolume)
+			return candidateVolume > incumbentVolume;
+		return !st.m_aPlaced[candidate] && st.m_aPlaced[incumbent];
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Which containers each item may go in, asked of the engine's own fit test. Sizes the per-item
 	//! columns of the state at the same time, being the first pass that knows how many items exist.
 	protected static void BuildEligibility(notnull RK29_PlacementState st)
@@ -2337,8 +2430,6 @@ class RK29_KitApply
 	//! last, so a stack is eaten from its tail. Returns the item index removed, or -1.
 	//! `roomIn` is the container the previous victim left, passed back in for a repeat because freed
 	//! space only adds up within one container; it comes back as the container this victim left.
-	//! The entity comes out through the manager so the bookkeeping is the engine's own; the stack
-	//! home goes with it.
 	protected static int MakeRoomByRank(SCR_InventoryStorageManagerComponent manager, notnull RK29_PlacementState st, int idx, inout int roomIn)
 	{
 		int victim = PickVictim(st, idx, roomIn);
@@ -2347,36 +2438,43 @@ class RK29_KitApply
 		if (victim == -1)
 			return -1;
 
-		int from = st.m_aHome[victim];
-		IEntity leaving = st.m_aSpawned[victim];
+		int from = TakeOut(manager, st, victim);
+		RK29_Log.Trace("[RK29] gave way: " + FilePath.StripPath("" + st.m_aItems[victim]) + " (rank "
+			+ st.m_aRanks[victim].ToString() + ") out of " + st.m_aKeys[from] + " for "
+			+ FilePath.StripPath("" + st.m_aItems[idx]) + " (rank " + st.m_aRanks[idx].ToString() + ")");
+
+		roomIn = from;
+		return victim;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One placed item back out of its container, through the manager so the bookkeeping is the
+	//! engine's own; the stack home goes with it. Returns the container it left.
+	protected static int TakeOut(SCR_InventoryStorageManagerComponent manager, notnull RK29_PlacementState st, int idx)
+	{
+		int from = st.m_aHome[idx];
+		IEntity leaving = st.m_aSpawned[idx];
 		// null for an item the local route carried as weight rather than as an entity
 		if (leaving)
 			ForceDelete(manager, leaving);
 
-		string homeKey = st.m_aKeys[from];
-		string victimFile = FilePath.StripPath("" + st.m_aItems[victim]);
-		RK29_Log.Trace("[RK29] gave way: " + victimFile + " (rank " + st.m_aRanks[victim].ToString()
-			+ ") out of " + homeKey + " for " + FilePath.StripPath("" + st.m_aItems[idx])
-			+ " (rank " + st.m_aRanks[idx].ToString() + ")");
-
-		st.m_aPlaced[victim] = false;
-		st.m_aHome[victim] = -1;
-		st.m_aSpawned[victim] = null;
-		st.m_aSeq[victim] = -1;
+		st.m_aPlaced[idx] = false;
+		st.m_aHome[idx] = -1;
+		st.m_aSpawned[idx] = null;
+		st.m_aSeq[idx] = -1;
 
 		// a stack whose last copy just left a container must not keep steering copies there
 		int stackAt;
-		if (st.m_mStackHome.Find(st.m_aItems[victim], stackAt) && stackAt == from)
+		if (st.m_mStackHome.Find(st.m_aItems[idx], stackAt) && stackAt == from)
 		{
 			bool anyLeft = false;
 			for (int j = 0, n = st.m_aItems.Count(); j < n && !anyLeft; j++)
-				anyLeft = st.m_aPlaced[j] && st.m_aHome[j] == from && st.m_aItems[j] == st.m_aItems[victim];
+				anyLeft = st.m_aPlaced[j] && st.m_aHome[j] == from && st.m_aItems[j] == st.m_aItems[idx];
 			if (!anyLeft)
-				st.m_mStackHome.Remove(st.m_aItems[victim]);
+				st.m_mStackHome.Remove(st.m_aItems[idx]);
 		}
 
-		roomIn = from;
-		return victim;
+		return from;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2702,52 +2800,76 @@ class RK29_KitApply
 
 	//------------------------------------------------------------------------------------------------
 	//! Largest authored side, in cm. Containers gate on this (MaxItemSize), not on volume, so it
-	//! decides how scarce an item's eligible space is. The entity source is the fully merged view -
-	//! one read, no ancestry walk. -1 is "no size authored", cached as such: an item without one is
-	//! not an item of size zero, and caching it as one puts it level with the smallest real item in
-	//! the size tie-break. A prefab that would not load is not cached at all - a cold cache can
-	//! refuse the first load and answer the second, and remembering the refusal would make it
-	//! permanent (see RK29_KitCompose.ReadZoomRange).
+	//! decides how scarce an item's eligible space is.
 	protected static float ItemMaxDimension(ResourceName prefab)
 	{
 		float dim;
 		if (s_mDimCache.Find(prefab, dim))
 			return dim;
+		if (ReadItemSize(prefab) && s_mDimCache.Find(prefab, dim))
+			return dim;
+		return -1;
+	}
 
-		dim = -1;
-		bool loaded = false;
+	//------------------------------------------------------------------------------------------------
+	protected static float ItemVolume(ResourceName prefab)
+	{
+		float volume;
+		if (s_mVolumeCache.Find(prefab, volume))
+			return volume;
+		if (ReadItemSize(prefab) && s_mVolumeCache.Find(prefab, volume))
+			return volume;
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The entity source is the fully merged view - one read, no ancestry walk. -1 is "no size
+	//! authored", cached as such: an item without one is not an item of size zero, and caching it as
+	//! one puts it level with the smallest real item in the size tie-break. A prefab that would not
+	//! load is not cached at all - a cold cache can refuse the first load and answer the second, and
+	//! remembering the refusal would make it permanent (see RK29_KitCompose.ReadZoomRange).
+	protected static bool ReadItemSize(ResourceName prefab)
+	{
 		Resource res = Resource.Load(prefab);
-		if (res && res.IsValid())
-		{
-			IEntitySource src = res.GetResource().ToEntitySource();
-			if (src)
-			{
-				loaded = true;
-				for (int i = 0, n = src.GetComponentCount(); i < n; i++)
-				{
-					IEntityComponentSource comp = src.GetComponent(i);
-					if (!comp || !comp.GetClassName().Contains("InventoryItemComponent"))
-						continue;
+		if (!res || !res.IsValid())
+			return false;
 
-					BaseContainer attr = comp.GetObject("Attributes");
-					if (attr)
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (!src)
+			return false;
+
+		float dim = -1;
+		float volume = -1;
+		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+		{
+			IEntityComponentSource comp = src.GetComponent(i);
+			if (!comp || !comp.GetClassName().Contains("InventoryItemComponent"))
+				continue;
+
+			BaseContainer attr = comp.GetObject("Attributes");
+			if (attr)
+			{
+				BaseContainer phys = attr.GetObject("ItemPhysAttributes");
+				if (phys)
+				{
+					vector dims;
+					if (phys.Get("ItemDimensions", dims))
 					{
-						BaseContainer phys = attr.GetObject("ItemPhysAttributes");
-						if (phys)
-						{
-							vector dims;
-							if (phys.Get("ItemDimensions", dims))
-								dim = Math.Max(dims[0], Math.Max(dims[1], dims[2]));
-						}
+						dim = Math.Max(dims[0], Math.Max(dims[1], dims[2]));
+						volume = dims[0] * dims[1] * dims[2];
 					}
-					break;
+
+					float authored;
+					if (phys.Get("ItemVolume", authored))
+						volume = Math.Max(volume, authored);
 				}
 			}
+			break;
 		}
 
-		if (loaded)
-			s_mDimCache.Set(prefab, dim);
-		return dim;
+		s_mDimCache.Set(prefab, dim);
+		s_mVolumeCache.Set(prefab, volume);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
