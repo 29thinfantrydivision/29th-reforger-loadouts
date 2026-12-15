@@ -2085,7 +2085,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every faction key an author can write: choice entries in all three authoring homes, plus
-	//! the alias catalog and per-faction weapon prefabs.
+	//! the alias catalog, per-faction weapon prefabs and magazine variants.
 	protected static void VerifyFactionKeys(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
 		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
@@ -2133,6 +2133,26 @@ class RK29_KitLint
 				if (pf)
 					ComplainIfFactionKeysWrong(pf.m_aFactionKeys, known, weaponNamed,
 						"weapon '" + pdef.m_sId + "' per-faction prefab", said);
+			}
+		}
+
+		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		{
+			if (!magSet || !magSet.m_aVariants)
+				continue;
+			map<string, ref array<string>> variantNamed = new map<string, ref array<string>>();
+			foreach (RK29_MagVariant v : magSet.m_aVariants)
+			{
+				if (!v)
+					continue;
+				array<string> named = variantNamed.Get(v.m_sName);
+				if (!named)
+				{
+					named = {};
+					variantNamed.Set(v.m_sName, named);
+				}
+				ComplainIfFactionKeysWrong(v.m_aFactionKeys, known, named, "magazine variant '"
+					+ v.m_sName + "' of " + magSet.m_sMagazineWell, said);
 			}
 		}
 

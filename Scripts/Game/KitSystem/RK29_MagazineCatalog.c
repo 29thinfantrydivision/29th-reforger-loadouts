@@ -11,6 +11,9 @@ class RK29_MagVariant
 	[Attribute(desc: "Variant name referenced by m_sVariant on a weapon ammo entry, e.g. tracer, ap", category: "29th")]
 	string m_sName;
 
+	[Attribute(desc: "Factions this magazine is for, e.g. RHS_USAF. EMPTY = every faction that states nothing of its own under this name and well. An exact match always wins, wherever it sits", category: "29th")]
+	ref array<string> m_aFactionKeys;
+
 	[Attribute(desc: "Magazine/ammo prefab", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 }

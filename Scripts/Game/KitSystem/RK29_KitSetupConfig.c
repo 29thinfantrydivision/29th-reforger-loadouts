@@ -363,22 +363,29 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Variant prefab for any of the given wells, empty when absent.
-	ResourceName FindMagVariant(notnull array<string> wells, string variantName)
+	//! Variant prefab for the given wells, empty when absent; faction rule as ResolveAlias.
+	ResourceName FindMagVariant(notnull array<string> wells, string variantName,
+		string factionKey)
 	{
 		if (!m_aMagazineSets)
 			return ResourceName.Empty;
+
+		ResourceName factionless;
 		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
 		{
 			if (!magSet || !magSet.m_aVariants || !wells.Contains(magSet.m_sMagazineWell))
 				continue;
 			foreach (RK29_MagVariant v : magSet.m_aVariants)
 			{
-				if (v && v.m_sName == variantName)
+				if (!v || v.m_sName != variantName || v.m_sPrefab == ResourceName.Empty)
+					continue;
+				if (NamesFaction(v.m_aFactionKeys, factionKey))
 					return v.m_sPrefab;
+				if (IsFactionless(v.m_aFactionKeys) && factionless == ResourceName.Empty)
+					factionless = v.m_sPrefab;
 			}
 		}
-		return ResourceName.Empty;
+		return factionless;
 	}
 
 	//------------------------------------------------------------------------------------------------

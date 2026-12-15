@@ -638,7 +638,7 @@ class RK29_KitResolve
 			// what makes broad group refs safe to author: an M60 given the rifle optics group
 			// simply shows no optic section
 			if (!PruneUnmountable(weaponGroup,
-				WeaponPrefabOfId(setup, def.m_sId, factionKey), setup, withheld))
+				WeaponPrefabOfId(setup, def.m_sId, factionKey), factionKey, setup, withheld))
 				continue;
 
 			EvictSameSlot(outGroups, gdef);
@@ -1397,7 +1397,8 @@ class RK29_KitResolve
 	//! Drops the entries of an attachment group the given weapon cannot mount. Returns FALSE when
 	//! the group is left with no mountable entry - the caller then skips it entirely.
 	protected static bool PruneUnmountable(notnull RK29_ResolvedGroup group,
-		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull array<string> withheld)
+		ResourceName weaponPrefab, string factionKey, notnull RK29_KitSetup setup,
+		notnull array<string> withheld)
 	{
 		if (weaponPrefab == ResourceName.Empty)
 			return true;
@@ -1406,7 +1407,7 @@ class RK29_KitResolve
 		// without it means the gun cannot be issued that entry - a prune, not an emit-time config
 		// error. Gated on the variant, not on the group being an ammo group: ammo groups resolve to
 		// plain ITEM like any other, and the variant is what needs a well to mean anything.
-		if (!PruneMissingVariants(group, weaponPrefab, setup))
+		if (!PruneMissingVariants(group, weaponPrefab, factionKey, setup))
 			return false;
 
 		if (!group.IsAttachmentGroup())
@@ -1480,7 +1481,7 @@ class RK29_KitResolve
 	//! well behind it has that variant; losing the bet would be a config error on every kit build.
 	//! Entries carrying an explicit prefab or alias are left alone.
 	protected static bool PruneMissingVariants(notnull RK29_ResolvedGroup group,
-		ResourceName weaponPrefab, notnull RK29_KitSetup setup)
+		ResourceName weaponPrefab, string factionKey, notnull RK29_KitSetup setup)
 	{
 		array<string> wells = RK29_KitCompose.WellsOf(weaponPrefab);
 		if (!wells || wells.IsEmpty())
@@ -1494,7 +1495,7 @@ class RK29_KitResolve
 			RK29_EntryItem item = RK29_EntryItem.Cast(entry.m_Def);
 			if (!item || item.m_sVariant == "")
 				continue;
-			if (setup.FindMagVariant(wells, item.m_sVariant) != ResourceName.Empty)
+			if (setup.FindMagVariant(wells, item.m_sVariant, factionKey) != ResourceName.Empty)
 				continue;
 
 			group.m_aEntries.RemoveOrdered(i);
@@ -3982,7 +3983,8 @@ class RK29_KitResolve
 					if (declared.m_sPrefab != ResourceName.Empty)
 						return declared.m_sPrefab;
 					if (declared.m_sVariant != "")
-						return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab), declared.m_sVariant);
+						return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab),
+							declared.m_sVariant, factionKey);
 					return RK29_KitCompose.DefaultMagOf(ownerPrefab);
 				}
 			}
@@ -3990,7 +3992,8 @@ class RK29_KitResolve
 		}
 
 		if (item.m_sVariant != "")
-			return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab), item.m_sVariant);
+			return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab), item.m_sVariant,
+				factionKey);
 
 		return RK29_KitCompose.DefaultMagOf(ownerPrefab);
 	}
