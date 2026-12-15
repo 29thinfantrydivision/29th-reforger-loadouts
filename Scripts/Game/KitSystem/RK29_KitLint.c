@@ -32,6 +32,7 @@ class RK29_KitLint
 		VerifySorting(setup, lists, homes, guns, inlineWhere);
 		VerifyBudgets(setup, lists, homes, guns, inlineWhere);
 		VerifyFactionKeys(setup, lists, homes, guns, inlineWhere);
+		VerifyMagazineColours(setup);
 		VerifyExclusions(setup);
 		VerifyGarmentAttachments(setup, lists, homes, guns, inlineWhere);
 		VerifyChamberIds(setup);
@@ -2079,6 +2080,51 @@ class RK29_KitLint
 				Complain(string.Format("%1 group '%2' entry '%3' names"
 					+ " faction '%4', which no roster declares - it will be offered to nobody",
 					where, g.m_sId, RK29_KitResolve.EntryIdOf(e), key), said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyMagazineColours(notnull RK29_KitSetup setup)
+	{
+		if (!setup.m_aWeaponDefs)
+			return;
+
+		array<string> colours = {};
+		if (setup.m_aMagazineSets)
+		{
+			foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+			{
+				if (magSet && magSet.m_sColour != "")
+					colours.Insert(magSet.m_sColour);
+			}
+		}
+
+		array<string> said = {};
+		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		{
+			if (!gun)
+				continue;
+			if (gun.m_sMagazineColour != "" && !colours.Contains(gun.m_sMagazineColour))
+				Complain(string.Format("weapon '%1' prefers magazine colour '%2', which no"
+					+ " magazine set has", gun.m_sId, gun.m_sMagazineColour), said);
+
+			array<ResourceName> prefabs = {gun.m_sPrefab};
+			if (gun.m_aPerFaction)
+			{
+				foreach (RK29_WeaponFactionPrefab pf : gun.m_aPerFaction)
+				{
+					if (pf)
+						prefabs.Insert(pf.m_sPrefab);
+				}
+			}
+			foreach (ResourceName prefab : prefabs)
+			{
+				string first = setup.MagazineColourOf(prefab);
+				if (prefab != ResourceName.Empty && first != gun.m_sMagazineColour)
+					Complain(string.Format("weapon '%1' wants magazine colour '%2' but shares %3 with"
+						+ " an earlier weapon of colour '%4', which wins", gun.m_sId,
+						gun.m_sMagazineColour, prefab, first), said);
 			}
 		}
 	}

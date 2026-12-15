@@ -263,7 +263,7 @@ class RK29_KitCompose
 		if (variant != "")
 		{
 			ResourceName resolved = setup.FindMagVariant(WellsOf(weapon), variant,
-				kit.m_sFactionKey);
+				kit.m_sFactionKey, weapon);
 			if (resolved == ResourceName.Empty)
 				Print(string.Format("[RK29] config ERROR - ammo variant '%1' not defined"
 					+ " for %2 (%3)",

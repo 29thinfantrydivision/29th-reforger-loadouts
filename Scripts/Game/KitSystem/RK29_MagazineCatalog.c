@@ -24,6 +24,9 @@ class RK29_MagazineSet
 	[Attribute(desc: "MagazineWell class name, e.g. MagazineWellStanag556, MagazineWellAK545", category: "29th")]
 	string m_sMagazineWell;
 
+	[Attribute(desc: "Colour of every magazine in this set, e.g. coyote. EMPTY = the plain set. A gun whose m_sMagazineColour names this colour takes a variant from here when the set has it, else from the plain set", category: "29th")]
+	string m_sColour;
+
 	[Attribute(desc: "Named variants", category: "29th")]
 	ref array<ref RK29_MagVariant> m_aVariants;
 }

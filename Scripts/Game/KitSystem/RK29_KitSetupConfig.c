@@ -78,6 +78,9 @@ class RK29_WeaponDef
 	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
 	string m_sAmmoType;
 
+	[Attribute(desc: "Colour of the magazine sets this gun prefers, an m_sColour from RK29_Magazines.conf, e.g. coyote to match its furniture. EMPTY = the plain sets only", category: "29th")]
+	string m_sMagazineColour;
+
 	// Typed to RK29_AmmoGroup on purpose: a weapon group or attachment point here would deserialize
 	// happily and then offer the gun no magazines.
 	[Attribute(desc: "This weapon's ammo choices, inline - ammo is intrinsic to the gun, so it lives here rather than in a catalog. Entry counts are the line-standard defaults; classes deviate through overrides. Empty group id = \"<weaponId>_ammo\", the name overrides address it by", category: "29th")]
@@ -251,6 +254,7 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
+	protected ref map<string, string> m_mMagazineColourIndex;
 	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
 	protected ref map<string, RK29_AmmoTags> m_mAmmoTagsIndex;
 
@@ -365,15 +369,37 @@ class RK29_KitSetup
 	//------------------------------------------------------------------------------------------------
 	//! Variant prefab for the given wells, empty when absent; faction rule as ResolveAlias.
 	ResourceName FindMagVariant(notnull array<string> wells, string variantName,
-		string factionKey)
+		string factionKey, ResourceName weapon)
 	{
+		ResourceName colouredOwn;
+		ResourceName colouredFactionless;
+		string colour = MagazineColourOf(weapon);
+		if (colour != "")
+			colouredOwn = FindMagVariantIn(wells, variantName, factionKey, colour, colouredFactionless);
+		if (colouredOwn != ResourceName.Empty)
+			return colouredOwn;
+
+		ResourceName plainFactionless;
+		ResourceName plainOwn = FindMagVariantIn(wells, variantName, factionKey, "", plainFactionless);
+		if (plainOwn != ResourceName.Empty)
+			return plainOwn;
+		if (colouredFactionless != ResourceName.Empty)
+			return colouredFactionless;
+		return plainFactionless;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected ResourceName FindMagVariantIn(notnull array<string> wells, string variantName,
+		string factionKey, string colour, out ResourceName factionless)
+	{
+		factionless = ResourceName.Empty;
 		if (!m_aMagazineSets)
 			return ResourceName.Empty;
 
-		ResourceName factionless;
 		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
 		{
-			if (!magSet || !magSet.m_aVariants || !wells.Contains(magSet.m_sMagazineWell))
+			if (!magSet || !magSet.m_aVariants || magSet.m_sColour != colour
+				|| !wells.Contains(magSet.m_sMagazineWell))
 				continue;
 			foreach (RK29_MagVariant v : magSet.m_aVariants)
 			{
@@ -385,7 +411,36 @@ class RK29_KitSetup
 					factionless = v.m_sPrefab;
 			}
 		}
-		return factionless;
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string MagazineColourOf(ResourceName weapon)
+	{
+		if (weapon == ResourceName.Empty || !m_aWeaponDefs)
+			return "";
+
+		if (!m_mMagazineColourIndex)
+		{
+			m_mMagazineColourIndex = new map<string, string>();
+			foreach (RK29_WeaponDef def : m_aWeaponDefs)
+			{
+				if (!def)
+					continue;
+				if (def.m_sPrefab != ResourceName.Empty && !m_mMagazineColourIndex.Contains(def.m_sPrefab))
+					m_mMagazineColourIndex.Set(def.m_sPrefab, def.m_sMagazineColour);
+				if (!def.m_aPerFaction)
+					continue;
+				foreach (RK29_WeaponFactionPrefab pf : def.m_aPerFaction)
+				{
+					if (pf && pf.m_sPrefab != ResourceName.Empty
+						&& !m_mMagazineColourIndex.Contains(pf.m_sPrefab))
+						m_mMagazineColourIndex.Set(pf.m_sPrefab, def.m_sMagazineColour);
+				}
+			}
+		}
+
+		return m_mMagazineColourIndex.Get(weapon);
 	}
 
 	//------------------------------------------------------------------------------------------------

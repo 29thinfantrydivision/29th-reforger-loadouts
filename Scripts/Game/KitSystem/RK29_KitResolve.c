@@ -1495,7 +1495,8 @@ class RK29_KitResolve
 			RK29_EntryItem item = RK29_EntryItem.Cast(entry.m_Def);
 			if (!item || item.m_sVariant == "")
 				continue;
-			if (setup.FindMagVariant(wells, item.m_sVariant, factionKey) != ResourceName.Empty)
+			if (setup.FindMagVariant(wells, item.m_sVariant, factionKey, weaponPrefab)
+				!= ResourceName.Empty)
 				continue;
 
 			group.m_aEntries.RemoveOrdered(i);
@@ -3984,7 +3985,7 @@ class RK29_KitResolve
 						return declared.m_sPrefab;
 					if (declared.m_sVariant != "")
 						return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab),
-							declared.m_sVariant, factionKey);
+							declared.m_sVariant, factionKey, ownerPrefab);
 					return RK29_KitCompose.DefaultMagOf(ownerPrefab);
 				}
 			}
@@ -3993,7 +3994,7 @@ class RK29_KitResolve
 
 		if (item.m_sVariant != "")
 			return setup.FindMagVariant(RK29_KitCompose.WellsOf(ownerPrefab), item.m_sVariant,
-				factionKey);
+				factionKey, ownerPrefab);
 
 		return RK29_KitCompose.DefaultMagOf(ownerPrefab);
 	}
