@@ -3341,6 +3341,43 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static void VerifyWornStarts(string kitName, notnull array<ref RK29_ResolvedGroup> offer)
+	{
+		array<string> said = {};
+		foreach (RK29_ResolvedGroup g : offer)
+		{
+			if (!g || !g.IsClothingGroup())
+				continue;
+
+			string start = "";
+			RK29_ResolvedEntry e = null;
+			foreach (string id : g.m_aDefaultList)
+			{
+				if (id == RK29_KitResolve.NONE_ENTRY)
+				{
+					if (g.NoneAllowed())
+						break;
+					continue;
+				}
+				e = g.FindEntry(id);
+				if (e)
+				{
+					start = id;
+					break;
+				}
+			}
+			if (!e || !e.m_bBlocked || e.m_iBlockedOver >= 0 || e.m_sBlockedGroup == "")
+				continue;
+
+			string why = "leaves no room for '" + e.m_sBlockedGroup + "', which it must wear";
+			if (e.m_sBlockedEntry != "")
+				why = "cannot be worn with '" + e.m_sBlockedEntry + "' in '" + e.m_sBlockedGroup + "'";
+			Complain("kit '" + kitName + "' starts on '" + start + "' in '" + g.m_sId + "', which "
+				+ why, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void Complain(string what, notnull array<string> said)
 	{
 		if (said.Contains(what))

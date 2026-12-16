@@ -863,6 +863,8 @@ class RK29_KitManager
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
 		array<ref RK29_ResolvedGroup> offer = {};
 		RK29_KitResolve.BuildOffer(cls, m_Setup, null, offer);
+		if (Replication.IsServer())
+			RK29_KitLint.VerifyWornStarts(kitName, offer);
 		if (!offer.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();

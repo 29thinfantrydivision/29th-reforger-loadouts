@@ -801,6 +801,14 @@ class RK29_MenuDetailPanel
 		if (g.IsGarmentAttachmentGroup() && e.m_bBlockedMissing)
 			return RK29_MenuRowKit.HostNeedOf(m_Menu.Offer(), g);
 
+		if (g.IsClothingGroup() && e.m_iBlockedOver < 0 && e.m_sBlockedGroup != "")
+		{
+			if (e.m_sBlockedEntry == "")
+				return "Leaves no room for " + GroupLabel(e.m_sBlockedGroup) + ", which this kit must wear.";
+			if (what != "")
+				return "Cannot be worn with " + what + ".";
+		}
+
 		// an exclusion the kit states rather than something the prefabs refuse. "over 4" is a bound, not an
 		// incompatibility, and the count form stays out of prose: item names cannot be pluralised safely
 		if (e.m_iBlockedOver >= 0)

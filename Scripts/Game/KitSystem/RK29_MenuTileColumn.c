@@ -284,11 +284,12 @@ class RK29_MenuTileColumn
 		// something seating on this garment is a second reason the slot opens, and so a second reason it
 		// must not wear the padlock: a class offered one helmet still chooses what rides on it
 		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), slot);
+		bool opens = hosts || (g && g.WornBarred());
 
 		// no group means nothing to open, one answer means nothing to change - to a player both are the
 		// same fact, so both wear the padlock
 		RK29_MenuRowKit.StampHeader(m_wColTiles, caption,
-			RK29_MenuRowKit.LockFlag(!hosts && (!g || RK29_MenuRowKit.GroupFullyPinned(g))));
+			RK29_MenuRowKit.LockFlag(!opens && (!g || RK29_MenuRowKit.GroupFullyPinned(g))));
 
 		ResourceName garment;
 		if (m_Menu.PreviewKit())
@@ -340,7 +341,7 @@ class RK29_MenuTileColumn
 
 		// and a padlocked slot does not open at all: six of these slots have no group and have never been
 		// clickable, so a seventh wearing the same lock and still opening makes the lock mean nothing
-		if (!hosts && RK29_MenuRowKit.GroupFullyPinned(opener))
+		if (!opens && RK29_MenuRowKit.GroupFullyPinned(opener))
 			return;
 
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);

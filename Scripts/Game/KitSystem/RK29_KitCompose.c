@@ -51,6 +51,8 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, float> s_mStorageCache = new map<ResourceName, float>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<ResourceName>> s_mClothPartCache = new map<ResourceName, ref array<ResourceName>>();
+	protected static ref map<ResourceName, string> s_mWornAreaCache = new map<ResourceName, string>();
+	protected static ref map<ResourceName, ref array<string>> s_mBarredAreaCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, string> s_mWeaponSlotTypeCache = new map<ResourceName, string>();
 
 	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
@@ -777,6 +779,102 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static string WornAreaOf(ResourceName garment)
+	{
+		string area;
+		if (!s_mWornAreaCache.Find(garment, area))
+		{
+			ReadGarmentAreas(garment);
+			area = s_mWornAreaCache.Get(garment);
+		}
+		return area;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static array<string> BarredAreasOf(ResourceName garment)
+	{
+		array<string> barred;
+		if (!s_mBarredAreaCache.Find(garment, barred))
+		{
+			ReadGarmentAreas(garment);
+			barred = s_mBarredAreaCache.Get(garment);
+		}
+		return barred;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool AreaBarred(notnull array<string> barred, string area)
+	{
+		if (area == "")
+			return false;
+		typename worn = area.ToType();
+		foreach (string name : barred)
+		{
+			typename bar = name.ToType();
+			if (name == area || (worn && bar && worn.IsInherited(bar)))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool WornClash(ResourceName a, ResourceName b)
+	{
+		return AreaBarred(BarredAreasOf(a), WornAreaOf(b)) || AreaBarred(BarredAreasOf(b), WornAreaOf(a));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool ClashesWithWorn(notnull map<string, ResourceName> clothing, string slotName,
+		ResourceName prefab)
+	{
+		foreach (string worn, ResourceName garment : clothing)
+		{
+			if (worn != slotName && WornClash(garment, prefab))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadGarmentAreas(ResourceName garment)
+	{
+		string area;
+		array<string> barred = {};
+
+		Resource res;
+		IEntityComponentSource cloth;
+		if (garment != ResourceName.Empty)
+			res = Resource.Load(garment);
+		if (res && res.IsValid() && res.GetResource().ToEntitySource())
+			cloth = SCR_BaseContainerTools.FindComponentSource(res.GetResource().ToEntitySource(),
+				BaseLoadoutClothComponent);
+
+		if (cloth)
+		{
+			BaseContainer areaType = cloth.GetObject("AreaType");
+			if (areaType)
+				area = areaType.GetClassName();
+
+			BaseContainerList list = cloth.GetObjectArray("BlockedSlots");
+			if (list)
+			{
+				for (int i = 0, n = list.Count(); i < n; i++)
+				{
+					BaseContainer bar = list.Get(i);
+					if (!bar)
+						continue;
+					string name = bar.GetClassName();
+					if (name != "" && !barred.Contains(name))
+						barred.Insert(name);
+				}
+			}
+		}
+
+		s_mWornAreaCache.Set(garment, area);
+		s_mBarredAreaCache.Set(garment, barred);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! "Enabled" as authored, TRUE when unstated - Get leaves the local alone then.
 	protected static bool SourceEnabled(notnull BaseContainer c)
 	{
@@ -851,6 +949,8 @@ class RK29_KitCompose
 		s_mStorageCache.Clear();
 		s_mClothSlotCache.Clear();
 		s_mClothPartCache.Clear();
+		s_mWornAreaCache.Clear();
+		s_mBarredAreaCache.Clear();
 		s_mWeaponSlotTypeCache.Clear();
 		s_mCompositionCache.Clear();
 	}

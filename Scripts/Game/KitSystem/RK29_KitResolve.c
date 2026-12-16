@@ -49,8 +49,9 @@ class RK29_KitResolve
 	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyContents -> ApplyOverrides
 	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
 	//!   -> PullGearSetOwnedGroups -> FinalisePasses
-	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceGarmentSlots,
-	//!   EnforceExclusions (the rest), OfferLoadedSelectors, DropEmptyGroups, SortOfferByPlace).
+	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceWornAreas,
+	//!   EnforceGarmentSlots, EnforceExclusions (the rest), OfferLoadedSelectors, DropEmptyGroups,
+	//!   SortOfferByPlace).
 	//!
 	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
@@ -66,8 +67,8 @@ class RK29_KitResolve
 	//!     weapon's referenced groups, in OfferWeaponReferencedGroups); DropEmptyGroups drops
 	//!     whole groups; ApplyContents drops either, from the kit's own groups, and a gear set's
 	//!     variant from that set's. Nothing else removes anything.
-	//!   Mark only - EnforceAttachmentLegality and EnforceGarmentSlots set m_bBlocked and leave the
-	//!     row on screen; EnforceExclusions does the same for the kit's own rulings and stamps
+	//!   Mark only - EnforceAttachmentLegality, EnforceWornAreas and EnforceGarmentSlots set
+	//!     m_bBlocked and leave the row on screen; EnforceExclusions does the same for the kit's own rulings and stamps
 	//!     m_sExcludes on the rows that cause them.
 	//!   Reorder - PutDonorsLast wherever entries arrive (entries), SortOfferByPlace last (groups).
 	//!
@@ -840,8 +841,10 @@ class RK29_KitResolve
 		ApplyOverrides(overrides, outGroups);
 		SettleShedFloors(outGroups);
 		EnforceAttachmentLegality(outGroups, picks, setup, factionKey);
+		EnforceWornAreas(outGroups, picks, setup, factionKey);
 		EnforceGarmentSlots(outGroups, picks, setup, factionKey, withheld);
 		EnforceExclusions(outGroups, picks, comp, false);
+		EnforceWornAreas(outGroups, picks, setup, factionKey);
 		OfferLoadedSelectors(outGroups, setup);
 		DropEmptyGroups(outGroups);
 		SortOfferByPlace(outGroups);
@@ -899,6 +902,160 @@ class RK29_KitResolve
 				entry.m_iBlockedOver = -1;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void EnforceWornAreas(notnull array<ref RK29_ResolvedGroup> groups,
+		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string factionKey)
+	{
+		array<RK29_ResolvedGroup> worn = {};
+		foreach (RK29_ResolvedGroup candidate : groups)
+		{
+			if (candidate && candidate.IsClothingGroup())
+				worn.Insert(candidate);
+		}
+		if (worn.Count() < 2)
+			return;
+
+		foreach (RK29_ResolvedGroup host : worn)
+		{
+			foreach (RK29_ResolvedEntry offered : host.m_aEntries)
+			{
+				if (!offered || offered.m_bBlocked)
+					continue;
+				array<string> bars = RK29_KitCompose.BarredAreasOf(WornPrefabOf(offered, factionKey, setup));
+				RK29_ResolvedGroup emptied = WornGroupEmptiedBy(worn, host, bars, factionKey, setup);
+				if (emptied)
+					BlockWorn(offered, emptied, null);
+			}
+		}
+
+		array<RK29_ResolvedGroup> order = {};
+		foreach (RK29_ResolvedGroup barring : worn)
+		{
+			if (HoldsBarringGarment(barring, factionKey, setup))
+				order.Insert(barring);
+		}
+		foreach (RK29_ResolvedGroup plain : worn)
+		{
+			if (!order.Contains(plain))
+				order.Insert(plain);
+		}
+
+		array<RK29_ResolvedGroup> settledGroups = {};
+		array<RK29_ResolvedEntry> settled = {};
+		foreach (RK29_ResolvedGroup g : order)
+		{
+			RK29_ResolvedEntry answer = ExclusiveAnswer(g, picks);
+			while (answer)
+			{
+				int clash = SettledClash(answer, settled, factionKey, setup);
+				if (clash < 0)
+					break;
+				BlockWorn(answer, settledGroups[clash], settled[clash]);
+				answer = ExclusiveAnswer(g, picks);
+			}
+			if (!answer)
+				continue;
+
+			settledGroups.Insert(g);
+			settled.Insert(answer);
+
+			array<string> barred = RK29_KitCompose.BarredAreasOf(WornPrefabOf(answer, factionKey, setup));
+			if (barred.IsEmpty())
+				continue;
+
+			foreach (RK29_ResolvedGroup other : order)
+			{
+				if (other == g || settledGroups.Contains(other))
+					continue;
+				foreach (RK29_ResolvedEntry e : other.m_aEntries)
+				{
+					if (e && !e.m_bBlocked && RK29_KitCompose.AreaBarred(barred,
+						RK29_KitCompose.WornAreaOf(WornPrefabOf(e, factionKey, setup))))
+						BlockWorn(e, g, answer);
+				}
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsBarringGarment(notnull RK29_ResolvedGroup g, string factionKey,
+		notnull RK29_KitSetup setup)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && !RK29_KitCompose.BarredAreasOf(WornPrefabOf(e, factionKey, setup)).IsEmpty())
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int SettledClash(notnull RK29_ResolvedEntry answer,
+		notnull array<RK29_ResolvedEntry> settled, string factionKey, notnull RK29_KitSetup setup)
+	{
+		ResourceName prefab = WornPrefabOf(answer, factionKey, setup);
+		foreach (int i, RK29_ResolvedEntry worn : settled)
+		{
+			if (RK29_KitCompose.WornClash(prefab, WornPrefabOf(worn, factionKey, setup)))
+				return i;
+		}
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static RK29_ResolvedGroup WornGroupEmptiedBy(notnull array<RK29_ResolvedGroup> worn,
+		RK29_ResolvedGroup host, notnull array<string> barred, string factionKey,
+		notnull RK29_KitSetup setup)
+	{
+		if (barred.IsEmpty())
+			return null;
+
+		foreach (RK29_ResolvedGroup g : worn)
+		{
+			if (g == host || g.NoneAllowed())
+				continue;
+
+			int open = 0;
+			bool kept = false;
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				if (!e || e.m_bBlocked)
+					continue;
+				open++;
+				if (!RK29_KitCompose.AreaBarred(barred,
+					RK29_KitCompose.WornAreaOf(WornPrefabOf(e, factionKey, setup))))
+				{
+					kept = true;
+					break;
+				}
+			}
+			if (open > 0 && !kept)
+				return g;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static ResourceName WornPrefabOf(notnull RK29_ResolvedEntry e, string factionKey,
+		notnull RK29_KitSetup setup)
+	{
+		return ResolveItemPrefabFor(RK29_EntryItem.Cast(e.m_Def), ResourceName.Empty, null,
+			factionKey, setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void BlockWorn(notnull RK29_ResolvedEntry victim,
+		notnull RK29_ResolvedGroup source, RK29_ResolvedEntry culprit)
+	{
+		victim.m_bBlocked = true;
+		victim.m_bBlockedMissing = false;
+		victim.m_sBlockedGroup = source.m_sId;
+		victim.m_sBlockedEntry = "";
+		if (culprit)
+			victim.m_sBlockedEntry = culprit.m_sId;
+		victim.m_iBlockedOver = -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3517,7 +3674,7 @@ class RK29_KitResolve
 	{
 		if (answer)
 			AddPick(outFull, g.m_sId, answer.m_sId, 1);
-		else if (g.NoneAllowed())
+		else if (g.NoneAllowed() && (g.FirstUnblockedEntry() != null || !g.WornBarred()))
 			AddPick(outFull, g.m_sId, "", 1);
 	}
 

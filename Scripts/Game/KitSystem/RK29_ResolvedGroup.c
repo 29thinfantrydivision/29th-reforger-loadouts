@@ -162,6 +162,20 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool WornBarred()
+	{
+		if (!IsClothingGroup())
+			return false;
+
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && e.m_bBlocked && e.m_iBlockedOver < 0 && e.m_sBlockedGroup != "")
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsWeaponGroup()
 	{
 		return m_eGroupType == RK29_EGroupType.WEAPON;
