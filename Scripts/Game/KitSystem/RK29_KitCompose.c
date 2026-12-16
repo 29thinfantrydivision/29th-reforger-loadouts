@@ -749,7 +749,7 @@ class RK29_KitCompose
 			return;
 
 		BaseContainer typeObj = c.GetObject("AttachmentType");
-		if (typeObj)
+		if (typeObj && SourceEnabled(c))
 			outTypes.Insert(typeObj.GetClassName());
 
 		for (int i = 0, n = c.GetNumVars(); i < n; i++)
