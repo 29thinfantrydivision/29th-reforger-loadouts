@@ -201,7 +201,7 @@ A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out 
 or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
 
 A gun's line in `RK29_Weapons.conf` names the attachment lists it takes: `optics` (rifles and
-machine guns), `sniper_optics`, `launcher_optics`, `bayonets`, `chokes`. Of those lists only what
+machine guns), `sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`. Of those lists only what
 physically fits the gun is offered, so a new sight goes into the list for its kind and needs no list
 of its own. A gun only some kits get a scope for stays plain: it names the empty list `optics_none`,
 and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where the gun itself comes with a part on that spot, that part is
@@ -249,8 +249,9 @@ deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `gr
 every kit until it is given back; `night_vision`, `anti_air`, `detachable_suppressor` and
 `integral_suppressor` start off. Only USAF, AFRF and ION have night vision rows.
 
-Every gun that can take a vanilla or RHS suppressor lists `suppressors` (shown as **Suppressor**,
+Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
 in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
+The shotguns list it for their chokes; a choke and a suppressor take the same threads.
 Each gun keeps only the suppressors that fit it and starts on its own muzzle part, or None. Every
 suppressor is tagged `detachable_suppressor`, so the list is hidden until that tag is given back.
 On the M16s and AKs a suppressor greys the bayonet, and the Mark 3 is not offered on the carbine's
@@ -266,7 +267,7 @@ Precision Marksman, and the Welrod in `sidearms` for the UK. Each copies its pla
 magazines under its own list id, so an override on the plain gun's ammunition must name the copy
 too (`reduced_rifle_ammo` does, for the L34A1 and both MP5SDs). `suppressor` stands for
 `detachable_suppressor` and `integral_suppressor`, so giving it back offers both. RHS has no
-built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `suppressors`.
+built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `muzzles`.
 
 A kit's guns sit on three slot entries in `Kits/Common/infantry.conf`, the way its clothing does:
 primary, secondary and sidearm, in that order. A role names its own list by re-opening the entry
