@@ -94,7 +94,7 @@ class RK29_ChoiceEntryBase
 	// RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
 	// selector, so on a weapon's COUNTED ammo group it also names the chambered round - invisible
 	// from the group it is authored on, which resolves its own contents by the counts.
-	[Attribute("0", desc: "Ammunition and attachments ONLY. Ammunition: the round the gun starts loaded with. Attachments: what the spot starts on, the first flagged one that fits the gun. Every other list names its start in its own m_aStartsOn, and setting this there is a startup error", category: "29th")]
+	[Attribute("0", desc: "Ammunition and attachments ONLY. Ammunition: the round the gun starts loaded with. Attachments: what the spot starts on, the first flagged one that fits the gun. Every other list names its start in its own m_aDefaultList, and setting this there is a startup error", category: "29th")]
 	bool m_bDefault;
 
 	[Attribute(desc: "Picker label override. Empty = the resolved item's own display name", category: "29th")]
@@ -253,14 +253,14 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aStartsOn if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aStartsOn. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
+	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aDefaultList. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
 	ref array<string> m_aIncludeGroups;
 
 	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
-	ref array<string> m_aStartsOn;
+	ref array<string> m_aDefaultList;
 
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries, included lists and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then included lists, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
 	RK29_ESort m_eSort;
@@ -452,7 +452,7 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 	ref array<ref RK29_GearSetVariant> m_aVariants;
 
 	[Attribute(desc: "Variant ids the gear set starts on, best first. The first one the side has wins", category: "29th")]
-	ref array<string> m_aVariantStartsOn;
+	ref array<string> m_aVariantDefaultList;
 
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;

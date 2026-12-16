@@ -59,10 +59,10 @@ class RK29_ResolvedGroup
 	ref array<string> m_aIncludedGroups = {};
 
 	//! What the group starts on, best first; a name it does not hold is passed over.
-	ref array<string> m_aStartsOn = {};
+	ref array<string> m_aDefaultList = {};
 
 	//! Where the kit would have started had an override not added to a list that names nothing it
-	//! has. Pinned in m_aStartsOn so the addition does not take over; RK29_KitLint warns of it.
+	//! has. Pinned in m_aDefaultList so the addition does not take over; RK29_KitLint warns of it.
 	string m_sUnnamedStart;
 
 	//! Every mount type this group's surviving entries declare, filled by
@@ -95,10 +95,10 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first name in m_aStartsOn that can be answered here, None's included, or "".
+	//! The first name in m_aDefaultList that can be answered here, None's included, or "".
 	string NamedStart()
 	{
-		foreach (string id : m_aStartsOn)
+		foreach (string id : m_aDefaultList)
 		{
 			if (id == RK29_KitResolve.NONE_ENTRY)
 			{
@@ -117,10 +117,10 @@ class RK29_ResolvedGroup
 	//------------------------------------------------------------------------------------------------
 	void StartOn(string id)
 	{
-		int at = m_aStartsOn.Find(id);
+		int at = m_aDefaultList.Find(id);
 		if (at >= 0)
-			m_aStartsOn.RemoveOrdered(at);
-		m_aStartsOn.InsertAt(id, 0);
+			m_aDefaultList.RemoveOrdered(at);
+		m_aDefaultList.InsertAt(id, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------

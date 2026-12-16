@@ -308,7 +308,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The flagged default was shed and nothing surviving is flagged: the first row takes the flag.
 	//! Without this a chamber would lose its standing round. Ammunition and attachments only: every
-	//! other group has backups in m_aStartsOn. An override flagging a default later still wins; it runs after this.
+	//! other group has backups in m_aDefaultList. An override flagging a default later still wins; it runs after this.
 	protected static void InheritShedDefault(notnull RK29_ResolvedGroup g)
 	{
 		if (HasFlaggedDefault(g))
@@ -724,8 +724,8 @@ class RK29_KitResolve
 			g.m_sDisplayName = g.m_sId;
 		g.m_eGroupType = RK29_EGroupType.GEAR_SET;
 		OwnByGearSet(g, host, setId, gearSet);
-		if (gearSet.m_aVariantStartsOn)
-			g.m_aStartsOn.Copy(gearSet.m_aVariantStartsOn);
+		if (gearSet.m_aVariantDefaultList)
+			g.m_aDefaultList.Copy(gearSet.m_aVariantDefaultList);
 
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
@@ -927,9 +927,9 @@ class RK29_KitResolve
 			group.m_aEntries.InsertAt(standard, 0);
 		}
 
-		int bare = group.m_aStartsOn.Find(NONE_ENTRY);
+		int bare = group.m_aDefaultList.Find(NONE_ENTRY);
 		if (bare >= 0)
-			group.m_aStartsOn.Set(bare, standard.m_sId);
+			group.m_aDefaultList.Set(bare, standard.m_sId);
 
 		if (!HasFlaggedDefault(group))
 			standard.m_bDefault = true;
@@ -1991,8 +1991,8 @@ class RK29_KitResolve
 		g.m_eSort = def.m_eSort;
 
 		CopyGroupShape(def, g);
-		if (def.m_aStartsOn)
-			g.m_aStartsOn.Copy(def.m_aStartsOn);
+		if (def.m_aDefaultList)
+			g.m_aDefaultList.Copy(def.m_aDefaultList);
 
 		bool shedDefault = false;
 		bool startsOnNone = false;
@@ -2139,12 +2139,12 @@ class RK29_KitResolve
 				continue;
 
 			g.m_aIncludedGroups.Insert(inc.m_sId);
-			if (inc.m_aStartsOn)
+			if (inc.m_aDefaultList)
 			{
-				foreach (string startId : inc.m_aStartsOn)
+				foreach (string startId : inc.m_aDefaultList)
 				{
 					if (startId != NONE_ENTRY)
-						g.m_aStartsOn.Insert(startId);
+						g.m_aDefaultList.Insert(startId);
 				}
 			}
 
@@ -2618,12 +2618,12 @@ class RK29_KitResolve
 		}
 		if (startId != "")
 			g.StartOn(startId);
-		if (change.m_aStartsOn)
+		if (change.m_aDefaultList)
 		{
-			if (change.m_aStartsOn.Contains(g.m_sUnnamedStart))
+			if (change.m_aDefaultList.Contains(g.m_sUnnamedStart))
 				g.m_sUnnamedStart = "";
-			for (int i = change.m_aStartsOn.Count() - 1; i >= 0; i--)
-				g.StartOn(change.m_aStartsOn[i]);
+			for (int i = change.m_aDefaultList.Count() - 1; i >= 0; i--)
+				g.StartOn(change.m_aDefaultList[i]);
 		}
 
 		if (!adds)

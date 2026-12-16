@@ -563,9 +563,9 @@ class RK29_KitLint
 							goneId, change.m_sGroup), said);
 				}
 			}
-			if (change.m_aStartsOn && (!change.m_aAdd || change.m_aAdd.IsEmpty()))
+			if (change.m_aDefaultList && (!change.m_aAdd || change.m_aAdd.IsEmpty()))
 			{
-				foreach (string startId : change.m_aStartsOn)
+				foreach (string startId : change.m_aDefaultList)
 				{
 					if (!SetGroupHasRow(setup, gearSet, change.m_sGroup, startId, true))
 						Complain(string.Format("%1 starts '%2' on '%3', which it does not hold", place,
@@ -1783,11 +1783,11 @@ class RK29_KitLint
 			return;
 
 		string place = string.Format("%1 '%2'", where, g.m_sId);
-		bool names = g.m_aStartsOn && !g.m_aStartsOn.IsEmpty();
+		bool names = g.m_aDefaultList && !g.m_aDefaultList.IsEmpty();
 		if (RK29_AmmoGroup.Cast(g) || RK29_AttachmentGroup.Cast(g))
 		{
 			if (names)
-				Complain(place + " sets m_aStartsOn - ammunition and attachments flag the row with"
+				Complain(place + " sets m_aDefaultList - ammunition and attachments flag the row with"
 					+ " m_bDefault instead", said);
 			return;
 		}
@@ -1806,11 +1806,11 @@ class RK29_KitLint
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(g);
 		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 		{
-			Complain(place + " sets m_aStartsOn, but in a list of amounts the amounts say it", said);
+			Complain(place + " sets m_aDefaultList, but in a list of amounts the amounts say it", said);
 			return;
 		}
 
-		foreach (string startId : g.m_aStartsOn)
+		foreach (string startId : g.m_aDefaultList)
 		{
 			if (!HoldsId(setup, g, startId))
 				Complain(string.Format("%1 starts on '%2', which it does not hold", place, startId), said);
@@ -1822,7 +1822,7 @@ class RK29_KitLint
 		notnull array<string> said)
 	{
 		if (e.m_bDefault)
-			Complain(place + " sets m_bDefault - name it in the list's m_aStartsOn instead, or in a"
+			Complain(place + " sets m_bDefault - name it in the list's m_aDefaultList instead, or in a"
 				+ " list of amounts set its m_iDefault", said);
 
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
@@ -1837,16 +1837,16 @@ class RK29_KitLint
 			variantIds.Insert(v.m_sId);
 			if (v.m_bDefault)
 				Complain(string.Format("%1 variant '%2' sets m_bDefault - name it in the gear set's"
-					+ " m_aVariantStartsOn instead", place, v.m_sId), said);
+					+ " m_aVariantDefaultList instead", place, v.m_sId), said);
 		}
 
-		if (!gearSet.m_aVariantStartsOn || gearSet.m_aVariantStartsOn.IsEmpty())
+		if (!gearSet.m_aVariantDefaultList || gearSet.m_aVariantDefaultList.IsEmpty())
 		{
 			if (variantIds.Count() > 1)
-				Complain(place + " does not say which variant it starts on - set m_aVariantStartsOn", said);
+				Complain(place + " does not say which variant it starts on - set m_aVariantDefaultList", said);
 			return;
 		}
-		foreach (string startId : gearSet.m_aVariantStartsOn)
+		foreach (string startId : gearSet.m_aVariantDefaultList)
 		{
 			if (!variantIds.Contains(startId))
 				Complain(string.Format("%1 starts on variant '%2', which it does not have", place,
@@ -1932,7 +1932,7 @@ class RK29_KitLint
 
 		if (weaponId == "")
 			Complain(string.Format("kit '%1' adjusts '%2', but None has no"
-				+ " numbers to change - to start on it or take it out of '%3', use m_aStartsOn or"
+				+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
 				+ " m_aRemove in m_aContents",
 				cls.m_sKitName, path, groupId), said);
 		else
@@ -2843,8 +2843,8 @@ class RK29_KitLint
 			return "m_aEntries";
 		if (line.m_aIncludeGroups && !line.m_aIncludeGroups.IsEmpty())
 			return "m_aIncludeGroups";
-		if (line.m_aStartsOn && !line.m_aStartsOn.IsEmpty())
-			return "m_aStartsOn";
+		if (line.m_aDefaultList && !line.m_aDefaultList.IsEmpty())
+			return "m_aDefaultList";
 		if (line.m_eSort != RK29_ESort.AS_WRITTEN)
 			return "m_eSort";
 
@@ -3302,7 +3302,7 @@ class RK29_KitLint
 
 		bool removes = change.m_aRemove && !change.m_aRemove.IsEmpty();
 		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
-		bool starts = change.m_aStartsOn && !change.m_aStartsOn.IsEmpty();
+		bool starts = change.m_aDefaultList && !change.m_aDefaultList.IsEmpty();
 		if (change.m_bRemoveAll && (removes || adds || starts))
 		{
 			Complain(place + ": it takes the whole list away, so whatever else it says is ignored",
@@ -3393,12 +3393,12 @@ class RK29_KitLint
 		notnull RK29_ContentsResult result, notnull array<string> hits, notnull array<string> misses,
 		notnull array<string> said)
 	{
-		if (change.m_bRemoveAll || !change.m_aStartsOn)
+		if (change.m_bRemoveAll || !change.m_aDefaultList)
 			return;
 
 		RK29_ResolvedGroup g = result.m_Group;
 		string place = string.Format("override '%1' starts %2", stepId, ContentsWhere(change));
-		foreach (string startId : change.m_aStartsOn)
+		foreach (string startId : change.m_aDefaultList)
 		{
 			if (g && g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 				Complain(place + " on '" + startId + "', but that is a list of amounts", said);
@@ -3428,7 +3428,7 @@ class RK29_KitLint
 				RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
 				if (RK29_KitResolve.FindGroupOwnedBy(groups, weaponId, groupId))
 					Complain(string.Format("override '%1' sets m_bDefault on '%2', one of the kit's own"
-						+ " lists - name it in m_aStartsOn under m_aContents instead", step.m_sId,
+						+ " lists - name it in m_aDefaultList under m_aContents instead", step.m_sId,
 						adj.m_sTarget), said);
 			}
 		}
@@ -3456,7 +3456,7 @@ class RK29_KitLint
 		if (start)
 			startId = start.m_sId;
 		Warn(string.Format("kit '%1' has nothing that list '%2' names in"
-			+ " m_aStartsOn and this session loads, so it starts on '%3'", cls.m_sKitName, g.m_sId, startId),
+			+ " m_aDefaultList and this session loads, so it starts on '%3'", cls.m_sKitName, g.m_sId, startId),
 			said);
 	}
 
