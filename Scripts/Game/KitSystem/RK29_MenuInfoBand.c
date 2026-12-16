@@ -70,6 +70,7 @@ class RK29_MenuInfoBand
 	protected ref map<string, int> m_mPresetStaleCache = new map<string, int>();
 	protected ref map<string, string> m_mPresetStaleTips = new map<string, string>();
 	protected ref array<ref RK29_HoverTipHandler> m_aInfoTipHandlers = {};
+	protected bool m_bRebuildOwed;
 
 	//! Not a ref: the menu owns this panel, and a reference back would be an unfreeable cycle.
 	protected RK29_LoadoutMenu m_Menu;
@@ -87,6 +88,7 @@ class RK29_MenuInfoBand
 	void Release()
 	{
 		GetGame().GetCallqueue().Remove(BuildInfoPanelDeferred);
+		m_bRebuildOwed = false;
 
 		m_aInfoHandlers.Clear();
 		m_aInfoTipHandlers.Clear();
@@ -110,6 +112,8 @@ class RK29_MenuInfoBand
 	{
 		if (!m_wColInfo)
 			return;
+
+		m_bRebuildOwed = false;
 
 		// both hold preset rows this rebuild is about to free: the context menu is anchored to one,
 		// and a drag in flight has faded one and hit-tests the cursor against all of them
@@ -528,7 +532,25 @@ class RK29_MenuInfoBand
 	{
 		if (m_Menu.IsTornDown())
 			return;
+
+		if (m_Menu.PresetMenu().IsOpen())
+		{
+			m_bRebuildOwed = true;
+			return;
+		}
+
 		BuildInfoPanel();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void OnPresetMenuClosed()
+	{
+		if (!m_bRebuildOwed)
+			return;
+
+		m_bRebuildOwed = false;
+		GetGame().GetCallqueue().Remove(BuildInfoPanelDeferred);
+		GetGame().GetCallqueue().CallLater(BuildInfoPanelDeferred, 0, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -916,6 +938,7 @@ class RK29_MenuInfoBand
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: saved preset '%1' of %2 picks='%3'",
 			typed, cls.m_sKitName, wire));
 
+		m_Menu.Detail().GuardedSetText(edit, "");
 		RememberSavedAsWorn(cls, typed, wire);
 		// a refusal on screen can be about the old picks of the preset this name overwrote
 		m_Menu.HideApplyError();

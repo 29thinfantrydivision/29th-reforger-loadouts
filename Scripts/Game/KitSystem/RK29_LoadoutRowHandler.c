@@ -78,4 +78,14 @@ class RK29_LoadoutRowHandler : ScriptedWidgetEventHandler
 
 		return false;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool OnFocusLost(Widget w, int x, int y)
+	{
+		if (m_eKind != RK29_EMenuRowKind.PRESET_SAVE_EDIT || !m_Menu || m_Menu.IsTornDown())
+			return false;
+
+		m_Menu.Info().OnPresetNameCommitted(w);
+		return false;
+	}
 }

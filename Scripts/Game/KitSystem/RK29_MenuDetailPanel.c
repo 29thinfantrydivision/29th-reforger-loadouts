@@ -36,8 +36,11 @@ class RK29_MenuDetailPanel
 	//! currency that ran out, matching the section caption and the cost tip.
 	protected static const string TIP_EXCEEDS_ALLOWED = "Exceeds allowed";
 	protected Widget m_wColDetail;
+	protected ScrollLayoutWidget m_wDetailScroll;
 	protected TextWidget m_wDetailTitle;
 	protected Widget m_wDetailTitleBand;
+	protected string m_sShownPanel;
+	protected bool m_bScrollTopPending;
 
 	//! Group id the detail pane is showing; "" = closed.
 	protected string m_sOpenGroup;
@@ -67,10 +70,12 @@ class RK29_MenuDetailPanel
 	protected RK29_LoadoutMenu m_Menu;
 
 	//------------------------------------------------------------------------------------------------
-	void Init(RK29_LoadoutMenu menu, Widget colDetail, TextWidget detailTitle, Widget titleBand)
+	void Init(RK29_LoadoutMenu menu, Widget colDetail, ScrollLayoutWidget detailScroll,
+		TextWidget detailTitle, Widget titleBand)
 	{
 		m_Menu = menu;
 		m_wColDetail = colDetail;
+		m_wDetailScroll = detailScroll;
 		m_wDetailTitle = detailTitle;
 		m_wDetailTitleBand = titleBand;
 	}
@@ -78,11 +83,14 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
+		GetGame().GetCallqueue().Remove(SettleDetailScroll);
+
 		m_aDetailHandlers.Clear();
 		m_aDetailTipHandlers.Clear();
 		m_aDetailRows.Clear();
 
 		m_wColDetail = null;
+		m_wDetailScroll = null;
 		m_wDetailTitle = null;
 		m_wDetailTitleBand = null;
 	}
@@ -149,6 +157,18 @@ class RK29_MenuDetailPanel
 		if (!m_wColDetail)
 			return;
 
+		string panel = string.Format("%1|%2", m_sOpenGroup, m_bHostListOpen);
+		if (panel != m_sShownPanel)
+		{
+			m_sShownPanel = panel;
+			m_bScrollTopPending = true;
+			if (m_wDetailScroll)
+				m_wDetailScroll.SetSliderPos(0, 0);
+		}
+
+		GetGame().GetCallqueue().Remove(SettleDetailScroll);
+		GetGame().GetCallqueue().CallLater(SettleDetailScroll, 0, false);
+
 		m_Menu.HoverTip().HideHoverTip();
 		RK29_WidgetUtil.ClearChildren(m_wColDetail);
 		m_aDetailRows.Clear();
@@ -214,6 +234,25 @@ class RK29_MenuDetailPanel
 		SetDetailTitle("");
 		StampCountedHeader(g);
 		BuildCountedDetail(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void SettleDetailScroll()
+	{
+		if (!m_wDetailScroll || m_Menu.IsTornDown())
+			return;
+
+		if (m_bScrollTopPending)
+		{
+			m_bScrollTopPending = false;
+			m_wDetailScroll.SetSliderPos(0, 0);
+			return;
+		}
+
+		float x, y;
+		m_wDetailScroll.GetSliderPos(x, y);
+		m_wDetailScroll.SetSliderPos(0, 0);
+		m_wDetailScroll.SetSliderPos(x, y);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1328,7 +1367,7 @@ class RK29_MenuDetailPanel
 	//! the echo at the end of OnCountEdited arrived straight back in it, forever; the crash reported
 	//! from the field is that stack overflow. The flag is raised around the write and read back
 	//! through IsEditEcho. On the name box, an unguarded truncate would save a preset mid-typing.
-	protected void GuardedSetText(notnull EditBoxWidget edit, string text)
+	void GuardedSetText(notnull EditBoxWidget edit, string text)
 	{
 		m_bCountEditEcho = true;
 		edit.SetText(text);

@@ -438,12 +438,14 @@ class RK29_LoadoutMenu
 		Widget colTiles = RK29_WidgetUtil.Require(m_wRoot, "ColTiles");
 		Widget colDetail = RK29_WidgetUtil.Require(m_wRoot, "ColDetail");
 		Widget colInfo = RK29_WidgetUtil.Require(m_wRoot, "ColInfo");
+		ScrollLayoutWidget detailScroll = ScrollLayoutWidget.Cast(
+			RK29_WidgetUtil.Require(m_wRoot, "DetailScroll"));
 		TextWidget detailTitle = TextWidget.Cast(RK29_WidgetUtil.Require(m_wRoot, "DetailTitle"));
 		Widget detailTitleBand = RK29_WidgetUtil.Require(m_wRoot, "DetailTitleSize");
 		m_wApplyError = RK29_WidgetUtil.Require(m_wRoot, "ApplyError");
 
 		m_Tiles.Init(this, colClasses, colTiles);
-		m_Detail.Init(this, colDetail, detailTitle, detailTitleBand);
+		m_Detail.Init(this, colDetail, detailScroll, detailTitle, detailTitleBand);
 		m_Info.Init(this, colInfo);
 
 		// all three find their own widgets off the root handed to them here, and all three are given
