@@ -555,7 +555,7 @@ class RK29_KitResolve
 		if (ammoDef && ammoDef.m_sId != "")
 		{
 			string ammoUseId;
-			if (!SubstitutedGroupId(subs, def.m_sId, ammoDef.m_sId, ammoUseId))
+			if (!SubstitutedGroupId(subs, def.m_sId, ammoDef.m_sId, ammoUseId, def.m_sVersionOf))
 			{
 				ammoDef = null;
 			}
@@ -611,7 +611,7 @@ class RK29_KitResolve
 			// substitution before the duplicate check: the offer knows a group by the id it ends up
 			// with, so two guns naming one id stop colliding once a substitution moves one
 			string useId;
-			if (!SubstitutedGroupId(subs, def.m_sId, gid, useId))
+			if (!SubstitutedGroupId(subs, def.m_sId, gid, useId, def.m_sVersionOf))
 				continue;
 
 			if (FindGroup(outGroups, useId))
@@ -1946,6 +1946,7 @@ class RK29_KitResolve
 		if (g.m_sDisplayName == "")
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
+		g.m_sOwnerVersionOf = WeaponVersionOf(setup, ownerWeapon);
 		g.m_iPlace = PlaceOf(setup, def.m_sId);
 		g.m_eSort = def.m_eSort;
 
@@ -2182,6 +2183,7 @@ class RK29_KitResolve
 		// the destination travels with the selector: an underbarrel group's selector seats there
 		g.m_eLoadedSeat = ammoGroup.m_eLoadedSeat;
 		g.m_sOwnerWeapon = ammoGroup.m_sOwnerWeapon;
+		g.m_sOwnerVersionOf = ammoGroup.m_sOwnerVersionOf;
 		// same place as the group it spends from, so the stable sort keeps it directly after it
 		g.m_iPlace = ammoGroup.m_iPlace;
 
@@ -2883,6 +2885,23 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool TargetsWeapon(string targetWeapon, string weaponId, string weaponVersionOf)
+	{
+		return targetWeapon == "" || targetWeapon == weaponId
+			|| (weaponVersionOf != "" && targetWeapon == weaponVersionOf);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string WeaponVersionOf(notnull RK29_KitSetup setup, string weaponId)
+	{
+		RK29_WeaponDef def = setup.FindWeaponDef(weaponId);
+		if (!def)
+			return "";
+
+		return def.m_sVersionOf;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! FindGroup with the weapon axis honoured; an empty weaponId matches any owner. A target
 	//! follows includes: when no offered group carries the id itself, the group that absorbed it
 	//! through m_aIncludeGroups answers instead. The group's own id still wins. Public because the
@@ -2894,7 +2913,7 @@ class RK29_KitResolve
 		{
 			if (!g || g.m_sId != id)
 				continue;
-			if (weaponId != "" && g.m_sOwnerWeapon != weaponId)
+			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf))
 				continue;
 			return g;
 		}
@@ -2902,7 +2921,7 @@ class RK29_KitResolve
 		{
 			if (!g || !g.m_aIncludedGroups.Contains(id))
 				continue;
-			if (weaponId != "" && g.m_sOwnerWeapon != weaponId)
+			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf))
 				continue;
 			return g;
 		}
@@ -3036,7 +3055,7 @@ class RK29_KitResolve
 	//! A second substitution over the same reference, and an entry axis (ignored - a substitution
 	//! swaps whole groups), are both named at boot by RK29_KitLint.VerifySubstitutions, never here.
 	static bool SubstitutedGroupId(notnull array<RK29_OverrideSubstitute> subs,
-		string ownerWeapon, string groupId, out string outGroupId)
+		string ownerWeapon, string groupId, out string outGroupId, string ownerVersionOf = "")
 	{
 		outGroupId = groupId;
 		bool offered = true;
@@ -3049,7 +3068,7 @@ class RK29_KitResolve
 				continue;
 			if (subGroup != groupId)
 				continue;
-			if (subWeapon != "" && subWeapon != ownerWeapon)
+			if (!TargetsWeapon(subWeapon, ownerWeapon, ownerVersionOf))
 				continue;
 
 			outGroupId = sub.m_sReplaceWith;

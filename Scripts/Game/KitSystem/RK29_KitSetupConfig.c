@@ -81,6 +81,15 @@ class RK29_WeaponDef
 	[Attribute(desc: "Colour of the magazine sets this gun prefers, an m_sColour from RK29_Magazines.conf, e.g. coyote to match its furniture. EMPTY = the plain sets only", category: "29th")]
 	string m_sMagazineColour;
 
+	[Attribute(desc: "Id of the weapon this is another version of, e.g. a colour of it. The picker shows one row for all versions offered in a list, and the versions as a pick under the chosen one. EMPTY = not a version of anything", category: "29th")]
+	string m_sVersionOf;
+
+	[Attribute(desc: "This version's name in that pick, e.g. Tan. Empty = its usual picker label", category: "29th")]
+	string m_sVersionName;
+
+	[Attribute(desc: "Heading over the version pick, set on the one the others are versions of, e.g. Colour. Empty = Version", category: "29th")]
+	string m_sVersionHeading;
+
 	// Typed to RK29_AmmoGroup on purpose: a weapon group or attachment point here would deserialize
 	// happily and then offer the gun no magazines.
 	[Attribute(desc: "This weapon's ammo choices, inline - ammo is intrinsic to the gun, so it lives here rather than in a catalog. Entry counts are the line-standard defaults; classes deviate through overrides. Empty group id = \"<weaponId>_ammo\", the name overrides address it by", category: "29th")]

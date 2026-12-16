@@ -67,6 +67,8 @@ class RK29_MenuRowRef
 	string m_sEntry;
 
 	int m_iRun = -1;
+
+	bool m_bVersions;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -121,6 +123,9 @@ class RK29_MenuRowKit
 
 	//! "claimed no body slot at all" - above every real slot index, so such a group sorts last.
 	protected static const int NO_SLOT = 9999;
+
+	protected static const string VERSION_HEADING = "Version";
+	protected static const string VERSION_FOLD_SUFFIX = "#versions";
 
 	//! The ink a budgeted caption's bounds are written in, and the three weights BoundAlpha picks
 	//! between. The faintest is still a number to be read at a glance, not a watermark - a bound
@@ -578,6 +583,172 @@ class RK29_MenuRowKit
 			count++;
 
 		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int SelectableRowCount(notnull RK29_ResolvedGroup g)
+	{
+		array<string> families = {};
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!e || e.m_bBlocked)
+				continue;
+
+			string family = VersionFamilyOf(e);
+			if (!families.Contains(family))
+				families.Insert(family);
+		}
+
+		int count = families.Count();
+		if (g.NoneAllowed())
+			count++;
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool VersionFieldsOf(notnull RK29_ResolvedEntry e, out string id,
+		out string versionOf, out string name)
+	{
+		RK29_KitSetup setup = Setup();
+		if (!setup)
+			return false;
+
+		RK29_EntryWeapon weapon = RK29_EntryWeapon.Cast(e.m_Def);
+		if (weapon)
+		{
+			RK29_WeaponDef gun = setup.FindWeaponDef(weapon.m_sWeapon);
+			if (!gun)
+				return false;
+
+			id = gun.m_sId;
+			versionOf = gun.m_sVersionOf;
+			name = gun.m_sVersionName;
+			return true;
+		}
+
+		RK29_AttachmentDef attachment = RK29_KitResolve.AttachmentDefOf(setup, e);
+		if (!attachment)
+			return false;
+
+		id = attachment.m_sId;
+		versionOf = attachment.m_sVersionOf;
+		name = attachment.m_sVersionName;
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string VersionFamilyOf(notnull RK29_ResolvedEntry e)
+	{
+		string id;
+		string versionOf;
+		string name;
+		if (!VersionFieldsOf(e, id, versionOf, name))
+			return e.m_sId;
+
+		if (versionOf != "")
+			return versionOf;
+
+		return id;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string VersionNameOf(notnull RK29_ResolvedEntry e)
+	{
+		string id;
+		string versionOf;
+		string name;
+		if (!VersionFieldsOf(e, id, versionOf, name))
+			return "";
+
+		return name;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string VersionHeadingOf(notnull RK29_ResolvedEntry e)
+	{
+		RK29_KitSetup setup = Setup();
+		string family = VersionFamilyOf(e);
+		string heading;
+		if (setup && RK29_EntryWeapon.Cast(e.m_Def))
+		{
+			RK29_WeaponDef gun = setup.FindWeaponDef(family);
+			if (gun)
+				heading = gun.m_sVersionHeading;
+		}
+		else if (setup && RK29_EntryAttachment.Cast(e.m_Def))
+		{
+			RK29_AttachmentDef attachment = setup.FindAttachmentDef(family);
+			if (attachment)
+				heading = attachment.m_sVersionHeading;
+		}
+
+		if (heading == "")
+			return VERSION_HEADING;
+
+		return heading;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string VersionFoldId(string groupId)
+	{
+		return groupId + VERSION_FOLD_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void VersionsOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry chosen,
+		notnull array<RK29_ResolvedEntry> outVersions)
+	{
+		string family = VersionFamilyOf(chosen);
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!e || (e.m_bBlocked && e != chosen))
+				continue;
+
+			if (VersionFamilyOf(e) == family)
+				outVersions.Insert(e);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int VersionRowRank(notnull RK29_ResolvedEntry e, RK29_ResolvedEntry current)
+	{
+		if (e == current)
+			return 3;
+
+		if (e.m_bBlocked)
+			return 0;
+
+		string id;
+		string versionOf;
+		string name;
+		if (VersionFieldsOf(e, id, versionOf, name) && versionOf == "")
+			return 2;
+
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void CollapseVersions(notnull array<RK29_ResolvedEntry> rows, RK29_ResolvedEntry current)
+	{
+		map<string, int> placed = new map<string, int>();
+		array<RK29_ResolvedEntry> kept = {};
+		foreach (RK29_ResolvedEntry e : rows)
+		{
+			string family = VersionFamilyOf(e);
+			int at;
+			if (!placed.Find(family, at))
+			{
+				placed.Insert(family, kept.Count());
+				kept.Insert(e);
+				continue;
+			}
+
+			if (VersionRowRank(e, current) > VersionRowRank(kept[at], current))
+				kept[at] = e;
+		}
+
+		rows.Copy(kept);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -33,6 +33,7 @@ class RK29_KitLint
 		VerifyBudgets(setup, lists, homes, guns, inlineWhere);
 		VerifyFactionKeys(setup, lists, homes, guns, inlineWhere);
 		VerifyMagazineColours(setup);
+		VerifyVersions(setup);
 		VerifyExclusions(setup);
 		VerifyGarmentAttachments(setup, lists, homes, guns, inlineWhere);
 		VerifyChamberIds(setup);
@@ -1406,7 +1407,7 @@ class RK29_KitLint
 			Complain(string.Format("kit '%1' exclusion on '%2' asks for more"
 				+ " than %3 of an EXCLUSIVE choice, which holds at most one - the exclusion can never"
 				+ " fire; use 0", cls.m_sKitName, exclusion.m_sWhen, exclusion.m_iOver), said);
-		if (whenGroup != "" && whenGroup == blockGroup && whenWeapon == blockWeapon
+		if (whenGroup != "" && whenGroup == blockGroup && SameGunAxis(setup, whenWeapon, blockWeapon)
 			&& (whenEntry == "" || blockEntry == "" || whenEntry == blockEntry))
 			Complain(string.Format("kit '%1' exclusion '%2 blocks %3' blocks its own"
 				+ " trigger, so it undoes itself on the next resolve",
@@ -1418,7 +1419,7 @@ class RK29_KitLint
 		{
 			string keptWeapon, keptGroup, keptEntry;
 			RK29_KitResolve.SplitTarget(path, keptWeapon, keptGroup, keptEntry);
-			if (keptGroup != whenGroup || keptWeapon != whenWeapon)
+			if (keptGroup != whenGroup || !SameGunAxis(setup, keptWeapon, whenWeapon))
 				continue;
 			Complain(string.Format("kit '%1' exclusion on '%2' allows only '%3', in"
 				+ " the very list that triggers it, so it can undo itself", cls.m_sKitName,
@@ -2082,6 +2083,79 @@ class RK29_KitLint
 					where, g.m_sId, RK29_KitResolve.EntryIdOf(e), key), said);
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool SameGunAxis(notnull RK29_KitSetup setup, string a, string b)
+	{
+		if (a == b)
+			return true;
+
+		if (a == "" || b == "")
+			return false;
+
+		return RK29_KitResolve.WeaponVersionOf(setup, a) == b
+			|| RK29_KitResolve.WeaponVersionOf(setup, b) == a;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyVersions(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		if (setup.m_aWeaponDefs)
+		{
+			foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+			{
+				if (!gun || gun.m_sVersionOf == "")
+					continue;
+
+				string place = string.Format("weapon '%1'", gun.m_sId);
+				RK29_WeaponDef head = setup.FindWeaponDef(gun.m_sVersionOf);
+				string headOf;
+				if (head)
+					headOf = head.m_sVersionOf;
+				ComplainIfVersionWrong(place, gun.m_sId, gun.m_sVersionOf, head != null, headOf,
+					gun.m_sVersionHeading, said);
+				if (head && head.m_eType != gun.m_eType)
+					Complain(string.Format("%1 is a version of '%2' but a different kind of gun -"
+						+ " the list shows them as one row", place, gun.m_sVersionOf), said);
+			}
+		}
+
+		if (!setup.m_aAttachments)
+			return;
+
+		foreach (RK29_AttachmentDef attachment : setup.m_aAttachments)
+		{
+			if (!attachment || attachment.m_sVersionOf == "")
+				continue;
+
+			RK29_AttachmentDef headAttachment = setup.FindAttachmentDef(attachment.m_sVersionOf);
+			string headAttachmentOf;
+			if (headAttachment)
+				headAttachmentOf = headAttachment.m_sVersionOf;
+			ComplainIfVersionWrong(string.Format("attachment '%1'", attachment.m_sId),
+				attachment.m_sId, attachment.m_sVersionOf, headAttachment != null, headAttachmentOf,
+				attachment.m_sVersionHeading, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfVersionWrong(string place, string id, string versionOf,
+		bool headFound, string headOf, string heading, notnull array<string> said)
+	{
+		if (versionOf == id)
+			Complain(place + " is a version of itself", said);
+		else if (!headFound)
+			Complain(string.Format("%1 is a version of '%2', which the catalog does not have",
+				place, versionOf), said);
+		else if (headOf != "")
+			Complain(string.Format("%1 is a version of '%2', which is itself a version of '%3' -"
+				+ " name '%3' instead", place, versionOf, headOf), said);
+
+		if (heading != "")
+			Complain(string.Format("%1 sets m_sVersionHeading, which only '%2' is read for", place,
+				versionOf), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2898,7 +2972,8 @@ class RK29_KitLint
 			foreach (RK29_ResolvedEntry e : picks.m_aEntries)
 			{
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-				if (gun && (weaponId == "" || weaponId == gun.m_sWeapon)
+				if (gun && RK29_KitResolve.TargetsWeapon(weaponId, gun.m_sWeapon,
+					RK29_KitResolve.WeaponVersionOf(setup, gun.m_sWeapon))
 					&& GunReaches(setup, cls, subs, gun.m_sWeapon, groupId, entryId))
 					return true;
 
@@ -2966,7 +3041,7 @@ class RK29_KitLint
 		foreach (string refId : offered)
 		{
 			string useId;
-			if (!RK29_KitResolve.SubstitutedGroupId(subs, gunId, refId, useId))
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, gunId, refId, useId, def.m_sVersionOf))
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
 			if (ammo && useId == ammo.m_sId)
@@ -3596,7 +3671,8 @@ class RK29_KitLint
 				continue;
 			// an empty weapon axis matches any owner - the reading targets had before the axis
 			// existed
-			if (subWeapon != "" && subWeapon != refWeapon)
+			if (!RK29_KitResolve.TargetsWeapon(subWeapon, refWeapon,
+				RK29_KitResolve.WeaponVersionOf(setup, refWeapon)))
 				continue;
 
 			hits++;

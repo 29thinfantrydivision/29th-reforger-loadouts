@@ -247,7 +247,7 @@ class RK29_MenuDetailPanel
 	//! StampOwnedChoice and share the one-open rule: unfolding either folds the other.
 	protected void BuildWeaponPanel(notnull RK29_ResolvedGroup g)
 	{
-		if (m_bHostListOpen && RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (m_bHostListOpen && RK29_MenuRowKit.SelectableRowCount(g) > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
 			BuildExclusiveDetail(g);
@@ -257,12 +257,14 @@ class RK29_MenuDetailPanel
 		// the same caption folded: the tile under it is the button that opens the list. A single-option
 		// group gets neither - the header would promise a choice that does not exist, and the tile was a
 		// button that did nothing. The panel then opens straight onto what the gun owns.
-		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (RK29_MenuRowKit.SelectableRowCount(g) > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
 			StampFoldTile(g, m_Menu.WeaponLabelOf(g), m_Menu.ResolvedWeaponPrefabOf(g),
 				RK29_EMenuRowKind.HOST_FOLD, false, false);
 		}
+
+		StampVersionChoice(g);
 
 		// keyed by the weapon ID this group currently resolves to, so a pick swap re-parents the panel
 		// without touching the selection
@@ -408,7 +410,7 @@ class RK29_MenuDetailPanel
 
 		RK29_MenuRowKit.FillPreview(row, prefab);
 		RK29_MenuRowKit.FillGearSetIcon(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()));
-		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableCount(g) - 1);
+		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableRowCount(g) - 1);
 
 		if (magnifiedBadge)
 			RK29_MenuRowKit.ShowMagnifiedBadge(row, "RowMagIcon");
@@ -505,6 +507,53 @@ class RK29_MenuDetailPanel
 			RK29_EMenuRowKind.ATTACHMENT_FOLD,
 			setup && chosen && RK29_KitResolve.IsMagnifiedEntry(setup, g, chosen),
 			chosen != null && g.m_bIsOpticsPoint);
+
+		StampVersionChoice(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampVersionChoice(notnull RK29_ResolvedGroup g)
+	{
+		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		if (!chosen)
+			return;
+
+		array<RK29_ResolvedEntry> versions = {};
+		RK29_MenuRowKit.VersionsOf(g, chosen, versions);
+		if (versions.Count() < 2)
+			return;
+
+		RK29_MenuRowKit.StampHeader(m_wColDetail, RK29_MenuRowKit.VersionHeadingOf(chosen));
+
+		if (m_sOpenAttachmentGroup == RK29_MenuRowKit.VersionFoldId(g.m_sId))
+		{
+			foreach (RK29_ResolvedEntry e : versions)
+				StampEntryRow(g, e, chosen, VersionLabelIn(g, e));
+
+			return;
+		}
+
+		Widget row = RK29_MenuRowKit.StampTile(m_wColDetail, VersionLabelIn(g, chosen));
+		if (!row)
+			return;
+
+		int index = PushDetailRow(g.m_sId, "");
+		m_aDetailRows[index].m_bVersions = true;
+
+		RK29_MenuRowKit.FillPreview(row, m_Menu.EntryPreviewPrefab(chosen, g));
+		RK29_MenuRowKit.ShowMoreHint(row, versions.Count() - 1);
+		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.ATTACHMENT_FOLD, index,
+			m_aDetailHandlers);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string VersionLabelIn(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
+	{
+		string name = RK29_MenuRowKit.VersionNameOf(e);
+		if (name != "")
+			return name;
+
+		return m_Menu.EntryLabelIn(g, e);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -516,6 +565,7 @@ class RK29_MenuDetailPanel
 
 		array<RK29_ResolvedEntry> rows = {};
 		CollectRows(g, rows);
+		RK29_MenuRowKit.CollapseVersions(rows, current);
 		foreach (RK29_ResolvedEntry e : rows)
 			StampEntryRow(g, e, current);
 	}
@@ -596,6 +646,7 @@ class RK29_MenuDetailPanel
 
 		array<RK29_ResolvedEntry> rows = {};
 		CollectRows(g, rows);
+		RK29_MenuRowKit.CollapseVersions(rows, current);
 		foreach (RK29_ResolvedEntry e : rows)
 		{
 			Widget row = StampEntryRow(g, e, current);
@@ -779,9 +830,12 @@ class RK29_MenuDetailPanel
 	//! One answer of an EXCLUSIVE group, as the same compact tile the weapon column uses. Returns the
 	//! stamped row for a caller with something to say on it - the optics sections' magnified badge.
 	protected Widget StampEntryRow(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
-		RK29_ResolvedEntry current)
+		RK29_ResolvedEntry current, string label = "")
 	{
-		Widget row = RK29_MenuRowKit.StampTile(m_wColDetail, m_Menu.EntryLabelIn(g, e));
+		if (label == "")
+			label = m_Menu.EntryLabelIn(g, e);
+
+		Widget row = RK29_MenuRowKit.StampTile(m_wColDetail, label);
 		if (!row)
 			return null;
 
@@ -1502,6 +1556,14 @@ class RK29_MenuDetailPanel
 			if (m_sOpenAttachmentGroup == fold)
 				fold = "";
 			m_sOpenAttachmentGroup = fold;
+			BuildDetail();
+			return;
+		}
+
+		if (stamped.m_bVersions)
+		{
+			m_sOpenAttachmentGroup = RK29_MenuRowKit.VersionFoldId(stamped.m_sGroup);
+			m_bHostListOpen = false;
 			BuildDetail();
 			return;
 		}

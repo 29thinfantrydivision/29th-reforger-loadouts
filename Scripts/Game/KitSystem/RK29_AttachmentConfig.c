@@ -16,6 +16,15 @@ class RK29_AttachmentDef
 	[Attribute(desc: "Picker label override. Empty = the prefab's in-game display name", category: "29th")]
 	string m_sDisplayName;
 
+	[Attribute(desc: "Id of the attachment this is another version of, e.g. a colour of it. The picker shows one row for all versions offered in a list, and the versions as a pick under the chosen one. EMPTY = not a version of anything", category: "29th")]
+	string m_sVersionOf;
+
+	[Attribute(desc: "This version's name in that pick, e.g. Tan. Empty = its usual picker label", category: "29th")]
+	string m_sVersionName;
+
+	[Attribute(desc: "Heading over the version pick, set on the one the others are versions of, e.g. Colour. Empty = Version", category: "29th")]
+	string m_sVersionHeading;
+
 	[Attribute("0", desc: "This optic magnifies - drives the picker's magnified badge and the HUD magnified tally. Whether an OFFER of it counts is the attachment group's m_bMagnifiedExempt, not a property of the glass", category: "29th")]
 	bool m_bMagnified;
 
