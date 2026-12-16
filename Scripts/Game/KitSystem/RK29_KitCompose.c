@@ -50,6 +50,7 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
 	protected static ref map<ResourceName, float> s_mStorageCache = new map<ResourceName, float>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<ResourceName>> s_mClothPartCache = new map<ResourceName, ref array<ResourceName>>();
 	protected static ref map<ResourceName, string> s_mWeaponSlotTypeCache = new map<ResourceName, string>();
 
 	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
@@ -674,19 +675,31 @@ class RK29_KitCompose
 			return slots;
 
 		slots = {};
+		array<ResourceName> parts = {};
 		if (garment != ResourceName.Empty)
 		{
 			Resource res = Resource.Load(garment);
 			if (res.IsValid())
-				CollectEnabledClothSlots(res.GetResource().ToEntitySource(), slots);
+				CollectEnabledClothSlots(res.GetResource().ToEntitySource(), slots, parts);
 		}
 
 		s_mClothSlotCache.Set(garment, slots);
+		s_mClothPartCache.Set(garment, parts);
 		return slots;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectEnabledClothSlots(IEntitySource src, notnull array<string> outSlots)
+	static ResourceName GarmentSlotPart(ResourceName garment, string slotName)
+	{
+		int at = EnabledClothSlotsOf(garment).Find(slotName);
+		if (at < 0)
+			return ResourceName.Empty;
+		return s_mClothPartCache.Get(garment)[at];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectEnabledClothSlots(IEntitySource src, notnull array<string> outSlots,
+		notnull array<ResourceName> outParts)
 	{
 		if (!src)
 			return;
@@ -710,8 +723,13 @@ class RK29_KitCompose
 			if (!slot || !SourceEnabled(slot))
 				continue;
 			string name = slot.GetName();
-			if (name != "" && !outSlots.Contains(name))
-				outSlots.Insert(name);
+			if (name == "" || outSlots.Contains(name))
+				continue;
+
+			ResourceName part;
+			slot.Get("Prefab", part);
+			outSlots.Insert(name);
+			outParts.Insert(part);
 		}
 	}
 
@@ -789,6 +807,7 @@ class RK29_KitCompose
 		s_mZoomCache.Clear();
 		s_mStorageCache.Clear();
 		s_mClothSlotCache.Clear();
+		s_mClothPartCache.Clear();
 		s_mWeaponSlotTypeCache.Clear();
 		s_mCompositionCache.Clear();
 	}

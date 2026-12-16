@@ -866,6 +866,7 @@ class RK29_KitResolve
 
 			string hostId, wornId;
 			bool offered;
+			ResourceName garment;
 			RK29_ResolvedGroup host = FindWornSlotGroup(groups, g.m_sGarmentSlot);
 			if (host)
 			{
@@ -874,13 +875,16 @@ class RK29_KitResolve
 				if (worn)
 				{
 					wornId = worn.m_sId;
-					ResourceName garment = ResolveItemPrefabFor(RK29_EntryItem.Cast(worn.m_Def),
+					garment = ResolveItemPrefabFor(RK29_EntryItem.Cast(worn.m_Def),
 						ResourceName.Empty, null, factionKey, setup);
 					offered = RK29_KitCompose.GarmentOffersSlot(garment, g.m_sSlotOnGarment);
 				}
 			}
 			if (offered)
+			{
+				OfferGarmentPart(g, RK29_KitCompose.GarmentSlotPart(garment, g.m_sSlotOnGarment));
 				continue;
+			}
 
 			foreach (RK29_ResolvedEntry entry : g.m_aEntries)
 			{
@@ -893,6 +897,42 @@ class RK29_KitResolve
 				entry.m_iBlockedOver = -1;
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void OfferGarmentPart(notnull RK29_ResolvedGroup group, ResourceName part)
+	{
+		if (part == ResourceName.Empty)
+			return;
+
+		group.m_bAllowEmpty = false;
+
+		RK29_ResolvedEntry standard;
+		foreach (RK29_ResolvedEntry e : group.m_aEntries)
+		{
+			if (!e)
+				continue;
+			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
+			if (item && item.m_sPrefab == part)
+				standard = e;
+		}
+
+		if (!standard)
+		{
+			RK29_EntryItem made = new RK29_EntryItem();
+			made.m_sId = STANDARD_ENTRY;
+			made.m_bEnabled = true;
+			made.m_sPrefab = part;
+			standard = ResolveEntry(made);
+			group.m_aEntries.InsertAt(standard, 0);
+		}
+
+		int bare = group.m_aStartsOn.Find(NONE_ENTRY);
+		if (bare >= 0)
+			group.m_aStartsOn.Set(bare, standard.m_sId);
+
+		if (!HasFlaggedDefault(group))
+			standard.m_bDefault = true;
 	}
 
 	//------------------------------------------------------------------------------------------------

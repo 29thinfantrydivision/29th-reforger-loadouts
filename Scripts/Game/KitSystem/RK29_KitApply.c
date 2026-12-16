@@ -1516,9 +1516,9 @@ class RK29_KitApply
 	//! Attachments worn in a slot of a garment - RHS night vision in the helmet's NVG slot - from
 	//! the kit's garment-attachment map, keyed "<loadout slot>/<slot on the garment>". After
 	//! ReplaceClothing on purpose: the garment is the kit's own, fresh from its prefab, so a stale
-	//! attachment died with the old one and nothing here needs a strip. A garment without that slot
-	//! enabled (the vanilla PASGT under RHS) is logged and the attachment is not issued elsewhere:
-	//! carried, night vision does nothing.
+	//! attachment died with the old one; only what the prefab itself seats there is swapped out. A
+	//! garment without that slot enabled (the vanilla PASGT under RHS) is logged and the attachment
+	//! is not issued elsewhere: carried, night vision does nothing.
 	protected static void DressGarmentAttachments(SCR_InventoryStorageManagerComponent manager, EquipedLoadoutStorageComponent loadoutStorage, RK29_KitStruct kit)
 	{
 		if (kit.m_mGarmentAttachments.IsEmpty())
@@ -1557,10 +1557,24 @@ class RK29_KitApply
 				continue;
 			}
 
+			InventoryStorageSlot seat = nodes.GetSlot(slotIdx);
+			IEntity occupant;
+			if (seat)
+				occupant = seat.GetAttachedEntity();
+			ResourceName displaced = PrefabOf(occupant);
+			if (occupant && displaced == prefab)
+				continue;
+			if (occupant)
+				ForceDelete(manager, occupant, seat);
+
 			IEntity unused;
-			if (!SpawnInto(manager, prefab, nodes, slotIdx, unused))
-				Note(string.Format("[RK29] garment attachment did not equip: %1 refused %2 in %3",
-					FileNameOf(garment), FilePath.StripPath("" + prefab), slotName), LogLevel.WARNING);
+			if (SpawnInto(manager, prefab, nodes, slotIdx, unused))
+				continue;
+
+			Note(string.Format("[RK29] garment attachment did not equip: %1 refused %2 in %3",
+				FileNameOf(garment), FilePath.StripPath("" + prefab), slotName), LogLevel.WARNING);
+			if (displaced != ResourceName.Empty)
+				SpawnInto(manager, displaced, nodes, slotIdx, unused);
 		}
 	}
 
