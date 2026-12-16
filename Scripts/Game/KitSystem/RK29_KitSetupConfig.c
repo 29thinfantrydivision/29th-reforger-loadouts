@@ -58,7 +58,7 @@ enum RK29_EGunType
 //! A weapon, defined once and referenced by id. Holds only what is true of the weapon everywhere -
 //! gear belongs to the class fielding it, since shared rifles would otherwise fight over dress.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
-class RK29_WeaponDef
+class RK29_WeaponDef : RK29_GearDef
 {
 	[Attribute(desc: "Id options refer to, e.g. \"m249\"", category: "29th")]
 	string m_sId;
@@ -81,15 +81,6 @@ class RK29_WeaponDef
 	[Attribute(desc: "Colour of the magazine sets this gun prefers, an m_sColour from RK29_Magazines.conf, e.g. coyote to match its furniture. EMPTY = the plain sets only", category: "29th")]
 	string m_sMagazineColour;
 
-	[Attribute(desc: "Id of the weapon this is another version of, e.g. a colour of it. The picker shows one row for all versions offered in a list, and the versions as a pick under the chosen one. EMPTY = not a version of anything", category: "29th")]
-	string m_sVersionOf;
-
-	[Attribute(desc: "This version's name in that pick, e.g. Tan. Empty = its usual picker label", category: "29th")]
-	string m_sVersionName;
-
-	[Attribute(desc: "Heading over the version pick, set on the one the others are versions of, e.g. Colour. Empty = Version", category: "29th")]
-	string m_sVersionHeading;
-
 	// Typed to RK29_AmmoGroup on purpose: a weapon group or attachment point here would deserialize
 	// happily and then offer the gun no magazines.
 	[Attribute(desc: "This weapon's ammo choices, inline - ammo is intrinsic to the gun, so it lives here rather than in a catalog. Entry counts are the line-standard defaults; classes deviate through overrides. Empty group id = \"<weaponId>_ammo\", the name overrides address it by", category: "29th")]
@@ -98,11 +89,26 @@ class RK29_WeaponDef
 	[Attribute(desc: "Leave EMPTY for the standard loading steps (loaded-magazine picker, delete-and-spawn into the well). Set only for a gun those steps get wrong - a tube shotgun - to hand its loading to that loader class", category: "29th")]
 	ref RK29_WeaponLoader m_Loader;
 
-	[Attribute(desc: "What kind of gear this is beyond its type, names from RK29_Tags.conf, e.g. heavy_anti_tank - a script can take tagged gear away from a side and a role. Its gun type is a tag already", category: "29th")]
-	ref array<string> m_aTags;
-
 	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business", category: "29th")]
 	ref array<string> m_aGroups;
+
+	//------------------------------------------------------------------------------------------------
+	override string GearId()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string GearKind()
+	{
+		return "weapon";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	{
+		return setup.FindWeaponDef(id);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -201,6 +207,9 @@ class RK29_KitSetup
 	[Attribute(desc: "Attachment catalogs (Catalogs folder)", params: "conf class=RK29_AttachmentCatalog", category: "29th")]
 	ref array<ResourceName> m_aAttachmentConfigs;
 
+	[Attribute(desc: "Garment catalogs (Catalogs folder)", params: "conf class=RK29_GarmentCatalog", category: "29th")]
+	ref array<ResourceName> m_aGarmentConfigs;
+
 	[Attribute(desc: "Override catalogs - steps a kit names by id rather than copying", category: "29th")]
 	ref array<ResourceName> m_aOverrideConfigs;
 
@@ -241,6 +250,9 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
 	ref array<ref RK29_AttachmentDef> m_aAttachments;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentConfigs", category: "29th")]
+	ref array<ref RK29_GarmentDef> m_aGarments;
+
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aOverrideConfigs", category: "29th")]
 	ref array<ref RK29_Override> m_aOverrides;
 
@@ -258,6 +270,7 @@ class RK29_KitSetup
 	protected ref map<string, RK29_Override> m_mOverrideIndex;
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentIndex;
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
+	protected ref map<string, RK29_GarmentDef> m_mGarmentIndex;
 	protected ref array<string> m_aOffAtStart;
 	// parts read off guns, which no catalog lists; these own their values
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
@@ -631,6 +644,25 @@ class RK29_KitSetup
 	static bool IsFactionless(array<string> keys)
 	{
 		return !keys || keys.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_GarmentDef FindGarmentDef(string id)
+	{
+		if (id == "" || !m_aGarments)
+			return null;
+
+		if (!m_mGarmentIndex)
+		{
+			m_mGarmentIndex = new map<string, RK29_GarmentDef>();
+			foreach (RK29_GarmentDef def : m_aGarments)
+			{
+				if (def && !m_mGarmentIndex.Contains(def.m_sId))
+					m_mGarmentIndex.Set(def.m_sId, def);
+			}
+		}
+
+		return m_mGarmentIndex.Get(id);
 	}
 
 	//------------------------------------------------------------------------------------------------

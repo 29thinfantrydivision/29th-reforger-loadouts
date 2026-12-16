@@ -36,6 +36,7 @@ class RK29_KitLint
 		VerifyVersions(setup);
 		VerifyExclusions(setup);
 		VerifyGarmentAttachments(setup, lists, homes, guns, inlineWhere);
+		VerifyGarmentRows(setup, lists, homes, inlineWhere);
 		VerifyChamberIds(setup);
 		VerifyChungusFloors(setup);
 		VerifyWireIds(setup, lists, homes, guns, inlineWhere);
@@ -99,6 +100,11 @@ class RK29_KitLint
 		{
 			if (att)
 				ComplainIfUnknownTags(setup, att.m_aTags, "attachment '" + att.m_sId + "'", carried, said);
+		}
+		foreach (RK29_GarmentDef garment : setup.m_aGarments)
+		{
+			if (garment)
+				ComplainIfUnknownTags(setup, garment.m_aTags, "garment '" + garment.m_sId + "'", carried, said);
 		}
 		foreach (RK29_ItemAlias alias : setup.m_aAliases)
 		{
@@ -782,6 +788,12 @@ class RK29_KitLint
 				unloaded += ReportIfUnloaded(adef.m_sPrefab, "attachment '" + adef.m_sId + "'", seen);
 		}
 
+		foreach (RK29_GarmentDef gdef : setup.m_aGarments)
+		{
+			if (gdef)
+				unloaded += ReportIfUnloaded(gdef.m_sPrefab, "garment '" + gdef.m_sId + "'", seen);
+		}
+
 		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
 		{
 			if (!wdef)
@@ -957,6 +969,59 @@ class RK29_KitLint
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 garment-attachment group(s) cannot be worn"
 				+ " as written", said.Count()), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyGarmentRows(notnull RK29_KitSetup setup,
+		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
+		notnull array<string> inlineWhere)
+	{
+		array<string> said = {};
+		foreach (int i, RK29_ChoiceGroup g : lists)
+		{
+			if (!g || !g.m_aEntries)
+				continue;
+
+			bool worn = RK29_ClothingGroup.Cast(g) || RK29_GarmentAttachmentGroup.Cast(g);
+			string where = "catalog";
+			if (homes[i] == HOME_INLINE)
+				where = inlineWhere[i];
+
+			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
+			{
+				RK29_EntryItem item = RK29_EntryItem.Cast(e);
+				if (!item)
+					continue;
+
+				string place = string.Format("%1 group '%2' row '%3'", where, g.m_sId,
+					RK29_KitResolve.EntryIdOf(item));
+				RK29_EntryGarment garment = RK29_EntryGarment.Cast(item);
+				if (!garment)
+				{
+					if (worn && (item.m_sAlias == "" || item.m_sPrefab != ResourceName.Empty))
+						Complain(place + " names neither a garment nor only a per-faction alias -"
+							+ " a garment worn by every side is written once in RK29_Garments.conf"
+							+ " and the row names it", said);
+					continue;
+				}
+
+				if (!worn)
+					Complain(place + " names a garment in a list nobody wears - garment rows belong"
+						+ " in clothing and garment-attachment lists", said);
+				else if (!setup.FindGarmentDef(garment.m_sGarment))
+					Complain(string.Format("%1 names the garment '%2', which RK29_Garments.conf does"
+						+ " not have", place, garment.m_sGarment), said);
+
+				if (item.m_sPrefab != ResourceName.Empty || item.m_sAlias != ""
+					|| item.m_sVariant != "" || item.m_sType != "")
+					Complain(place + " states a prefab, alias, variant or type beside its garment -"
+						+ " the garment states what is worn", said);
+			}
+		}
+
+		if (!said.IsEmpty())
+			Print(string.Format("[RK29] config ERROR - %1 garment row problem(s)", said.Count()),
+				LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2153,61 +2218,80 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifyVersions(notnull RK29_KitSetup setup)
 	{
-		array<string> said = {};
+		array<RK29_GearDef> defs = {};
 		if (setup.m_aWeaponDefs)
 		{
-			foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
-			{
-				if (!gun || gun.m_sVersionOf == "")
-					continue;
-
-				string place = string.Format("weapon '%1'", gun.m_sId);
-				RK29_WeaponDef head = setup.FindWeaponDef(gun.m_sVersionOf);
-				string headOf;
-				if (head)
-					headOf = head.m_sVersionOf;
-				ComplainIfVersionWrong(place, gun.m_sId, gun.m_sVersionOf, head != null, headOf,
-					gun.m_sVersionHeading, said);
-				if (head && head.m_eType != gun.m_eType)
-					Complain(string.Format("%1 is a version of '%2' but a different kind of gun -"
-						+ " the list shows them as one row", place, gun.m_sVersionOf), said);
-			}
+			foreach (RK29_WeaponDef weaponDef : setup.m_aWeaponDefs)
+				defs.Insert(weaponDef);
 		}
 
-		if (!setup.m_aAttachments)
-			return;
-
-		foreach (RK29_AttachmentDef attachment : setup.m_aAttachments)
+		if (setup.m_aAttachments)
 		{
-			if (!attachment || attachment.m_sVersionOf == "")
+			foreach (RK29_AttachmentDef attachmentDef : setup.m_aAttachments)
+				defs.Insert(attachmentDef);
+		}
+
+		if (setup.m_aGarments)
+		{
+			foreach (RK29_GarmentDef garmentDef : setup.m_aGarments)
+				defs.Insert(garmentDef);
+		}
+
+		array<string> said = {};
+		map<string, string> namesTaken = new map<string, string>();
+		foreach (RK29_GearDef def : defs)
+		{
+			if (!def || def.m_sVersionOf == "")
 				continue;
 
-			RK29_AttachmentDef headAttachment = setup.FindAttachmentDef(attachment.m_sVersionOf);
-			string headAttachmentOf;
-			if (headAttachment)
-				headAttachmentOf = headAttachment.m_sVersionOf;
-			ComplainIfVersionWrong(string.Format("attachment '%1'", attachment.m_sId),
-				attachment.m_sId, attachment.m_sVersionOf, headAttachment != null, headAttachmentOf,
-				attachment.m_sVersionHeading, said);
+			string place = def.GearPlace();
+			RK29_GearDef main = def.FindOfKind(setup, def.m_sVersionOf);
+			if (def.m_sVersionOf == def.GearId())
+				Complain(place + " is a version of itself", said);
+			else if (!main)
+				Complain(string.Format("%1 is a version of '%2', which the catalog does not have",
+					place, def.m_sVersionOf), said);
+			else if (main.m_sVersionOf != "")
+				Complain(string.Format("%1 is a version of '%2', which is itself a version of '%3' -"
+					+ " name '%3' instead", place, def.m_sVersionOf, main.m_sVersionOf), said);
+
+			if (def.m_sVersionHeading != "")
+				Complain(string.Format("%1 sets m_sVersionHeading, which only '%2' is read for", place,
+					def.m_sVersionOf), said);
+
+			RK29_WeaponDef gun = RK29_WeaponDef.Cast(def);
+			RK29_WeaponDef mainGun = RK29_WeaponDef.Cast(main);
+			if (gun && mainGun && mainGun.m_eType != gun.m_eType)
+				Complain(string.Format("%1 is a version of '%2' but a different kind of gun -"
+					+ " the list shows them as one row", place, def.m_sVersionOf), said);
+
+			if (main && main.m_sVersionName != "")
+				ComplainIfVersionNameTaken(main, main.m_sVersionName, namesTaken, said);
+
+			if (def.m_sVersionName != "")
+				ComplainIfVersionNameTaken(def, def.m_sVersionName, namesTaken, said);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfVersionWrong(string place, string id, string versionOf,
-		bool headFound, string headOf, string heading, notnull array<string> said)
+	protected static void ComplainIfVersionNameTaken(notnull RK29_GearDef def, string name,
+		notnull map<string, string> namesTaken, notnull array<string> said)
 	{
-		if (versionOf == id)
-			Complain(place + " is a version of itself", said);
-		else if (!headFound)
-			Complain(string.Format("%1 is a version of '%2', which the catalog does not have",
-				place, versionOf), said);
-		else if (headOf != "")
-			Complain(string.Format("%1 is a version of '%2', which is itself a version of '%3' -"
-				+ " name '%3' instead", place, versionOf, headOf), said);
+		string family = def.m_sVersionOf;
+		if (family == "")
+			family = def.GearId();
 
-		if (heading != "")
-			Complain(string.Format("%1 sets m_sVersionHeading, which only '%2' is read for", place,
-				versionOf), said);
+		string key = def.GearKind() + ":" + family + ":" + name;
+		string holder;
+		if (!namesTaken.Find(key, holder))
+		{
+			namesTaken.Insert(key, def.GearId());
+			return;
+		}
+
+		if (holder != def.GearId())
+			Complain(string.Format("%1 and '%2' are both called '%3' in the version pick of '%4'",
+				def.GearPlace(), holder, name, family), said);
 	}
 
 	//------------------------------------------------------------------------------------------------

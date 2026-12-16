@@ -268,6 +268,10 @@ class RK29_KitResolve
 			return adef.m_sPrefab;
 		}
 
+		RK29_EntryGarment garment = RK29_EntryGarment.Cast(e);
+		if (garment)
+			return GarmentPrefabOf(setup, garment);
+
 		RK29_EntryItem item = RK29_EntryItem.Cast(e);
 		if (!item)
 			return ResourceName.Empty;
@@ -887,7 +891,7 @@ class RK29_KitResolve
 			{
 				ResourceName part = RK29_KitCompose.GarmentSlotPart(garment, g.m_sSlotOnGarment);
 				if (!IsGarmentPartWithheld(setup, g.m_sSlotOnGarment, part, factionKey, withheld))
-					OfferGarmentPart(g, part);
+					OfferGarmentPart(g, part, setup, factionKey);
 				continue;
 			}
 
@@ -1098,7 +1102,8 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void OfferGarmentPart(notnull RK29_ResolvedGroup group, ResourceName part)
+	protected static void OfferGarmentPart(notnull RK29_ResolvedGroup group, ResourceName part,
+		notnull RK29_KitSetup setup, string factionKey)
 	{
 		if (part == ResourceName.Empty)
 			return;
@@ -1111,7 +1116,8 @@ class RK29_KitResolve
 			if (!e)
 				continue;
 			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
-			if (item && RK29_KitCompose.SamePrefab(item.m_sPrefab, part))
+			if (item && RK29_KitCompose.SamePrefab(
+				ResolveItemPrefabFor(item, ResourceName.Empty, null, factionKey, setup), part))
 				standard = e;
 		}
 
@@ -2097,6 +2103,16 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static ResourceName GarmentPrefabOf(notnull RK29_KitSetup setup, notnull RK29_EntryGarment garment)
+	{
+		RK29_GarmentDef def = setup.FindGarmentDef(garment.m_sGarment);
+		if (!def)
+			return ResourceName.Empty;
+
+		return def.m_sPrefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static ref array<string> s_aComplained = {};
 
 	//------------------------------------------------------------------------------------------------
@@ -2660,7 +2676,7 @@ class RK29_KitResolve
 	//! from the group for a clothing or garment-attachment group; an equipment entry carries its
 	//! own. The maps are not interchangeable - a garment routed to m_mEquipment simply never appears.
 	protected static RK29_WeaponAmmo RowFor(notnull RK29_ResolvedEntry entry, int count,
-		notnull RK29_ResolvedGroup g)
+		notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
 	{
 		RK29_EntryItem item = RK29_EntryItem.Cast(entry.m_Def);
 		if (!item)
@@ -2671,6 +2687,10 @@ class RK29_KitResolve
 		row.m_sVariant = item.m_sVariant;
 		row.m_sPrefab = item.m_sPrefab;
 		row.m_sType = item.m_sType;
+
+		RK29_EntryGarment garment = RK29_EntryGarment.Cast(item);
+		if (garment)
+			row.m_sPrefab = GarmentPrefabOf(setup, garment);
 		row.m_iCount = count;
 
 		RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(entry.m_Def);
@@ -2738,6 +2758,9 @@ class RK29_KitResolve
 		RK29_EntryAttachment a = RK29_EntryAttachment.Cast(def);
 		if (a)
 			return a.m_sAttachment;
+		RK29_EntryGarment gar = RK29_EntryGarment.Cast(def);
+		if (gar)
+			return gar.m_sGarment;
 		RK29_EntryItem it = RK29_EntryItem.Cast(def);
 		if (it)
 		{
@@ -4318,6 +4341,10 @@ class RK29_KitResolve
 		if (!item)
 			return ResourceName.Empty;
 
+		RK29_EntryGarment garment = RK29_EntryGarment.Cast(item);
+		if (garment)
+			return GarmentPrefabOf(setup, garment);
+
 		if (item.m_sPrefab != ResourceName.Empty)
 			return item.m_sPrefab;
 
@@ -4586,7 +4613,7 @@ class RK29_KitResolve
 			return;
 		}
 
-		RK29_WeaponAmmo one = RowFor(chosen, 1, g);
+		RK29_WeaponAmmo one = RowFor(chosen, 1, g, setup);
 		if (!one)
 			return;
 
@@ -4682,7 +4709,7 @@ class RK29_KitResolve
 		{
 			if (!entry || counts[idx] <= 0)
 				continue;
-			RK29_WeaponAmmo row = RowFor(entry, counts[idx], g);
+			RK29_WeaponAmmo row = RowFor(entry, counts[idx], g, setup);
 			if (row)
 				ammo.Insert(row);
 		}

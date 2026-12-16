@@ -397,6 +397,8 @@ class RK29_KitManager
 			m_Setup.m_aChoiceGroups = {};
 		if (!m_Setup.m_aAttachments)
 			m_Setup.m_aAttachments = {};
+		if (!m_Setup.m_aGarments)
+			m_Setup.m_aGarments = {};
 		if (!m_Setup.m_aWeaponDefs)
 			m_Setup.m_aWeaponDefs = {};
 		if (!m_Setup.m_aOverrides)
@@ -551,6 +553,19 @@ class RK29_KitManager
 			{
 				if (adef)
 					m_Setup.m_aAttachments.Insert(adef);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aGarmentConfigs, RK29_GarmentCatalog, "garment");
+		foreach (Managed garmentRaw : catalogs)
+		{
+			RK29_GarmentCatalog gcat = RK29_GarmentCatalog.Cast(garmentRaw);
+			if (!gcat.m_aGarments)
+				continue;
+			foreach (RK29_GarmentDef gdef : gcat.m_aGarments)
+			{
+				if (gdef)
+					m_Setup.m_aGarments.Insert(gdef);
 			}
 		}
 

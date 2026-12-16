@@ -69,6 +69,8 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 			return s;
 		if (source.Get("m_sAttachment", s) && s != "")
 			return s;
+		if (source.Get("m_sGarment", s) && s != "")
+			return s;
 		if (source.Get("m_sAlias", s) && s != "")
 			return s;
 		if (source.Get("m_sVariant", s) && s != "")
@@ -284,6 +286,14 @@ class RK29_EntryEquipment : RK29_EntryItem
 {
 	[Attribute(desc: "SCR_EquipmentStorageSlot name off the character prefab - BinocularSlot, WristwatchSlot. This is what makes the entry worn instead of carried; empty would make it an ordinary item, so do not leave it empty", category: "29th")]
 	string m_sSlot;
+}
+
+//------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_ChoiceEntryTitle()]
+class RK29_EntryGarment : RK29_EntryItem
+{
+	[Attribute(desc: "Garment id from the garment catalog, RK29_Garments.conf. Leave the alias, variant and prefab fields empty: the garment states its prefab", category: "29th")]
+	string m_sGarment;
 }
 
 //------------------------------------------------------------------------------------------------

@@ -326,7 +326,7 @@ class RK29_MenuDetailPanel
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
 
-		if (m_bHostListOpen && RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (m_bHostListOpen && RK29_MenuRowKit.SelectableRowCount(g) > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
 			BuildExclusiveDetail(g);
@@ -335,13 +335,14 @@ class RK29_MenuDetailPanel
 
 		// a slot offering one garment gets neither caption nor tile, exactly as a gun with one answer
 		// does: the panel then opens straight onto what seats on it, which is the only question left
-		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (RK29_MenuRowKit.SelectableRowCount(g) > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
 			StampFoldTile(g, m_Menu.ExclusiveTileSummary(g), m_Menu.ExclusiveTilePreview(g),
 				RK29_EMenuRowKind.HOST_FOLD, false, false);
 		}
 
+		StampVersionChoice(g);
 		StampHostedGroups(g.m_sWornSlot);
 	}
 
@@ -562,7 +563,8 @@ class RK29_MenuDetailPanel
 		if (versions.Count() < 2)
 			return;
 
-		RK29_MenuRowKit.StampHeader(m_wColDetail, RK29_MenuRowKit.VersionHeadingOf(chosen));
+		RK29_MenuRowKit.StampHeader(m_wColDetail,
+			RK29_Versions.HeadingOf(RK29_MenuRowKit.Setup(), chosen));
 
 		if (m_sOpenAttachmentGroup == RK29_MenuRowKit.VersionFoldId(g.m_sId))
 		{
@@ -588,7 +590,7 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	protected string VersionLabelIn(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
-		string name = RK29_MenuRowKit.VersionNameOf(e);
+		string name = RK29_Versions.NameOf(RK29_MenuRowKit.Setup(), e);
 		if (name != "")
 			return name;
 

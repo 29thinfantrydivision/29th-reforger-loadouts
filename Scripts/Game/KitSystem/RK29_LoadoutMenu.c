@@ -1333,7 +1333,8 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Authored label, else the resolved item's own in-game name, else the entry id.
+	//! The row's authored label, else its definition's, else the resolved item's own in-game name,
+	//! else the entry id.
 	protected string EntryLabel(RK29_ResolvedEntry e)
 	{
 		if (!e)
@@ -1341,6 +1342,10 @@ class RK29_LoadoutMenu
 
 		if (e.m_Def && e.m_Def.m_sDisplayName != "")
 			return e.m_Def.m_sDisplayName;
+
+		string defined = DefinitionLabel(e);
+		if (defined != "")
+			return defined;
 
 		ResourceName prefab = EntryPreviewPrefab(e);
 		if (prefab != ResourceName.Empty)
@@ -1354,6 +1359,16 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string DefinitionLabel(notnull RK29_ResolvedEntry e)
+	{
+		RK29_GearDef def = RK29_Versions.DefOf(RK29_MenuRowKit.Setup(), e);
+		if (!def)
+			return "";
+
+		return def.AuthoredName();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string EntryLabelIn(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry e)
 	{
 		if (e && RK29_EntryItem.Cast(e.m_Def))
@@ -1364,10 +1379,14 @@ class RK29_LoadoutMenu
 
 	//------------------------------------------------------------------------------------------------
 	//! An item row names the item, not the entry: "7.62x39mm 30rnd Magazine", never "ball" - the
-	//! entry id is a word in the group's own vocabulary. The authored label, then the id, are the
-	//! fallbacks.
+	//! entry id is a word in the group's own vocabulary. A definition's authored label still wins; the
+	//! row's authored label, then the id, are the fallbacks.
 	protected string ItemEntryLabel(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
+		string defined = DefinitionLabel(e);
+		if (defined != "")
+			return defined;
+
 		ResourceName prefab = ItemEntryPrefab(g, e);
 		if (prefab != ResourceName.Empty)
 		{

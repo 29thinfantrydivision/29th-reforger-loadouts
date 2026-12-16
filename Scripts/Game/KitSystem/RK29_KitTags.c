@@ -665,6 +665,15 @@ class RK29_KitTags
 			return;
 		}
 
+		RK29_EntryGarment garment = RK29_EntryGarment.Cast(e);
+		if (garment)
+		{
+			RK29_GarmentDef gdef = setup.FindGarmentDef(garment.m_sGarment);
+			if (gdef)
+				AddAll(gdef.m_aTags, outTags);
+			return;
+		}
+
 		RK29_EntryItem item = RK29_EntryItem.Cast(e);
 		if (item)
 			ItemTagsOf(setup, item, ownerWeapon, outTags);
