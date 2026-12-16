@@ -196,7 +196,10 @@ class RK29_QuickBar
 			AddCount(outCounts, prefab);
 
 		foreach (string key, ResourceName prefab : kit.m_mGarmentAttachments)
-			AddCount(outCounts, prefab);
+		{
+			if (prefab != ResourceName.Empty)
+				AddCount(outCounts, prefab);
+		}
 
 		string primed = GuidOf(RK29_KitApply.GrenadeToPrime(kit));
 		int n;

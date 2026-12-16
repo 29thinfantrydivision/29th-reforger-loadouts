@@ -238,8 +238,10 @@ item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type
 
 Ammunition is tagged by name, once, in `m_aAmmoTags` at the end of `Catalogs/RK29_Magazines.conf`.
 The name is a magazine variant's (`ap`) or the one a gun gives its own round (`pg7vl`), and every
-gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. A row has its own
-`m_aTags` only where it names a prefab directly, or is a gear set.
+gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. A disposable
+launcher is its own round, so its warhead tag sits on the gun: the M72, RPG-22, RPG-75, LAW 66 and
+LAW 80 carry `heat`, and switching `heat` off takes the launcher away with its spares. A row has its
+own `m_aTags` only where it names a prefab directly, or is a gear set.
 
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
@@ -288,8 +290,13 @@ both `anti_air`, so none of it shows until `anti_air` is given back. A switchabl
 straight into `sidearms`; a switchable primary needs its own list, included by every primary list.
 
 Gear with a tag that is off for a kit is left out of the kit's lists as if its mod were not
-loaded. A list left empty is not offered. A kit already worn keeps its gear until it is issued
-again. Every kit's role file states its role in `m_sRole`, which is what a switch for a role reaches.
+loaded. A list left empty is not offered. A part a gun's prefab already has fitted comes off the
+gun when its catalog attachment has a tag that is off, whether or not the kit offers a choice for
+that spot. The same holds for a device a helmet comes with in one of its slots (night vision): it
+comes off when every catalog row offering it there has a tag that is off. A row switched off with
+`m_bEnabled 0` still counts, so a device the helmet brings but no kit offers gets a parked row whose
+only job is its tag (the PVS-31 TAN/BLK and the Patrol IR thermal in the night-vision list). A kit already worn keeps its gear until it is issued again. Every kit's role file
+states its role in `m_sRole`, which is what a switch for a role reaches.
 
 From a script, on the server of a Game Master game mode:
 `RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`, `RK29_KitTags.Add_S(...)` and

@@ -633,10 +633,11 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Three tiers, most recent first: this session's unapplied edits, then the saved kit the class
-	//! was last APPLIED from in any session, then the authored defaults. The middle tier is why a
-	//! player who saved a kit once does not rebuild it on a fresh server; a saved kit deleted since
-	//! falls through to the defaults, which is what the Standard row holds.
+	//! Four tiers, most recent first: this session's unapplied edits, then the kit the server says
+	//! is worn (RK29_LocalStash - a rejoin inside the same scenario finds it again), then the saved
+	//! kit the class was last APPLIED from in any session, then the authored defaults. The third
+	//! tier is why a player who saved a kit once does not rebuild it on a fresh server; a saved kit
+	//! deleted since falls through to the defaults, which is what the Standard row holds.
 	void LoadPicks()
 	{
 		m_aPicks = new array<ref RK29_ChoicePick>();
@@ -649,6 +650,12 @@ class RK29_LoadoutMenu
 		if (s_mSavedPicks.Find(cls.m_sKitName, saved) && saved)
 		{
 			m_aPicks = saved;
+			return;
+		}
+
+		if (RK29_LocalStash.Kit() == cls.m_sKitName)
+		{
+			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
 			return;
 		}
 

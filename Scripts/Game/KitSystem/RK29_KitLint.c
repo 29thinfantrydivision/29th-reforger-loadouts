@@ -447,12 +447,11 @@ class RK29_KitLint
 
 		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 		{
-			RK29_EntryItem row = RK29_EntryItem.Cast(e);
-			if (!row || row.m_sVariant == "")
+			if (!e || !RK29_KitResolve.NeedsAGun(e))
 				continue;
 			Complain(string.Format("%1 group '%2' row '%3' names a magazine variant"
 				+ " - a gear set has no gun to resolve it through; use a prefab or an alias", place, id,
-				RK29_KitResolve.EntryIdOf(row)), said);
+				RK29_KitResolve.EntryIdOf(e)), said);
 		}
 	}
 
@@ -466,6 +465,23 @@ class RK29_KitLint
 	{
 		if (!gearSet.m_aVariants)
 			return;
+
+		array<string> reachable = {};
+		reachable.Copy(setIds);
+		if (gearSet.m_aGroups)
+		{
+			foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
+			{
+				RK29_ChoiceGroup def = DefinitionOf(setup, authored);
+				if (!def || !def.m_aIncludeGroups)
+					continue;
+				foreach (string includeId : def.m_aIncludeGroups)
+				{
+					if (!reachable.Contains(includeId))
+						reachable.Insert(includeId);
+				}
+			}
+		}
 
 		array<RK29_GearSetVariant> seen = {};
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
@@ -495,13 +511,13 @@ class RK29_KitLint
 			seen.Insert(v);
 
 			string variantPlace = place + " variant '" + v.m_sId + "'";
-			ComplainIfVariantContentsWrong(setup, gearSet, v, variantPlace, setIds, said);
+			ComplainIfVariantContentsWrong(setup, gearSet, v, variantPlace, reachable, said);
 			if (!v.m_aAdjust)
 				continue;
 			foreach (RK29_OverrideAdjust adj : v.m_aAdjust)
 			{
 				if (adj)
-					ComplainIfVariantAdjustWrong(setup, gearSet, adj, variantPlace, setIds, said);
+					ComplainIfVariantAdjustWrong(setup, gearSet, adj, variantPlace, reachable, said);
 			}
 		}
 	}
@@ -885,6 +901,9 @@ class RK29_KitLint
 			return;
 
 		ComplainIfReserved("group id", g.m_sId, ";=|", where, said);
+		if (g.m_sId.IndexOf(":") >= 0 || g.m_sId.IndexOf("/") >= 0)
+			Complain(string.Format("%1 group id '%2' holds ':' or '/', which a path like"
+				+ " 'gun:list/entry' cuts on - no override or exclusion can name it", where, g.m_sId), said);
 		if (!g.m_aEntries)
 			return;
 
@@ -1427,7 +1446,8 @@ class RK29_KitLint
 				+ " than %3 of an EXCLUSIVE choice, which holds at most one - the exclusion can never"
 				+ " fire; use 0", cls.m_sKitName, exclusion.m_sWhen, exclusion.m_iOver), said);
 		if (whenGroup != "" && whenGroup == blockGroup && SameGunAxis(setup, whenWeapon, blockWeapon)
-			&& (whenEntry == "" || blockEntry == "" || whenEntry == blockEntry))
+			&& (whenEntry == "" || blockEntry == "" || whenEntry == blockEntry)
+			&& (blockEntry != RK29_KitResolve.NONE_ENTRY || whenEntry == RK29_KitResolve.NONE_ENTRY))
 			Complain(string.Format("kit '%1' exclusion '%2 blocks %3' blocks its own"
 				+ " trigger, so it undoes itself on the next resolve",
 				cls.m_sKitName, exclusion.m_sWhen, exclusion.m_sBlock), said);
@@ -1708,7 +1728,19 @@ class RK29_KitLint
 		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
-		VerifySectionOrder(setup, said);
+		array<string> listIds = {};
+		foreach (int i, RK29_ChoiceGroup g : lists)
+		{
+			if (!g)
+				continue;
+			if (homes[i] == HOME_INLINE && inlineWhere[i].IndexOf("gear set") == 0)
+				continue;
+			if (g.m_sId != "")
+				listIds.Insert(g.m_sId);
+			else if (homes[i] == HOME_GUN)
+				listIds.Insert(guns[i].m_sId + RK29_KitResolve.AMMO_SUFFIX);
+		}
+		VerifySectionOrder(setup, listIds, said);
 
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
@@ -1722,7 +1754,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void VerifySectionOrder(notnull RK29_KitSetup setup, notnull array<string> said)
+	protected static void VerifySectionOrder(notnull RK29_KitSetup setup,
+		notnull array<string> listIds, notnull array<string> said)
 	{
 		if (!setup.m_aSectionOrder || !setup.m_aSectionOrder.Contains(RK29_KitResolve.GUN_SECTIONS))
 		{
@@ -1742,8 +1775,8 @@ class RK29_KitLint
 				Complain("m_aSectionOrder names '" + id + "' twice", said);
 			seen.Insert(id);
 
-			if (id != RK29_KitResolve.GUN_SECTIONS && !setup.FindChoiceGroup(id))
-				Complain("m_aSectionOrder names '" + id + "', which is not a list in any catalog", said);
+			if (id != RK29_KitResolve.GUN_SECTIONS && !listIds.Contains(id))
+				Complain("m_aSectionOrder names '" + id + "', which is not a list anywhere", said);
 		}
 	}
 
@@ -2440,6 +2473,36 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void CollectSidesReaching(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<string>> outSides)
+	{
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp)
+				continue;
+
+			array<string> refs = {};
+			CollectGroupRefs(setup, cls, comp, refs);
+			foreach (string path : refs)
+			{
+				string weaponId, groupId, entryId;
+				RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+				array<string> sides = outSides.Get(groupId);
+				if (!sides)
+				{
+					sides = {};
+					outSides.Set(groupId, sides);
+				}
+				if (!sides.Contains(cls.m_sSideFactionKey))
+					sides.Insert(cls.m_sSideFactionKey);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Both ways an authored budget leaves a group unusable before anyone has picked anything.
 	//!
 	//! Over the ceiling: spend is measured with defaults standing in for unpicked rows, so the group
@@ -2455,7 +2518,7 @@ class RK29_KitLint
 	//! Per faction, because ugl_grenades authors a US and a USSR "he" row and only one
 	//! reaches any player. Not covered: an override's m_aAdjust moving a default or a budget per kit.
 	protected static void ComplainIfBudgetUnworkable(RK29_ChoiceGroup group, string where,
-		notnull array<string> said)
+		array<string> reaching, notnull array<string> said)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
 		if (!g || !g.m_bEnabled || g.m_eKind != RK29_EChoiceKind.BUDGETED || !g.m_aEntries)
@@ -2478,7 +2541,17 @@ class RK29_KitLint
 			}
 		}
 		if (keys.IsEmpty())
+		{
 			keys.Insert("");
+		}
+		else if (reaching)
+		{
+			foreach (string reachedSide : reaching)
+			{
+				if (!keys.Contains(reachedSide))
+					keys.Insert(reachedSide);
+			}
+		}
 
 		foreach (string key : keys)
 		{
@@ -2543,6 +2616,8 @@ class RK29_KitLint
 		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
+		map<string, ref array<string>> sidesOf = new map<string, ref array<string>>();
+		CollectSidesReaching(setup, sidesOf);
 
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
@@ -2551,7 +2626,10 @@ class RK29_KitLint
 				where = "catalog";
 			else if (homes[i] == HOME_GUN)
 				where = "weapon '" + guns[i].m_sId + "' ammo";
-			ComplainIfBudgetUnworkable(g, where, said);
+			array<string> reaching;
+			if (g)
+				reaching = sidesOf.Get(g.m_sId);
+			ComplainIfBudgetUnworkable(g, where, reaching, said);
 			ComplainIfMaxZero(g, where, said);
 		}
 
@@ -3248,6 +3326,7 @@ class RK29_KitLint
 			foreach (RK29_ResolvedGroup own : groups)
 				WarnIfStartless(cls, own, warned);
 			ComplainIfWornListEmpty(cls, groups, said);
+			ComplainIfWornListTaggedAway(setup, cls, comp, overrides, subs, groups, said);
 		}
 
 		foreach (string miss : misses)
@@ -3468,16 +3547,46 @@ class RK29_KitLint
 		{
 			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || g.m_bShed)
 				continue;
-
-			bool anyoneCanWear = false;
-			foreach (RK29_ResolvedEntry e : g.m_aEntries)
-			{
-				if (e && e.m_Def && !e.m_Def.m_bDonorOnly)
-					anyoneCanWear = true;
-			}
-			if (!anyoneCanWear)
+			if (!AnyoneCanWear(g))
 				Complain(string.Format("kit '%1' must wear something from list '%2', but it"
 					+ " is empty or donor only for this side", cls.m_sKitName, g.m_sId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool AnyoneCanWear(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && e.m_Def && !e.m_Def.m_bDonorOnly)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfWornListTaggedAway(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
+		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
+	{
+		array<string> off = {};
+		RK29_KitTags.CollectOff(setup, cls.m_sSideFactionKey, RK29_KitTags.RoleOf(cls), off);
+		if (off.IsEmpty())
+			return;
+
+		array<ref RK29_ResolvedGroup> tagged = {};
+		RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, off, tagged);
+		RK29_KitResolve.ApplyContents(overrides, setup, off, cls.m_sSideFactionKey, tagged);
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || !AnyoneCanWear(g))
+				continue;
+			RK29_ResolvedGroup after = RK29_KitResolve.FindGroupOwnedBy(tagged, "", g.m_sId);
+			if (!after || !AnyoneCanWear(after))
+				Complain(string.Format("kit '%1' must wear something from list '%2', but"
+					+ " everything it holds for this side is behind a tag that is off at start",
+					cls.m_sKitName, g.m_sId), said);
 		}
 	}
 
@@ -3746,14 +3855,28 @@ class RK29_KitLint
 			groups.Insert(g);
 		}
 
+		array<RK29_Override> overrides = {};
+		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+		foreach (RK29_Override step : overrides)
+		{
+			if (!step.m_aAddGroups)
+				continue;
+			foreach (string addId : step.m_aAddGroups)
+			{
+				if (!outRefs.Contains(addId))
+					outRefs.Insert(addId);
+				RK29_ChoiceGroup addedDef = setup.FindChoiceGroup(addId);
+				if (addedDef)
+					groups.Insert(addedDef);
+			}
+		}
+
 		array<string> weaponIds = {};
 		foreach (RK29_ChoiceGroup g : groups)
 		{
 			CollectWeaponIds(setup, g, weaponIds);
 		}
 
-		array<RK29_Override> overrides = {};
-		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
 		array<RK29_ChoiceEntryBase> added = {};
 		CollectAddedEntries(setup, overrides, added);
 		foreach (RK29_ChoiceEntryBase e : added)

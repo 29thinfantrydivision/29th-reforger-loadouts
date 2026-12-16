@@ -257,6 +257,8 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ChoiceGroup> m_mChoiceGroupIndex;
 	protected ref map<string, RK29_Override> m_mOverrideIndex;
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentIndex;
+	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
+	protected ref array<string> m_aOffAtStart;
 	// parts read off guns, which no catalog lists; these own their values
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
 	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
@@ -328,9 +330,53 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
+	RK29_AttachmentDef FindAttachmentByPrefab(ResourceName prefab)
+	{
+		if (prefab == ResourceName.Empty || !m_aAttachments)
+			return null;
+
+		if (!m_mAttachmentByPrefab)
+		{
+			m_mAttachmentByPrefab = new map<string, RK29_AttachmentDef>();
+			foreach (RK29_AttachmentDef def : m_aAttachments)
+			{
+				if (!def || def.m_sPrefab == ResourceName.Empty)
+					continue;
+				string key = RK29_KitCompose.PrefabKey(def.m_sPrefab);
+				if (!m_mAttachmentByPrefab.Contains(key))
+					m_mAttachmentByPrefab.Set(key, def);
+			}
+		}
+
+		return m_mAttachmentByPrefab.Get(RK29_KitCompose.PrefabKey(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<string> OffAtStartTags()
+	{
+		if (!m_aOffAtStart)
+		{
+			m_aOffAtStart = {};
+			if (m_aTagDefs)
+			{
+				foreach (RK29_TagDef def : m_aTagDefs)
+				{
+					if (def && def.m_bOffAtStart)
+						RK29_KitTags.Expand(this, def.m_sId, m_aOffAtStart);
+				}
+			}
+		}
+		return m_aOffAtStart;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The id FindAttachmentDef answers for a part a gun comes with.
 	string StandardPartId(ResourceName part)
 	{
+		RK29_AttachmentDef known = FindAttachmentByPrefab(part);
+		if (known)
+			return known.m_sId;
+
 		if (!m_mStandardParts.Contains(part))
 		{
 			RK29_AttachmentDef def = new RK29_AttachmentDef();

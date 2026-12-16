@@ -465,12 +465,13 @@ class RK29_KitTags
 	{
 		RK29_TagRules rules = Rules();
 
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		array<string> offAtStart = setup.OffAtStartTags();
+		foreach (string startOff : offAtStart)
 		{
-			if (!def || !def.m_bOffAtStart || outTags.Contains(def.m_sId))
+			if (outTags.Contains(startOff))
 				continue;
-			if (!rules || !rules.IsOn(def.m_sId, false, factionKey, role))
-				outTags.Insert(def.m_sId);
+			if (!rules || !rules.IsOn(startOff, false, factionKey, role))
+				outTags.Insert(startOff);
 		}
 
 		if (!rules)
@@ -480,7 +481,7 @@ class RK29_KitTags
 		rules.CollectTags(switched);
 		foreach (string tag : switched)
 		{
-			if (!outTags.Contains(tag) && !rules.IsOn(tag, OnAtStart(setup, tag), factionKey, role))
+			if (!outTags.Contains(tag) && !rules.IsOn(tag, !offAtStart.Contains(tag), factionKey, role))
 				outTags.Insert(tag);
 		}
 	}
@@ -504,8 +505,8 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	protected static bool OnAtStart(notnull RK29_KitSetup setup, string tag)
 	{
-		RK29_TagDef def = setup.FindTagDef(tag);
-		return !def || !def.m_bOffAtStart;
+		array<string> offAtStart = setup.OffAtStartTags();
+		return !offAtStart.Contains(tag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -636,7 +637,7 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	//! Every tag a row has in list `g`: its own, its payload's, and what the payload says it is.
 	//! `ownerWeapon` is the gun whose list this is, "" for a kit's own list.
-	static void TagsOf(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
+	static void TagsOf(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
 		notnull RK29_ChoiceEntryBase e, string ownerWeapon, notnull array<string> outTags)
 	{
 		AddAll(e.m_aTags, outTags);
@@ -670,11 +671,11 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void AttachmentTagsOf(notnull RK29_AttachmentDef def, notnull RK29_ResolvedGroup g,
+	static void AttachmentTagsOf(notnull RK29_AttachmentDef def, RK29_ResolvedGroup g,
 		notnull array<string> outTags)
 	{
 		AddAll(def.m_aTags, outTags);
-		if (def.m_bMagnified && !g.m_bMagnifiedExempt)
+		if (def.m_bMagnified && (!g || !g.m_bMagnifiedExempt))
 			outTags.Insert(MAGNIFIED);
 	}
 

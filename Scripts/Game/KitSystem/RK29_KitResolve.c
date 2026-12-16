@@ -123,7 +123,7 @@ class RK29_KitResolve
 		PullWeaponOwnedGroups(cls, setup, withheld, subs, picks, factionKey, outGroups);
 		PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, outGroups);
 
-		FinalisePasses(comp, overrides, setup, picks, factionKey, outGroups);
+		FinalisePasses(comp, overrides, setup, picks, factionKey, withheld, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -222,24 +222,22 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The part a gun comes with is gear like any other: a withheld one is not put back as the
 	//! list's standard row.
-	protected static bool IsPartWithheld(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
+	protected static bool IsPartWithheld(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
 		ResourceName part, notnull array<string> withheld)
 	{
 		if (withheld.IsEmpty())
 			return false;
 
-		foreach (RK29_AttachmentDef def : setup.m_aAttachments)
-		{
-			if (!def || def.m_sPrefab != part)
-				continue;
+		RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
+		if (!def)
+			return false;
 
-			array<string> tags = {};
-			RK29_KitTags.AttachmentTagsOf(def, g, tags);
-			foreach (string tag : tags)
-			{
-				if (withheld.Contains(tag))
-					return true;
-			}
+		array<string> tags = {};
+		RK29_KitTags.AttachmentTagsOf(def, g, tags);
+		foreach (string tag : tags)
+		{
+			if (withheld.Contains(tag))
+				return true;
 		}
 		return false;
 	}
@@ -580,6 +578,7 @@ class RK29_KitResolve
 			ammoGroup.m_sId = AmmoIdOf(def.m_sId);
 			if (ammoGroup.m_sDisplayName == "")
 				ammoGroup.m_sDisplayName = ammoGroup.m_sId;
+			ammoGroup.m_iPlace = PlaceOf(setup, ammoGroup.m_sId);
 		}
 
 		// TryInsertGroup's duplicate-id rule, spelled out because the id is only settled above and
@@ -835,13 +834,13 @@ class RK29_KitResolve
 	//! order and why ApplyOverrides repeats here.
 	protected static void FinalisePasses(RK29_KitComposition comp,
 		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks, string factionKey,
+		array<ref RK29_ChoicePick> picks, string factionKey, notnull array<string> withheld,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		ApplyOverrides(overrides, outGroups);
 		SettleShedFloors(outGroups);
 		EnforceAttachmentLegality(outGroups, picks, setup, factionKey);
-		EnforceGarmentSlots(outGroups, picks, setup, factionKey);
+		EnforceGarmentSlots(outGroups, picks, setup, factionKey, withheld);
 		EnforceExclusions(outGroups, picks, comp, false);
 		OfferLoadedSelectors(outGroups, setup);
 		DropEmptyGroups(outGroups);
@@ -857,7 +856,8 @@ class RK29_KitResolve
 	//! row the player can go and change; no answer at all (None, or no group dressing the slot)
 	//! leaves the entry empty and the menu says what is needed instead.
 	protected static void EnforceGarmentSlots(notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string factionKey)
+		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string factionKey,
+		notnull array<string> withheld)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
 		{
@@ -882,7 +882,9 @@ class RK29_KitResolve
 			}
 			if (offered)
 			{
-				OfferGarmentPart(g, RK29_KitCompose.GarmentSlotPart(garment, g.m_sSlotOnGarment));
+				ResourceName part = RK29_KitCompose.GarmentSlotPart(garment, g.m_sSlotOnGarment);
+				if (!IsGarmentPartWithheld(setup, g.m_sSlotOnGarment, part, factionKey, withheld))
+					OfferGarmentPart(g, part);
 				continue;
 			}
 
@@ -900,6 +902,45 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static bool IsGarmentPartWithheld(notnull RK29_KitSetup setup, string slotOnGarment,
+		ResourceName part, string factionKey, notnull array<string> withheld)
+	{
+		if (part == ResourceName.Empty || withheld.IsEmpty())
+			return false;
+
+		bool listed = false;
+		foreach (RK29_ChoiceGroup def : setup.m_aChoiceGroups)
+		{
+			RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(def);
+			if (!on || on.m_sSlot != slotOnGarment || !on.m_aEntries)
+				continue;
+
+			foreach (RK29_ChoiceEntryBase e : on.m_aEntries)
+			{
+				RK29_EntryItem item = RK29_EntryItem.Cast(e);
+				if (!item)
+					continue;
+				ResourceName prefab = ResolveItemPrefabFor(item, ResourceName.Empty, null, factionKey, setup);
+				if (!RK29_KitCompose.SamePrefab(prefab, part))
+					continue;
+
+				listed = true;
+				array<string> tags = {};
+				RK29_KitTags.TagsOf(setup, null, item, "", tags);
+				bool off = false;
+				foreach (string tag : tags)
+				{
+					if (withheld.Contains(tag))
+						off = true;
+				}
+				if (!off)
+					return false;
+			}
+		}
+		return listed;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void OfferGarmentPart(notnull RK29_ResolvedGroup group, ResourceName part)
 	{
 		if (part == ResourceName.Empty)
@@ -913,7 +954,7 @@ class RK29_KitResolve
 			if (!e)
 				continue;
 			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
-			if (item && item.m_sPrefab == part)
+			if (item && RK29_KitCompose.SamePrefab(item.m_sPrefab, part))
 				standard = e;
 		}
 
@@ -1497,7 +1538,7 @@ class RK29_KitResolve
 			if (!e)
 				continue;
 			RK29_AttachmentDef def = AttachmentDefOf(setup, e);
-			if (def && def.m_sPrefab == part)
+			if (def && RK29_KitCompose.SamePrefab(def.m_sPrefab, part))
 				standard = e;
 		}
 
@@ -2808,7 +2849,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! A magazine variant resolves through a gun, and the kit's own lists have none.
-	protected static bool NeedsAGun(notnull RK29_ChoiceEntryBase e)
+	static bool NeedsAGun(notnull RK29_ChoiceEntryBase e)
 	{
 		RK29_EntryItem item = RK29_EntryItem.Cast(e);
 		return item && item.m_sVariant != "" && item.m_sAlias == ""
@@ -3743,6 +3784,21 @@ class RK29_KitResolve
 			ApplyItemGroup(kit, g, groups, picks, setup, ownerPrefab, weaponSlots, outLoadedMags);
 		}
 
+		string side = kit.m_sFactionKey;
+		string role;
+		RK29_ClassSetup cls = setup.FindClass(kit.m_sKitName);
+		if (cls)
+		{
+			side = cls.m_sSideFactionKey;
+			role = RK29_KitTags.RoleOf(cls);
+		}
+		array<string> withheld = {};
+		RK29_KitTags.CollectOff(setup, side, role, withheld);
+		if (!withheld.IsEmpty())
+		{
+			ClearWithheldFittedParts(kit, groups, setup, weaponSlots, withheld, outAttachmentOrders);
+			ClearWithheldGarmentParts(kit, setup, side, withheld);
+		}
 		ClearUnfedMuzzles(groups, weaponPrefabs, weaponSlots, setup, outLoadedMags);
 
 		// Nothing is deducted from the kit's cargo for a mounted attachment: no kit authors an
@@ -3919,6 +3975,82 @@ class RK29_KitResolve
 		order.m_sPrefab = prefab;
 		order.m_sProbe = probe;
 		return order;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ClearWithheldFittedParts(notnull RK29_KitStruct kit,
+		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_KitSetup setup,
+		notnull map<string, int> weaponSlots, notnull array<string> withheld,
+		notnull array<ref RK29_AttachmentOrder> outOrders)
+	{
+		foreach (int slot, ResourceName weaponPrefab : kit.m_mWeapons)
+		{
+			string weaponId;
+			for (int i = 0, n = weaponSlots.Count(); i < n; i++)
+			{
+				if (weaponSlots.GetElement(i) == slot)
+					weaponId = weaponSlots.GetKey(i);
+			}
+
+			array<ResourceName> parts = RK29_KitCompose.FilledPartsOf(weaponPrefab);
+			if (!parts)
+				continue;
+
+			foreach (int at, ResourceName part : parts)
+			{
+				if (!IsFittedPartWithheld(setup, groups, weaponId, slot, weaponPrefab, at, part, withheld))
+					continue;
+
+				RK29_AttachmentOrder order = new RK29_AttachmentOrder();
+				order.m_sOwnerWeaponId = weaponId;
+				order.m_iOwnerSlot = slot;
+				order.m_sPrefab = ResourceName.Empty;
+				order.m_sProbe = part;
+				outOrders.Insert(order);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ClearWithheldGarmentParts(notnull RK29_KitStruct kit, notnull RK29_KitSetup setup,
+		string factionKey, notnull array<string> withheld)
+	{
+		foreach (string wornSlot, ResourceName garment : kit.m_mClothing)
+		{
+			array<string> slots = RK29_KitCompose.EnabledClothSlotsOf(garment);
+			foreach (string slotName : slots)
+			{
+				string key = RK29_KitStruct.GarmentSlotKey(wornSlot, slotName);
+				if (kit.m_mGarmentAttachments.Contains(key))
+					continue;
+				ResourceName part = RK29_KitCompose.GarmentSlotPart(garment, slotName);
+				if (IsGarmentPartWithheld(setup, slotName, part, factionKey, withheld))
+					kit.m_mGarmentAttachments.Set(key, ResourceName.Empty);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsFittedPartWithheld(notnull RK29_KitSetup setup,
+		notnull array<ref RK29_ResolvedGroup> groups, string weaponId, int slot, ResourceName weaponPrefab,
+		int at, ResourceName part, notnull array<string> withheld)
+	{
+		bool covered = false;
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || !g.IsAttachmentGroup())
+				continue;
+			bool ownGroup = weaponId != "" && g.m_sOwnerWeapon == weaponId;
+			if (!ownGroup && (g.m_sOwnerWeapon != "" || slot != 0))
+				continue;
+			if (!RK29_KitCompose.MountsFitFilledSeat(weaponPrefab, g.m_aSeatTypes, at))
+				continue;
+
+			covered = true;
+			if (!IsPartWithheld(setup, g, part, withheld))
+				return false;
+		}
+		return covered || IsPartWithheld(setup, null, part, withheld);
 	}
 
 	//------------------------------------------------------------------------------------------------

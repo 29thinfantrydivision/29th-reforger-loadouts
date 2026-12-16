@@ -472,29 +472,27 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool SamePrefab(ResourceName a, ResourceName b)
+	{
+		return PrefabKey(a) == PrefabKey(b);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string PrefabKey(ResourceName prefab)
+	{
+		string guid = RK29_QuickBar.GuidOf(prefab);
+		if (guid == "")
+			return prefab;
+		return guid;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The part the weapon prefab already has on a seat any of these mounts would take. Empty when
 	//! every such seat is bare.
 	static ResourceName StandardPartFor(ResourceName weapon, notnull array<string> mounts)
 	{
+		LoadFilledSeats(weapon);
 		array<string> seats = s_mFilledSeatCache.Get(weapon);
-		if (!seats)
-		{
-			seats = {};
-			array<ResourceName> found = {};
-			Resource res = Resource.Load(weapon);
-			if (res.IsValid())
-			{
-				IEntitySource src = res.GetResource().ToEntitySource();
-				if (src)
-				{
-					for (int i = 0, n = src.GetComponentCount(); i < n; i++)
-						WalkFilledSeats(src.GetComponent(i), seats, found, 0);
-				}
-			}
-			s_mFilledSeatCache.Set(weapon, seats);
-			s_mFilledPartCache.Set(weapon, found);
-		}
-
 		array<ResourceName> parts = s_mFilledPartCache.Get(weapon);
 		foreach (int at, string seat : seats)
 		{
@@ -505,6 +503,51 @@ class RK29_KitCompose
 			}
 		}
 		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static array<ResourceName> FilledPartsOf(ResourceName weapon)
+	{
+		LoadFilledSeats(weapon);
+		return s_mFilledPartCache.Get(weapon);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool MountsFitFilledSeat(ResourceName weapon, notnull array<string> mounts, int at)
+	{
+		LoadFilledSeats(weapon);
+		array<string> seats = s_mFilledSeatCache.Get(weapon);
+		if (!seats || !seats.IsIndexValid(at))
+			return false;
+
+		foreach (string mount : mounts)
+		{
+			if (MountFits(mount, seats[at]))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void LoadFilledSeats(ResourceName weapon)
+	{
+		if (s_mFilledSeatCache.Contains(weapon))
+			return;
+
+		array<string> seats = {};
+		array<ResourceName> found = {};
+		Resource res = Resource.Load(weapon);
+		if (res.IsValid())
+		{
+			IEntitySource src = res.GetResource().ToEntitySource();
+			if (src)
+			{
+				for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+					WalkFilledSeats(src.GetComponent(i), seats, found, 0);
+			}
+		}
+		s_mFilledSeatCache.Set(weapon, seats);
+		s_mFilledPartCache.Set(weapon, found);
 	}
 
 	//------------------------------------------------------------------------------------------------
