@@ -2,14 +2,31 @@
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_TagDef
 {
-	[Attribute(desc: "The tag's name, lower case, e.g. heavy_anti_tank. A gun type or an item type in lower case is a tag already, and gets a line here only to stand for other tags or to start off", category: "29th")]
+	[Attribute(desc: "The tag's name, lower case, e.g. heavy_anti_tank. A gun type or an item type in lower case is a tag already, and gets a line here only to contain other tags, to sit inside one, or to start off", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Tags that taking this one away or giving it back reaches as well - anti_tank stands for light_anti_tank, heavy_anti_tank and guided_missile. One level: a tag named here may not stand for others itself", category: "29th")]
-	ref array<string> m_aStandsFor;
+	[Attribute(desc: "Tags inside this one: taking it away or giving it back reaches them too, and everything inside them. anti_tank contains light_anti_tank, heavy_anti_tank and guided_missile. A tag sits inside one tag only", category: "29th")]
+	ref array<ref RK29_TagDef> m_aContains;
+
+	[Attribute(desc: "Tags written elsewhere in the catalog that switching this one reaches as well, for a tag that belongs in two groups. Names, not lines", category: "29th")]
+	ref array<string> m_aAlsoReaches;
 
 	[Attribute("0", desc: "Gear with this tag is in no kit until a script gives the tag back. For gear that is ready but not handed out", category: "29th")]
 	bool m_bOffAtStart;
+
+	//------------------------------------------------------------------------------------------------
+	void CollectInto(notnull array<ref RK29_TagDef> outDefs)
+	{
+		outDefs.Insert(this);
+		if (!m_aContains)
+			return;
+
+		foreach (RK29_TagDef inner : m_aContains)
+		{
+			if (inner)
+				inner.CollectInto(outDefs);
+		}
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -492,18 +509,32 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The tag and every tag it stands for.
-	protected static void Expand(notnull RK29_KitSetup setup, string tag, notnull array<string> outTags)
+	//! The tag, every tag inside it and every tag it also reaches, each once.
+	static void Expand(notnull RK29_KitSetup setup, string tag, notnull array<string> outTags)
 	{
-		outTags.Insert(tag);
-		RK29_TagDef def = setup.FindTagDef(tag);
-		if (!def || !def.m_aStandsFor)
+		if (tag == "" || outTags.Contains(tag))
 			return;
 
-		foreach (string inner : def.m_aStandsFor)
+		outTags.Insert(tag);
+		RK29_TagDef def = setup.FindTagDef(tag);
+		if (!def)
+			return;
+
+		if (def.m_aContains)
 		{
-			if (!outTags.Contains(inner))
-				outTags.Insert(inner);
+			foreach (RK29_TagDef inner : def.m_aContains)
+			{
+				if (inner)
+					Expand(setup, inner.m_sId, outTags);
+			}
+		}
+
+		if (def.m_aAlsoReaches)
+		{
+			foreach (string other : def.m_aAlsoReaches)
+			{
+				Expand(setup, other, outTags);
+			}
 		}
 	}
 

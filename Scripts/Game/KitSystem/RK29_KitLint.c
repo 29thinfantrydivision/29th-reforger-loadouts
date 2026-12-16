@@ -60,17 +60,33 @@ class RK29_KitLint
 				Complain(place + " is written twice in the tag catalog", said);
 			seen.Insert(def.m_sId);
 			ComplainIfBadName(def.m_sId, place, said);
-			if (!def.m_aStandsFor)
+			if (!def.m_aAlsoReaches)
 				continue;
-			foreach (string inner : def.m_aStandsFor)
+
+			array<string> inside = {};
+			if (def.m_aContains)
 			{
-				RK29_TagDef innerDef = setup.FindTagDef(inner);
-				if (inner == def.m_sId || !RK29_KitTags.IsKnown(setup, inner))
-					Complain(string.Format("%1 stands for '%2', which is not another tag", place, inner), said);
-				else if (innerDef && innerDef.m_aStandsFor && !innerDef.m_aStandsFor.IsEmpty())
-					Complain(string.Format("%1 stands for '%2', which stands for others itself - one"
-						+ " level only", place, inner), said);
+				foreach (RK29_TagDef inner : def.m_aContains)
+				{
+					if (inner)
+						RK29_KitTags.Expand(setup, inner.m_sId, inside);
+				}
 			}
+
+			array<string> reached = {};
+			foreach (string other : def.m_aAlsoReaches)
+			{
+				if (other == def.m_sId || !RK29_KitTags.IsKnown(setup, other))
+				{
+					Complain(string.Format("%1 also reaches '%2', which is not another tag", place, other), said);
+					continue;
+				}
+				if (inside.Contains(other))
+					Complain(string.Format("%1 also reaches '%2', which is inside it already", place, other), said);
+				RK29_KitTags.Expand(setup, other, reached);
+			}
+			if (reached.Contains(def.m_sId))
+				Complain(place + " reaches itself again through the tags it also reaches", said);
 		}
 
 		array<string> carried = {};
@@ -115,8 +131,11 @@ class RK29_KitLint
 
 		foreach (RK29_TagDef unused : setup.m_aTagDefs)
 		{
-			if (unused && (!unused.m_aStandsFor || unused.m_aStandsFor.IsEmpty())
-				&& !carried.Contains(unused.m_sId) && !RK29_KitTags.IsBuiltIn(setup, unused.m_sId))
+			if (!unused || carried.Contains(unused.m_sId) || RK29_KitTags.IsBuiltIn(setup, unused.m_sId))
+				continue;
+			bool isGroup = (unused.m_aContains && !unused.m_aContains.IsEmpty())
+				|| (unused.m_aAlsoReaches && !unused.m_aAlsoReaches.IsEmpty());
+			if (!isGroup)
 				Warn(string.Format("tag '%1' is on no gear, so switching it"
 					+ " does nothing", unused.m_sId), said);
 		}

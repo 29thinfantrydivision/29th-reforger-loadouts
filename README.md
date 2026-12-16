@@ -243,11 +243,15 @@ gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. 
 
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
-magnified tally counts, and `donor` on a donor row. A catalog tag can stand for others, one level
-deep: `anti_tank` reaches light, heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`,
-`sight`, `smoke` and `suppressor` work the same way. `m_bOffAtStart` keeps a tag's gear out of
-every kit until it is given back; `night_vision`, `anti_air`, `detachable_suppressor` and
-`integral_suppressor` start off. Only USAF, AFRF and ION have night vision rows.
+magnified tally counts, and `donor` on a donor row. A catalog tag can hold others in
+`m_aContains`, to any depth, and switching it reaches everything inside: `anti_tank` holds light,
+heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`, `sight`, `smoke` and `suppressor`
+work the same way, and `sapper_explosive` holds `demolition` and `mine`. A tag sits inside one
+tag only; when one belongs in a second group, that group names it in `m_aAlsoReaches` instead.
+A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
+out of every kit until it is given back;
+`night_vision`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
+Only USAF, AFRF and ION have night vision rows.
 
 Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
 in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.

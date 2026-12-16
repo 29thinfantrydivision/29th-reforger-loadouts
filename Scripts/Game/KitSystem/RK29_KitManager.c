@@ -563,7 +563,7 @@ class RK29_KitManager
 			foreach (RK29_TagDef tagDef : tagCat.m_aTags)
 			{
 				if (tagDef)
-					m_Setup.m_aTagDefs.Insert(tagDef);
+					tagDef.CollectInto(m_Setup.m_aTagDefs);
 			}
 		}
 	}
