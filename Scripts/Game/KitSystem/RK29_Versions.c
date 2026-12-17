@@ -8,7 +8,7 @@ class RK29_GearDef
 	[Attribute(desc: "This version's name in that pick, e.g. Tan. Empty = its usual picker label", category: "29th")]
 	string m_sVersionName;
 
-	[Attribute(desc: "Heading over the version pick, set on the one the others are versions of, e.g. Colour. Empty = Version", category: "29th")]
+	[Attribute(desc: "Heading over the version pick, set on the one the others are versions of, e.g. Colour. Empty = Variant", category: "29th")]
 	string m_sVersionHeading;
 
 	[Attribute(desc: "What kind of gear this is beyond what it says of itself (a gun's type, an item's type, a magnified sight), names from RK29_Tags.conf, e.g. heavy_anti_tank - a script can take tagged gear away from a side and a role", category: "29th")]
@@ -48,7 +48,7 @@ class RK29_GearDef
 //------------------------------------------------------------------------------------------------
 class RK29_Versions
 {
-	protected static const string DEFAULT_HEADING = "Version";
+	protected static const string DEFAULT_HEADING = "Variant";
 
 	//------------------------------------------------------------------------------------------------
 	static RK29_GearDef DefOf(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
