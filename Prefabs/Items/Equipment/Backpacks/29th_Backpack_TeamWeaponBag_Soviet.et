@@ -1,0 +1,13 @@
+GenericEntity : "{AB29C0FFEE29E018}Prefabs/Items/Equipment/Backpacks/29th_Backpack_TeamWeaponBag_US.et" {
+ ID "511E9C6ADE70F798"
+ components {
+  BaseLoadoutClothComponent "{511E9C6ADE70F7BB}" {
+   WornMaterialsOverride {
+    "{2DF900A321780E41}Assets/Items/Equipment/Backpacks/Backpack_TeamWeaponBag/Data/Backpack_TeamWeaponBag_Soviet.emat"
+   }
+   ItemMaterialsOverride {
+    "{2DF900A321780E41}Assets/Items/Equipment/Backpacks/Backpack_TeamWeaponBag/Data/Backpack_TeamWeaponBag_Soviet.emat"
+   }
+  }
+ }
+}

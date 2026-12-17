@@ -27,10 +27,11 @@ carries.
 | `69B4ED19D84A9D12` | 29th Game Master |
 | `5AE50EC5B8D6F4AE` | British Forces |
 | `66D6340C1D565C98` | Chungus Core |
+| `62A711001B8FDEEA` | Chungus Rifles |
 | `595F2BF2F44836FB` | RHS: Status Quo |
 | `58D0FB3206B6F859` | Arma Reforger (base data) |
 
-These six are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
+These seven are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
 with 29th Game Master's Prod GUID `6A6B456E670ACD2B`; `GUIDs.txt` has both columns.
 
 RHS is a hard dependency on both sides: `RK29_RadioSourceComponent` is a `modded class` on RHS's
@@ -41,15 +42,19 @@ uniform, and because the UK kits are built almost entirely out of its gear. RHS 
 USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs inherit from RHS's
 `Character_RHS_USAF_Base.et`, `Character_RHS_AFRF_Base.et` and `Character_RHS_ION_base.et`. No other body prefab here
 inherits from a mod — the US, USSR and FIA bases are vanilla. 29th Arsenal is one because it
-owns every 29th weapon, ammo, vest, backpack and item prefab the kits hand out, the overrides of
-other mods' gear (M240, ACOG, 12ga shells, barmine, medical kit) and the M1 Garand anim graph;
-the kits name them by the GUIDs that moved with them. 29th Game Master is one because it owns the
+owns the 29th weapon, magazine and optic prefabs the kits hand out, the M5 medic pack, the CBA
+vest, the emplacement kits, the Christmas lights, the overrides of other mods' weapons and gear
+(M240, SVD, M72, M79, PRC-349, ACOG) and the M1 Garand anim graph; the kits name them by GUID.
+The parade gear, the vest and pack fit-outs and the medical kit and barmine size overrides live
+here instead. 29th Game Master is one because it owns the
 IRR faction: the faction config, its editor label and enum, its flag and icon, its Game Master
 registration, its spawn points, its radio relay composition, its R-148E radio and the IRR body
 prefab all live there, and the kits, the squad presets and the deploy row name them by the GUIDs
 that moved with them. Chungus Core is one because the shotgun loaders
 (`RK29_ChungusShotgunLoaders.c`) write its per-shell tube and barrel state, so the loaded shell
-type is the one the player picked. Nothing else is.
+type is the one the player picked. Chungus Rifles is one because the parade AKM and its parade
+magazine inherit from its `BC_Rifle_AKM.et` and `BC_Magazine_762x39_AK_30rnd_Ball.et`. Nothing
+else is.
 
 Those two 29th mods pull in the rest of what a server has to load:
 

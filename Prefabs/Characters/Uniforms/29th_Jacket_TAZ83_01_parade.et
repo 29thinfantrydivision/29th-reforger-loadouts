@@ -1,0 +1,10 @@
+GameEntity : "{CC2BAD4EACC9B2CA}Prefabs/Characters/Uniforms/Jacket_TAZ83/Jacket_TAZ83_01.et" {
+ ID "5104869D194C6243"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB01D5B9A306}" {
+   MaxCumulativeVolume 10000
+   MaxItemSize 30 30 30
+   m_fMaxWeight 30
+  }
+ }
+}

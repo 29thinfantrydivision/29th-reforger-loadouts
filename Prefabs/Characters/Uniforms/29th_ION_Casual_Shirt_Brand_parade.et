@@ -1,0 +1,10 @@
+GameEntity : "{940ECDB0F69CBC5E}Prefabs/Characters/Uniforms/T_Shirts/ION_Shirt/ION_Casual_Shirt_Brand.et" {
+ ID "5104869D194C6243"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB01D5B9A306}" {
+   MaxCumulativeVolume 10000
+   MaxItemSize 30 30 30
+   m_fMaxWeight 30
+  }
+ }
+}

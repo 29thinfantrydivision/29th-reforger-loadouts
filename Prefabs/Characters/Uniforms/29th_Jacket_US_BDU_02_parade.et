@@ -1,0 +1,10 @@
+GameEntity : "{293F577C298061E3}Prefabs/Characters/Uniforms/Jacket_US_BDU_02.et" {
+ ID "5104869D194C6243"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB01D5B9A306}" {
+   MaxCumulativeVolume 10000
+   MaxItemSize 30 30 30
+   m_fMaxWeight 30
+  }
+ }
+}

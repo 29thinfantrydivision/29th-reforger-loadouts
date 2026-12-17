@@ -1,0 +1,9 @@
+GenericEntity : "{ED5574EA7F63B457}Prefabs/Characters/Vests/Vest_Type56/Vest_Type56.et" {
+ ID "50D8C49B3558F152"
+ components {
+  SCR_UniversalInventoryStorageComponent "{56F28B905B975CAA}" {
+   MaxCumulativeVolume 2000
+   m_fMaxWeight 20
+  }
+ }
+}

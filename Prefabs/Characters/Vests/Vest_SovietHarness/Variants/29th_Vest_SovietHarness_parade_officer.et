@@ -1,0 +1,21 @@
+GenericEntity : "{F2D03ED36FAC87FF}Prefabs/Characters/Vests/Vest_SovietHarness/Variants/Vest_SovietHarness_officer.et" {
+ ID "50D8C49B3558F152"
+ components {
+  BaseLoadoutClothComponent "{5312D798A71DFBB1}" {
+   Slots {
+    LoadoutSlotInfo MagPouch_6Sh46 {
+     Enabled 0
+    }
+    LoadoutSlotInfo Canteen {
+     Enabled 0
+    }
+    LoadoutSlotInfo Etool {
+     Enabled 0
+    }
+    LoadoutSlotInfo Bayonet {
+     Enabled 0
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,17 @@
+MetaFileClass {
+ Name "{AB29C0FFEE29E03D}Prefabs/Weapons/Magazines/Pmag/29th_Magazine_556x45_PmagWindowed_30rnd_M855A1_parade.et"
+ Configurations {
+  EntityTemplateResourceClass PC {
+  }
+  EntityTemplateResourceClass XBOX_ONE : PC {
+  }
+  EntityTemplateResourceClass XBOX_SERIES : PC {
+  }
+  EntityTemplateResourceClass PS4 : PC {
+  }
+  EntityTemplateResourceClass PS5 : PC {
+  }
+  EntityTemplateResourceClass HEADLESS : PC {
+  }
+ }
+}
