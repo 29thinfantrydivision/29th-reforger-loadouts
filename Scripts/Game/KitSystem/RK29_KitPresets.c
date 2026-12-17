@@ -422,7 +422,7 @@ class RK29_KitPresetStorage
 		if (m_bLoaded)
 			return true;
 
-		if (FileIO.FileExists(PRESETS_FILE))
+		if (RK29_ProfileFile.Exists(new RK29_KitPresetFile(), PRESETS_FILE))
 		{
 			ReadOwnFile();
 			m_bLoaded = true;
@@ -461,7 +461,7 @@ class RK29_KitPresetStorage
 	protected void ReadOwnFile()
 	{
 		RK29_KitPresetFile file = new RK29_KitPresetFile();
-		if (!file.LoadFromFile(PRESETS_FILE) || file.m_iVersion != VERSION)
+		if (!RK29_ProfileFile.Read(file, PRESETS_FILE) || file.m_iVersion != VERSION)
 		{
 			m_bReadOnly = true;
 			Print("[RK29] kit presets: " + PRESETS_FILE + " exists but could not be read - saved kits"
@@ -602,7 +602,7 @@ class RK29_KitPresetStorage
 		foreach (string raw : m_aUndecodable)
 			file.m_aRecords.Insert(raw);
 
-		if (!file.PackToFile(PRESETS_FILE))
+		if (!RK29_ProfileFile.Write(file, PRESETS_FILE))
 		{
 			Print("[RK29] kit presets: could not write " + PRESETS_FILE
 				+ " - presets are session-only", LogLevel.WARNING);

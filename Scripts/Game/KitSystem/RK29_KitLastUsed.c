@@ -212,7 +212,7 @@ class RK29_KitLastUsedStore
 	protected void ReadFromStorage()
 	{
 		RK29_KitLastUsedFile file = new RK29_KitLastUsedFile();
-		if (!file.LoadFromFile(STORE_FILE))
+		if (!RK29_ProfileFile.Read(file, STORE_FILE))
 		{
 			RK29_Log.Trace("[RK29] last-used kits: " + STORE_FILE + " did not load - starting empty"
 				+ " (first run, or the file is unreadable)");
@@ -261,7 +261,7 @@ class RK29_KitLastUsedStore
 		for (int i = 0, count = m_mPresets.Count(); i < count; i++)
 			file.m_aRecords.Insert(EncodeRecord(m_mPresets.GetKey(i), m_mPresets.GetElement(i)));
 
-		if (!file.PackToFile(STORE_FILE))
+		if (!RK29_ProfileFile.Write(file, STORE_FILE))
 		{
 			Print("[RK29] last-used kits: could not write " + STORE_FILE
 				+ " - kits are session-only", LogLevel.WARNING);
