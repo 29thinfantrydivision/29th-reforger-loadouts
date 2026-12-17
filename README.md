@@ -250,10 +250,13 @@ own `m_aTags` only where it names a prefab directly, or is a gear set.
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
 magnified tally counts, and `donor` on a donor row. A catalog tag can hold others in
-`m_aContains`, to any depth, and switching it reaches everything inside: `anti_tank` holds light,
-heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`, `sight`, `smoke`, `suppressor` and `thermals`
-work the same way, and `sapper_explosive` holds `demolition` and `mine`. A tag sits inside one
-tag only; when one belongs in a second group, that group names it in `m_aAlsoReaches` instead.
+`m_aContains`, to any depth, and switching it reaches everything inside: `anti_tank` holds light
+and heavy; `machine_gun` holds `automatic_rifle` (magazine-fed) and `belt_fed` (light and general
+purpose); `emplaced_weapon` holds `emplaced_machine_gun` (M2, NSV), `guided_missile` (TOW, Kornet)
+and `mortar`; `shotgun`, `grenade_launcher`, `sight`, `smoke`, `suppressor` and `thermals` work the
+same way, and `sapper_explosive` holds `demolition` and `mine`. A tag sits inside one tag only;
+when one belongs in a second group, that group names it in `m_aAlsoReaches` instead, as
+`anti_tank` does `guided_missile`.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
 `night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.

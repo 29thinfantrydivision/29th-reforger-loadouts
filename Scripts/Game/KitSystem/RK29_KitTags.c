@@ -5,7 +5,7 @@ class RK29_TagDef
 	[Attribute(desc: "The tag's name, lower case, e.g. heavy_anti_tank. A gun type or an item type in lower case is a tag already, and gets a line here only to contain other tags, to sit inside one, or to start off", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Tags inside this one: taking it away or giving it back reaches them too, and everything inside them. anti_tank contains light_anti_tank, heavy_anti_tank and guided_missile. A tag sits inside one tag only", category: "29th")]
+	[Attribute(desc: "Tags inside this one: taking it away or giving it back reaches them too, and everything inside them. anti_tank contains light_anti_tank and heavy_anti_tank. A tag sits inside one tag only", category: "29th")]
 	ref array<ref RK29_TagDef> m_aContains;
 
 	[Attribute(desc: "Tags written elsewhere in the catalog that switching this one reaches as well, for a tag that belongs in two groups. Names, not lines", category: "29th")]
