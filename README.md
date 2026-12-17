@@ -34,9 +34,8 @@ carries.
 These seven are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
 with 29th Game Master's Prod GUID `6A6B456E670ACD2B`; `GUIDs.txt` has both columns.
 
-RHS is a hard dependency on both sides: `RK29_RadioSourceComponent` is a `modded class` on RHS's
-`RHS_RadioSourceComponent`, and the catalogs name RHS weapons, optics, vests, night vision and
-the M40 magazines by GUID. British Forces is one because the British body prefab
+RHS is a hard dependency on both sides: the catalogs name RHS weapons, optics, vests, night vision
+and the M40 magazines by GUID. British Forces is one because the British body prefab
 (`29th_Character_UK_BaseLoadout.et`) inherits from its `Character_UK_Base.et` and wears its
 uniform, and because the UK kits are built almost entirely out of its gear. RHS is also why the
 USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs inherit from RHS's

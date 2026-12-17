@@ -328,9 +328,6 @@ class RK29_KitApply
 	//! ruling): RHS answers a plain loop on its pouch with "is any RHS loop still free", so that
 	//! cached answer is the empty pouch's - refilling a plain loop after every RHS loop is full is
 	//! refused by the server here exactly as it is for a player loading the pouch by hand.
-	//! The probe spawns on whichever machine is placing, the server included: a component that
-	//! queues work in OnPostInit and cancels it in OnDelete only on the server throws on the
-	//! delete - see RK29_RadioSourceComponent.
 	protected static bool MountAccepts(notnull BaseInventoryStorageComponent storage, int slotId,
 		ResourceName prefab)
 	{
