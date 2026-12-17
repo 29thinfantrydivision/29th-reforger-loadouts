@@ -1,4 +1,4 @@
-GenericEntity : "{C632D04DD25D3ABF}Prefabs/Weapons/Magazines/Pmag/Magazine_556x45_PmagWindowed_30rnd_M855A1.et" {
+GenericEntity : "{DC0ADB503484BB08}Prefabs/Weapons/Magazines/Magazine_556x45_STANAG_EPM_SP_T_30rnd_M855A1.et" {
  ID "CA6BE4D6BB2D1077"
  components {
   SCR_MagazineComponent "{CA6BE4D6B4DAFD69}" {
