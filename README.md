@@ -251,13 +251,19 @@ Gear also has some tags nobody writes: its gun type in lower case (`light_machin
 `pump_shotgun`, ...), its item type (`smokes`, `frags`, ...), `magnified_sight` on a sight the
 magnified tally counts, and `donor` on a donor row. A catalog tag can hold others in
 `m_aContains`, to any depth, and switching it reaches everything inside: `anti_tank` holds light,
-heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`, `sight`, `smoke` and `suppressor`
+heavy and guided; `machine_gun`, `shotgun`, `grenade_launcher`, `sight`, `smoke`, `suppressor` and `thermals`
 work the same way, and `sapper_explosive` holds `demolition` and `mine`. A tag sits inside one
 tag only; when one belongs in a second group, that group names it in `m_aAlsoReaches` instead.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
-`night_vision`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
-Only USAF, AFRF and ION have night vision rows.
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
+Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the night sights: the
+five 1PN93s and the 1P87 with the 1PN138, all AFRF. Neither vanilla nor RHS has a Cold War night
+sight, so US and USSR have none. Thermals are kept apart: `thermals` holds `thermal_goggles` (the
+Patrol IR) and `thermal_scopes`, which is on the thermal sights each side gets from RHS: the REAP-IR and the M7 RCO with the SNIPE-IR (ION), the PAS-13G and the MDO with the PAS-13G
+(USAF), the M8541 with the SNIPE-IR on the M40 (USAF and ION), the TS-30A2 with the PAS-13G on
+the M40 (USAF), and the SMAW's MBS. A USAF, AFRF or ION rifle's sight stays at or under 6x, so
+the Russian IT-1TWS (6.6x) is left out.
 
 Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
 in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
@@ -299,7 +305,7 @@ gun when its catalog attachment has a tag that is off, whether or not the kit of
 that spot. The same holds for a device a helmet comes with in one of its slots (night vision): it
 comes off when every catalog row offering it there has a tag that is off. A row switched off with
 `m_bEnabled 0` still counts, so a device the helmet brings but no kit offers gets a parked row whose
-only job is its tag (the PVS-31 TAN/BLK and the Patrol IR thermal in the night-vision list). A kit already worn keeps its gear until it is issued again. Every kit's role file
+only job is its tag (the PVS-31 TAN/BLK, and the Patrol IR thermal under `thermal_goggles`, in the night-vision list). A kit already worn keeps its gear until it is issued again. Every kit's role file
 states its role in `m_sRole`, which is what a switch for a role reaches.
 
 From a script, on the server of a Game Master game mode:
