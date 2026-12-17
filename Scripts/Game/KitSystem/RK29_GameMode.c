@@ -23,6 +23,9 @@ modded class SCR_GameModeEditor
 	protected ref RK29_TagRules m_RK29_TagRules;
 	protected string m_sRK29TagWireRead;
 
+	[RplProp(onRplName: "OnRK29TagsShowAllChanged")]
+	protected bool m_bRK29TagsShowAll;
+
 	//------------------------------------------------------------------------------------------------
 	RK29_OnCountsChangedInvoker RK29_GetOnCountsChanged()
 	{
@@ -127,6 +130,29 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool RK29_GetTagsShowAll()
+	{
+		return m_bRK29TagsShowAll;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void RK29_SetTagsShowAll_S(bool showAll)
+	{
+		if (showAll == m_bRK29TagsShowAll)
+			return;
+
+		m_bRK29TagsShowAll = showAll;
+		Replication.BumpMe();
+		OnRK29TagsShowAllChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRK29TagsShowAllChanged()
+	{
+		GM29_ModSettingsRegistry.RequestRefresh(RK29_TagSettingsPage.PAGE_ID);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Client side: watch the LOCAL player's side, which is when a remembered kit can be offered.
 	//! Vanilla's own idiom for "this player has a side now" (SCR_GameModeCampaign.OnPlayerRegistered),
 	//! including the immediate call for a faction already assigned by the time this runs - the
@@ -227,6 +253,8 @@ modded class SCR_GameModeEditor
 	override void OnGameStart()
 	{
 		super.OnGameStart();
+
+		GM29_ModSettingsRegistry.Register(new RK29_TagSettingsPage());
 
 		SCR_ChatPanelManager chatMgr = SCR_ChatPanelManager.GetInstance();
 		if (!chatMgr)

@@ -14,6 +14,9 @@ class RK29_TagDef
 	[Attribute("0", desc: "Gear with this tag is in no kit until a script gives the tag back. For gear that is ready but not handed out", category: "29th")]
 	bool m_bOffAtStart;
 
+	[Attribute("0", desc: "Listed on the Loadouts page of the Game Master's 29th Menu. Unticked tags are listed there only under Show every tag, or once switched, and stay switchable by /kittag and script", category: "29th")]
+	bool m_bShowInGmMenu;
+
 	//------------------------------------------------------------------------------------------------
 	void CollectInto(notnull array<ref RK29_TagDef> outDefs)
 	{
@@ -128,6 +131,29 @@ class RK29_TagRules
 	}
 
 	//------------------------------------------------------------------------------------------------
+	bool RemoveRecord(string record)
+	{
+		for (int i = m_aRules.Count() - 1; i >= 0; i--)
+		{
+			if (RecordOf(m_aRules[i]) != record)
+				continue;
+			m_aRules.RemoveOrdered(i);
+			return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string RecordOf(notnull RK29_TagRule rule)
+	{
+		string on = "0";
+		if (rule.m_bOn)
+			on = "1";
+		return rule.m_sTag + FIELD_SEPARATOR + on + FIELD_SEPARATOR + rule.m_sFactionKey + FIELD_SEPARATOR
+			+ rule.m_sRole;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! "tag:1:US:rifleman;tag:0::" - the lint keeps ':' and ';' out of tags and roles.
 	string ToWire()
 	{
@@ -136,11 +162,7 @@ class RK29_TagRules
 		{
 			if (wire != "")
 				wire += RULE_SEPARATOR;
-			string on = "0";
-			if (rule.m_bOn)
-				on = "1";
-			wire += rule.m_sTag + FIELD_SEPARATOR + on + FIELD_SEPARATOR + rule.m_sFactionKey + FIELD_SEPARATOR
-				+ rule.m_sRole;
+			wire += RecordOf(rule);
 		}
 		return wire;
 	}
@@ -229,7 +251,21 @@ class RK29_KitTags
 		if (!Replication.IsServer() || !gm || !mgr || !mgr.Setup())
 			return NOT_SWITCHED_HERE;
 
-		RK29_KitSetup setup = mgr.Setup();
+		RK29_TagRules rules = new RK29_TagRules();
+		rules.FromWire(gm.RK29_GetTagWire());
+		string refused = SwitchIn(mgr.Setup(), rules, tag, on, factionKey, role);
+		if (refused != "")
+			return refused;
+
+		gm.RK29_SetTagWire_S(rules.ToWire());
+		Print(string.Format("[RK29] kit tags: %1", Describe(tag, on, factionKey, role)), LogLevel.NORMAL);
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string SwitchIn(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag, bool on,
+		string factionKey, string role)
+	{
 		if (!IsKnown(setup, tag))
 			return "there is no tag called '" + tag + "'";
 		if (factionKey != "" && !IsSide(setup, factionKey))
@@ -239,14 +275,11 @@ class RK29_KitTags
 
 		array<string> tags = {};
 		Expand(setup, tag, tags);
-
-		RK29_TagRules rules = new RK29_TagRules();
-		rules.FromWire(gm.RK29_GetTagWire());
 		foreach (string t : tags)
+		{
 			rules.Switch(t, on, factionKey, role, OnAtStart(setup, t));
-		gm.RK29_SetTagWire_S(rules.ToWire());
+		}
 
-		Print(string.Format("[RK29] kit tags: %1", Describe(tag, on, factionKey, role)), LogLevel.NORMAL);
 		return "";
 	}
 
@@ -392,6 +425,15 @@ class RK29_KitTags
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)
 			mgr.OnTagsChanged();
+
+		GM29_ModSettingsRegistry.RequestRefresh(RK29_TagSettingsPage.PAGE_ID);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsOnIn(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag, string factionKey,
+		string role)
+	{
+		return rules.IsOn(tag, OnAtStart(setup, tag), factionKey, role);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -443,7 +485,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static string Describe(string tag, bool on, string factionKey, string role)
+	static string Describe(string tag, bool on, string factionKey, string role)
 	{
 		string who = "every side";
 		if (factionKey != "")
@@ -487,7 +529,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static RK29_TagRules Rules()
+	static RK29_TagRules Rules()
 	{
 		SCR_GameModeEditor gm = Holder();
 		if (!gm)

@@ -318,6 +318,22 @@ From a script, on the server of a Game Master game mode:
 `RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all. Each answers `""` when done,
 else the reason. Switches last the session and reach every machine.
 
+A Game Master switches them on the **Loadouts** page of the 29th Menu's Mods tab (29th Game
+Master's mod-settings API, `Scripts/Game/KitSystem/RK29_TagSettingsPage.c`). Side and Role picks
+choose whom a switch reaches and are only that Game Master's view. The **Switch** dropdown offers
+each listed tag as "turn on" or "turn off", whichever the kits inside the pick are not already
+(both when they are mixed). Under it, **Switched now** has one line per switch, each a button with
+a cross at its right end that takes it out. Nothing takes effect until APPLY: picks and crosses
+collect, and the list shows the switches as they will be after APPLY, a line not in force yet drawn
+in orange and a line about to go marked "removed on APPLY" (its cross keeps it). A cross on an
+orange line withdraws that pick. APPLY puts the lot into effect in the order it was made; DISCARD
+drops it. A group switched from the dropdown is one line, not one per child. The dropdown lists only tags with
+`m_bShowInGmMenu` ticked (`suppressor`, `night_vision`, `thermals`), plus any tag that has a
+line of its own under Switched now;
+**Show every tag**, at the bottom under Advanced, lists the whole catalog for every Game Master at once, children named after
+their group ("Thermals / Thermal scopes"). Built-in types the catalog does not place are never
+listed. The switches and Show every tag go into Game Master snapshots under the page id `loadouts`.
+
 ## Saved kits
 
 Players can save their picks as named kits (up to 12 per class) and load them from the kit
