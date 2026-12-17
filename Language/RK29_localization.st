@@ -7,7 +7,7 @@ StringTable {
   }
   DefaultStringTableItem "{AB29C0FFEE29AD02}" {
    Id "RK29-Item_M150RCO_Name"
-   Target_en_us "M150 RCO (MK153)"
+   Target_en_us "M150 RCO (MK153, HEAA)"
   }
   DefaultStringTableItem "{AB29C0FFEE29AD01}" {
    Id "RK29-Item_M7RCO_Description"
@@ -15,7 +15,7 @@ StringTable {
   }
   DefaultStringTableItem "{6A548019F1C5C92A}" {
    Id "RK29-Item_M7RCO_Name"
-   Target_en_us "M7 RCO (MK153)"
+   Target_en_us "M7 RCO (MK153, HEAA)"
   }
   DefaultStringTableItem "{AB29C0FFEE29AD05}" {
    Id "RK29-Item_MBUSFront_Description"
