@@ -607,6 +607,12 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool FoldsVersions(notnull RK29_ResolvedGroup g)
+	{
+		return SelectableRowCount(g) < SelectableCount(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static string VersionFoldId(string groupId)
 	{
 		return groupId + VERSION_FOLD_SUFFIX;

@@ -337,7 +337,13 @@ class RK29_MenuTileColumn
 		// looks exactly like the boots, which offer none. Counted over the garments alone: what seats on
 		// them is a section of the panel this opens, not another answer to which garment to wear.
 		if (g)
-			RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableRowCount(g) - 1);
+		{
+			int more = RK29_MenuRowKit.SelectableRowCount(g) - 1;
+			if (more == 0)
+				more = RK29_MenuRowKit.SelectableCount(g) - 1;
+
+			RK29_MenuRowKit.ShowMoreHint(row, more);
+		}
 
 		// and a padlocked slot does not open at all: six of these slots have no group and have never been
 		// clickable, so a seventh wearing the same lock and still opening makes the lock mean nothing

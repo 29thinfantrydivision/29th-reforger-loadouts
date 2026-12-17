@@ -201,12 +201,19 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
-		// a garment something seats on opens as a panel rather than a list, for the same reason a gun
-		// does: what rides on it is edited under it. The panel names itself, so no title.
-		if (g.IsClothingGroup()
-			&& RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), g.m_sWornSlot))
+		// a garment something seats on, or one with versions, opens as a panel rather than a list, for
+		// the same reason a gun does: what rides on it, and its version pick, are edited under it - a
+		// bare list folds the versions into one row and has nowhere to pick them. The panel names
+		// itself, so no title - unless all it holds is one garment's version pick, which carries no
+		// caption of its own.
+		if (OpensAsGarmentPanel(g))
 		{
-			SetDetailTitle("");
+			string title;
+			if (RK29_MenuRowKit.SelectableRowCount(g) < 2
+				&& !RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), g.m_sWornSlot))
+				title = g.m_sDisplayName;
+
+			SetDetailTitle(title);
 			BuildGarmentPanel(g);
 			return;
 		}
@@ -312,6 +319,16 @@ class RK29_MenuDetailPanel
 			return;
 
 		StampOwnedGroups(weaponId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool OpensAsGarmentPanel(notnull RK29_ResolvedGroup g)
+	{
+		if (!g.IsClothingGroup())
+			return false;
+
+		return RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), g.m_sWornSlot)
+			|| RK29_MenuRowKit.FoldsVersions(g);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1888,7 +1905,8 @@ class RK29_MenuDetailPanel
 		// seat on a gun does not close: the panel it would close is the weapon's own. Counted groups
 		// stay open: a number is edited.
 		//
-		// A garment something seats on is a panel and not a bare list, so it follows the gun instead:
+		// A garment something seats on, or one with versions, is a panel and not a bare list, so it
+		// follows the gun instead:
 		// closing it would take away the section the pick just changed. Swapping to the helmet that
 		// takes night vision has to leave that section standing - it is the whole point of the swap -
 		// and a pick inside the section is read on its own folded tile, the way a gun's is.
@@ -1897,7 +1915,8 @@ class RK29_MenuDetailPanel
 		// soldier is the only place the answer can be seen.
 		RK29_ResolvedGroup picked = RK29_KitResolve.FindGroup(m_Menu.Offer(), groupId);
 		if (picked && (picked.IsClothingGroup() || picked.IsGarmentAttachmentGroup())
-			&& !RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), GarmentSlotOf(picked)))
+			&& !RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), GarmentSlotOf(picked))
+			&& !OpensAsGarmentPanel(picked))
 			SetOpenGroup("");
 		else if (picked && picked.IsFacePaintGroup())
 			SetOpenGroup("");
