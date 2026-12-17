@@ -98,9 +98,9 @@ class RK29_KitApply
 	//! mannequin is SpawnEntityPrefabLocal, so it has no id to address: on a client every such call
 	//! answers "request sent" and dresses nothing. Hence this route, which is the one vanilla's own
 	//! deploy preview takes (SCR_LoadoutPreviewComponent: SpawnEntityPrefabLocal +
-	//! InventoryStorageSlot.AttachEntity). Taken only off the authority; the host keeps the manager
-	//! route. A replicated, player-controlled body must never take it - attaching past the manager
-	//! writes nothing the server would replicate.
+	//! InventoryStorageSlot.AttachEntity). Every preview body takes it, the host's too, since it stands
+	//! in the preview world. A replicated, player-controlled body must never take it - attaching past
+	//! the manager writes nothing the server would replicate.
 	//!
 	//! Cargo seats here for real. Do not re-derive otherwise from the API surface: it says a slot
 	//! cannot be created from script, which is true and beside the point, because

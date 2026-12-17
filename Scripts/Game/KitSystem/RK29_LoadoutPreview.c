@@ -109,11 +109,11 @@ modded class SCR_LoadoutPreviewComponent
 			return null;
 		}
 
-		IEntity body = GetGame().SpawnEntityPrefabLocal(res, GetGame().GetWorld());
-		if (body)
-			RK29_MannequinDress.KeepOffEditorBudget(body);
+		BaseWorld world = RK29_MannequinDress.PreviewWorld(m_PreviewManager, prefab);
+		if (!world)
+			return null;
 
-		return body;
+		return GetGame().SpawnEntityPrefabLocal(res, world);
 	}
 
 	//------------------------------------------------------------------------------------------------
