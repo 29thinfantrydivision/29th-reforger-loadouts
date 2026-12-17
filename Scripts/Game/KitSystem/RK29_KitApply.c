@@ -98,9 +98,9 @@ class RK29_KitApply
 	//! mannequin is SpawnEntityPrefabLocal, so it has no id to address: on a client every such call
 	//! answers "request sent" and dresses nothing. Hence this route, which is the one vanilla's own
 	//! deploy preview takes (SCR_LoadoutPreviewComponent: SpawnEntityPrefabLocal +
-	//! InventoryStorageSlot.AttachEntity). Taken only off the authority; the host keeps the manager
-	//! route. A replicated, player-controlled body must never take it - attaching past the manager
-	//! writes nothing the server would replicate.
+	//! InventoryStorageSlot.AttachEntity). Every preview body takes it, the host's too, since it stands
+	//! in the preview world. A replicated, player-controlled body must never take it - attaching past
+	//! the manager writes nothing the server would replicate.
 	//!
 	//! Cargo seats here for real. Do not re-derive otherwise from the API surface: it says a slot
 	//! cannot be created from script, which is true and beside the point, because
@@ -128,6 +128,7 @@ class RK29_KitApply
 	//! at world start with the other prefab caches, or a Workbench edit to an item's dimensions
 	//! would place by last session's size.
 	protected static ref map<ResourceName, float> s_mDimCache = new map<ResourceName, float>();
+	protected static ref map<ResourceName, float> s_mVolumeCache = new map<ResourceName, float>();
 
 	//! Mass of one live copy per prefab, -1 where no copy would spawn - see LiveWeight.
 	protected static ref map<ResourceName, float> s_mLiveWeight = new map<ResourceName, float>();
@@ -136,6 +137,7 @@ class RK29_KitApply
 	static void ClearCaches()
 	{
 		s_mDimCache.Clear();
+		s_mVolumeCache.Clear();
 		s_mMountFit.Clear();
 		s_mLiveWeight.Clear();
 	}
@@ -315,18 +317,22 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Would the mount at `slotId` take `prefab`. FindSuitableSlotForItem is native and honours the
-	//! seat's authored AllowedItemTypes - the only way to read that rule from script - so a probe
-	//! copy is spawned and the seat the engine names is compared with the one on offer. Occupancy is
-	//! re-read every call; only the type answer is cached, being a property of the garment prefab.
-	//! The probe spawns on whichever machine is placing, the server included: a component that
-	//! queues work in OnPostInit and cancels it in OnDelete only on the server throws on the
-	//! delete - see RK29_RadioSourceComponent.
+	//! Would the mount at `slotId` take `prefab`, asked of a probe copy. A loop answers for itself
+	//! (EquipmentStorageSlot.CanAttachItem, which honours the authored AllowedItemTypes), and so does
+	//! the storage's CanStoreItem for that loop - the event the server insert asks, where RHS keeps
+	//! its per-loop m_aCompatibleItemTypes rule, which CanAttachItem never sees. Never ask
+	//! FindSuitableSlotForItem there, which names only the first free loop of several that take the
+	//! item, so a cached answer from an empty pouch shut out every other loop. Any other seat is still
+	//! compared with the one the engine names. Occupancy of the seat is re-read every call; the
+	//! answer is cached as a property of the garment prefab. One exception is kept on purpose (owner
+	//! ruling): RHS answers a plain loop on its pouch with "is any RHS loop still free", so that
+	//! cached answer is the empty pouch's - refilling a plain loop after every RHS loop is full is
+	//! refused by the server here exactly as it is for a player loading the pouch by hand.
 	protected static bool MountAccepts(notnull BaseInventoryStorageComponent storage, int slotId,
 		ResourceName prefab)
 	{
-		InventoryStorageSlot seat = storage.GetSlot(slotId);
-		if (!seat || seat.GetAttachedEntity())
+		InventoryStorageSlot seat = EmptySeat(storage, slotId);
+		if (!seat)
 			return false;
 
 		string key = OwnerFileName(storage) + "#" + slotId.ToString() + "|" + prefab;
@@ -344,8 +350,7 @@ class RK29_KitApply
 			IEntity probe = GetGame().SpawnEntityPrefabLocal(res, owner.GetWorld());
 			if (probe)
 			{
-				InventoryStorageSlot offered = storage.FindSuitableSlotForItem(probe);
-				accepts = offered && offered.GetID() == slotId;
+				accepts = SeatTakes(storage, seat, slotId, probe);
 				SCR_EntityHelper.DeleteEntityAndChildren(probe);
 
 				// a probe that would not spawn is not an answer - do not remember it
@@ -367,24 +372,32 @@ class RK29_KitApply
 		// the item exists here, so the engine is asked without a probe - see MountAccepts
 		if (slotId >= 0)
 		{
-			InventoryStorageSlot seat = storage.GetSlot(slotId);
-			if (!seat || seat.GetAttachedEntity())
+			InventoryStorageSlot seat = EmptySeat(storage, slotId);
+			if (!seat)
 				return false;
 
-			InventoryStorageSlot offered = storage.FindSuitableSlotForItem(item);
-			return offered && offered.GetID() == slotId;
+			return SeatTakes(storage, seat, slotId, item);
 		}
 
 		return storage.CanStoreItem(item, slotId);
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static bool SeatTakes(notnull BaseInventoryStorageComponent storage,
+		notnull InventoryStorageSlot seat, int slotId, notnull IEntity item)
+	{
+		EquipmentStorageSlot loop = EquipmentStorageSlot.Cast(seat);
+		if (loop)
+			return loop.CanAttachItem(item) && storage.CanStoreItem(item, slotId);
+
+		InventoryStorageSlot offered = storage.FindSuitableSlotForItem(item);
+		return offered && offered.GetID() == slotId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The empty seat `slotId` names on `storage`, or for -1 the seat the storage itself offers the
-	//! item. Callers name a seat two ways - by slot ID (weapon, attachment, magazine and equipment
-	//! seats) and by index (loadout and cloth-node slots, where the two coincide on every body we
-	//! field) - so the ID is matched first and the index is the fallback. A seat already holding
-	//! something is refused rather than overwritten: AttachEntity deletes a previous occupant, and
-	//! the manager route would have refused the same insert.
+	//! item. A seat already holding something is refused rather than overwritten: AttachEntity
+	//! deletes a previous occupant, and the manager route would have refused the same insert.
 	protected static InventoryStorageSlot LocalSlotFor(notnull BaseInventoryStorageComponent storage,
 		notnull IEntity item, int slotId)
 	{
@@ -396,6 +409,16 @@ class RK29_KitApply
 			return offered;
 		}
 
+		return EmptySeat(storage, slotId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Callers name a seat two ways - by slot ID (weapon, attachment, magazine and equipment seats)
+	//! and by index (loadout and cloth-node slots, where the two coincide on every body we field) -
+	//! so the ID is matched first and the index is the fallback.
+	protected static InventoryStorageSlot EmptySeat(notnull BaseInventoryStorageComponent storage,
+		int slotId)
+	{
 		int count = storage.GetSlotsCount();
 		for (int i = 0; i < count; i++)
 		{
@@ -792,7 +815,7 @@ class RK29_KitApply
 				IEntity owner;
 				if (!slotEntities.Find(order.m_iOwnerSlot, owner) || !owner)
 				{
-					// an anomaly: orders are only emitted for slots the offer claimed a weapon for
+					// an anomaly: orders are only emitted for slots the kit puts a weapon in
 					Note(string.Format(
 						"[RK29] attachment order skipped - weapon slot %1 (%2) is empty",
 						order.m_iOwnerSlot, order.m_sOwnerWeaponId), LogLevel.WARNING);
@@ -867,8 +890,9 @@ class RK29_KitApply
 
 	//------------------------------------------------------------------------------------------------
 	//! The seat one attachment order speaks for, asked once so the apply and the preview cannot
-	//! disagree about which slot a choice group owns. Three ways to name it, strongest first:
+	//! disagree about which slot a choice group owns. Four ways to name it, strongest first:
 	//!  - a prefab was named and its seat is occupied: that occupant has to leave.
+	//!  - a clear whose probe is on the gun: the seat holding it.
 	//!  - the group sent a seat probe, one of its own prefabs: where the group's contents would go is
 	//!    the point the group speaks for, and a probe on an empty seat evicts nothing. This rung is
 	//!    the only removal path a non-optic group has (seating only inserts, so a bayonet set to
@@ -887,7 +911,15 @@ class RK29_KitApply
 		}
 
 		if (probe != ResourceName.Empty)
+		{
+			if (attachment == ResourceName.Empty)
+			{
+				InventoryStorageSlot holding = SeatHolding(weapon, probe);
+				if (holding)
+					return holding;
+			}
 			return FindSeatFor(weapon, probe);
+		}
 
 		return OpticsSeatByType(weapon);
 	}
@@ -1027,12 +1059,18 @@ class RK29_KitApply
 
 	//------------------------------------------------------------------------------------------------
 	//! Is this exact prefab already mounted anywhere on the weapon - the duplicate guard, by prefab
-	//! name. Wider than the seat search on purpose: that looks past an occupied seat to a free one,
+	//! GUID. Wider than the seat search on purpose: that looks past an occupied seat to a free one,
 	//! so a gun with two compatible seats gains a second copy. The preview asks it for that reason.
 	static bool HasAttachment(IEntity entity, ResourceName prefab)
 	{
+		return SeatHolding(entity, prefab) != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static InventoryStorageSlot SeatHolding(IEntity entity, ResourceName prefab)
+	{
 		if (!entity || prefab == ResourceName.Empty)
-			return false;
+			return null;
 
 		array<BaseInventoryStorageComponent> storages = {};
 		CollectAttachmentStorages(entity, storages);
@@ -1041,13 +1079,13 @@ class RK29_KitApply
 			for (int i = 0, n = storage.GetSlotsCount(); i < n; i++)
 			{
 				InventoryStorageSlot slot = storage.GetSlot(i);
-				if (!slot)
+				if (!slot || !slot.GetAttachedEntity())
 					continue;
-				if (PrefabOf(slot.GetAttachedEntity()) == prefab)
-					return true;
+				if (RK29_KitCompose.SamePrefab(PrefabOf(slot.GetAttachedEntity()), prefab))
+					return slot;
 			}
 		}
-		return false;
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1514,9 +1552,9 @@ class RK29_KitApply
 	//! Attachments worn in a slot of a garment - RHS night vision in the helmet's NVG slot - from
 	//! the kit's garment-attachment map, keyed "<loadout slot>/<slot on the garment>". After
 	//! ReplaceClothing on purpose: the garment is the kit's own, fresh from its prefab, so a stale
-	//! attachment died with the old one and nothing here needs a strip. A garment without that slot
-	//! enabled (the vanilla PASGT under RHS) is logged and the attachment is not issued elsewhere:
-	//! carried, night vision does nothing.
+	//! attachment died with the old one; only what the prefab itself seats there is swapped out. A
+	//! garment without that slot enabled (the vanilla PASGT under RHS) is logged and the attachment
+	//! is not issued elsewhere: carried, night vision does nothing.
 	protected static void DressGarmentAttachments(SCR_InventoryStorageManagerComponent manager, EquipedLoadoutStorageComponent loadoutStorage, RK29_KitStruct kit)
 	{
 		if (kit.m_mGarmentAttachments.IsEmpty())
@@ -1555,10 +1593,26 @@ class RK29_KitApply
 				continue;
 			}
 
+			InventoryStorageSlot seat = nodes.GetSlot(slotIdx);
+			IEntity occupant;
+			if (seat)
+				occupant = seat.GetAttachedEntity();
+			ResourceName displaced = PrefabOf(occupant);
+			if (occupant && displaced == prefab)
+				continue;
+			if (occupant)
+				ForceDelete(manager, occupant, seat);
+			if (prefab == ResourceName.Empty)
+				continue;
+
 			IEntity unused;
-			if (!SpawnInto(manager, prefab, nodes, slotIdx, unused))
-				Note(string.Format("[RK29] garment attachment did not equip: %1 refused %2 in %3",
-					FileNameOf(garment), FilePath.StripPath("" + prefab), slotName), LogLevel.WARNING);
+			if (SpawnInto(manager, prefab, nodes, slotIdx, unused))
+				continue;
+
+			Note(string.Format("[RK29] garment attachment did not equip: %1 refused %2 in %3",
+				FileNameOf(garment), FilePath.StripPath("" + prefab), slotName), LogLevel.WARNING);
+			if (displaced != ResourceName.Empty)
+				SpawnInto(manager, displaced, nodes, slotIdx, unused);
 		}
 	}
 
@@ -1625,13 +1679,17 @@ class RK29_KitApply
 		// scorched earth by decision: garments are always deleted and respawned, so nothing hiding in
 		// one survives an apply. Safe for the disguise system only because the apply is
 		// single-frame, anchored, and the outfit tally is rebuilt afterwards.
+		for (int i = 0; i < slotCount; i++)
+		{
+			IEntity occupant = oldGarments[i];
+			if (occupant)
+				ForceDelete(manager, occupant, loadoutStorage.GetSlot(i));
+		}
+
 		map<string, bool> placed = new map<string, bool>();
 		for (int i = 0; i < slotCount; i++)
 		{
 			InventoryStorageSlot slot = loadoutStorage.GetSlot(i);
-			IEntity occupant = oldGarments[i];
-			if (occupant)
-				ForceDelete(manager, occupant, slot);
 			if (!slot)
 				continue;
 
@@ -1953,7 +2011,8 @@ class RK29_KitApply
 	//! cohesion out). The ladder per item is ChooseContainer -> EvictAndPlace (one occupant moves
 	//! aside, re-issued at its new home) -> MakeRoomByRank (something less important comes out, one
 	//! at a time and from one container) -> one last retry of everything displaced, with no right to
-	//! displace in turn. Only then is it a drop.
+	//! displace in turn. Only then is it a drop - unless a weapon slot the kit left empty can take the
+	//! largest item that is a weapon, freeing its container for another retry (HoldOverflowInWeaponSlots).
 
 	//------------------------------------------------------------------------------------------------
 	//! Largest-first so bulky items claim pouch space before filler. Prefabs that fit nowhere land
@@ -1990,6 +2049,7 @@ class RK29_KitApply
 		// no plan cache: replaying an earlier solve saved a few ms of a fifteen-ms apply - the
 		// entity churn is the cost, not the solve - and was a second path that could disagree
 		SolvePlacement(manager, st, droppedItems);
+		HoldOverflowInWeaponSlots(manager, weaponStorage, kit, st, droppedItems);
 
 		if (!droppedItems.IsEmpty())
 			Note(string.Format("[RK29] %1 item(s) did not fit and were dropped",
@@ -2154,30 +2214,6 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where this kind of item would ideally live, best first. Only a tie-break: feasibility and
-	//! scarcity decide first, so a preference can never cost an item its place - which is the only
-	//! reason the path test below is acceptable. See StacksTogether for what a path test costs
-	//! where it actually decides something.
-	protected static array<string> PreferredKinds(ResourceName item)
-	{
-		string path = "" + item;
-
-		// launcher rounds and explosives are bulk: the pack, then the rig, pockets last
-		if (path.Contains("/Launchers/") || path.Contains("Ammo_Rocket")
-			|| path.Contains("/Explosives/"))
-			return { KIND_PACK, KIND_RIG, KIND_TROUSER, KIND_UNIFORM };
-
-		// fighting load rides the rig and works outward; what you reach for between fights sits
-		// the other way round, so the rig stays free for ammo
-		bool combat = path.Contains("/Magazines/") || path.Contains("/Ammo/")
-			|| path.Contains("/Grenades/") || path.Contains("/Flares/");
-		if (combat)
-			return { KIND_RIG, KIND_PACK, KIND_TROUSER, KIND_UNIFORM };
-
-		return { KIND_UNIFORM, KIND_TROUSER, KIND_PACK, KIND_RIG };
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Constraint-first placement, eligibility from the engine's own fit test so no item or container
 	//! type knowledge lives here. Items with the fewest homes go first, and among containers that
 	//! accept an item we avoid space still-unplaced scarce items depend on.
@@ -2209,6 +2245,95 @@ class RK29_KitApply
 				Note(string.Format("[RK29] dropped (gave way): %1", st.m_aItems[again]), LogLevel.WARNING);
 			}
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void HoldOverflowInWeaponSlots(SCR_InventoryStorageManagerComponent manager,
+		EquipedWeaponStorageComponent weaponStorage, notnull RK29_KitStruct kit,
+		notnull RK29_PlacementState st, notnull array<ResourceName> droppedItems)
+	{
+		if (!weaponStorage || droppedItems.IsEmpty())
+			return;
+
+		array<int> claimed = {};
+		foreach (int used, ResourceName weapon : kit.m_mWeapons)
+			claimed.Insert(used);
+
+		array<int> held = {};
+		while (!droppedItems.IsEmpty())
+		{
+			int best = -1;
+			int bestSlot = -1;
+			for (int i = 0, n = st.m_aItems.Count(); i < n; i++)
+			{
+				if (held.Contains(i))
+					continue;
+
+				int slot = RK29_KitCompose.FreeWeaponSlot(
+					RK29_KitCompose.WeaponSlotTypeOf(st.m_aItems[i]), claimed);
+				if (slot < 0 || (best != -1 && !HoldsBetter(st, i, best)))
+					continue;
+
+				best = i;
+				bestSlot = slot;
+			}
+			if (best == -1)
+				return;
+
+			claimed.Insert(bestSlot);
+			IEntity spawned;
+			if (!SpawnInto(manager, st.m_aItems[best], weaponStorage, bestSlot, spawned))
+				continue;
+
+			held.Insert(best);
+			if (!st.m_aPlaced[best])
+			{
+				droppedItems.RemoveItemOrdered(st.m_aItems[best]);
+				continue;
+			}
+
+			TakeOut(manager, st, best);
+			RetryDropped(manager, st, held, droppedItems);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void RetryDropped(SCR_InventoryStorageManagerComponent manager,
+		notnull RK29_PlacementState st, notnull array<int> held,
+		notnull array<ResourceName> droppedItems)
+	{
+		array<int> dropped = {};
+		for (int i = 0, n = st.m_aItems.Count(); i < n; i++)
+		{
+			if (!st.m_aPlaced[i] && !held.Contains(i))
+				dropped.Insert(i);
+		}
+
+		int displacedBefore = st.m_aDisplaced.Count();
+		foreach (int again : dropped)
+		{
+			if (PlaceOne(manager, st, again, false))
+				droppedItems.RemoveItemOrdered(st.m_aItems[again]);
+		}
+
+		for (int d = displacedBefore, dn = st.m_aDisplaced.Count(); d < dn; d++)
+		{
+			int lost = st.m_aDisplaced[d];
+			if (st.m_aPlaced[lost] || held.Contains(lost) || dropped.Contains(lost))
+				continue;
+			if (!PlaceOne(manager, st, lost, false))
+				droppedItems.Insert(st.m_aItems[lost]);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsBetter(notnull RK29_PlacementState st, int candidate, int incumbent)
+	{
+		float candidateVolume = ItemVolume(st.m_aItems[candidate]);
+		float incumbentVolume = ItemVolume(st.m_aItems[incumbent]);
+		if (candidateVolume != incumbentVolume)
+			return candidateVolume > incumbentVolume;
+		return !st.m_aPlaced[candidate] && st.m_aPlaced[incumbent];
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2361,8 +2486,6 @@ class RK29_KitApply
 	//! last, so a stack is eaten from its tail. Returns the item index removed, or -1.
 	//! `roomIn` is the container the previous victim left, passed back in for a repeat because freed
 	//! space only adds up within one container; it comes back as the container this victim left.
-	//! The entity comes out through the manager so the bookkeeping is the engine's own; the stack
-	//! home goes with it.
 	protected static int MakeRoomByRank(SCR_InventoryStorageManagerComponent manager, notnull RK29_PlacementState st, int idx, inout int roomIn)
 	{
 		int victim = PickVictim(st, idx, roomIn);
@@ -2371,36 +2494,43 @@ class RK29_KitApply
 		if (victim == -1)
 			return -1;
 
-		int from = st.m_aHome[victim];
-		IEntity leaving = st.m_aSpawned[victim];
+		int from = TakeOut(manager, st, victim);
+		RK29_Log.Trace("[RK29] gave way: " + FilePath.StripPath("" + st.m_aItems[victim]) + " (rank "
+			+ st.m_aRanks[victim].ToString() + ") out of " + st.m_aKeys[from] + " for "
+			+ FilePath.StripPath("" + st.m_aItems[idx]) + " (rank " + st.m_aRanks[idx].ToString() + ")");
+
+		roomIn = from;
+		return victim;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One placed item back out of its container, through the manager so the bookkeeping is the
+	//! engine's own; the stack home goes with it. Returns the container it left.
+	protected static int TakeOut(SCR_InventoryStorageManagerComponent manager, notnull RK29_PlacementState st, int idx)
+	{
+		int from = st.m_aHome[idx];
+		IEntity leaving = st.m_aSpawned[idx];
 		// null for an item the local route carried as weight rather than as an entity
 		if (leaving)
 			ForceDelete(manager, leaving);
 
-		string homeKey = st.m_aKeys[from];
-		string victimFile = FilePath.StripPath("" + st.m_aItems[victim]);
-		RK29_Log.Trace("[RK29] gave way: " + victimFile + " (rank " + st.m_aRanks[victim].ToString()
-			+ ") out of " + homeKey + " for " + FilePath.StripPath("" + st.m_aItems[idx])
-			+ " (rank " + st.m_aRanks[idx].ToString() + ")");
-
-		st.m_aPlaced[victim] = false;
-		st.m_aHome[victim] = -1;
-		st.m_aSpawned[victim] = null;
-		st.m_aSeq[victim] = -1;
+		st.m_aPlaced[idx] = false;
+		st.m_aHome[idx] = -1;
+		st.m_aSpawned[idx] = null;
+		st.m_aSeq[idx] = -1;
 
 		// a stack whose last copy just left a container must not keep steering copies there
 		int stackAt;
-		if (st.m_mStackHome.Find(st.m_aItems[victim], stackAt) && stackAt == from)
+		if (st.m_mStackHome.Find(st.m_aItems[idx], stackAt) && stackAt == from)
 		{
 			bool anyLeft = false;
 			for (int j = 0, n = st.m_aItems.Count(); j < n && !anyLeft; j++)
-				anyLeft = st.m_aPlaced[j] && st.m_aHome[j] == from && st.m_aItems[j] == st.m_aItems[victim];
+				anyLeft = st.m_aPlaced[j] && st.m_aHome[j] == from && st.m_aItems[j] == st.m_aItems[idx];
 			if (!anyLeft)
-				st.m_mStackHome.Remove(st.m_aItems[victim]);
+				st.m_mStackHome.Remove(st.m_aItems[idx]);
 		}
 
-		roomIn = from;
-		return victim;
+		return from;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2441,10 +2571,7 @@ class RK29_KitApply
 
 		int home = -1;
 		st.m_mStackHome.Find(item, home);
-		// authored placement wins; otherwise the category default
 		array<string> wanted = st.m_aPrefs[idx];
-		if (!wanted || wanted.IsEmpty())
-			wanted = PreferredKinds(item);
 
 		// an item with barely anywhere to go should take the space it needs rather than politely
 		// avoiding it, or belt boxes would step aside for each other and end up in the pack
@@ -2729,52 +2856,76 @@ class RK29_KitApply
 
 	//------------------------------------------------------------------------------------------------
 	//! Largest authored side, in cm. Containers gate on this (MaxItemSize), not on volume, so it
-	//! decides how scarce an item's eligible space is. The entity source is the fully merged view -
-	//! one read, no ancestry walk. -1 is "no size authored", cached as such: an item without one is
-	//! not an item of size zero, and caching it as one puts it level with the smallest real item in
-	//! the size tie-break. A prefab that would not load is not cached at all - a cold cache can
-	//! refuse the first load and answer the second, and remembering the refusal would make it
-	//! permanent (see RK29_KitCompose.ReadZoomRange).
+	//! decides how scarce an item's eligible space is.
 	protected static float ItemMaxDimension(ResourceName prefab)
 	{
 		float dim;
 		if (s_mDimCache.Find(prefab, dim))
 			return dim;
+		if (ReadItemSize(prefab) && s_mDimCache.Find(prefab, dim))
+			return dim;
+		return -1;
+	}
 
-		dim = -1;
-		bool loaded = false;
+	//------------------------------------------------------------------------------------------------
+	protected static float ItemVolume(ResourceName prefab)
+	{
+		float volume;
+		if (s_mVolumeCache.Find(prefab, volume))
+			return volume;
+		if (ReadItemSize(prefab) && s_mVolumeCache.Find(prefab, volume))
+			return volume;
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The entity source is the fully merged view - one read, no ancestry walk. -1 is "no size
+	//! authored", cached as such: an item without one is not an item of size zero, and caching it as
+	//! one puts it level with the smallest real item in the size tie-break. A prefab that would not
+	//! load is not cached at all - a cold cache can refuse the first load and answer the second, and
+	//! remembering the refusal would make it permanent (see RK29_KitCompose.ReadZoomRange).
+	protected static bool ReadItemSize(ResourceName prefab)
+	{
 		Resource res = Resource.Load(prefab);
-		if (res && res.IsValid())
-		{
-			IEntitySource src = res.GetResource().ToEntitySource();
-			if (src)
-			{
-				loaded = true;
-				for (int i = 0, n = src.GetComponentCount(); i < n; i++)
-				{
-					IEntityComponentSource comp = src.GetComponent(i);
-					if (!comp || !comp.GetClassName().Contains("InventoryItemComponent"))
-						continue;
+		if (!res || !res.IsValid())
+			return false;
 
-					BaseContainer attr = comp.GetObject("Attributes");
-					if (attr)
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (!src)
+			return false;
+
+		float dim = -1;
+		float volume = -1;
+		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+		{
+			IEntityComponentSource comp = src.GetComponent(i);
+			if (!comp || !comp.GetClassName().Contains("InventoryItemComponent"))
+				continue;
+
+			BaseContainer attr = comp.GetObject("Attributes");
+			if (attr)
+			{
+				BaseContainer phys = attr.GetObject("ItemPhysAttributes");
+				if (phys)
+				{
+					vector dims;
+					if (phys.Get("ItemDimensions", dims))
 					{
-						BaseContainer phys = attr.GetObject("ItemPhysAttributes");
-						if (phys)
-						{
-							vector dims;
-							if (phys.Get("ItemDimensions", dims))
-								dim = Math.Max(dims[0], Math.Max(dims[1], dims[2]));
-						}
+						dim = Math.Max(dims[0], Math.Max(dims[1], dims[2]));
+						volume = dims[0] * dims[1] * dims[2];
 					}
-					break;
+
+					float authored;
+					if (phys.Get("ItemVolume", authored))
+						volume = Math.Max(volume, authored);
 				}
 			}
+			break;
 		}
 
-		if (loaded)
-			s_mDimCache.Set(prefab, dim);
-		return dim;
+		s_mDimCache.Set(prefab, dim);
+		s_mVolumeCache.Set(prefab, volume);
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------

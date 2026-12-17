@@ -31,28 +31,55 @@ class RK29_WeaponFactionPrefab
 }
 
 //------------------------------------------------------------------------------------------------
+//! The order here is the order guns are listed in. Configs store the name, so a type can be put in
+//! anywhere; keep the whole list under RK29_MenuDetailPanel.BADGE_GUNS.
+enum RK29_EGunType
+{
+	NONE,
+	SIDEARM,
+	ASSAULT_RIFLE,
+	BATTLE_RIFLE,
+	MARKSMAN_RIFLE,
+	BOLT_ACTION_RIFLE,
+	CARBINE,
+	SMG,
+	DOUBLE_BARREL_SHOTGUN,
+	SEMI_AUTO_SHOTGUN,
+	PUMP_SHOTGUN,
+	STANDALONE_GRENADE_LAUNCHER,
+	AUTOMATIC_RIFLE,
+	LIGHT_MACHINE_GUN,
+	GENERAL_PURPOSE_MACHINE_GUN,
+	DISPOSABLE_LAUNCHER,
+	REUSABLE_LAUNCHER,
+}
+
+//------------------------------------------------------------------------------------------------
 //! A weapon, defined once and referenced by id. Holds only what is true of the weapon everywhere -
 //! gear belongs to the class fielding it, since shared rifles would otherwise fight over dress.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
-class RK29_WeaponDef
+class RK29_WeaponDef : RK29_GearDef
 {
 	[Attribute(desc: "Id options refer to, e.g. \"m249\"", category: "29th")]
 	string m_sId;
 
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "What kind of gun this is. Required: guns are listed by type, then by name, with badge guns and donor guns after the rest", enums: ParamEnumArray.FromEnum(RK29_EGunType), category: "29th")]
+	RK29_EGunType m_eType;
+
 	[Attribute(desc: "Weapon prefab. Leave empty and use m_aPerFaction when each faction fields a different weapon under this id", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	[Attribute(desc: "Per-faction prefabs, for an id both sides field differently (sidearm)", category: "29th")]
+	[Attribute(desc: "Per-faction prefabs, for an id the sides field differently (sidearm)", category: "29th")]
 	ref array<ref RK29_WeaponFactionPrefab> m_aPerFaction;
 
 	[Attribute(desc: "Ammo types this weapon can field", category: "29th")]
 	ref array<ref RK29_WeaponAmmoDef> m_aAmmo;
 
-	[Attribute(desc: "Where THIS WEAPON'S magazines should go, best first - same tokens as an item's preferred containers (uniform, trouser, rig, pack, or part of a container name). Anything left off the list is still used, but only once everything listed is full: leaving \"pack\" off is how a magazine ends up in the backpack last rather than first", category: "29th")]
-	ref array<string> m_aPreferredContainers;
+	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
+	string m_sAmmoType;
 
-	[Attribute("50", desc: "How important THIS WEAPON'S ammunition is when the kit does not fit: lower keeps its place, higher gives way to it. 50 is the default and the fighting load stays there. Utilities are authored at 10 and medical at 20 on their aliases, smokes and flares at 60, frags at 70; the AT launchers state 80 here so their rounds are the first to give way. A choice group's or entry's own number overrides this - the 40mm pools say 80 that way, so a grenadier's rifle magazines stay at 50", category: "29th")]
-	int m_iKeepRank;
+	[Attribute(desc: "Colour of the magazine sets this gun prefers, an m_sColour from RK29_Magazines.conf, e.g. coyote to match its furniture. EMPTY = the plain sets only", category: "29th")]
+	string m_sMagazineColour;
 
 	// Typed to RK29_AmmoGroup on purpose: a weapon group or attachment point here would deserialize
 	// happily and then offer the gun no magazines.
@@ -64,6 +91,24 @@ class RK29_WeaponDef
 
 	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business", category: "29th")]
 	ref array<string> m_aGroups;
+
+	//------------------------------------------------------------------------------------------------
+	override string GearId()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string GearKind()
+	{
+		return "weapon";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	{
+		return setup.FindWeaponDef(id);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -82,22 +127,24 @@ class RK29_WeaponCatalog
 [BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sDisplayName", "m_sKitName"}, "%1 - %2")]
 class RK29_ClassSetup
 {
-	[Attribute(desc: "This kit's name. Matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row of its own; with no match it is a picker-only kit - offered in the kit menu, spawned through the Current Kit row", category: "29th")]
+	[Attribute(desc: "This kit's permanent id: saved kits are stored under it, so do not change it - change m_sDisplayName instead. Matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row of its own; with no match it is a picker-only kit - offered in the kit menu, spawned through the Current Kit row", category: "29th")]
 	string m_sKitName;
 
-	[Attribute(desc: "Short display name for picker/HUD rows (kit names are long)", category: "29th")]
+	[Attribute(desc: "The name players read, everywhere", category: "29th")]
 	string m_sDisplayName;
 
-	[Attribute(desc: "This kit's composition. Empty = capture the kit prefab", params: "conf class=RK29_KitComposition", category: "29th")]
+	[Attribute(desc: "This kit's composition. Left empty, the kit is not built", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
-	//! The three below are stamped at load from the owning side config - a class row names neither
+	//! Everything below is stamped at load from the owning side config - a class row names neither
 	//! its faction nor its body.
 	string m_sSideFactionKey;
 
 	ResourceName m_sSideBodyPrefab;
 
 	string m_sSideDefaultKit;
+
+	ref array<ref RK29_OverrideStep> m_aSideOverrides;
 
 	//------------------------------------------------------------------------------------------------
 	//! A method rather than a plain field read, so a per-class body override can come back in one
@@ -122,6 +169,9 @@ class RK29_SideSetup
 	[Attribute(desc: "Kit a player of this side gets before they have ever picked one - what Current Kit spawns on a first deploy. Must be a kit name from m_aClasses. Ignored when it names no class of this side (Current Kit then starts on the side's first class)", category: "29th")]
 	string m_sDefaultKitName;
 
+	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They come before the role and the kit, so where one of those says something different about the same target, it wins. One that changes a worn slot reaches a kit's own list on that slot too", category: "29th")]
+	ref array<ref RK29_OverrideStep> m_aOverrides;
+
 	[Attribute(desc: "This side's classes", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;
 }
@@ -139,6 +189,9 @@ class RK29_KitSetup
 	[Attribute(desc: "Per-side class configs (Rosters folder)", params: "conf", category: "29th")]
 	ref array<ResourceName> m_aSideConfigs;
 
+	[Attribute(desc: "Item type catalogs (Catalogs folder)", params: "conf class=RK29_ItemTypeCatalog", category: "29th")]
+	ref array<ResourceName> m_aItemTypeConfigs;
+
 	[Attribute(desc: "Item alias catalogs (Catalogs folder)", params: "conf class=RK29_ItemAliasCatalog", category: "29th")]
 	ref array<ResourceName> m_aAliasConfigs;
 
@@ -154,8 +207,17 @@ class RK29_KitSetup
 	[Attribute(desc: "Attachment catalogs (Catalogs folder)", params: "conf class=RK29_AttachmentCatalog", category: "29th")]
 	ref array<ResourceName> m_aAttachmentConfigs;
 
+	[Attribute(desc: "Garment catalogs (Catalogs folder)", params: "conf class=RK29_GarmentCatalog", category: "29th")]
+	ref array<ResourceName> m_aGarmentConfigs;
+
 	[Attribute(desc: "Override catalogs - steps a kit names by id rather than copying", category: "29th")]
 	ref array<ResourceName> m_aOverrideConfigs;
+
+	[Attribute(desc: "Gear tag catalogs (Catalogs folder)", params: "conf class=RK29_TagCatalog", category: "29th")]
+	ref array<ResourceName> m_aTagConfigs;
+
+	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
+	ref array<string> m_aSectionOrder;
 
 	//============================================================================================
 	// Runtime - merge destinations. RK29_KitManager.LoadSetup appends to these at boot, so
@@ -167,11 +229,17 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aWeaponConfigs", category: "29th")]
 	ref array<ref RK29_WeaponDef> m_aWeaponDefs;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aItemTypeConfigs", category: "29th")]
+	ref array<ref RK29_ItemType> m_aItemTypes;
+
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAliasConfigs", category: "29th")]
 	ref array<ref RK29_ItemAlias> m_aAliases;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
 	ref array<ref RK29_MagazineSet> m_aMagazineSets;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
+	ref array<ref RK29_AmmoTags> m_aAmmoTags;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aSideConfigs", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;
@@ -182,8 +250,14 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
 	ref array<ref RK29_AttachmentDef> m_aAttachments;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentConfigs", category: "29th")]
+	ref array<ref RK29_GarmentDef> m_aGarments;
+
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aOverrideConfigs", category: "29th")]
 	ref array<ref RK29_Override> m_aOverrides;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aTagConfigs", category: "29th")]
+	ref array<ref RK29_TagDef> m_aTagDefs;
 
 	//============================================================================================
 	// ID indices, built on first ask and never invalidated. Lazy is safe only because
@@ -195,9 +269,18 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ChoiceGroup> m_mChoiceGroupIndex;
 	protected ref map<string, RK29_Override> m_mOverrideIndex;
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentIndex;
+	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
+	protected ref map<string, RK29_GarmentDef> m_mGarmentIndex;
+	protected ref array<string> m_aOffAtStart;
+	// parts read off guns, which no catalog lists; these own their values
+	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
 	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
+	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
+	protected ref map<string, string> m_mMagazineColourIndex;
+	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
+	protected ref map<string, RK29_AmmoTags> m_mAmmoTagsIndex;
 
 	//------------------------------------------------------------------------------------------------
 	RK29_ChoiceGroup FindChoiceGroup(string id)
@@ -253,7 +336,68 @@ class RK29_KitSetup
 			}
 		}
 
-		return m_mAttachmentIndex.Get(id);
+		RK29_AttachmentDef found = m_mAttachmentIndex.Get(id);
+		if (found)
+			return found;
+		return m_mStandardParts.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_AttachmentDef FindAttachmentByPrefab(ResourceName prefab)
+	{
+		if (prefab == ResourceName.Empty || !m_aAttachments)
+			return null;
+
+		if (!m_mAttachmentByPrefab)
+		{
+			m_mAttachmentByPrefab = new map<string, RK29_AttachmentDef>();
+			foreach (RK29_AttachmentDef def : m_aAttachments)
+			{
+				if (!def || def.m_sPrefab == ResourceName.Empty)
+					continue;
+				string key = RK29_KitCompose.PrefabKey(def.m_sPrefab);
+				if (!m_mAttachmentByPrefab.Contains(key))
+					m_mAttachmentByPrefab.Set(key, def);
+			}
+		}
+
+		return m_mAttachmentByPrefab.Get(RK29_KitCompose.PrefabKey(prefab));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<string> OffAtStartTags()
+	{
+		if (!m_aOffAtStart)
+		{
+			m_aOffAtStart = {};
+			if (m_aTagDefs)
+			{
+				foreach (RK29_TagDef def : m_aTagDefs)
+				{
+					if (def && def.m_bOffAtStart)
+						RK29_KitTags.Expand(this, def.m_sId, m_aOffAtStart);
+				}
+			}
+		}
+		return m_aOffAtStart;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The id FindAttachmentDef answers for a part a gun comes with.
+	string StandardPartId(ResourceName part)
+	{
+		RK29_AttachmentDef known = FindAttachmentByPrefab(part);
+		if (known)
+			return known.m_sId;
+
+		if (!m_mStandardParts.Contains(part))
+		{
+			RK29_AttachmentDef def = new RK29_AttachmentDef();
+			def.m_sId = part;
+			def.m_sPrefab = part;
+			m_mStandardParts.Set(part, def);
+		}
+		return part;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -291,32 +435,151 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Variant prefab for any of the given wells, empty when absent.
-	ResourceName FindMagVariant(notnull array<string> wells, string variantName)
+	//! Variant prefab for the given wells, empty when absent; faction rule as ResolveAlias.
+	ResourceName FindMagVariant(notnull array<string> wells, string variantName,
+		string factionKey, ResourceName weapon)
 	{
+		ResourceName colouredOwn;
+		ResourceName colouredFactionless;
+		string colour = MagazineColourOf(weapon);
+		if (colour != "")
+			colouredOwn = FindMagVariantIn(wells, variantName, factionKey, colour, colouredFactionless);
+		if (colouredOwn != ResourceName.Empty)
+			return colouredOwn;
+
+		ResourceName plainFactionless;
+		ResourceName plainOwn = FindMagVariantIn(wells, variantName, factionKey, "", plainFactionless);
+		if (plainOwn != ResourceName.Empty)
+			return plainOwn;
+		if (colouredFactionless != ResourceName.Empty)
+			return colouredFactionless;
+		return plainFactionless;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected ResourceName FindMagVariantIn(notnull array<string> wells, string variantName,
+		string factionKey, string colour, out ResourceName factionless)
+	{
+		factionless = ResourceName.Empty;
 		if (!m_aMagazineSets)
 			return ResourceName.Empty;
+
 		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
 		{
-			if (!magSet || !magSet.m_aVariants || !wells.Contains(magSet.m_sMagazineWell))
+			if (!magSet || !magSet.m_aVariants || magSet.m_sColour != colour
+				|| !wells.Contains(magSet.m_sMagazineWell))
 				continue;
 			foreach (RK29_MagVariant v : magSet.m_aVariants)
 			{
-				if (v && v.m_sName == variantName)
+				if (!v || v.m_sName != variantName || v.m_sPrefab == ResourceName.Empty)
+					continue;
+				if (NamesFaction(v.m_aFactionKeys, factionKey))
 					return v.m_sPrefab;
+				if (IsFactionless(v.m_aFactionKeys) && factionless == ResourceName.Empty)
+					factionless = v.m_sPrefab;
 			}
 		}
 		return ResourceName.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Authored keep rank, or KEEP_RANK_DEFAULT for an alias that is not there.
-	int ResolveAliasKeepRank(string alias)
+	string MagazineColourOf(ResourceName weapon)
+	{
+		if (weapon == ResourceName.Empty || !m_aWeaponDefs)
+			return "";
+
+		if (!m_mMagazineColourIndex)
+		{
+			m_mMagazineColourIndex = new map<string, string>();
+			foreach (RK29_WeaponDef def : m_aWeaponDefs)
+			{
+				if (!def)
+					continue;
+				if (def.m_sPrefab != ResourceName.Empty && !m_mMagazineColourIndex.Contains(def.m_sPrefab))
+					m_mMagazineColourIndex.Set(def.m_sPrefab, def.m_sMagazineColour);
+				if (!def.m_aPerFaction)
+					continue;
+				foreach (RK29_WeaponFactionPrefab pf : def.m_aPerFaction)
+				{
+					if (pf && pf.m_sPrefab != ResourceName.Empty
+						&& !m_mMagazineColourIndex.Contains(pf.m_sPrefab))
+						m_mMagazineColourIndex.Set(pf.m_sPrefab, def.m_sMagazineColour);
+				}
+			}
+		}
+
+		return m_mMagazineColourIndex.Get(weapon);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_ItemType FindItemType(string id)
+	{
+		if (id == "" || !m_aItemTypes)
+			return null;
+
+		if (!m_mItemTypeIndex)
+		{
+			m_mItemTypeIndex = new map<string, RK29_ItemType>();
+			foreach (RK29_ItemType type : m_aItemTypes)
+			{
+				if (type && !m_mItemTypeIndex.Contains(type.m_sId))
+					m_mItemTypeIndex.Set(type.m_sId, type);
+			}
+		}
+
+		return m_mItemTypeIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_TagDef FindTagDef(string id)
+	{
+		if (id == "" || !m_aTagDefs)
+			return null;
+
+		if (!m_mTagDefIndex)
+		{
+			m_mTagDefIndex = new map<string, RK29_TagDef>();
+			foreach (RK29_TagDef def : m_aTagDefs)
+			{
+				if (def && !m_mTagDefIndex.Contains(def.m_sId))
+					m_mTagDefIndex.Set(def.m_sId, def);
+			}
+		}
+
+		return m_mTagDefIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<string> FindAmmoTags(string name)
+	{
+		if (name == "" || !m_aAmmoTags)
+			return null;
+
+		if (!m_mAmmoTagsIndex)
+		{
+			m_mAmmoTagsIndex = new map<string, RK29_AmmoTags>();
+			foreach (RK29_AmmoTags entry : m_aAmmoTags)
+			{
+				if (entry && !m_mAmmoTagsIndex.Contains(entry.m_sName))
+					m_mAmmoTagsIndex.Set(entry.m_sName, entry);
+			}
+		}
+
+		RK29_AmmoTags found = m_mAmmoTagsIndex.Get(name);
+		if (!found)
+			return null;
+
+		return found.m_aTags;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The alias's own type, "" for an alias that is not there or states none.
+	string ResolveAliasType(string alias)
 	{
 		RK29_ItemAlias a = FindAlias(alias);
 		if (!a)
-			return RK29_KitItemBatch.KEEP_RANK_DEFAULT;
-		return a.m_iKeepRank;
+			return "";
+		return a.m_sType;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -328,30 +591,7 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Alias-authored placement preference for this faction, or null. An item entry's own list beats
-	//! this - see the placement-precedence note on RK29_KitCompose.EmitAmmo.
-	array<string> ResolveAliasPreference(string alias, string factionKey)
-	{
-		RK29_ItemAlias a = FindAlias(alias);
-		if (!a || !a.m_aPerFaction)
-			return null;
-
-		// an exact faction entry wins wherever it sits; an entry naming no faction is the fallback
-		array<string> factionless;
-		foreach (RK29_ItemAliasEntry e : a.m_aPerFaction)
-		{
-			if (!e || !e.m_aPreferredContainers || e.m_aPreferredContainers.IsEmpty())
-				continue;
-			if (NamesFaction(e.m_aFactionKeys, factionKey))
-				return e.m_aPreferredContainers;
-			if (IsFactionless(e.m_aFactionKeys) && !factionless)
-				factionless = e.m_aPreferredContainers;
-		}
-		return factionless;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected RK29_ItemAlias FindAlias(string alias)
+	RK29_ItemAlias FindAlias(string alias)
 	{
 		if (!m_aAliases)
 			return null;
@@ -404,6 +644,25 @@ class RK29_KitSetup
 	static bool IsFactionless(array<string> keys)
 	{
 		return !keys || keys.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_GarmentDef FindGarmentDef(string id)
+	{
+		if (id == "" || !m_aGarments)
+			return null;
+
+		if (!m_mGarmentIndex)
+		{
+			m_mGarmentIndex = new map<string, RK29_GarmentDef>();
+			foreach (RK29_GarmentDef def : m_aGarments)
+			{
+				if (def && !m_mGarmentIndex.Contains(def.m_sId))
+					m_mGarmentIndex.Set(def.m_sId, def);
+			}
+		}
+
+		return m_mGarmentIndex.Get(id);
 	}
 
 	//------------------------------------------------------------------------------------------------

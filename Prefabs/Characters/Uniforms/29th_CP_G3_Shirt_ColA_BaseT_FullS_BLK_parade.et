@@ -1,0 +1,10 @@
+GameEntity : "{7B42DB891C879E3E}Prefabs/Characters/Uniforms/Shirt_CP_G3/BLACK_color/CP_G3_Shirt_ColA_BaseT_FullS_BLK.et" {
+ ID "5104869D194C6243"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB01D5B9A306}" {
+   MaxCumulativeVolume 10000
+   MaxItemSize 30 30 30
+   m_fMaxWeight 30
+  }
+ }
+}

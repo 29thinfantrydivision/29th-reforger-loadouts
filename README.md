@@ -12,9 +12,12 @@ carries.
   rebinds are backed up to `$profile:RK29_Keybinds.json` and restored if a session without the
   mod wipes them from the engine's input settings)
 - **Factions:** US, USSR, UK (British Forces), FIA, IRR (Irregular — the faction itself lives in
-  29th Game Master) · **Classes:** 11 US and 11 UK (incl. Parade), 10 USSR, 10 FIA, 7 IRR (no
-  Leadership, Crewman or Pilot)
-- **Default kit** for a player who has not picked one: US *29th Parade*, every other side *Rifleman*
+  29th Game Master), USAF, AFRF and ION (RHS's modern US and Russian factions and its private
+  military company, keys `RHS_USAF`, `RHS_AFRF` and `RHS_ION`, defined by RHS; RHS leaves ION
+  unplayable until a Game Master enables it) · **Classes:** 12 each, Parade included; IRR has 9 (no Leadership,
+  Crewman or Pilot)
+- **Default kit** for a player who has not picked one: *Parade*, on every side (`m_sDefaultKitName`
+  in the roster)
 
 ## Dependencies
 
@@ -24,27 +27,33 @@ carries.
 | `69B4ED19D84A9D12` | 29th Game Master |
 | `5AE50EC5B8D6F4AE` | British Forces |
 | `66D6340C1D565C98` | Chungus Core |
+| `62A711001B8FDEEA` | Chungus Rifles |
 | `595F2BF2F44836FB` | RHS: Status Quo |
 | `58D0FB3206B6F859` | Arma Reforger (base data) |
 
-These six are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
+These seven are what `test.gproj` declares, in its order. `addon.gproj` declares the same list
 with 29th Game Master's Prod GUID `6A6B456E670ACD2B`; `GUIDs.txt` has both columns.
 
-RHS is a hard dependency on both sides: `RK29_RadioSourceComponent` is a `modded class` on RHS's
-`RHS_RadioSourceComponent`, and the catalogs name RHS weapons, optics, vests, night vision and
-the M40 magazines by GUID. British Forces is one because the British body prefab
+RHS is a hard dependency on both sides: the catalogs name RHS weapons, optics, vests, night vision
+and the M40 magazines by GUID. British Forces is one because the British body prefab
 (`29th_Character_UK_BaseLoadout.et`) inherits from its `Character_UK_Base.et` and wears its
-uniform, and because the UK kits are built almost entirely out of its gear. No other body prefab
-here inherits from a mod — the US, USSR and FIA bases are vanilla. 29th Arsenal is one because it
-owns every 29th weapon, ammo, vest, backpack and item prefab the kits hand out, the overrides of
-other mods' gear (M240, ACOG, 12ga shells, barmine, medical kit) and the M1 Garand anim graph;
-the kits name them by the GUIDs that moved with them. 29th Game Master is one because it owns the
+uniform, and because the UK kits are built almost entirely out of its gear. RHS is also why the
+USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs inherit from RHS's
+`Character_RHS_USAF_Base.et`, `Character_RHS_AFRF_Base.et` and `Character_RHS_ION_base.et`. No other body prefab here
+inherits from a mod — the US, USSR and FIA bases are vanilla. 29th Arsenal is one because it
+owns the 29th weapon, magazine and optic prefabs the kits hand out, the M5 medic pack, the CBA
+vest, the emplacement kits, the Christmas lights, the overrides of other mods' weapons and gear
+(M240, SVD, M72, M79, PRC-349, ACOG) and the M1 Garand anim graph; the kits name them by GUID.
+The parade gear, the vest and pack fit-outs and the medical kit and barmine size overrides live
+here instead. 29th Game Master is one because it owns the
 IRR faction: the faction config, its editor label and enum, its flag and icon, its Game Master
 registration, its spawn points, its radio relay composition, its R-148E radio and the IRR body
 prefab all live there, and the kits, the squad presets and the deploy row name them by the GUIDs
 that moved with them. Chungus Core is one because the shotgun loaders
 (`RK29_ChungusShotgunLoaders.c`) write its per-shell tube and barrel state, so the loaded shell
-type is the one the player picked. Nothing else is.
+type is the one the player picked. Chungus Rifles is one because the parade AKM and its parade
+magazine inherit from its `BC_Rifle_AKM.et` and `BC_Magazine_762x39_AK_30rnd_Ball.et`. Nothing
+else is.
 
 Those two 29th mods pull in the rest of what a server has to load:
 
@@ -65,9 +74,8 @@ config today, both aliases in `Catalogs/RK29_Aliases.conf`: ACE Medical's epinep
 (`5B2FD067D70C1E8F`) and Wirecutters 2's wirecutters (`42232FFE6E7AC415`). Everything else the
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
-nothing, and a group left with nothing (a kit's own hat group whose every helmet is missing) is not
-offered and leaves the group it was written to replace in place. A default that is missing hands
-its flag to the first row left, and a budget floor comes down to what the remaining defaults spend.
+nothing, and a group left with nothing is not offered. A kit whose start is missing takes the next
+one its list names, and a budget floor comes down to what the remaining defaults spend.
 
 - **Add a mod's gear:** put the mod on the server's mod list and name its prefabs in the
   catalogs or kits. Do **not** add it to `addon.gproj`.
@@ -88,9 +96,10 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR>    per-faction class lists
-    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_Choices · RK29_Magazines
-                              RK29_Overrides · RK29_Weapons
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists + faction-wide facts
+    Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
+                              RK29_Overrides · RK29_Tags · RK29_Weapons
+                              RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -105,15 +114,209 @@ UI/KitSystem/                 loadout menu and HUD layouts
 ```
 
 The `Kits/` path **is** the inheritance chain, read top to bottom: `Common` → `Roles` →
-`<FACTION>`. Editing `Roles/role_medic.conf` changes the medic on both sides; editing
+`<FACTION>`. Editing `Roles/role_medic.conf` changes the medic on every side; editing
 `US/us_medic.conf` changes only the American one.
 
+What is true of a whole faction lives in its roster file, `Rosters/RK29_Roster_<FACTION>.conf`:
+the overrides every one of its kits takes (`face_paint` on US and UK, `donor_headgear` on USSR and
+FIA, `optional_armor` and `leather_gloves` on IRR). The role and the kit come after them, so what
+those say wins. `donor_headgear` adds the donor hats to whatever hat list a kit wears, its own
+included; `optional_armor` lets a kit go without. To keep a kit out of one, list the override's
+name in that kit's `m_aSideOptOuts`. The same line in a role file keeps that role out on every
+side (`role_parade.conf`). The face paint list itself is at the end of
+`RK29_ClothingChoices.conf`; the `face_paint` override adds it by its id.
+
+The roster also says which side its kits are on. A kit file never states a faction or a
+`FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
+the role.
+
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
-clothing group is a garment the player cannot change, and a kit's own group on a worn slot
-replaces the shared group on that slot. There are no fixed clothing or item lists.
+clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
+
+A pick-one group names what a kit starts on in `m_aStartsOn`, best first. The first entry the kit
+really has wins, so one list serves every side and the later names are the backups:
+`m_aStartsOn { "m16a3" "ak74n" "l1a1" }`. Names from included groups come after its own, so a combined
+group only names what differs. Giving a side an entry that is named before its own start changes what
+that side starts on. A gear set names its starting variant in `m_aVariantStartsOn`. Ammunition and
+attachments are the exception: there `m_bDefault` on a row marks the loaded round or the part the
+spot starts on.
+
+No list uses order numbers. Each one states how the menu sorts it in `m_eSort`:
+
+- `AS_WRITTEN`: the order of its entries in the file, then included lists, then what overrides add.
+- `NAME`: by the name the player reads.
+- `STORAGE`: packs, smallest first. The size comes from the pack's own prefab.
+- `ZOOM`: sights, lowest first, by their highest magnification.
+- `GUN_TYPE`: by `m_eType` (`RK29_Weapons.conf`) in the order of `RK29_EGunType`, then by name. Guns
+  with a badge come after the others.
+
+Donor entries come last in every list, whatever its sort. Entries that tie keep the order of the file.
+A combined list's own setting sorts everything in it.
+
+Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
+bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.
+
+A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aStartsOn` when
+the kit starts that way. It can name factions like any other entry. Including a group does not bring its
+None along, so `back_at` must be filled although the `back` it includes may be empty.
+
+When a role or a kit needs a **different** list, change the line it inherits instead of writing a
+second one: open the inherited `m_aClothing` entry in Workbench and set its `m_sRef` to another
+catalog list. A role does it for every side (`role_pilot.conf`: hat, jacket and backpack), and a
+side that differs sets the same line again in its own kit (`fia_pilot.conf` goes back to the
+standard hat and jacket). Only `m_sRef` is read on such a line. Don't add a second list for a slot
+the kit already has.
+
+When a kit needs a list that is only slightly different, change the list with a named override
+instead of copying it. `m_aContents` on an override names one list, by worn slot (`m_sSlot "Back"`)
+or by id (`m_sGroup`), then says what to take out and what to put in:
+
+- `m_aRemove`: entry ids. `none` makes the list one that must be answered.
+- `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
+- `m_aStartsOn`: what the kit starts on, best first, ahead of the names the list gives itself.
+- `m_bRemoveAll`: take the whole list away. A worn slot then stays empty (`coveralls`, for
+  suits that cover the legs).
+
+The side's overrides run first, then the role's, then the kit's, and the later one wins. In a
+pick-one list nothing added becomes what the kit starts on unless `m_aStartsOn` names it. Taking the
+start out moves the kit on to the next name it has; name another one only if that is the wrong one.
+In a list of amounts an added entry brings its own counts.
+
+The medic shows all of it: `medic_bag` in `role_medic.conf` takes the plain M5 out of the backpack
+list and adds `medical_packs`, `pack_required` removes `none`, and `big_pack` sets what it starts on.
+Items that are only ever added, like `medical_packs` and `donor_hats`, sit in small catalog lists.
+
+It reaches the kit's own lists only: for a gun's ammo and attachments use `m_aSubstitute` and
+`m_aAdjust`, whose `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
+set's variant has the same block for that set's own lists: the assistants go without the gun that way. Never set a max of 0 to take something away. The override needs a name
+that says why it is there.
+
+When the game starts it checks all of this and names each mistake in the log as `[RK29] config
+ERROR`: a change or rule that does nothing on any kit that has it, two lists for one worn slot, a
+setting on a line where only `m_sRef` is read, an opt-out from something the side does not have.
+Start the game once after every change and look for that text.
+
+The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
+reaches them. Their clothes sit in the `parade_` lists of the `Choices` files, one row per side.
+Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
+lists is for officers.
+
+A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
+or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
+
+A gun's line in `RK29_Weapons.conf` names the attachment lists it takes: `optics` (rifles and
+machine guns), `sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`. Of those lists only what
+physically fits the gun is offered, so a new sight goes into the list for its kind and needs no list
+of its own. A gun only some kits get a scope for stays plain: it names the empty list `optics_none`,
+and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where the gun itself comes with a part on that spot, that part is
+what the kit starts on and there is no None, so a list never names a flash hider or iron sights. A
+spot with a single answer is not shown. A new kind of attachment, such as suppressors, is a new list
+in `RK29_AttachmentChoices.conf` plus its name on the guns that may take it.
+
+Where an item is packed and what gets left out of a kit that is too full is decided by its
+**type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
+only ever pushes out something with a higher number, never an equal one, so types that should not cost
+each other their place share a number. The type is named where the item's prefab is: `m_sType` on the
+item in `RK29_Aliases.conf`, `m_sType` on a row that names a prefab itself, and `m_sAmmoType` on a gun
+(`magazines` unless set, so a launcher must say `rockets`). Nothing else sets packing. An item that
+should pack differently from the rest of its type gets another type, or a new row in the table.
+
+When something is still left out, a weapon slot the kit's guns left empty takes the largest item
+that is itself a weapon (an AT mine, a spare launcher tube), and what was left out gets one more
+try in the room that frees. It never takes a slot a gun of the kit uses, and it is never drawn
+into the hands.
+
+`m_sKitName` in a roster is a kit's permanent ID: saved kits and the last-used kit are stored under
+it, so never change it. What players read is `m_sDisplayName`, which is free to change.
 
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.
+
+## Gear tags
+
+A tag says what a piece of gear is, so a script can take that kind of gear away from a side
+and a role, or give it back, without touching a kit file. The tag names live in
+`Catalogs/RK29_Tags.conf`; gear lists the ones it has in `m_aTags`, on the gun, the sight or the
+item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type) and
+`heavy_anti_tank`.
+
+Ammunition is tagged by name, once, in `m_aAmmoTags` at the end of `Catalogs/RK29_Magazines.conf`.
+The name is a magazine variant's (`ap`) or the one a gun gives its own round (`pg7vl`), and every
+gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. A disposable
+launcher is its own round, so its warhead tag sits on the gun: the M72, RPG-22, RPG-75, LAW 66 and
+LAW 80 carry `heat`, and switching `heat` off takes the launcher away with its spares. A row has its
+own `m_aTags` only where it names a prefab directly, or is a gear set.
+
+Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
+`pump_shotgun`, ...), its item type (`white_smoke`, `frags`, ...), `magnified_sight` on a sight the
+magnified tally counts, and `donor` on a donor row. A catalog tag can hold others in `m_aContains`,
+to any depth, and switching it reaches everything inside: `anti_tank` holds light and heavy;
+`machine_gun` holds `automatic_rifle` (magazine-fed) and `belt_fed` (light and general purpose);
+`emplaced_weapon` holds `emplaced_machine_gun` (M2, NSV), `guided_missile` (TOW, Kornet) and
+`mortar`; `smoke` holds `white_smoke` (the screening grenades' item type), `coloured_smoke` (the
+signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
+`standalone_grenade_launcher` (the M79's gun type) and `underbarrel_launcher`; `shotgun`, `sight`,
+`suppressor` and `thermals` work the same way, and `sapper_explosive` holds `demolition` and
+`mine`. A tag sits inside one tag only; when one belongs in a second group, that group names it in
+`m_aAlsoReaches` instead, as `anti_tank` does `guided_missile`.
+A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
+out of every kit until it is given back;
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
+Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the night sights: the
+five 1PN93s and the 1P87 with the 1PN138, all AFRF. Neither vanilla nor RHS has a Cold War night
+sight, so US and USSR have none. Thermals are kept apart: `thermals` holds `thermal_goggles` (the
+Patrol IR) and `thermal_scopes`, which is on the thermal sights each side gets from RHS: the REAP-IR and the M7 RCO with the SNIPE-IR (ION), the PAS-13G and the MDO with the PAS-13G
+(USAF), the M8541 with the SNIPE-IR on the M40 (USAF and ION), the TS-30A2 with the PAS-13G on
+the M40 (USAF), and the SMAW's MBS. A USAF, AFRF or ION rifle's sight stays at or under 6x, so
+the Russian IT-1TWS (6.6x) is left out.
+
+Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
+in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
+The shotguns list it for their chokes; a choke and a suppressor take the same threads.
+Each gun keeps only the suppressors that fit it and starts on its own muzzle part, or None. Every
+suppressor is tagged `detachable_suppressor`, so the list is hidden until that tag is given back.
+On the M16s and AKs a suppressor greys the bayonet, and the Mark 3 is not offered on the carbine's
+M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). Left out on purpose: the RHS PBS-4
+(a copy of the vanilla one), the SR-3M suppressor (9x39; RHS's data also names a 5.45 mount, which
+would put it on the AK-74) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its
+own gun).
+
+A gun with a built-in suppressor is its own gun, tagged `integral_suppressor`, and sits in every
+list its plain version is in, for the same sides: the MP5SD1 and MP5SD3 beside the MP5, the L34A1
+beside the L2A3, the suppressed M/45 beside the M/45, the suppressed Precision Marksman beside the
+Precision Marksman, and the Welrod in `sidearms` for the UK. Each copies its plain version's
+magazines under its own list id, so an override on the plain gun's ammunition must name the copy
+too (`reduced_rifle_ammo` does, for the L34A1 and both MP5SDs). `suppressor` stands for
+`detachable_suppressor` and `integral_suppressor`, so giving it back offers both. RHS has no
+built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `muzzles`.
+
+A kit's guns sit on three slot entries in `Kits/Common/infantry.conf`, the way its clothing does:
+primary, secondary and sidearm, in that order. A role names its own list by re-opening the entry
+under the same GUID: every role re-opens the primary; the combat engineer re-opens the secondary
+with `launchers`, the UK and IRR grenadiers with `grenade_launchers`. One list per slot, so a kit
+can never hold more guns than the body has slots. Parade does not inherit the file.
+
+A tag can only hide or return what a kit's lists already hold. To make a weapon something a
+switch can hand to any kit, put it in the list of the slot it takes. The secondary entry's own
+list is `secondary` (shown as **Drill weapon**, in `Catalogs/RK29_WeaponChoices.conf`): it starts
+on None, and `launchers` and `grenade_launchers` include it, so the engineer and those grenadiers
+pick it instead of their launcher. It holds the Stinger (US, UK) and the Igla (USSR, FIA, IRR),
+both `anti_air`, so none of it shows until `anti_air` is given back. A switchable sidearm goes
+straight into `sidearms`; a switchable primary needs its own list, included by every primary list.
+
+Gear with a tag that is off for a kit is left out of the kit's lists as if its mod were not
+loaded. A list left empty is not offered. A part a gun's prefab already has fitted comes off the
+gun when its catalog attachment has a tag that is off, whether or not the kit offers a choice for
+that spot. The same holds for a device a helmet comes with in one of its slots (night vision): it
+comes off when every catalog row offering it there has a tag that is off. A row switched off with
+`m_bEnabled 0` still counts, so a device the helmet brings but no kit offers gets a parked row whose
+only job is its tag (the PVS-31 TAN/BLK, and the Patrol IR thermal under `thermal_goggles`, in the night-vision list). A kit already worn keeps its gear until it is issued again. Every kit's role file
+states its role in `m_sRole`, which is what a switch for a role reaches.
+
+From a script, on the server of a Game Master game mode:
+`RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`, `RK29_KitTags.Add_S(...)` and
+`RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all. Each answers `""` when done,
+else the reason. Switches last the session and reach every machine.
 
 ## Saved kits
 
@@ -146,6 +349,10 @@ Chat commands:
 | Command | Does |
 | --- | --- |
 | `kitmenu` | Toggles the loadout menu (local, ungated, same as F4) |
+| `kittag remove <tag> [side] [role]` | Takes a gear tag away, e.g. `kittag remove anti_tank US rifleman`; `all` or nothing means every side or role. Admins and Game Masters only (anyone in Workbench) |
+| `kittag add <tag> [side] [role]` | Gives it back the same way |
+| `kittag reset` | Undoes every switch |
+| `kittag list` / `kittag tags` | What is switched now / every tag, side and role (local, ungated) |
 
 `m_bVerboseLogging` in `RK29_KitSetup.conf` turns on the per-item apply trace (~100 lines
 per kit). **Leave it off on a live server** — a briefing applies kits for the whole roster

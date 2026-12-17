@@ -153,8 +153,8 @@ class RK29_MenuTileColumn
 		}
 
 		// one list and one order: a weapon group is placed by its slot inside WEAPON_BAND and
-		// everything else by its authored m_iOrder, so a group that governs what sits under it can
-		// be authored above the guns instead of being stuck below them by the stamping order
+		// everything else by its place in m_aSectionOrder, so a group that governs what sits under
+		// it can be named above the guns instead of being stuck below them by the stamping order
 		array<RK29_ResolvedGroup> tiles = {};
 		foreach (RK29_ResolvedGroup g : m_Menu.Offer())
 		{
@@ -239,8 +239,15 @@ class RK29_MenuTileColumn
 	//! thing wherever it is read. No picture - a pattern is a material on the head, not a prefab.
 	protected void StampFacePaintTile()
 	{
-		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(),
-			RK29_KitResolve.FACE_PAINT_GROUP);
+		RK29_ResolvedGroup g = null;
+		foreach (RK29_ResolvedGroup candidate : m_Menu.Offer())
+		{
+			if (candidate && candidate.IsFacePaintGroup())
+			{
+				g = candidate;
+				break;
+			}
+		}
 		bool locked = !g || RK29_MenuRowKit.GroupFullyPinned(g);
 
 		RK29_MenuRowKit.StampHeader(m_wColTiles, "FACE PAINT", RK29_MenuRowKit.LockFlag(locked));
@@ -277,11 +284,12 @@ class RK29_MenuTileColumn
 		// something seating on this garment is a second reason the slot opens, and so a second reason it
 		// must not wear the padlock: a class offered one helmet still chooses what rides on it
 		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), slot);
+		bool opens = hosts || (g && g.WornBarred());
 
 		// no group means nothing to open, one answer means nothing to change - to a player both are the
 		// same fact, so both wear the padlock
 		RK29_MenuRowKit.StampHeader(m_wColTiles, caption,
-			RK29_MenuRowKit.LockFlag(!hosts && (!g || RK29_MenuRowKit.GroupFullyPinned(g))));
+			RK29_MenuRowKit.LockFlag(!opens && (!g || RK29_MenuRowKit.GroupFullyPinned(g))));
 
 		ResourceName garment;
 		if (m_Menu.PreviewKit())
@@ -329,11 +337,11 @@ class RK29_MenuTileColumn
 		// looks exactly like the boots, which offer none. Counted over the garments alone: what seats on
 		// them is a section of the panel this opens, not another answer to which garment to wear.
 		if (g)
-			RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableCount(g) - 1);
+			RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableRowCount(g) - 1);
 
 		// and a padlocked slot does not open at all: six of these slots have no group and have never been
 		// clickable, so a seventh wearing the same lock and still opening makes the lock mean nothing
-		if (!hosts && RK29_MenuRowKit.GroupFullyPinned(opener))
+		if (!opens && RK29_MenuRowKit.GroupFullyPinned(opener))
 			return;
 
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
@@ -389,8 +397,8 @@ class RK29_MenuTileColumn
 	//! inside each. A group a weapon owns falls into neither and is skipped - the weapon panel reads
 	//! those off the offer itself, keyed by the weapon its open group resolves to.
 	//! Where one tile sits in the column: a weapon group by the body slot it claimed, inside
-	//! WEAPON_BAND; everything else by the order its config authored. Deliberately NOT written back
-	//! onto m_iOrder - the detail column reads that for its own sections, and a group means one
+	//! WEAPON_BAND; everything else by its place in m_aSectionOrder. Deliberately NOT written back
+	//! onto m_iPlace - the detail column reads that for its own sections, and a group means one
 	//! thing there and another here.
 	protected int TileOrderOf(RK29_ResolvedGroup g, notnull map<string, int> slots)
 	{
@@ -398,7 +406,7 @@ class RK29_MenuTileColumn
 			return 0;
 
 		if (!g.IsWeaponGroup())
-			return g.m_iOrder;
+			return g.m_iPlace;
 
 		int slot = RK29_MenuRowKit.ClaimedSlotOf(g, slots);
 		if (slot < 0 || slot > WEAPON_BAND_SINK)
@@ -411,7 +419,7 @@ class RK29_MenuTileColumn
 	//! Body-slot order for the guns - primary, secondary, sidearm, then whatever claimed no slot -
 	//! and authored order for the rest, in one pass. Insertion sort because it is stable: groups
 	//! sharing a number keep offer order instead of swapping per rebuild, the same reason
-	//! RK29_KitResolve.SortOfferByOrder is one.
+	//! RK29_KitResolve.SortOfferByPlace is one.
 	protected void SortTiles(notnull array<RK29_ResolvedGroup> groups,
 		notnull map<string, int> slots)
 	{

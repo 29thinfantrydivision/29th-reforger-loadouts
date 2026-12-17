@@ -17,7 +17,8 @@ class RK29_PlayerSelection
 //! reads that it cannot have moved. The selection is held by REFERENCE on purpose: the request
 //! path always builds a fresh RK29_PlayerSelection and never edits a stored one, so a different
 //! object is exactly "these picks changed" and there is no invalidation for any site to forget.
-//! A null m_Selection is a legitimate stamp - that player is on the kit's authored defaults.
+//! A null m_Selection is a legitimate stamp - that player is on the kit's authored defaults. The
+//! one other thing a count reads is the kit tags, and a tag switch drops every memo (OnTagsChanged).
 class RK29_MagnifiedMemo
 {
 	ref RK29_PlayerSelection m_Selection;
@@ -384,18 +385,26 @@ class RK29_KitManager
 		// every list the merge Inserts into must exist first; an unauthored array arrives null
 		if (!m_Setup.m_aClasses)
 			m_Setup.m_aClasses = {};
+		if (!m_Setup.m_aItemTypes)
+			m_Setup.m_aItemTypes = {};
 		if (!m_Setup.m_aAliases)
 			m_Setup.m_aAliases = {};
 		if (!m_Setup.m_aMagazineSets)
 			m_Setup.m_aMagazineSets = {};
+		if (!m_Setup.m_aAmmoTags)
+			m_Setup.m_aAmmoTags = {};
 		if (!m_Setup.m_aChoiceGroups)
 			m_Setup.m_aChoiceGroups = {};
 		if (!m_Setup.m_aAttachments)
 			m_Setup.m_aAttachments = {};
+		if (!m_Setup.m_aGarments)
+			m_Setup.m_aGarments = {};
 		if (!m_Setup.m_aWeaponDefs)
 			m_Setup.m_aWeaponDefs = {};
 		if (!m_Setup.m_aOverrides)
 			m_Setup.m_aOverrides = {};
+		if (!m_Setup.m_aTagDefs)
+			m_Setup.m_aTagDefs = {};
 
 		MergeCatalogs();
 
@@ -409,7 +418,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Seven loops rather than one because Enforce cannot say "that field, of that type"
+	//! Nine loops rather than one because Enforce cannot say "that field, of that type"
 	//! generically.
 	protected void MergeCatalogs()
 	{
@@ -428,7 +437,21 @@ class RK29_KitManager
 				c.m_sSideFactionKey = side.m_sFactionKey;
 				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
 				c.m_sSideDefaultKit = side.m_sDefaultKitName;
+				c.m_aSideOverrides = side.m_aOverrides;
 				m_Setup.m_aClasses.Insert(c);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aItemTypeConfigs, RK29_ItemTypeCatalog, "item type");
+		foreach (Managed typeRaw : catalogs)
+		{
+			RK29_ItemTypeCatalog tcat = RK29_ItemTypeCatalog.Cast(typeRaw);
+			if (!tcat.m_aItemTypes)
+				continue;
+			foreach (RK29_ItemType type : tcat.m_aItemTypes)
+			{
+				if (type)
+					m_Setup.m_aItemTypes.Insert(type);
 			}
 		}
 
@@ -449,6 +472,14 @@ class RK29_KitManager
 		foreach (Managed magRaw : catalogs)
 		{
 			RK29_MagazineSetCatalog mcat = RK29_MagazineSetCatalog.Cast(magRaw);
+			if (mcat.m_aAmmoTags)
+			{
+				foreach (RK29_AmmoTags ammoTags : mcat.m_aAmmoTags)
+				{
+					if (ammoTags)
+						m_Setup.m_aAmmoTags.Insert(ammoTags);
+				}
+			}
 			if (!mcat.m_aMagazineSets)
 				continue;
 			foreach (RK29_MagazineSet magSet : mcat.m_aMagazineSets)
@@ -522,6 +553,32 @@ class RK29_KitManager
 			{
 				if (adef)
 					m_Setup.m_aAttachments.Insert(adef);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aGarmentConfigs, RK29_GarmentCatalog, "garment");
+		foreach (Managed garmentRaw : catalogs)
+		{
+			RK29_GarmentCatalog gcat = RK29_GarmentCatalog.Cast(garmentRaw);
+			if (!gcat.m_aGarments)
+				continue;
+			foreach (RK29_GarmentDef gdef : gcat.m_aGarments)
+			{
+				if (gdef)
+					m_Setup.m_aGarments.Insert(gdef);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aTagConfigs, RK29_TagCatalog, "tag");
+		foreach (Managed tagRaw : catalogs)
+		{
+			RK29_TagCatalog tagCat = RK29_TagCatalog.Cast(tagRaw);
+			if (!tagCat.m_aTags)
+				continue;
+			foreach (RK29_TagDef tagDef : tagCat.m_aTags)
+			{
+				if (tagDef)
+					tagDef.CollectInto(m_Setup.m_aTagDefs);
 			}
 		}
 	}
@@ -821,6 +878,8 @@ class RK29_KitManager
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
 		array<ref RK29_ResolvedGroup> offer = {};
 		RK29_KitResolve.BuildOffer(cls, m_Setup, null, offer);
+		if (Replication.IsServer())
+			RK29_KitLint.VerifyWornStarts(kitName, offer);
 		if (!offer.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
@@ -946,7 +1005,7 @@ class RK29_KitManager
 		LogApplied_S(playerId, sel.m_sKitName, "spawn");
 		// nothing stamps the body here - ApplyTraits_S is the one owner of the stamp
 
-		RequestSpawnDraw_S(playerId, body);
+		RequestSpawnDraw_S(playerId, body, edited);
 
 		m_mSpawnApplied_S.Set(playerId, BumpApplyGen(playerId));
 		return true;
@@ -958,7 +1017,7 @@ class RK29_KitManager
 	//! the spawn pass never held on a dedicated server. Vanilla needs neither because its prefabs
 	//! carry a weapon in slot 0 with DefaultWeaponIndex 0, so every machine's engine arms the body
 	//! at init; our body is the side's BaseLoadout with slot 0 empty.
-	protected void RequestSpawnDraw_S(int playerId, notnull IEntity body)
+	protected void RequestSpawnDraw_S(int playerId, notnull IEntity body, RK29_KitStruct kit)
 	{
 		SCR_ChimeraCharacter spawnChar = SCR_ChimeraCharacter.Cast(body);
 		if (!spawnChar)
@@ -968,7 +1027,7 @@ class RK29_KitManager
 		if (!ctrl)
 			return;
 
-		IEntity primary = PrimaryWeaponOf(ctrl);
+		IEntity primary = PrimaryWeaponOf(ctrl, kit);
 		if (!primary)
 			return;
 
@@ -982,8 +1041,9 @@ class RK29_KitManager
 	//! ApplyCharacterDataLoadoutString uses when the saved slot is gone. Gun slots only:
 	//! GetWeaponsSlots lists the grenade and throwable slots too, and Character_Base declares them
 	//! BEFORE the gun slots, so without the index test a kit with no gun would draw a grenade
-	//! (vanilla's own restore filters the same way, SCR_PlayerArsenalLoadout: slotIdx < 3).
-	protected IEntity PrimaryWeaponOf(CharacterControllerComponent ctrl)
+	//! (vanilla's own restore filters the same way, SCR_PlayerArsenalLoadout: slotIdx < 3). With a
+	//! kit, only the slots its guns claimed: a full pack can park an item in an empty one.
+	protected IEntity PrimaryWeaponOf(CharacterControllerComponent ctrl, RK29_KitStruct kit)
 	{
 		BaseWeaponManagerComponent wm = ctrl.GetWeaponManagerComponent();
 		if (!wm)
@@ -998,6 +1058,8 @@ class RK29_KitManager
 			if (!slot || !slot.GetWeaponEntity())
 				continue;
 			if (slot.GetWeaponSlotIndex() >= FIRST_THROWABLE_SLOT)
+				continue;
+			if (kit && !kit.m_mWeapons.Contains(slot.GetWeaponSlotIndex()))
 				continue;
 			if (slot.GetWeaponSlotIndex() == 0)
 				return slot.GetWeaponEntity();
@@ -1103,10 +1165,15 @@ class RK29_KitManager
 				groups.RK29_TuneToGroupFrequency_S(pending.m_iPlayerId, character);
 		}
 
+		RK29_KitStruct dressed;
+		if (applied)
+			dressed = pending.m_Edited;
+
 		SCR_PlayerController pc = PlayerControllerOf(pending.m_iPlayerId);
 		if (pc)
 			pc.RK29_NotifyRestoreState_S(pending.m_iStance, pending.m_fDynStance,
-				DrawTargetAfterApply(character, pending.m_iHeldSlot, pending.m_bHeldThrowable),
+				DrawTargetAfterApply(character, pending.m_iHeldSlot, pending.m_bHeldThrowable,
+					dressed),
 				RplIdOf(character));
 
 		// even when Place refused the body: the request itself was good, and a spawn dresses from it
@@ -1123,21 +1190,24 @@ class RK29_KitManager
 	//! was holding a grenade is not a restore. Throwable-ness travels as a flag because the
 	//! grenade slot and the hand-weapon slot share index 3 on Character_Base.
 	protected RplId DrawTargetAfterApply(notnull SCR_ChimeraCharacter character, int heldSlot,
-		bool heldThrowable)
+		bool heldThrowable, RK29_KitStruct kit)
 	{
 		if (heldSlot < 0)
 			return RplId.Invalid();
 
-		RplId inSlot = WeaponRplIdInSlot(character, heldSlot, heldThrowable);
-		if (inSlot.IsValid())
-			return inSlot;
+		if (heldThrowable || !kit || kit.m_mWeapons.Contains(heldSlot))
+		{
+			RplId inSlot = WeaponRplIdInSlot(character, heldSlot, heldThrowable);
+			if (inSlot.IsValid())
+				return inSlot;
+		}
 		if (heldThrowable)
 			return RplId.Invalid();
 
 		CharacterControllerComponent ctrl = character.GetCharacterController();
 		if (!ctrl)
 			return RplId.Invalid();
-		return RplIdOf(PrimaryWeaponOf(ctrl));
+		return RplIdOf(PrimaryWeaponOf(ctrl, kit));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1765,6 +1835,16 @@ class RK29_KitManager
 		plc.RK29_AssignLoadout_S(loadout);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	//! A tag switch changes what every kit offers, so every count stamped before it is stale.
+	void OnTagsChanged()
+	{
+		if (!Replication.IsServer())
+			return;
+		m_mMagnified_S.Clear();
+		QueueRecompute_S();
+	}
+
 	// ============================================================================= counting
 
 	//------------------------------------------------------------------------------------------------
@@ -2046,7 +2126,7 @@ class RK29_KitManager
 	//! The manager-owned identity for one kit, shared by every body wearing it because consumers
 	//! cache the reference: a body that swaps kit is re-pointed rather than having its own
 	//! mutated.
-	protected RK29_KitUIInfo KitInfo(notnull RK29_KitStruct kit)
+	RK29_KitUIInfo KitInfo(notnull RK29_KitStruct kit)
 	{
 		RK29_KitUIInfo info = m_mKitInfos.Get(kit.m_sKitName);
 		if (info)

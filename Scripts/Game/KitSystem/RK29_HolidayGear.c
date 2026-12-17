@@ -47,6 +47,8 @@ class RK29_HolidayGear
 				continue;
 			if (!RK29_KitCompose.PrefabReadable(garment.m_sPrefab))
 				continue;
+			if (RK29_KitCompose.ClashesWithWorn(kit.m_mClothing, garment.m_sSlot, garment.m_sPrefab))
+				continue;
 
 			if (dressed == kit)
 				dressed = kit.DeepCopy();

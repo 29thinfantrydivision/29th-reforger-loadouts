@@ -234,7 +234,16 @@ class RK29_MannequinView
 	//! honest-failure case: it stamps nothing rather than a number it cannot stand behind.
 	IEntity Body()
 	{
+		if (!HasBody())
+			return null;
+
 		return m_MannequinBody;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HasBody()
+	{
+		return m_MannequinBody && !m_MannequinBody.IsDeleted();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -244,7 +253,7 @@ class RK29_MannequinView
 	//! RK29_MenuTileColumn.StampWeaponTile reads all of them as "picture the catalog prefab instead".
 	IEntity WeaponAt(int slot)
 	{
-		if (!m_MannequinBody)
+		if (!HasBody())
 			return null;
 
 		return RK29_MannequinDress.WeaponAt(m_MannequinBody, slot);
@@ -253,7 +262,7 @@ class RK29_MannequinView
 	//------------------------------------------------------------------------------------------------
 	IEntity GarmentAt(string slotName)
 	{
-		if (!m_MannequinBody)
+		if (!HasBody())
 			return null;
 
 		return RK29_MannequinDress.GarmentAt(m_MannequinBody, slotName);
@@ -385,7 +394,7 @@ class RK29_MannequinView
 	//! the drag throws the cached preview away.
 	protected void PresentMannequin(bool forceRefresh)
 	{
-		if (!m_wMannequinPreview || !m_MannequinBody)
+		if (!m_wMannequinPreview || !HasBody())
 			return;
 
 		ItemPreviewManagerEntity previewMgr = GetItemPreviewManager();
@@ -556,7 +565,7 @@ class RK29_MannequinView
 	//! hides the box rather than faking a soldier.
 	void RevealMannequin()
 	{
-		if (!m_wMannequinPreview || !m_MannequinBody || !GetItemPreviewManager())
+		if (!m_wMannequinPreview || !HasBody() || !GetItemPreviewManager())
 		{
 			ShowMannequin(false);
 			return;
@@ -603,15 +612,15 @@ class RK29_MannequinView
 			return false;
 		}
 
-		m_MannequinBody = GetGame().SpawnEntityPrefabLocal(res, GetGame().GetWorld());
+		BaseWorld world = RK29_MannequinDress.PreviewWorld(GetItemPreviewManager(), prefab);
+		if (world)
+			m_MannequinBody = GetGame().SpawnEntityPrefabLocal(res, world);
 		if (!m_MannequinBody)
 		{
 			Print(string.Format("[RK29] loadout menu: mannequin body spawn failed for %1",
 				prefab), LogLevel.WARNING);
 			return false;
 		}
-
-		RK29_MannequinDress.KeepOffEditorBudget(m_MannequinBody);
 
 		// the camera comes off the body itself and is the body prefab's own framing, so it is fetched
 		// here, on the one call that ever produces a body. It is also where the player's yaw is replayed.
@@ -636,7 +645,8 @@ class RK29_MannequinView
 		if (m_MannequinBody)
 		{
 			ReleaseMannequinPreview();
-			SCR_EntityHelper.DeleteEntityAndChildren(m_MannequinBody);
+			if (!m_MannequinBody.IsDeleted())
+				SCR_EntityHelper.DeleteEntityAndChildren(m_MannequinBody);
 			m_MannequinBody = null;
 		}
 	}

@@ -31,32 +31,39 @@ class RK29_ResolvedGroup
 	RK29_EChoiceKind m_eKind;
 	int m_iBudget;
 	int m_iBudgetMin;        // BUDGETED: spend the kit must reach to be issued, 0 = no floor. Never above m_iBudget - RK29_KitResolve.ClampBudgetMin holds that
-	int m_iKeepRank = -1;    // item groups: the pool's keep rank, -1 = not stated (RowFor reads it)
 	bool m_bAllowEmpty;      // taking nothing is an answer: a bare seat, or a weapon slot left empty
 	bool m_bNoneBlocked;     // a rule withheld that answer; m_bAllowEmpty stays as authored - ask NoneAllowed()
 	bool m_bIsOpticsPoint;   // attachment groups: this point holds sights - badge, zoom, tally
 	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
 	bool m_bCarryWhenUnfitted; // attachment groups: a None answer stows the item rather than dropping it
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
+	string m_sOwnerVersionOf;
 	string m_sOwnerGearSet;          // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
 	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
-	ref array<string> m_aPreferred;  // item groups: where the rows go, best first; a weapon's own list beats it, it beats an alias's
 	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
 	bool m_bNeverEmpty;      // loaded selector over a loader that refuses an empty chamber: LOADED_PICK_EMPTY is ignored
 	bool m_bOffersLoadOrder;
 	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
-	int m_iOrder;                    // detail-column placement; higher sinks
+	int m_iPlace;                    // place among the sections, higher sinks - see RK29_KitResolve.PlaceOf
+	RK29_ESort m_eSort;              // how the menu sorts the rows; m_aEntries itself keeps the written order
 	string m_sWornSlot;              // CLOTHING groups: the garment slot every entry fills
 	string m_sGarmentSlot;           // GARMENT_ATTACHMENT groups: loadout slot of the host garment (Hat)
 	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)
 	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT groups: named in the Loadout tab too, as a link
-	bool m_bShedUnloaded;            // entries were dropped because their prefab does not load this session - see RK29_KitResolve.IsEntryUnloaded
+	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_KitResolve.IsEntryLeftOut
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
 
 	//! Catalog groups this one absorbed through m_aIncludeGroups, by id. An override or exclusion addressed
-	//! to "back" must still reach the superset that swallowed it (back_medic). Empty on a
+	//! to "back" must still reach the superset that swallowed it (back_at). Empty on a
 	//! group that includes nothing.
 	ref array<string> m_aIncludedGroups = {};
+
+	//! What the group starts on, best first; a name it does not hold is passed over.
+	ref array<string> m_aDefaultList = {};
+
+	//! Where the kit would have started had an override not added to a list that names nothing it
+	//! has. Pinned in m_aDefaultList so the addition does not take over; RK29_KitLint warns of it.
+	string m_sUnnamedStart;
 
 	//! Every mount type this group's surviving entries declare, filled by
 	//! RK29_KitResolve.DeriveSeatTypes and authored by nobody - a hand-stated slot type could be
@@ -88,9 +95,45 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The canonical pick: the flagged entry, else bare (when legal), else the first entry.
+	//! The first name in m_aDefaultList that can be answered here, None's included, or "".
+	string NamedStart()
+	{
+		foreach (string id : m_aDefaultList)
+		{
+			if (id == RK29_KitResolve.NONE_ENTRY)
+			{
+				if (NoneAllowed())
+					return id;
+				continue;
+			}
+
+			RK29_ResolvedEntry e = FindEntry(id);
+			if (e && !e.m_bBlocked)
+				return id;
+		}
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void StartOn(string id)
+	{
+		int at = m_aDefaultList.Find(id);
+		if (at >= 0)
+			m_aDefaultList.RemoveOrdered(at);
+		m_aDefaultList.InsertAt(id, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The canonical pick: the named start, else the flagged entry (ammunition and attachments), else
+	//! bare (when legal), else the first entry.
 	RK29_ResolvedEntry DefaultEntry()
 	{
+		string named = NamedStart();
+		if (named == RK29_KitResolve.NONE_ENTRY)
+			return null;
+		if (named != "")
+			return FindEntry(named);
+
 		foreach (RK29_ResolvedEntry e : m_aEntries)
 		{
 			if (e && e.m_bDefault && !e.m_bBlocked)
@@ -116,6 +159,20 @@ class RK29_ResolvedGroup
 				return e;
 		}
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool WornBarred()
+	{
+		if (!IsClothingGroup())
+			return false;
+
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && e.m_bBlocked && e.m_iBlockedOver < 0 && e.m_sBlockedGroup != "")
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------

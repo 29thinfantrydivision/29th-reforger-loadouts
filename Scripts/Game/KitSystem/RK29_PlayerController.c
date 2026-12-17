@@ -17,6 +17,9 @@ modded class SCR_PlayerController
 
 	protected static const int RK29_POLL_MS = 50;
 
+	//! Longest /kittag line the server reads.
+	protected static const int RK29_TAG_LINE_MAX_CHARS = 128;
+
 	//! Longest kit name a request may carry - the longest authored is ~30 characters. Over it the
 	//! request is dropped unread, so a hostile name never reaches a log line.
 	protected static const int RK29_KIT_NAME_MAX_CHARS = 128;
@@ -613,6 +616,31 @@ modded class SCR_PlayerController
 	void RK29_SeedKit(string kitName, string choices)
 	{
 		RK29_QueueSend(kitName, choices, true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A /kittag switch, sent as typed: the server parses it, so it is parsed in one place.
+	void RK29_AskKitTag(string line)
+	{
+		Rpc(RK29_RpcAsk_KitTag, line);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void RK29_RpcAsk_KitTag(string line)
+	{
+		if (line.Length() > RK29_TAG_LINE_MAX_CHARS)
+			return;
+
+		string answer = RK29_KitTags.Ask_S(GetPlayerId(), line);
+		Rpc(RK29_RpcDo_KitTagAnswer, answer);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void RK29_RpcDo_KitTagAnswer(string answer)
+	{
+		RK29_KitTags.ShowChatLine(answer);
 	}
 
 	//------------------------------------------------------------------------------------------------

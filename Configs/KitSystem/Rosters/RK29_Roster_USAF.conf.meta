@@ -1,5 +1,5 @@
 MetaFileClass {
- Name "{AB29C0FFEEB21000}Configs/KitSystem/Catalogs/RK29_Choices.conf"
+ Name "{AB29C0FFEED00600}Configs/KitSystem/Rosters/RK29_Roster_USAF.conf"
  Configurations {
   CONFResourceClass PC {
   }

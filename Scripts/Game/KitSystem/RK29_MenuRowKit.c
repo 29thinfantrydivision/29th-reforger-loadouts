@@ -67,6 +67,8 @@ class RK29_MenuRowRef
 	string m_sEntry;
 
 	int m_iRun = -1;
+
+	bool m_bVersions;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -121,6 +123,8 @@ class RK29_MenuRowKit
 
 	//! "claimed no body slot at all" - above every real slot index, so such a group sorts last.
 	protected static const int NO_SLOT = 9999;
+
+	protected static const string VERSION_FOLD_SUFFIX = "#versions";
 
 	//! The ink a budgeted caption's bounds are written in, and the three weights BoundAlpha picks
 	//! between. The faintest is still a number to be read at a glance, not a watermark - a bound
@@ -578,6 +582,101 @@ class RK29_MenuRowKit
 			count++;
 
 		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int SelectableRowCount(notnull RK29_ResolvedGroup g)
+	{
+		RK29_KitSetup setup = Setup();
+		array<string> families = {};
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!e || e.m_bBlocked)
+				continue;
+
+			string family = RK29_Versions.FamilyOf(setup, e);
+			if (!families.Contains(family))
+				families.Insert(family);
+		}
+
+		int count = families.Count();
+		if (g.NoneAllowed())
+			count++;
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string VersionFoldId(string groupId)
+	{
+		return groupId + VERSION_FOLD_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void VersionsOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry chosen,
+		notnull array<RK29_ResolvedEntry> outVersions)
+	{
+		RK29_KitSetup setup = Setup();
+		string family = RK29_Versions.FamilyOf(setup, chosen);
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!e || (e.m_bBlocked && e != chosen))
+				continue;
+
+			if (RK29_Versions.FamilyOf(setup, e) == family)
+				outVersions.Insert(e);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int VersionRowRank(RK29_KitSetup setup, notnull RK29_ResolvedEntry e,
+		RK29_ResolvedEntry current)
+	{
+		if (e == current)
+			return 3;
+
+		if (e.m_bBlocked)
+			return 0;
+
+		if (RK29_Versions.IsMain(setup, e))
+			return 2;
+
+		return 1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void CollapseVersions(notnull array<RK29_ResolvedEntry> rows, RK29_ResolvedEntry current)
+	{
+		RK29_KitSetup setup = Setup();
+		map<string, int> placed = new map<string, int>();
+		array<RK29_ResolvedEntry> kept = {};
+		foreach (RK29_ResolvedEntry e : rows)
+		{
+			string family = RK29_Versions.FamilyOf(setup, e);
+			int at;
+			if (!placed.Find(family, at))
+			{
+				placed.Insert(family, kept.Count());
+				kept.Insert(e);
+				continue;
+			}
+
+			if (VersionRowRank(setup, e, current) > VersionRowRank(setup, kept[at], current))
+				kept[at] = e;
+		}
+
+		rows.Copy(kept);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool HasBlockedEntry(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && e.m_bBlocked)
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------

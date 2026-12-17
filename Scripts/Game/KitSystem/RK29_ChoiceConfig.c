@@ -18,6 +18,21 @@ enum RK29_EChoiceKind
 }
 
 //------------------------------------------------------------------------------------------------
+//! How a list is put in order for the player. Donor rows are last in every one of these, and rows
+//! that tie keep their written order.
+enum RK29_ESort
+{
+	AS_WRITTEN,
+	NAME,
+	//! Storage of the item's own prefab, smallest first.
+	STORAGE,
+	//! Highest magnification, lowest first.
+	ZOOM,
+	//! RK29_EGunType, badge guns after the others, then name.
+	GUN_TYPE,
+}
+
+//------------------------------------------------------------------------------------------------
 class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -54,6 +69,8 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 			return s;
 		if (source.Get("m_sAttachment", s) && s != "")
 			return s;
+		if (source.Get("m_sGarment", s) && s != "")
+			return s;
 		if (source.Get("m_sAlias", s) && s != "")
 			return s;
 		if (source.Get("m_sVariant", s) && s != "")
@@ -76,13 +93,10 @@ class RK29_ChoiceEntryBase
 	[Attribute(desc: "Id overrides and the wire address this entry by (\"group/entry\"). Empty = derived from the payload - an item stating BOTH a prefab and an alias is addressed by the ALIAS while the prefab still supplies what is issued - fine until an override needs to name it", category: "29th")]
 	string m_sId;
 
-	[Attribute("0", desc: "Where this entry sits in its group's list. Higher sinks; equal numbers keep authored order (own entries, then includes). Bands: ammo 100 ball / 200 AP / 300 mixed / 400 tracer; optics = max zoom x10; packs = capacity/100; garments = +1000 donor, +100 protective (helmets, body armour) so soft items lead, tens the model (1 the issued one, then alternates), ones the build-up step (bare, cover, accessory, net/scrim; a state change - rolled, ears up, folded - right after its plain version; colours alphabetical, dirty after clean); weapons = +1000 badge / +2000 donor, hundreds type (1 rifle 2 marksman 3 carbine 4 SMG 5 shotgun 6 LMG 7 GPMG 8 disposable 9 reusable launcher), tens caliber step smallest first, ones alphabetical by shown name", category: "29th")]
-	int m_iOrder;
-
-	// Second job: RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
+	// RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
 	// selector, so on a weapon's COUNTED ammo group it also names the chambered round - invisible
 	// from the group it is authored on, which resolves its own contents by the counts.
-	[Attribute("0", desc: "The canonical pick, in three cases. EXCLUSIVE: what the kit resolves to when the player changes nothing (first flagged wins, else the first entry). A weapon's COUNTED ammo group: the synthesized \"<id>_loaded\" selector inherits this flag, so it also names the round the gun starts chambered with. Any other COUNTED/BUDGETED group: nothing reads it - counts decide", category: "29th")]
+	[Attribute("0", desc: "Ammunition and attachments ONLY. Ammunition: the round the gun starts loaded with. Attachments: what the spot starts on, the first flagged one that fits the gun. Every other list names its start in its own m_aDefaultList, and setting this there is a startup error", category: "29th")]
 	bool m_bDefault;
 
 	[Attribute(desc: "Picker label override. Empty = the resolved item's own display name", category: "29th")]
@@ -95,14 +109,17 @@ class RK29_ChoiceEntryBase
 	[Attribute("1", desc: "Offer this entry. Clear it to PARK the entry - it stays authored, with its numbers and its id, but resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	// A mark and nothing more: no resolver, validator or apply path reads it, so anyone may still
-	// take the entry. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
+	// Anyone may still take the entry: nothing reads this but the menu and
+	// RK29_KitResolve.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
 
 	// The same kind of mark as m_bDonorOnly. Read off m_Def by RK29_MenuRowKit.BadgeOf.
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Mark this entry with the unit badge it asks for: the badge's icon just left of the donor bar on its row, and on the tile summarising it while it is the standing pick. One badge per entry. DISPLAY ONLY - nothing stops a player without the badge taking it; the unit polices that", enums: RK29_Badges.ParamEnums(), category: "29th")]
 	RK29_EBadge m_eBadge;
+
+	[Attribute(desc: "Tags this row has on top of its gun's, sight's or item's, names from RK29_Tags.conf - for what only the row says, such as a round the row names by prefab. A script can take tagged gear away from a side and a role. A donor row has donor already", category: "29th")]
+	ref array<string> m_aTags;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -121,21 +138,40 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	ResourceName m_sPrefab;
 
 	// A kit-level EXCLUSIVE item group is picked, not counted (ApplyItemGroup dispatches on kind),
-	// so these three are inert there; None on such a group is RK29_ItemGroup.m_bAllowEmpty.
+	// so these three are inert there; None on such a group is an RK29_EntryNone.
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): fewest the player may take", category: "29th")]
 	int m_iMin;
 
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): how many the default kit carries. Also what a BUDGETED group falls back to wholesale when picks overspend its budget", category: "29th")]
 	int m_iDefault;
 
-	[Attribute("-1", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): most the player may take. -1 (the default) = no cap authored, which implies a ceiling of twice the default and at least 4, so an entry you never capped still cannot be asked for in absurd numbers. ZERO means zero: the entry is not offered and its row never appears, which is how a catalog can hold something nobody gets by default and let individual kits opt in by raising the cap. A hard ceiling caps every entry regardless, and the group budget, if any, still binds", category: "29th")]
+	[Attribute("-1", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): most the player may take. -1 (the default) = no cap authored, which implies a ceiling of twice the default and at least 4, so an entry you never capped still cannot be asked for in absurd numbers. Never 0: to take an entry away, use an override's m_aContents. A hard ceiling caps every entry regardless, and the group budget, if any, still binds", category: "29th")]
 	int m_iMax;
 
 	[Attribute("1", desc: "BUDGETED only: what one costs against the group's m_iBudget. Ignored by EXCLUSIVE and COUNTED groups, which have no budget to spend against", category: "29th")]
 	int m_iCost;
 
-	[Attribute("-1", desc: "How important THIS ROW is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated here; the group's number applies, else the alias's, else the owning weapon's, else 50. Most specific wins. State it only where one row differs from its group", category: "29th")]
-	int m_iKeepRank;
+	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf. Only for a row that names a prefab itself: an alias brings its own type, and a gun's own ammunition takes the gun's", category: "29th")]
+	string m_sType;
+}
+
+//------------------------------------------------------------------------------------------------
+class RK29_NoneEntryTitle : RK29_ChoiceEntryTitle
+{
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadTitle(BaseContainer source)
+	{
+		return "None";
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
+//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
+//! group.
+[BaseContainerProps(), RK29_NoneEntryTitle()]
+class RK29_EntryNone : RK29_ChoiceEntryBase
+{
 }
 
 //------------------------------------------------------------------------------------------------
@@ -155,10 +191,10 @@ class RK29_EntryAttachment : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! One face paint pattern as an answer. Never authored - no BaseContainerProps, so no Workbench
-//! list offers it: RK29_KitResolve.OfferFacePaint builds one per pattern the kit's composition lists.
+[BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryFacePaint : RK29_ChoiceEntryBase
 {
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Which of the side's painted heads this puts on", enums: ParamEnumArray.FromEnum(RK29_EFacePaint), category: "29th")]
 	RK29_EFacePaint m_ePattern;
 }
 
@@ -219,14 +255,17 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first; the first default-flagged entry (include order matters) is the default. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
+	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aDefaultList. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
 	ref array<string> m_aIncludeGroups;
 
-	[Attribute("0", desc: "Where this group sits in the detail column, and in the tile column. Higher SINKS; groups sharing a number keep the order they were offered in, which is the authored order for kit groups and the weapon order after them. Exists because the offer is built in resolution order - weapon groups arrive last - and that is not the order a player reads in. Utilities sits at the bottom this way. In the TILE column the weapon tiles occupy a band of their own around -50 (ordered by body slot, never by this number), so 0 and up - where every unauthored group sits - is below the guns and BELOW -50 is above them: that is how a group which governs what the guns may be gets read first", category: "29th")]
-	int m_iOrder;
+	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
+	ref array<string> m_aDefaultList;
+
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries, included lists and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then included lists, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
+	RK29_ESort m_eSort;
 
 	//------------------------------------------------------------------------------------------------
 	//! The catalog id this element points at, on a *Ref subclass. "" means the group is defined
@@ -250,6 +289,14 @@ class RK29_EntryEquipment : RK29_EntryItem
 }
 
 //------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_ChoiceEntryTitle()]
+class RK29_EntryGarment : RK29_EntryItem
+{
+	[Attribute(desc: "Garment id from the garment catalog, RK29_Garments.conf. Leave the alias, variant and prefab fields empty: the garment states its prefab", category: "29th")]
+	string m_sGarment;
+}
+
+//------------------------------------------------------------------------------------------------
 //! Things taken in quantity. Entries are RK29_EntryItem; the two fields below are what makes a
 //! group countable and are inert on the other two group kinds.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
@@ -262,15 +309,6 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "BUDGETED: how much of the pool must be spent for the kit to be issued. 0 (the default) = no floor. The picker still lets a player drop below it while they trade rows around - Apply Kit is what refuses, naming the group. A minimum over the budget is clamped to it, and the authored defaults must reach it or every fresh kit would be refused", category: "29th")]
 	int m_iBudgetMin;
-
-	[Attribute("-1", desc: "How important everything in this group is when the kit does not fit: lower keeps its place, higher gives way to it. -1 (the default) = not stated; each row then takes its alias's number, else its owning weapon's, else 50. An entry's own number overrides this. A pool usually answers as one - the 40mm groups state 80 here, beside the launcher rockets and demolitions", category: "29th")]
-	int m_iKeepRank;
-
-	//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
-	//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
-	//! group.
-	[Attribute("0", desc: "EXCLUSIVE only (inert on COUNTED/BUDGETED): taking nothing is a legal pick - the group shows a 'None' row, and picking it issues nothing from this group (on a clothing slot, the slot is left empty). Off means one entry is always issued. A group that allows None and flags NO default entry starts on None", category: "29th")]
-	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -323,12 +361,6 @@ class RK29_AmmoGroup : RK29_ItemGroup
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_WeaponGroup : RK29_ChoiceGroup
 {
-	//! Same contract as the clothing flag - None is a deliberate pick, distinct from not answering -
-	//! with one trap of its own: RK29_ResolvedGroup.DefaultEntry answers null for a group that allows
-	//! None and flags no default, so a slot that must still arrive armed needs m_bDefault on the gun
-	//! it arrives with.
-	[Attribute("0", desc: "Taking nothing is a legal pick on this slot - rendered as a 'None' row. Off means the slot must be filled. A group that allows None and flags NO default entry issues no weapon by default, so flag the gun that should stay the standing answer. This is the AUTHORED offer; an exclusion blocking \"<group>/none\" withholds it per kit, so one class can be denied the empty slot another class may choose", category: "29th")]
-	bool m_bAllowEmpty;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -349,9 +381,6 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 	// no optics class, and is a sight all the same.
 	[Attribute("0", desc: "This point holds SIGHTS: its picks badge as magnified, carry zoom text, sort first among the gun's attachment sections, feed the mannequin's preview sight, and count toward the squad magnified tally. DOCTRINE - the physical seat is derived from the entries and is never authored", category: "29th")]
 	bool m_bIsOpticsPoint;
-
-	[Attribute("0", desc: "Taking nothing is a legal pick on this point - a bare seat, rendered as a 'None' row. Off means the point must be filled", category: "29th")]
-	bool m_bAllowEmpty;
 
 	[Attribute("0", desc: "Answering None STOWS the item instead of leaving it behind - a bayonet not fixed to the rifle is on the belt. Covers the deliberate None only: an item another pick makes unfittable (the suppressor blocking the bayonet) is dropped from the kit, not stowed. Do not set this on a point that is genuinely optional. Needs no capability check of its own: a weapon that cannot seat the thing loses this whole group to pruning, so there is nothing left to stow", category: "29th")]
 	bool m_bCarryWhenUnfitted;
@@ -374,6 +403,9 @@ class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
 		BaseContainerList changes = source.GetObjectArray("m_aAdjust");
 		if (changes)
 			count = changes.Count();
+		changes = source.GetObjectArray("m_aContents");
+		if (changes)
+			count += changes.Count();
 
 		if (count == 1)
 			title += " (1 change)";
@@ -396,9 +428,12 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 	[Attribute(desc: "Icon name in that imageset", category: "29th")]
 	string m_sIconName;
 
-	// Fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
+	// Both fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
 	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
-	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/launcher\" with max 0 takes the launcher away from the Assistant, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
+	[Attribute(desc: "What this variant goes without, or has on top: the same blocks a kit's overrides hold, reaching ONLY this gear set's own groups. m_sGroup \"tow_items\" without \"launcher\" takes the launcher away from the Assistant. Runs before m_aAdjust", category: "29th")]
+	ref array<ref RK29_OverrideContents> m_aContents;
+
+	[Attribute(desc: "How this variant changes the gear set's groups - the same adjustment blocks a kit's overrides hold, reaching ONLY this gear set's own groups: \"tow_items/pod\" changes that row's numbers, a bare \"m252_shells\" changes a budget. Applied after the groups as authored and before the kit's own overrides, so a kit still has the last word. No weapon axis", category: "29th")]
 	ref array<ref RK29_OverrideAdjust> m_aAdjust;
 }
 
@@ -426,20 +461,23 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 	[Attribute(desc: "The ways this gear set is carried; the player picks one under the set. Empty = carried one way only, as the groups are authored", category: "29th")]
 	ref array<ref RK29_GearSetVariant> m_aVariants;
 
+	[Attribute(desc: "Variant ids the gear set starts on, best first. The first one the side has wins", category: "29th")]
+	ref array<string> m_aVariantDefaultList;
+
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;
-
-	[Attribute(desc: "Where this gear set's items go, best first - same tokens as a weapon's (uniform, trouser, rig, pack, or part of a container name)", category: "29th")]
-	ref array<string> m_aPreferredContainers;
-
-	[Attribute("-1", desc: "How important this gear set's items are when the kit does not fit: lower keeps its place, higher gives way. -1 = 50. A group's own number wins over this, and a row's own number over both - state 50 on the launcher row of a set whose pods sit at 80", category: "29th")]
-	int m_iKeepRank;
 }
 
 //------------------------------------------------------------------------------------------------
 //! The pick of one gear set. Always answers - no None - and its entries are RK29_EntryGearSet.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GearSetGroup : RK29_ChoiceGroup
+{
+}
+
+//------------------------------------------------------------------------------------------------
+[BaseContainerProps(), RK29_ChoiceGroupTitle()]
+class RK29_FacePaintGroup : RK29_ChoiceGroup
 {
 }
 
@@ -527,7 +565,7 @@ class RK29_ChoiceGroupSet
 	[Attribute(desc: "Weapon groups - what fills a weapon slot", category: "29th")]
 	ref array<ref RK29_WeaponGroup> m_aWeapons;
 
-	[Attribute(desc: "Clothing groups - one per worn slot; on a kit, a group written later on a slot replaces one written earlier, so its own hat beats a shared hat listed above it", category: "29th")]
+	[Attribute(desc: "Clothing groups - one per worn slot. To wear a different list on a slot, open the inherited line and change its m_sRef; a second list on the same slot is a startup error", category: "29th")]
 	ref array<ref RK29_ClothingGroup> m_aClothing;
 
 	[Attribute(desc: "Item groups - carried items, counted or pick-one", category: "29th")]
@@ -589,6 +627,9 @@ class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 	[Attribute(desc: "Attachment groups - what mounts on a weapon; a weapon def names them by id", category: "29th")]
 	ref array<ref RK29_AttachmentGroup> m_aAttachments;
 
+	[Attribute(desc: "Face paint lists - a side's 'face_paint' override adds one to its kits", category: "29th")]
+	ref array<ref RK29_FacePaintGroup> m_aFacePaint;
+
 	//------------------------------------------------------------------------------------------------
 	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
@@ -604,6 +645,14 @@ class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 		if (m_aAttachments)
 		{
 			foreach (RK29_AttachmentGroup g : m_aAttachments)
+			{
+				if (g)
+					outGroups.Insert(g);
+			}
+		}
+		if (m_aFacePaint)
+		{
+			foreach (RK29_FacePaintGroup g : m_aFacePaint)
 			{
 				if (g)
 					outGroups.Insert(g);

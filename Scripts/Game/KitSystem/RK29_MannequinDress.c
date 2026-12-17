@@ -25,11 +25,9 @@ class RK29_MannequinDress
 	{
 		array<ResourceName> dropped;
 		outDropped = null;
-		// quiet, and local off the authority: the mannequin has no replication, so on a client the
-		// inventory manager's requests go nowhere - the naked mannequin every non-host player saw.
-		// The host is the authority and keeps the manager route. See RK29_KitApply.s_bLocal.
-		bool local = !Replication.IsServer();
-		if (!RK29_KitApply.Place(body, kit, dropped, loadedMags, orders, true, local))
+		// quiet, and local: the mannequin has no replication, so the inventory manager's requests go
+		// nowhere - the naked mannequin every non-host player saw. See RK29_KitApply.s_bLocal.
+		if (!RK29_KitApply.Place(body, kit, dropped, loadedMags, orders, true, true))
 		{
 			Print(string.Format("[RK29] %1: not a soldier - no inventory storage manager on the"
 				+ " body", subject), LogLevel.WARNING);
@@ -38,7 +36,9 @@ class RK29_MannequinDress
 
 		RK29_KitApply.ApplyFacePaint(body, kit.m_eFacePaint, true);
 
-		IEntity primary = WeaponAt(body, 0);
+		IEntity primary;
+		if (kit.m_mWeapons.Contains(0))
+			primary = WeaponAt(body, 0);
 		if (primary)
 			SelectPrimary(body, primary);
 
@@ -159,18 +159,16 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Keeps a preview body out of the Game Master's budget. Spawned into the game world, it registers
-	//! as an editable character: vanilla adds its AI cost two frames later but subtracts on delete at
-	//! once, so a body deleted inside those frames (the re-dress Apply runs before the menu closes)
-	//! takes off a cost it never added - "GM Budget got clamped". Must run in the spawn's own frame,
-	//! before the deferred add reads the flag (SCR_EditableEntityCore.UpdateBudgets). NON_INTERACTIVE,
-	//! not LOCAL: LOCAL also flips IsServer/CanRpc/IsReplicated on the component.
-	static void KeepOffEditorBudget(notnull IEntity body)
+	static BaseWorld PreviewWorld(ItemPreviewManagerEntity manager, ResourceName prefab)
 	{
-		SCR_EditableEntityComponent editable = SCR_EditableEntityComponent.Cast(
-			body.FindComponent(SCR_EditableEntityComponent));
-		if (editable)
-			editable.SetEntityFlag(EEditableEntityFlag.NON_INTERACTIVE, true);
+		if (!manager)
+			return null;
+
+		IEntity template = manager.ResolvePreviewEntityForPrefab(prefab);
+		if (!template)
+			return null;
+
+		return template.GetWorld();
 	}
 
 	//------------------------------------------------------------------------------------------------

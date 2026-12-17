@@ -1,8 +1,9 @@
 //------------------------------------------------------------------------------------------------
 //! What the server last told this client it applied, fed by the owner-only RK29_RpcDo_KitSaved.
 //! The manager's m_mSelections is server state, so EffectiveKitFor asked on a client always
-//! answers the side default. Not authoritative: it only decides the deploy row's icon and name,
-//! and both read sites re-check it against the live offer.
+//! answers the side default. Not authoritative: it decides the deploy row's icon and name, which
+//! re-check it against the live offer, and the kit F4 opens on for that class
+//! (RK29_LoadoutMenu.LoadPicks), which only matches the kit name.
 //------------------------------------------------------------------------------------------------
 class RK29_LocalStash
 {

@@ -438,12 +438,14 @@ class RK29_LoadoutMenu
 		Widget colTiles = RK29_WidgetUtil.Require(m_wRoot, "ColTiles");
 		Widget colDetail = RK29_WidgetUtil.Require(m_wRoot, "ColDetail");
 		Widget colInfo = RK29_WidgetUtil.Require(m_wRoot, "ColInfo");
+		ScrollLayoutWidget detailScroll = ScrollLayoutWidget.Cast(
+			RK29_WidgetUtil.Require(m_wRoot, "DetailScroll"));
 		TextWidget detailTitle = TextWidget.Cast(RK29_WidgetUtil.Require(m_wRoot, "DetailTitle"));
 		Widget detailTitleBand = RK29_WidgetUtil.Require(m_wRoot, "DetailTitleSize");
 		m_wApplyError = RK29_WidgetUtil.Require(m_wRoot, "ApplyError");
 
 		m_Tiles.Init(this, colClasses, colTiles);
-		m_Detail.Init(this, colDetail, detailTitle, detailTitleBand);
+		m_Detail.Init(this, colDetail, detailScroll, detailTitle, detailTitleBand);
 		m_Info.Init(this, colInfo);
 
 		// all three find their own widgets off the root handed to them here, and all three are given
@@ -633,10 +635,11 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Three tiers, most recent first: this session's unapplied edits, then the saved kit the class
-	//! was last APPLIED from in any session, then the authored defaults. The middle tier is why a
-	//! player who saved a kit once does not rebuild it on a fresh server; a saved kit deleted since
-	//! falls through to the defaults, which is what the Standard row holds.
+	//! Four tiers, most recent first: this session's unapplied edits, then the kit the server says
+	//! is worn (RK29_LocalStash - a rejoin inside the same scenario finds it again), then the saved
+	//! kit the class was last APPLIED from in any session, then the authored defaults. The third
+	//! tier is why a player who saved a kit once does not rebuild it on a fresh server; a saved kit
+	//! deleted since falls through to the defaults, which is what the Standard row holds.
 	void LoadPicks()
 	{
 		m_aPicks = new array<ref RK29_ChoicePick>();
@@ -649,6 +652,12 @@ class RK29_LoadoutMenu
 		if (s_mSavedPicks.Find(cls.m_sKitName, saved) && saved)
 		{
 			m_aPicks = saved;
+			return;
+		}
+
+		if (RK29_LocalStash.Kit() == cls.m_sKitName)
+		{
+			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
 			return;
 		}
 
@@ -1324,7 +1333,8 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Authored label, else the resolved item's own in-game name, else the entry id.
+	//! The row's authored label, else its definition's, else the resolved item's own in-game name,
+	//! else the entry id.
 	protected string EntryLabel(RK29_ResolvedEntry e)
 	{
 		if (!e)
@@ -1332,6 +1342,10 @@ class RK29_LoadoutMenu
 
 		if (e.m_Def && e.m_Def.m_sDisplayName != "")
 			return e.m_Def.m_sDisplayName;
+
+		string defined = DefinitionLabel(e);
+		if (defined != "")
+			return defined;
 
 		ResourceName prefab = EntryPreviewPrefab(e);
 		if (prefab != ResourceName.Empty)
@@ -1345,6 +1359,16 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected string DefinitionLabel(notnull RK29_ResolvedEntry e)
+	{
+		RK29_GearDef def = RK29_Versions.DefOf(RK29_MenuRowKit.Setup(), e);
+		if (!def)
+			return "";
+
+		return def.AuthoredName();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string EntryLabelIn(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry e)
 	{
 		if (e && RK29_EntryItem.Cast(e.m_Def))
@@ -1355,10 +1379,14 @@ class RK29_LoadoutMenu
 
 	//------------------------------------------------------------------------------------------------
 	//! An item row names the item, not the entry: "7.62x39mm 30rnd Magazine", never "ball" - the
-	//! entry id is a word in the group's own vocabulary. The authored label, then the id, are the
-	//! fallbacks.
+	//! entry id is a word in the group's own vocabulary. A definition's authored label still wins; the
+	//! row's authored label, then the id, are the fallbacks.
 	protected string ItemEntryLabel(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
+		string defined = DefinitionLabel(e);
+		if (defined != "")
+			return defined;
+
 		ResourceName prefab = ItemEntryPrefab(g, e);
 		if (prefab != ResourceName.Empty)
 		{

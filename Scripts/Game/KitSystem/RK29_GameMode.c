@@ -16,6 +16,13 @@ modded class SCR_GameModeEditor
 
 	protected ref RK29_OnCountsChangedInvoker m_RK29_OnCountsChanged;
 
+	//! The kit tag switches, RK29_TagRules' wire. Empty = nothing switched.
+	[RplProp(onRplName: "OnRK29TagsChanged")]
+	protected string m_sRK29TagWire;
+
+	protected ref RK29_TagRules m_RK29_TagRules;
+	protected string m_sRK29TagWireRead;
+
 	//------------------------------------------------------------------------------------------------
 	RK29_OnCountsChangedInvoker RK29_GetOnCountsChanged()
 	{
@@ -77,6 +84,46 @@ modded class SCR_GameModeEditor
 				return false;
 		}
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string RK29_GetTagWire()
+	{
+		return m_sRK29TagWire;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Read from the wire on the first ask after it moves, so a late joiner's snapshot is read
+	//! whichever order it lands in. Never edit what this hands out: RK29_KitTags builds a new one.
+	RK29_TagRules RK29_GetTagRules()
+	{
+		if (!m_RK29_TagRules || m_sRK29TagWireRead != m_sRK29TagWire)
+		{
+			m_RK29_TagRules = new RK29_TagRules();
+			m_RK29_TagRules.FromWire(m_sRK29TagWire);
+			m_sRK29TagWireRead = m_sRK29TagWire;
+		}
+		return m_RK29_TagRules;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Server only, through RK29_KitTags.
+	void RK29_SetTagWire_S(string wire)
+	{
+		if (wire == m_sRK29TagWire)
+			return;
+
+		m_sRK29TagWire = wire;
+		Replication.BumpMe();
+
+		// no Rpl callback for the authority's own write
+		OnRK29TagsChanged();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnRK29TagsChanged()
+	{
+		RK29_KitTags.OnChanged();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -188,6 +235,10 @@ modded class SCR_GameModeEditor
 		ChatCommandInvoker inv = chatMgr.GetCommandInvoker("kitmenu");
 		if (inv)
 			inv.Insert(RK29_OnChatKitMenu);
+
+		ChatCommandInvoker tagInv = chatMgr.GetCommandInvoker("kittag");
+		if (tagInv)
+			tagInv.Insert(RK29_OnChatKitTag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -215,6 +266,10 @@ modded class SCR_GameModeEditor
 		ChatCommandInvoker inv = chatMgr.GetCommandInvoker("kitmenu");
 		if (inv)
 			inv.Remove(RK29_OnChatKitMenu);
+
+		ChatCommandInvoker tagInv = chatMgr.GetCommandInvoker("kittag");
+		if (tagInv)
+			tagInv.Remove(RK29_OnChatKitTag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -222,5 +277,22 @@ modded class SCR_GameModeEditor
 	protected void RK29_OnChatKitMenu(SCR_ChatPanel panel, string data)
 	{
 		RK29_LoadoutMenu.Toggle();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A test command for the kit tags. Reading is answered here; a switch goes to the server, which
+	//! checks the player may make it.
+	protected void RK29_OnChatKitTag(SCR_ChatPanel panel, string data)
+	{
+		string answer = RK29_KitTags.LocalAnswer(data);
+		if (answer != "")
+		{
+			RK29_KitTags.ShowChatLine(answer);
+			return;
+		}
+
+		SCR_PlayerController local = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (local)
+			local.RK29_AskKitTag(data);
 	}
 }

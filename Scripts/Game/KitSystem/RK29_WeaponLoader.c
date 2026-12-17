@@ -126,7 +126,8 @@ class RK29_EmptyMagazineLoader : RK29_WeaponLoader
 		if (!magazine)
 			return false;
 
-		magazine.SetAmmoCount(0);
+		if (magazine.GetAmmoCount() > 0)
+			magazine.SetAmmoCount(0);
 
 		for (int i = 0, n = ctx.m_Muzzle.GetBarrelsCount(); i < n; i++)
 		{

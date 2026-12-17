@@ -44,9 +44,16 @@ class RK29_KitCompose
 	protected static ref map<ResourceName, ref array<string>> s_mObstructedCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<string>> s_mRequiredCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<string>> s_mMountedCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<string>> s_mFilledSeatCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<ResourceName>> s_mFilledPartCache = new map<ResourceName, ref array<ResourceName>>();
 	protected static ref map<ResourceName, bool> s_mReadableCache = new map<ResourceName, bool>();
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
+	protected static ref map<ResourceName, float> s_mStorageCache = new map<ResourceName, float>();
 	protected static ref map<ResourceName, ref array<string>> s_mClothSlotCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, ref array<ResourceName>> s_mClothPartCache = new map<ResourceName, ref array<ResourceName>>();
+	protected static ref map<ResourceName, string> s_mWornAreaCache = new map<ResourceName, string>();
+	protected static ref map<ResourceName, ref array<string>> s_mBarredAreaCache = new map<ResourceName, ref array<string>>();
+	protected static ref map<ResourceName, string> s_mWeaponSlotTypeCache = new map<ResourceName, string>();
 
 	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
 	//! write to a composition or to anything hanging off one - entries, choice groups, override steps,
@@ -110,10 +117,8 @@ class RK29_KitCompose
 	//! An ammo list into item batches, and the choice path's only exit - every group's picks arrive
 	//! here through RK29_KitResolve.ApplyItemGroup - so placement is decided once.
 	//!
-	//! Placement precedence: the weapon definition wins, then the row's own (a gear set's, which has
-	//! no weapon), and an item alias's own m_aPreferredContainers fills in only where neither
-	//! states anything. The alias half is load-bearing: kit-level groups have no weapon definition,
-	//! so without it every choice item (bandages, frags, smokes) was placed by nothing at all.
+	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
+	//! (a row naming a prefab), else the alias's, else the gun's for its own ammunition.
 	static void EmitAmmo(notnull RK29_KitStruct kit, ResourceName weapon, RK29_WeaponDef def,
 		array<ref RK29_WeaponAmmo> ammoList, notnull RK29_KitSetup setup)
 	{
@@ -158,17 +163,14 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Placement follows EmitAmmo's placement precedence note.
 	protected static void EmitCarriedRow(notnull RK29_KitStruct kit, ResourceName weapon,
 		RK29_WeaponDef def, notnull RK29_WeaponAmmo ammo, notnull RK29_KitSetup setup)
 	{
 		// literal, then the weapon's own ammo table, then the faction item catalog, then a
 		// magazine variant, then the weapon's authored default
 		ResourceName round;
-		array<string> aliasPreferred = null;
-		int aliasRank = RK29_KitItemBatch.KEEP_RANK_DEFAULT;
+		string typeId = ammo.m_sType;
 		bool cargoOnly = false;
-		bool viaAlias = false;
 		if (ammo.m_sPrefab != ResourceName.Empty)
 			round = ammo.m_sPrefab;
 		else if (ammo.m_sAlias != "" && def && DeclaresAmmo(def, ammo.m_sAlias))
@@ -176,11 +178,8 @@ class RK29_KitCompose
 		else if (ammo.m_sAlias != "")
 		{
 			round = setup.ResolveAlias(ammo.m_sAlias, kit.m_sFactionKey);
-			// the same alias that produced the prefab, so a row is never placed by another
-			aliasPreferred = setup.ResolveAliasPreference(ammo.m_sAlias, kit.m_sFactionKey);
-			aliasRank = setup.ResolveAliasKeepRank(ammo.m_sAlias);
+			typeId = setup.ResolveAliasType(ammo.m_sAlias);
 			cargoOnly = setup.ResolveAliasCargoOnly(ammo.m_sAlias);
-			viaAlias = true;
 			if (round == ResourceName.Empty)
 				Print(string.Format("[RK29] config ERROR - ammo '%1' is neither declared by"
 					+ " %2 nor an item alias (%3)",
@@ -200,23 +199,15 @@ class RK29_KitCompose
 
 		RK29_KitItemBatch batch = new RK29_KitItemBatch();
 
-		// without a preference the solver's "start a stack where all of it fits" rule pulls small
-		// stacks into the biggest container - pistol magazines in the pack, pockets empty
-		if (def && def.m_aPreferredContainers && !def.m_aPreferredContainers.IsEmpty())
-			batch.m_aPreferred = def.m_aPreferredContainers;
-		else if (ammo.m_aPreferred && !ammo.m_aPreferred.IsEmpty())
-			batch.m_aPreferred = ammo.m_aPreferred;
-		else if (aliasPreferred && !aliasPreferred.IsEmpty())
-			batch.m_aPreferred = aliasPreferred;
+		if (typeId == "" && def)
+			typeId = def.m_sAmmoType;
 
-		// Most specific wins: a rank the entry or its group stated, else the alias's for an
-		// alias-resolved round, else the gun's for its own ammunition, else the default
-		if (ammo.m_iKeepRank >= 0)
-			batch.m_iKeepRank = ammo.m_iKeepRank;
-		else if (viaAlias)
-			batch.m_iKeepRank = aliasRank;
-		else if (def)
-			batch.m_iKeepRank = def.m_iKeepRank;
+		RK29_ItemType type = setup.FindItemType(typeId);
+		if (type)
+		{
+			batch.m_aPreferred = type.m_aPreferredContainers;
+			batch.m_iKeepRank = type.m_iKeepRank;
+		}
 
 		batch.m_bCargoOnly = cargoOnly;
 
@@ -226,7 +217,7 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool DeclaresAmmo(RK29_WeaponDef def, string alias)
+	static bool DeclaresAmmo(RK29_WeaponDef def, string alias)
 	{
 		if (!def || !def.m_aAmmo)
 			return false;
@@ -274,7 +265,8 @@ class RK29_KitCompose
 
 		if (variant != "")
 		{
-			ResourceName resolved = setup.FindMagVariant(WellsOf(weapon), variant);
+			ResourceName resolved = setup.FindMagVariant(WellsOf(weapon), variant,
+				kit.m_sFactionKey, weapon);
 			if (resolved == ResourceName.Empty)
 				Print(string.Format("[RK29] config ERROR - ammo variant '%1' not defined"
 					+ " for %2 (%3)",
@@ -482,6 +474,120 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool SamePrefab(ResourceName a, ResourceName b)
+	{
+		return PrefabKey(a) == PrefabKey(b);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string PrefabKey(ResourceName prefab)
+	{
+		string guid = RK29_QuickBar.GuidOf(prefab);
+		if (guid == "")
+			return prefab;
+		return guid;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The part the weapon prefab already has on a seat any of these mounts would take. Empty when
+	//! every such seat is bare.
+	static ResourceName StandardPartFor(ResourceName weapon, notnull array<string> mounts)
+	{
+		LoadFilledSeats(weapon);
+		array<string> seats = s_mFilledSeatCache.Get(weapon);
+		array<ResourceName> parts = s_mFilledPartCache.Get(weapon);
+		foreach (int at, string seat : seats)
+		{
+			foreach (string mount : mounts)
+			{
+				if (MountFits(mount, seat))
+					return parts[at];
+			}
+		}
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static array<ResourceName> FilledPartsOf(ResourceName weapon)
+	{
+		LoadFilledSeats(weapon);
+		return s_mFilledPartCache.Get(weapon);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool MountsFitFilledSeat(ResourceName weapon, notnull array<string> mounts, int at)
+	{
+		LoadFilledSeats(weapon);
+		array<string> seats = s_mFilledSeatCache.Get(weapon);
+		if (!seats || !seats.IsIndexValid(at))
+			return false;
+
+		foreach (string mount : mounts)
+		{
+			if (MountFits(mount, seats[at]))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void LoadFilledSeats(ResourceName weapon)
+	{
+		if (s_mFilledSeatCache.Contains(weapon))
+			return;
+
+		array<string> seats = {};
+		array<ResourceName> found = {};
+		Resource res = Resource.Load(weapon);
+		if (res.IsValid())
+		{
+			IEntitySource src = res.GetResource().ToEntitySource();
+			if (src)
+			{
+				for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+					WalkFilledSeats(src.GetComponent(i), seats, found, 0);
+			}
+		}
+		s_mFilledSeatCache.Set(weapon, seats);
+		s_mFilledPartCache.Set(weapon, found);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Seat type and seated part, index-paired. A bare seat is left out.
+	protected static void WalkFilledSeats(BaseContainer c, notnull array<string> outSeats,
+		notnull array<ResourceName> outParts, int depth)
+	{
+		if (!c || depth > PREFAB_WALK_DEPTH)
+			return;
+
+		BaseContainer seatType = c.GetObject("AttachmentType");
+		BaseContainer slot = c.GetObject("AttachmentSlot");
+		if (seatType && slot)
+		{
+			ResourceName seated;
+			if (SourceEnabled(c) && slot.Get("Prefab", seated) && seated != ResourceName.Empty)
+			{
+				outSeats.Insert(seatType.GetClassName());
+				outParts.Insert(seated);
+			}
+			return;
+		}
+
+		for (int i = 0, n = c.GetNumVars(); i < n; i++)
+		{
+			string varName = c.GetVarName(i);
+			BaseContainer sub = c.GetObject(varName);
+			if (sub)
+				WalkFilledSeats(sub, outSeats, outParts, depth + 1);
+			BaseContainerList list = c.GetObjectArray(varName);
+			if (!list)
+				continue;
+			for (int j = 0, m = list.Count(); j < m; j++)
+				WalkFilledSeats(list.Get(j), outSeats, outParts, depth + 1);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Both rule arrays out of one recursion. Neither is descended into: its members are the
 	//! AttachmentType classes, so recursing finds nothing while costing the walk.
 	protected static void WalkAttachmentRules(BaseContainer c, notnull array<string> outObstructed,
@@ -614,19 +720,31 @@ class RK29_KitCompose
 			return slots;
 
 		slots = {};
+		array<ResourceName> parts = {};
 		if (garment != ResourceName.Empty)
 		{
 			Resource res = Resource.Load(garment);
 			if (res.IsValid())
-				CollectEnabledClothSlots(res.GetResource().ToEntitySource(), slots);
+				CollectEnabledClothSlots(res.GetResource().ToEntitySource(), slots, parts);
 		}
 
 		s_mClothSlotCache.Set(garment, slots);
+		s_mClothPartCache.Set(garment, parts);
 		return slots;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectEnabledClothSlots(IEntitySource src, notnull array<string> outSlots)
+	static ResourceName GarmentSlotPart(ResourceName garment, string slotName)
+	{
+		int at = EnabledClothSlotsOf(garment).Find(slotName);
+		if (at < 0)
+			return ResourceName.Empty;
+		return s_mClothPartCache.Get(garment)[at];
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectEnabledClothSlots(IEntitySource src, notnull array<string> outSlots,
+		notnull array<ResourceName> outParts)
 	{
 		if (!src)
 			return;
@@ -650,9 +768,110 @@ class RK29_KitCompose
 			if (!slot || !SourceEnabled(slot))
 				continue;
 			string name = slot.GetName();
-			if (name != "" && !outSlots.Contains(name))
-				outSlots.Insert(name);
+			if (name == "" || outSlots.Contains(name))
+				continue;
+
+			ResourceName part;
+			slot.Get("Prefab", part);
+			outSlots.Insert(name);
+			outParts.Insert(part);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string WornAreaOf(ResourceName garment)
+	{
+		string area;
+		if (!s_mWornAreaCache.Find(garment, area))
+		{
+			ReadGarmentAreas(garment);
+			area = s_mWornAreaCache.Get(garment);
+		}
+		return area;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static array<string> BarredAreasOf(ResourceName garment)
+	{
+		array<string> barred;
+		if (!s_mBarredAreaCache.Find(garment, barred))
+		{
+			ReadGarmentAreas(garment);
+			barred = s_mBarredAreaCache.Get(garment);
+		}
+		return barred;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool AreaBarred(notnull array<string> barred, string area)
+	{
+		if (area == "")
+			return false;
+		typename worn = area.ToType();
+		foreach (string name : barred)
+		{
+			typename bar = name.ToType();
+			if (name == area || (worn && bar && worn.IsInherited(bar)))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool WornClash(ResourceName a, ResourceName b)
+	{
+		return AreaBarred(BarredAreasOf(a), WornAreaOf(b)) || AreaBarred(BarredAreasOf(b), WornAreaOf(a));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool ClashesWithWorn(notnull map<string, ResourceName> clothing, string slotName,
+		ResourceName prefab)
+	{
+		foreach (string worn, ResourceName garment : clothing)
+		{
+			if (worn != slotName && WornClash(garment, prefab))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ReadGarmentAreas(ResourceName garment)
+	{
+		string area;
+		array<string> barred = {};
+
+		Resource res;
+		IEntityComponentSource cloth;
+		if (garment != ResourceName.Empty)
+			res = Resource.Load(garment);
+		if (res && res.IsValid() && res.GetResource().ToEntitySource())
+			cloth = SCR_BaseContainerTools.FindComponentSource(res.GetResource().ToEntitySource(),
+				BaseLoadoutClothComponent);
+
+		if (cloth)
+		{
+			BaseContainer areaType = cloth.GetObject("AreaType");
+			if (areaType)
+				area = areaType.GetClassName();
+
+			BaseContainerList list = cloth.GetObjectArray("BlockedSlots");
+			if (list)
+			{
+				for (int i = 0, n = list.Count(); i < n; i++)
+				{
+					BaseContainer bar = list.Get(i);
+					if (!bar)
+						continue;
+					string name = bar.GetClassName();
+					if (name != "" && !barred.Contains(name))
+						barred.Insert(name);
+				}
+			}
+		}
+
+		s_mWornAreaCache.Set(garment, area);
+		s_mBarredAreaCache.Set(garment, barred);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -689,7 +908,7 @@ class RK29_KitCompose
 			return;
 
 		BaseContainer typeObj = c.GetObject("AttachmentType");
-		if (typeObj)
+		if (typeObj && SourceEnabled(c))
 			outTypes.Insert(typeObj.GetClassName());
 
 		for (int i = 0, n = c.GetNumVars(); i < n; i++)
@@ -723,10 +942,73 @@ class RK29_KitCompose
 		s_mObstructedCache.Clear();
 		s_mRequiredCache.Clear();
 		s_mMountedCache.Clear();
+		s_mFilledSeatCache.Clear();
+		s_mFilledPartCache.Clear();
 		s_mReadableCache.Clear();
 		s_mZoomCache.Clear();
+		s_mStorageCache.Clear();
 		s_mClothSlotCache.Clear();
+		s_mClothPartCache.Clear();
+		s_mWornAreaCache.Clear();
+		s_mBarredAreaCache.Clear();
+		s_mWeaponSlotTypeCache.Clear();
 		s_mCompositionCache.Clear();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string WeaponSlotTypeOf(ResourceName prefab)
+	{
+		string slotType;
+		if (s_mWeaponSlotTypeCache.Find(prefab, slotType))
+			return slotType;
+
+		Resource res = Resource.Load(prefab);
+		if (!res.IsValid())
+			return string.Empty;
+
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (!src)
+			return string.Empty;
+
+		slotType = string.Empty;
+		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
+		{
+			IEntityComponentSource comp = src.GetComponent(i);
+			if (!comp)
+				continue;
+
+			typename type = comp.GetClassName().ToType();
+			if (!type || !type.IsInherited(WeaponComponent))
+				continue;
+
+			slotType = "primary";
+			string authored;
+			if (comp.Get("WeaponSlotType", authored) && authored != "")
+				slotType = authored;
+			break;
+		}
+
+		s_mWeaponSlotTypeCache.Set(prefab, slotType);
+		return slotType;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int FreeWeaponSlot(string slotType, notnull array<int> claimed)
+	{
+		if (slotType == "secondary")
+		{
+			if (claimed.Contains(2))
+				return -1;
+			return 2;
+		}
+
+		if (slotType != "primary")
+			return -1;
+		if (!claimed.Contains(0))
+			return 0;
+		if (!claimed.Contains(1))
+			return 1;
+		return -1;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1063,6 +1345,37 @@ class RK29_KitCompose
 
 		s_mMagCapacityCache.Set(magazine, capacity);
 		return capacity;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the item's own storage holds in cm3, off its prefab; 0 for one without any. Right for
+	//! packs, which have one storage and state its size. NOT for vests: theirs is in the pouches on
+	//! them, and some of those state no size.
+	static float StorageSizeOf(ResourceName prefab)
+	{
+		if (prefab == ResourceName.Empty)
+			return 0;
+
+		float size;
+		if (s_mStorageCache.Find(prefab, size))
+			return size;
+
+		size = 0;
+		Resource res = Resource.Load(prefab);
+		if (!res.IsValid())
+			return 0;
+
+		IEntitySource src = res.GetResource().ToEntitySource();
+		if (src)
+		{
+			IEntityComponentSource storage = SCR_BaseContainerTools.FindComponentSource(src,
+				SCR_UniversalInventoryStorageComponent);
+			if (storage && SourceEnabled(storage))
+				storage.Get("MaxCumulativeVolume", size);
+		}
+
+		s_mStorageCache.Set(prefab, size);
+		return size;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -253,7 +253,16 @@ class RK29_PresetMenu
 		if (m_wLayer)
 			m_wLayer.SetVisible(false);
 
+		if (m_Menu && !m_Menu.IsTornDown())
+			m_Menu.Info().OnPresetMenuClosed();
+
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsOpen()
+	{
+		return m_bOpen;
 	}
 
 	//------------------------------------------------------------------------------------------------

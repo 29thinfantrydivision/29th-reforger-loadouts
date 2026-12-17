@@ -5,7 +5,7 @@
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
-class RK29_AttachmentDef
+class RK29_AttachmentDef : RK29_GearDef
 {
 	[Attribute(desc: "Id attachment groups refer to", category: "29th")]
 	string m_sId;
@@ -18,6 +18,30 @@ class RK29_AttachmentDef
 
 	[Attribute("0", desc: "This optic magnifies - drives the picker's magnified badge and the HUD magnified tally. Whether an OFFER of it counts is the attachment group's m_bMagnifiedExempt, not a property of the glass", category: "29th")]
 	bool m_bMagnified;
+
+	//------------------------------------------------------------------------------------------------
+	override string GearId()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string GearKind()
+	{
+		return "attachment";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	{
+		return setup.FindAttachmentDef(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override string AuthoredName()
+	{
+		return m_sDisplayName;
+	}
 }
 
 //------------------------------------------------------------------------------------------------

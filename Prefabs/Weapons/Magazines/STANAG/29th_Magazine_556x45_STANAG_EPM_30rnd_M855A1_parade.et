@@ -1,0 +1,9 @@
+GenericEntity : "{DC0ADB503484BB08}Prefabs/Weapons/Magazines/Magazine_556x45_STANAG_EPM_SP_T_30rnd_M855A1.et" {
+ ID "CA6BE4D6BB2D1077"
+ components {
+  SCR_MagazineComponent "{CA6BE4D6B4DAFD69}" {
+   MaxAmmo 0
+   DeleteWhenEmpty 1
+  }
+ }
+}

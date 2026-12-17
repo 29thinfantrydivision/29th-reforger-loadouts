@@ -1,0 +1,9 @@
+GenericEntity : "{A01218E4F8EE0DE7}Prefabs/Items/Equipment/Accessories/Pouch_Soviet_10rnd_SVD/Pouch_Soviet_10rnd_SVD.et" {
+ ID "525CCD8AA9A66FBD"
+ components {
+  SCR_UniversalInventoryStorageComponent "{52AA85C19DD3591C}" {
+   MaxCumulativeVolume 1800
+   m_fMaxWeight 18
+  }
+ }
+}

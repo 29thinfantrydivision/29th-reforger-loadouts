@@ -40,7 +40,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 		// said out loud: a file the parser choked on answers the same as no file at all, and the
 		// SyncFromEngine below then overwrites it - the exact wipe this backup exists to undo.
 		RK29_KeybindPrefs prefs = new RK29_KeybindPrefs();
-		if (prefs.LoadFromFile(PREFS_FILE))
+		if (RK29_ProfileFile.Read(prefs, PREFS_FILE))
 			prefs.RestoreLost(binding);
 		else
 			Print("[RK29] keybind backup " + PREFS_FILE + " did not load - nothing to restore this"
@@ -98,10 +98,10 @@ class RK29_KeybindPrefs : JsonApiStruct
 		}
 
 		RK29_KeybindPrefs stored = new RK29_KeybindPrefs();
-		if (stored.LoadFromFile(PREFS_FILE) && SameRecords(stored.m_aRecords, prefs.m_aRecords))
+		if (RK29_ProfileFile.Read(stored, PREFS_FILE) && SameRecords(stored.m_aRecords, prefs.m_aRecords))
 			return;
 
-		prefs.PackToFile(PREFS_FILE);
+		RK29_ProfileFile.Write(prefs, PREFS_FILE);
 	}
 
 	//------------------------------------------------------------------------------------------------
