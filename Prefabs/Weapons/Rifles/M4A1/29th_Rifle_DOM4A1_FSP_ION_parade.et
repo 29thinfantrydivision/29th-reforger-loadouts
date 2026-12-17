@@ -1,4 +1,4 @@
-GenericEntity : "{7C64E25D94F8003C}Prefabs/Weapons/Rifles/HK416A5/Rifle_HK416A5_base.et" {
+GenericEntity : "{26701B3AF0242526}Prefabs/Weapons/Rifles/M4A1/Variants/ION/Rifle_M4A1_BLOCK_II_FSP_ION.et" {
  ID "CFBAA4B725411E45"
  components {
   WeaponComponent "{CFBAA4B706BA66E8}" {
