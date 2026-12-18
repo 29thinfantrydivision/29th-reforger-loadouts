@@ -1,0 +1,12 @@
+GameEntity : "{BFD5247BD9F76F42}Prefabs/Characters/Vests/Vest_JPC/variants/Vest_JPC_RGR_nobelt_M4.et" {
+ ID "50D8C49B3558F152"
+ components {
+  BaseLoadoutClothComponent "{5312D798A71DFBB1}" {
+   Slots {
+    LoadoutSlotInfo bleeder {
+     Prefab "{AB29C0FFEEE85503}Prefabs/Characters/Vests/Vest_PCGen_III_Pouches/29th_Pouch_Highspeed_Bleeder_MCBlk.et"
+    }
+   }
+  }
+ }
+}

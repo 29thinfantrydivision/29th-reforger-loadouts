@@ -1,0 +1,9 @@
+GameEntity : "{EE9D33AFBDABF119}Prefabs/Characters/Vests/Vest_Ratnik_Pouches/Pouch_Ratnik_ak_2_pouch.et" {
+ ID "50E0B40D7407B664"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB03D1147687}" {
+   MaxCumulativeVolume 700
+   m_fMaxWeight 7
+  }
+ }
+}

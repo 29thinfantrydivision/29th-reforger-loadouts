@@ -1,0 +1,14 @@
+GenericEntity : "{C5E7592C94DC6D4C}Prefabs/Items/Equipment/Backpacks/backpack_Wartech_BB102/Backpack_Wartech_BB102_MC.et" {
+ ID "511E9C6ADE70F798"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB03A40528FA}" {
+   Attributes SCR_ItemAttributeCollection "{5222CB039E9715D1}" {
+    ItemDisplayName UIInfo "{5222CB03904B414C}" {
+     Name "BB-102 Backpack - MultiCam (Sapper)"
+    }
+   }
+   MaxCumulativeVolume 13000
+   m_fMaxWeight 50
+  }
+ }
+}
