@@ -1,0 +1,8 @@
+GenericEntity : "{48602F57998AB597}Prefabs/Items/Equipment/Backpacks/FILBE_Backpack.et" {
+ ID "511E9C6ADE70F798"
+ components {
+  BaseRadioComponent "{6A2D57970902AAEC}" {
+   "Encryption key" "crayonRations"
+  }
+ }
+}
