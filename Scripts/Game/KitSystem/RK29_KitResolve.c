@@ -128,6 +128,115 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static void CollectReachableGroupIds(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
+		notnull array<string> outIds)
+	{
+		string factionKey = cls.m_sSideFactionKey;
+		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+
+		array<string> withheld = {};
+		array<RK29_Override> overrides = {};
+		CollectOverrides(cls, comp, setup, overrides);
+		array<RK29_OverrideSubstitute> subs = {};
+		CollectSubstitutions(cls, comp, setup, subs);
+
+		array<ref RK29_ResolvedGroup> kitLevel = {};
+		CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, kitLevel);
+		ApplyContents(overrides, setup, withheld, factionKey, kitLevel);
+		ApplyOverrides(overrides, kitLevel);
+		AppendGroupIds(kitLevel, 0, outIds);
+
+		foreach (RK29_ResolvedGroup g : kitLevel)
+		{
+			if (!g)
+				continue;
+			if (g.IsWeaponGroup())
+				CollectGunReach(cls, g, setup, withheld, subs, factionKey, outIds);
+			else if (g.IsGearSetPick())
+				CollectGearSetReach(overrides, g, setup, withheld, factionKey, outIds);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectGunReach(notnull RK29_ClassSetup cls, notnull RK29_ResolvedGroup g,
+		notnull RK29_KitSetup setup, notnull array<string> withheld,
+		notnull array<RK29_OverrideSubstitute> subs, string factionKey, notnull array<string> outIds)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (!e)
+				continue;
+			RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
+			if (!gun)
+				continue;
+			RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
+			if (!def)
+				continue;
+
+			array<ref RK29_ResolvedGroup> pulled = {};
+			OfferWeaponAmmoGroup(cls, def, setup, withheld, subs, factionKey, pulled);
+			OfferWeaponReferencedGroups(cls, def, setup, withheld, subs, factionKey, pulled);
+			AppendGroupIds(pulled, 0, outIds);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectGearSetReach(notnull array<RK29_Override> overrides,
+		notnull RK29_ResolvedGroup host, notnull RK29_KitSetup setup, notnull array<string> withheld,
+		string factionKey, notnull array<string> outIds)
+	{
+		foreach (RK29_ResolvedEntry setEntry : host.m_aEntries)
+		{
+			if (!setEntry)
+				continue;
+
+			array<ref RK29_ResolvedGroup> pulled = {};
+			PullOneGearSet(overrides, host, setEntry.m_sId, "", "", setup, withheld, factionKey,
+				pulled, outIds);
+
+			RK29_ResolvedGroup variants = FindGroup(pulled, GearSetVariantIdOf(setEntry.m_sId));
+			if (!variants)
+				continue;
+			foreach (RK29_ResolvedEntry variant : variants.m_aEntries)
+			{
+				if (!variant)
+					continue;
+				array<ref RK29_ResolvedGroup> pulledVariant = {};
+				PullOneGearSet(overrides, host, setEntry.m_sId, variants.m_sId, variant.m_sId,
+					setup, withheld, factionKey, pulledVariant, outIds);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void PullOneGearSet(notnull array<RK29_Override> overrides,
+		notnull RK29_ResolvedGroup host, string setId, string variantGroupId, string variantId,
+		notnull RK29_KitSetup setup, notnull array<string> withheld, string factionKey,
+		notnull array<ref RK29_ResolvedGroup> pulled, notnull array<string> outIds)
+	{
+		array<ref RK29_ChoicePick> picks = {};
+		AddPick(picks, host.m_sId, setId, 1);
+		if (variantGroupId != "")
+			AddPick(picks, variantGroupId, variantId, 1);
+
+		pulled.Insert(host);
+		PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, pulled);
+		AppendGroupIds(pulled, 1, outIds);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AppendGroupIds(notnull array<ref RK29_ResolvedGroup> groups, int from,
+		notnull array<string> outIds)
+	{
+		for (int i = from; i < groups.Count(); i++)
+		{
+			RK29_ResolvedGroup g = groups[i];
+			if (g && g.m_sId != "" && !outIds.Contains(g.m_sId))
+				outIds.Insert(g.m_sId);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void CollectKitOwnGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
 		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
 		notnull RK29_KitSetup setup, notnull array<string> withheld,

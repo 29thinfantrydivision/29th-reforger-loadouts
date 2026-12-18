@@ -2564,16 +2564,11 @@ class RK29_KitLint
 		{
 			if (!cls)
 				continue;
-			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
-			if (!comp)
-				continue;
 
-			array<string> refs = {};
-			CollectGroupRefs(setup, cls, comp, refs);
-			foreach (string path : refs)
+			array<string> reached = {};
+			RK29_KitResolve.CollectReachableGroupIds(cls, setup, reached);
+			foreach (string groupId : reached)
 			{
-				string weaponId, groupId, entryId;
-				RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
 				array<string> sides = outSides.Get(groupId);
 				if (!sides)
 				{
