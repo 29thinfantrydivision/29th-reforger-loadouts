@@ -1148,26 +1148,51 @@ class RK29_KitApply
 	//! entity reads as occupied to the next insert. `known` is the seat when the caller has it.
 	protected static void ForceDelete(notnull SCR_InventoryStorageManagerComponent manager, notnull IEntity victim, InventoryStorageSlot known = null)
 	{
+		InventoryStorageSlot seat = SeatOf(victim, known);
+
 		// never asked on the local route: on a client it answers true for a request the server will
 		// never see, and the victim stays standing. The storage's own removal runs instead, so its
 		// slot list and weight tally let go before the entity does.
 		if (s_bLocal)
 			UnseatLocal(victim);
-		else if (manager.TryDeleteItem(victim))
+		else if (RemoveThenDelete(manager, victim, seat) || manager.TryDeleteItem(victim))
 			return;
 
-		InventoryStorageSlot seat = known;
-		if (!seat)
-		{
-			InventoryItemComponent item = InventoryItemComponent.Cast(
-				victim.FindComponent(InventoryItemComponent));
-			if (item)
-				seat = item.GetParentSlot();
-		}
 		if (seat && seat.GetAttachedEntity() == victim)
 			seat.DetachEntity();
 
 		SCR_EntityHelper.DeleteEntityAndChildren(victim);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RemoveThenDelete(notnull SCR_InventoryStorageManagerComponent manager,
+		notnull IEntity victim, InventoryStorageSlot seat)
+	{
+		if (!seat)
+			return false;
+
+		BaseInventoryStorageComponent storage = seat.GetStorage();
+		if (!UniversalInventoryStorageComponent.Cast(storage)
+			|| storage.GetOwner() == manager.GetOwner()
+			|| !manager.TryRemoveItemFromStorage(victim, storage))
+			return false;
+
+		SCR_EntityHelper.DeleteEntityAndChildren(victim);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static InventoryStorageSlot SeatOf(notnull IEntity victim, InventoryStorageSlot known)
+	{
+		if (known)
+			return known;
+
+		InventoryItemComponent item = InventoryItemComponent.Cast(
+			victim.FindComponent(InventoryItemComponent));
+		if (item)
+			return item.GetParentSlot();
+
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
