@@ -1,0 +1,12 @@
+GenericEntity : "{8B4B8BF44162B24E}Prefabs/Compositions/Slotted/SlotFlatSmall/Antenna_S_US_01.et" {
+ ID "5282DCB5DFC8538F"
+ components {
+  SCR_EditorLinkComponent "{62E0C1E204E48BF6}" {
+   m_aEntries {
+    SCR_EditorLinkEntry "{62E0C1E204E48BC1}" {
+     m_Prefab "{F84D5CA405ED63DD}PrefabsEditable/Auto/Props/Military/Compositions/UK/E_Antenna_01_UK.et"
+    }
+   }
+  }
+ }
+}

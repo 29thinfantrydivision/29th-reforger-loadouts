@@ -1,0 +1,15 @@
+GenericEntity : "{0E9BAF79B9D47993}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_Antenna_S_USSR_01.et" {
+ ID "5282DCB5DFC8538F"
+ components {
+  FactionAffiliationComponent "{5D06E95D0F06D5C6}" {
+   "faction affiliation" "RHS_AFRF"
+  }
+  SCR_EditorLinkComponent "{5E48D017D68BC56A}" {
+   m_aEntries {
+    SCR_EditorLinkEntry "{5E48D017D685BE32}" {
+     m_Prefab "{AB29C0FFEEC3E021}PrefabsEditable/Props/Military/Compositions/AFRF/E_29th_Antenna_01_AFRF.et"
+    }
+   }
+  }
+ }
+}
