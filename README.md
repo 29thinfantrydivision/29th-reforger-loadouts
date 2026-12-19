@@ -271,15 +271,17 @@ the M40 (USAF), and the SMAW's MBS. A USAF, AFRF or ION rifle's sight stays at o
 the Russian IT-1TWS (6.6x) is left out.
 
 Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
-in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD and the M40.
+in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD, the M40
+and the SR-3M.
 The shotguns list it for their chokes; a choke and a suppressor take the same threads.
 Each gun keeps only the suppressors that fit it and starts on its own muzzle part, or None. Every
 suppressor is tagged `detachable_suppressor`, so the list is hidden until that tag is given back.
 On the M16s and AKs a suppressor greys the bayonet, and the Mark 3 is not offered on the carbine's
-M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). Left out on purpose: the RHS PBS-4
-(a copy of the vanilla one), the SR-3M suppressor (9x39; RHS's data also names a 5.45 mount, which
-would put it on the AK-74) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its
-own gun).
+M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). RHS's suppressed SR-3M is the plain
+gun with its can fitted, so the can is a Muzzle pick, not a gun of its own. RHS's data for that can
+also names a 5.45 mount, which would put it on the AK-74, so the fit rule
+`sr3m_suppressor_is_for_9x39` keeps it on the SR-3M. Left out on purpose: the RHS PBS-4 (a copy of
+the vanilla one) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its own gun).
 
 Bayonets (`bayonets`) are named after the bayonet, and most fit only their own guns. Two lugs take
 two bayonets each, so those four entries are split by side: on the M16/M4 lug the US gets the M9
@@ -350,8 +352,8 @@ A rule names gear in `m_aGear` and guns in `m_aOnlyOn` (the gear goes on these g
 or `m_aNotOn` (never on these). Its id is the reason, and the startup check names it when something
 is wrong. A rule only takes away: an attachment named by several rules has to pass every one, and
 nothing a gun cannot seat is ever added. A gun id covers its versions; a version covers only
-itself, so a sibling gun (the SR-3M and its SD, an AK and its GP-25 model) is named on its own. A
-name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
+itself, so a sibling gun (an AK and its GP-25 model, an M16 and its M203 model) is named on its
+own. A name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
 
 A list (`m_aLists`) gives a name to a set of guns or of attachments, never both, and a list can
 name other lists. List names say what the guns or sights are (`front_sight_post`,
