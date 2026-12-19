@@ -255,6 +255,7 @@ modded class SCR_GameModeEditor
 		super.OnGameStart();
 
 		GM29_ModSettingsRegistry.Register(new RK29_TagSettingsPage());
+		RK29_WatchFactionsPlayable(true);
 
 		SCR_ChatPanelManager chatMgr = SCR_ChatPanelManager.GetInstance();
 		if (!chatMgr)
@@ -277,6 +278,7 @@ modded class SCR_GameModeEditor
 	override void OnGameEnd()
 	{
 		super.OnGameEnd();
+		RK29_WatchFactionsPlayable(false);
 
 		SCR_PlayerController local = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (local)
@@ -298,6 +300,33 @@ modded class SCR_GameModeEditor
 		ChatCommandInvoker tagInv = chatMgr.GetCommandInvoker("kittag");
 		if (tagInv)
 			tagInv.Remove(RK29_OnChatKitTag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RK29_WatchFactionsPlayable(bool watch)
+	{
+		FactionManager factionMgr = GetGame().GetFactionManager();
+		if (!factionMgr)
+			return;
+
+		array<Faction> factions = {};
+		factionMgr.GetFactionsList(factions);
+		foreach (Faction faction : factions)
+		{
+			SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+			if (!scrFaction)
+				continue;
+
+			scrFaction.GetOnFactionPlayableChanged().Remove(RK29_OnFactionPlayableChanged);
+			if (watch)
+				scrFaction.GetOnFactionPlayableChanged().Insert(RK29_OnFactionPlayableChanged);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RK29_OnFactionPlayableChanged(SCR_Faction faction, bool playable)
+	{
+		GM29_ModSettingsRegistry.RequestRefresh(RK29_TagSettingsPage.PAGE_ID);
 	}
 
 	//------------------------------------------------------------------------------------------------

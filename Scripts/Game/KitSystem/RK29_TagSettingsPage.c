@@ -74,8 +74,9 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		if (!setup || !gm)
 			return;
 
-		array<string> kitSides = KitSides(setup);
-		array<string> kitRoles = m_aKitRoles;
+		array<string> kitSides = {};
+		array<string> kitRoles = {};
+		TurnedOnScopes(setup, kitSides, kitRoles);
 		KeepPickValid(kitSides, kitRoles);
 
 		array<string> sideIds = { RK29_KitTags.EVERY };
@@ -791,6 +792,38 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		}
 
 		return m_aKitSides;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void TurnedOnScopes(notnull RK29_KitSetup setup, notnull array<string> outSides,
+		notnull array<string> outRoles)
+	{
+		array<string> kitSides = KitSides(setup);
+		foreach (int i, string side : kitSides)
+		{
+			if (!IsTurnedOn(side))
+				continue;
+			outSides.Insert(side);
+			outRoles.Insert(m_aKitRoles[i]);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsTurnedOn(string factionKey)
+	{
+		if (factionKey == "")
+			return true;
+
+		FactionManager factions = GetGame().GetFactionManager();
+		if (!factions)
+			return true;
+
+		Faction faction = factions.GetFactionByKey(factionKey);
+		if (!faction)
+			return false;
+
+		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
+		return !scrFaction || scrFaction.IsPlayable();
 	}
 
 	//------------------------------------------------------------------------------------------------
