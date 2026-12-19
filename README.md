@@ -281,6 +281,12 @@ M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). Left out on purp
 would put it on the AK-74) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its
 own gun).
 
+Bayonets (`bayonets`) are named after the bayonet, and most fit only their own guns. Two lugs take
+two bayonets each, so those four entries are split by side: on the M16/M4 lug the US gets the M9
+and USAF and ION get RHS's OKC-3S; on the AK lug USSR, FIA and IRR get the 6Kh4 and AFRF gets RHS's
+6X9-1 as well. The 6X9-1 needs the 6P20 flash hider, which the AN-94's lug rules out, so the AN-94
+keeps only the 6Kh4. The carbines, the short-barrel M4s and the AK-102/104/105 have no lug.
+
 A gun with a built-in suppressor is its own gun, tagged `integral_suppressor`, and sits in every
 list its plain version is in, for the same sides: the MP5SD1 and MP5SD3 beside the MP5, the L34A1
 beside the L2A3, the suppressed M/45 beside the M/45, the suppressed Precision Marksman beside the

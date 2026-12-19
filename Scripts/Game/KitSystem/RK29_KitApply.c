@@ -790,12 +790,13 @@ class RK29_KitApply
 	//! silently void - DressWeapons already said so.
 	//!
 	//! Clears before mounts, so a None on one tier cannot evict what another tier just seated.
-	//! Order between mounts does not matter today: the one prerequisite in play (Bayonet_M9 needs
-	//! AttachmentFlashHiderA2, refused outright by WeaponAttachmentsStorageComponent.CanStoreItem)
-	//! is already satisfied by Rifle_M16A2's hard-authored Muzzle default. Three additions break
-	//! that: a muzzle attachment evicting the A2 hider (a semantic conflict no order saves); RHS's
-	//! Bayonet_6X9-1, needing a 6P20 hider ours does not declare; and RHS's Optic_Infratech1tws,
-	//! which carries a live RIS1913-Short seat and would need mount-before-optic ordering.
+	//! Order between mounts does not matter today: the prerequisites in play (Bayonet_M9 and
+	//! RHS's Bayonet_OKC3S need AttachmentFlashHiderA2, RHS's Bayonet_6X9-1 needs
+	//! AttachmentFlashHider6P20, refused outright by WeaponAttachmentsStorageComponent.CanStoreItem)
+	//! are already satisfied by the gun's hard-authored Muzzle default. Two additions break that:
+	//! a muzzle attachment evicting that hider (a semantic conflict no order saves); and RHS's
+	//! Optic_Infratech1tws, which carries a live RIS1913-Short seat and would need
+	//! mount-before-optic ordering.
 	protected static void ApplyAttachmentOrders(notnull SCR_InventoryStorageManagerComponent manager,
 		notnull map<int, IEntity> slotEntities, array<ref RK29_AttachmentOrder> orders)
 	{
