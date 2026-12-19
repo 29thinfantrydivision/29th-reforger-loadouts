@@ -325,7 +325,7 @@ each listed tag as "turn on" or "turn off", whichever the kits inside the pick a
 (both when they are mixed). Under it, **Switched now** has one line per switch, each a button with
 a cross at its right end that takes it out. Nothing takes effect until APPLY: picks and crosses
 collect, and the list shows the switches as they will be after APPLY, a line not in force yet drawn
-in orange and a line about to go marked "removed on APPLY" (its cross keeps it). A cross on an
+in orange and a line about to go drawn in red (its cross keeps it). A cross on an
 orange line withdraws that pick. APPLY puts the lot into effect in the order it was made; DISCARD
 drops it. A group switched from the dropdown is one line, not one per child. The dropdown lists only tags with
 `m_bShowInGmMenu` ticked (`suppressor`, `night_vision`, `thermals`), plus any tag that has a

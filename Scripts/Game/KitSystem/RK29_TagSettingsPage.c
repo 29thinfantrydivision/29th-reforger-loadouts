@@ -18,7 +18,6 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 
 	protected static const string LABEL_SEPARATOR = " / ";
 	protected static const string RECORD_SEPARATOR = ",";
-	protected static const string REMOVED_ON_APPLY = " | removed on APPLY";
 	protected static const int STATE_MIXED = -1;
 	protected static const int STATE_OFF = 0;
 	protected static const int STATE_ON = 1;
@@ -276,7 +275,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			}
 
 			outLines.Insert(GM29_ModSetting.Removable(KEEP_PREFIX + SCR_StringHelper.Join(RECORD_SEPARATOR, members),
-				LineLabel(heads[line]) + REMOVED_ON_APPLY, KEY_SWITCH).MarkWaiting());
+				LineLabel(heads[line]), KEY_SWITCH).MarkLeaving());
 		}
 	}
 
