@@ -18,7 +18,10 @@ class RK29_KitLint
 
 		ReportUnloadedContent(setup, lists, homes, guns, inlineWhere);
 		VerifyItemTypes(setup, lists, homes, guns, inlineWhere);
-		VerifyAttachmentSeats(setup);
+		map<string, ref array<RK29_WeaponDef>> attachmentReach = new map<string, ref array<RK29_WeaponDef>>();
+		map<string, string> standsIn = new map<string, string>();
+		CollectAttachmentReach(setup, attachmentReach, standsIn);
+		VerifyAttachmentSeats(setup, attachmentReach, standsIn);
 		VerifySubstitutions(setup);
 		VerifySideSubstitutions(setup);
 		VerifySideOptOuts(setup);
@@ -42,6 +45,366 @@ class RK29_KitLint
 		VerifyWireIds(setup, lists, homes, guns, inlineWhere);
 		VerifyGearSets(setup, lists, homes, guns, inlineWhere);
 		VerifyTags(setup, lists, homes, guns, inlineWhere);
+		VerifyFitRules(setup, attachmentReach);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyFitRules(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> reach)
+	{
+		array<string> said = {};
+		RK29_FitRuleIndex index = setup.FitRules();
+
+		array<string> listIds = {};
+		foreach (RK29_GearList list : setup.m_aGearLists)
+		{
+			if (!list)
+				continue;
+			string place = "fit rule list '" + list.m_sId + "'";
+			if (listIds.Contains(list.m_sId))
+				Complain(place + " is written twice", said);
+			listIds.Insert(list.m_sId);
+			if (setup.FindWeaponDef(list.m_sId) || setup.FindAttachmentDef(list.m_sId))
+				Complain(place + " has the name of a gun or an attachment", said);
+			if (index.ListReachesItself(list.m_sId))
+				Complain(place + " contains itself", said);
+			if (!RK29_FitRuleIndex.NamesAnything(list.m_aMembers))
+				Complain(place + " is empty", said);
+			ComplainIfFitNamesWrong(setup, index, list.m_aMembers, FIT_ONE_KIND, place, said);
+		}
+
+		array<string> ruleIds = {};
+		foreach (RK29_FitRule fitRule : setup.m_aFitRules)
+		{
+			if (!fitRule)
+				continue;
+			string where = "fit rule '" + fitRule.m_sId + "'";
+			if (ruleIds.Contains(fitRule.m_sId))
+				Complain(where + " is written twice", said);
+			ruleIds.Insert(fitRule.m_sId);
+
+			if (!RK29_FitRuleIndex.NamesAnything(fitRule.m_aGear))
+				Complain(where + " names no gear", said);
+			if (!RK29_FitRuleIndex.NamesAnything(fitRule.m_aOnlyOn)
+				&& !RK29_FitRuleIndex.NamesAnything(fitRule.m_aNotOn))
+				Complain(where + " names no gun in m_aOnlyOn or m_aNotOn", said);
+
+			ComplainIfFitNamesWrong(setup, index, fitRule.m_aGear, FIT_ATTACHMENTS, where + " m_aGear", said);
+			ComplainIfFitNamesWrong(setup, index, fitRule.m_aOnlyOn, FIT_GUNS, where + " m_aOnlyOn", said);
+			ComplainIfFitNamesWrong(setup, index, fitRule.m_aNotOn, FIT_GUNS, where + " m_aNotOn", said);
+		}
+
+		array<string> limited = {};
+		index.CollectLimitedGear(limited);
+		foreach (string attachmentId : limited)
+		{
+			RK29_AttachmentDef def = setup.FindAttachmentDef(attachmentId);
+			if (def && !FitsSomeGun(setup, index, def))
+				Complain(string.Format("fit rules leave attachment '%1' on no gun", attachmentId), said);
+		}
+
+		WarnIfFitRulesIdle(setup, index, reach, ruleIds, said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfFitNamesWrong(notnull RK29_KitSetup setup,
+		notnull RK29_FitRuleIndex index, array<string> names, int wanted, string place,
+		notnull array<string> said)
+	{
+		if (!names)
+			return;
+
+		if (names.Contains(""))
+			Complain(place + " has an empty name", said);
+
+		bool guns = false;
+		bool attachments = false;
+		array<string> ids = {};
+		index.Expand(names, ids);
+		foreach (string id : ids)
+		{
+			bool gun = setup.FindWeaponDef(id) != null;
+			bool attachment = setup.FindAttachmentDef(id) != null;
+			if (gun)
+				guns = true;
+			else if (attachment)
+				attachments = true;
+
+			if (!gun && !attachment)
+			{
+				if (names.Contains(id))
+					Complain(string.Format("%1 names '%2', which is no gun, attachment or list", place, id), said);
+			}
+			else if (wanted == FIT_GUNS && !gun)
+			{
+				Complain(string.Format("%1 names attachment '%2' where it wants guns", place, id), said);
+			}
+			else if (wanted == FIT_ATTACHMENTS && !attachment)
+			{
+				Complain(string.Format("%1 names gun '%2' where it wants attachments", place, id), said);
+			}
+		}
+		if (wanted == FIT_ONE_KIND && guns && attachments)
+			Complain(place + " mixes guns and attachments", said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool FitsSomeGun(notnull RK29_KitSetup setup, notnull RK29_FitRuleIndex index,
+		notnull RK29_AttachmentDef def)
+	{
+		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		{
+			if (gun && index.RefusingRule(def, gun.m_sId, gun.m_sVersionOf) == "")
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfFitRulesIdle(notnull RK29_KitSetup setup, notnull RK29_FitRuleIndex index,
+		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull array<string> ruleIds,
+		notnull array<string> said)
+	{
+		array<string> used = {};
+		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
+		{
+			RK29_ChoiceGroup g = setup.FindChoiceGroup(groupId);
+			if (!g)
+				continue;
+			array<string> ids = {};
+			CollectAttachmentIds(setup, g, ids);
+			foreach (RK29_WeaponDef gun : guns)
+			{
+				array<ResourceName> prefabs = {};
+				GunPrefabsOf(gun, prefabs);
+				foreach (string id : ids)
+				{
+					RK29_AttachmentDef def = setup.FindAttachmentDef(id);
+					if (def && SeatsOnAny(prefabs, def))
+						index.CollectRefusingRules(def, gun.m_sId, gun.m_sVersionOf, used);
+				}
+			}
+		}
+
+		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		{
+			if (!gun)
+				continue;
+			array<ResourceName> prefabs = {};
+			GunPrefabsOf(gun, prefabs);
+			foreach (ResourceName prefab : prefabs)
+			{
+				array<ResourceName> parts = RK29_KitCompose.FilledPartsOf(prefab);
+				if (!parts)
+					continue;
+				foreach (ResourceName part : parts)
+				{
+					RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
+					if (def)
+						index.CollectRefusingRules(def, gun.m_sId, gun.m_sVersionOf, used);
+				}
+			}
+		}
+
+		foreach (string ruleId : ruleIds)
+		{
+			if (!used.Contains(ruleId))
+				Warn(string.Format("fit rule '%1' takes nothing off any gun", ruleId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool SeatsOnAny(notnull array<ResourceName> prefabs, notnull RK29_AttachmentDef def)
+	{
+		if (def.m_sPrefab == ResourceName.Empty)
+			return false;
+
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (!RK29_KitCompose.WeaponRejectsAttachment(prefab, def.m_sPrefab))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectAttachmentReach(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> outReach, notnull map<string, string> outStandsIn)
+	{
+		map<string, ref array<RK29_OverrideSubstitute>> swapsByGroup = new map<string, ref array<RK29_OverrideSubstitute>>();
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			array<RK29_OverrideSubstitute> subs = {};
+			RK29_KitResolve.CollectSubstitutions(cls, RK29_KitCompose.LoadComposition(cls.m_sComposition),
+				setup, subs);
+			foreach (RK29_OverrideSubstitute sub : subs)
+			{
+				if (sub.m_sReplaceWith == "")
+					continue;
+				string subWeapon, subGroup, subEntry;
+				RK29_KitResolve.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
+				if (subEntry != "")
+					continue;
+				array<RK29_OverrideSubstitute> swaps = swapsByGroup.Get(subGroup);
+				if (!swaps)
+				{
+					swaps = {};
+					swapsByGroup.Set(subGroup, swaps);
+				}
+				if (!swaps.Contains(sub))
+					swaps.Insert(sub);
+			}
+		}
+
+		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
+		{
+			if (!wdef || !wdef.m_aGroups)
+				continue;
+			foreach (string gid : wdef.m_aGroups)
+			{
+				AddAttachmentReach(setup, gid, wdef, outReach);
+				array<RK29_OverrideSubstitute> swaps = swapsByGroup.Get(gid);
+				if (!swaps)
+					continue;
+				foreach (RK29_OverrideSubstitute swap : swaps)
+				{
+					string swapWeapon, swapGroup, swapEntry;
+					RK29_KitResolve.SplitTarget(swap.m_sTarget, swapWeapon, swapGroup, swapEntry);
+					if (!RK29_KitResolve.TargetsWeapon(swapWeapon, wdef.m_sId, wdef.m_sVersionOf))
+						continue;
+					AddAttachmentReach(setup, swap.m_sReplaceWith, wdef, outReach);
+					if (!wdef.m_aGroups.Contains(swap.m_sReplaceWith))
+						outStandsIn.Set(wdef.m_sId + ":" + swap.m_sReplaceWith, gid);
+				}
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddAttachmentReach(notnull RK29_KitSetup setup, string groupId,
+		notnull RK29_WeaponDef wdef, notnull map<string, ref array<RK29_WeaponDef>> outReach)
+	{
+		RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(groupId));
+		if (!att || !att.m_bEnabled)
+			return;
+
+		array<RK29_WeaponDef> guns = outReach.Get(groupId);
+		if (!guns)
+		{
+			guns = {};
+			outReach.Set(groupId, guns);
+		}
+		if (!guns.Contains(wdef))
+			guns.Insert(wdef);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void GunPrefabsOf(notnull RK29_WeaponDef wdef, notnull array<ResourceName> outPrefabs)
+	{
+		if (wdef.m_sPrefab != ResourceName.Empty)
+			outPrefabs.Insert(wdef.m_sPrefab);
+		if (!wdef.m_aPerFaction)
+			return;
+
+		foreach (RK29_WeaponFactionPrefab pf : wdef.m_aPerFaction)
+		{
+			if (pf && pf.m_sPrefab != ResourceName.Empty && !outPrefabs.Contains(pf.m_sPrefab))
+				outPrefabs.Insert(pf.m_sPrefab);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool GunKeeps(notnull RK29_KitSetup setup, notnull RK29_WeaponDef wdef,
+		ResourceName gun, notnull RK29_AttachmentDef adef)
+	{
+		return adef.m_sPrefab != ResourceName.Empty
+			&& !RK29_KitCompose.WeaponRejectsAttachment(gun, adef.m_sPrefab)
+			&& setup.FitRules().RefusingRule(adef, wdef.m_sId, wdef.m_sVersionOf) == "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfStartFlagsDead(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull array<string> said)
+	{
+		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
+		{
+			RK29_ChoiceGroup g = setup.FindChoiceGroup(groupId);
+			if (!g)
+				continue;
+
+			array<RK29_EntryAttachment> flagged = {};
+			array<RK29_EntryAttachment> rows = {};
+			CollectAttachmentRows(setup, g, rows);
+			foreach (RK29_EntryAttachment row : rows)
+			{
+				if (row.m_bDefault)
+					flagged.Insert(row);
+			}
+
+			for (int k = 1, n = flagged.Count(); k < n; k++)
+			{
+				if (!StartFlagWinsSomewhere(setup, flagged, k, guns))
+					Warn(string.Format("attachment group '%1' flags '%2' as a start, but on every gun"
+						+ " it reaches an earlier flagged row fits and wins - the flag does nothing",
+						groupId, RK29_KitResolve.EntryIdOf(flagged[k])), said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool StartFlagWinsSomewhere(notnull RK29_KitSetup setup,
+		notnull array<RK29_EntryAttachment> flagged, int k, notnull array<RK29_WeaponDef> guns)
+	{
+		RK29_AttachmentDef def = setup.FindAttachmentDef(flagged[k].m_sAttachment);
+		if (!def || !RK29_KitCompose.PrefabReadable(def.m_sPrefab))
+			return true;
+
+		bool fitsAny = false;
+		foreach (RK29_WeaponDef gun : guns)
+		{
+			array<ResourceName> prefabs = {};
+			GunPrefabsOf(gun, prefabs);
+			foreach (ResourceName prefab : prefabs)
+			{
+				if (!GunKeeps(setup, gun, prefab, def))
+					continue;
+				fitsAny = true;
+				if (!EarlierStartCovers(setup, flagged, k, gun, prefab))
+					return true;
+			}
+		}
+		return !fitsAny;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool EarlierStartCovers(notnull RK29_KitSetup setup,
+		notnull array<RK29_EntryAttachment> flagged, int k, notnull RK29_WeaponDef gun,
+		ResourceName prefab)
+	{
+		array<string> covered = {};
+		for (int i = 0; i < k; i++)
+		{
+			RK29_EntryAttachment earlier = flagged[i];
+			RK29_AttachmentDef def = setup.FindAttachmentDef(earlier.m_sAttachment);
+			if (!def || !RK29_KitCompose.PrefabReadable(def.m_sPrefab) || !GunKeeps(setup, gun, prefab, def))
+				continue;
+			if (!earlier.m_aFactionKeys || earlier.m_aFactionKeys.IsEmpty())
+				return true;
+			covered.InsertAll(earlier.m_aFactionKeys);
+		}
+
+		RK29_EntryAttachment row = flagged[k];
+		if (!row.m_aFactionKeys || row.m_aFactionKeys.IsEmpty())
+			return false;
+
+		foreach (string key : row.m_aFactionKeys)
+		{
+			if (!covered.Contains(key))
+				return false;
+		}
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1181,36 +1544,22 @@ class RK29_KitLint
 	//! Asked per weapon, since "same seat" has no meaning without one: the optics group offers
 	//! carry-handle and AK dovetail sights together and is coherent, so each weapon is run only
 	//! against the entries it does not refuse.
-	protected static void VerifyAttachmentSeats(notnull RK29_KitSetup setup)
+	protected static void VerifyAttachmentSeats(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull map<string, string> standsIn)
 	{
 		array<string> said = {};
 		array<string> warned = {};
-		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
+		foreach (string gid, array<RK29_WeaponDef> reached : reach)
 		{
-			if (!wdef || !wdef.m_aGroups)
-				continue;
-
-			// a per-faction weapon id is two guns wearing one name, and each answers for itself
-			array<ResourceName> guns = {};
-			if (wdef.m_sPrefab != ResourceName.Empty)
-				guns.Insert(wdef.m_sPrefab);
-			if (wdef.m_aPerFaction)
+			RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
+			array<string> ids = {};
+			CollectAttachmentIds(setup, att, ids);
+			foreach (RK29_WeaponDef wdef : reached)
 			{
-				foreach (RK29_WeaponFactionPrefab pf : wdef.m_aPerFaction)
-				{
-					if (pf && pf.m_sPrefab != ResourceName.Empty && !guns.Contains(pf.m_sPrefab))
-						guns.Insert(pf.m_sPrefab);
-				}
-			}
-
-			foreach (string gid : wdef.m_aGroups)
-			{
-				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
-				if (!att || !att.m_bEnabled)
-					continue;
-
-				array<string> ids = {};
-				CollectAttachmentIds(setup, att, ids);
+				// a per-faction weapon id is two guns wearing one name, and each answers for itself
+				array<ResourceName> guns = {};
+				GunPrefabsOf(wdef, guns);
+				string replaced = standsIn.Get(wdef.m_sId + ":" + gid);
 				foreach (ResourceName gun : guns)
 				{
 					// the harm is entirely in SharesSeatWith, whose only callers clear a sibling
@@ -1218,13 +1567,12 @@ class RK29_KitLint
 					// The SVD is the live case: RHS bolts slot_akOptics beside the rifle's own
 					// Dovetail.
 					array<string> siblingSeats = {};
-					SeatsOfOtherGroups(setup, wdef, att.m_sId, gun, siblingSeats);
-					ComplainIfTwoSeats(setup, wdef.m_sId, att.m_sId, gun, ids, siblingSeats, said);
-					ComplainIfTwoDefaults(att, "weapon '" + wdef.m_sId + "' attachment", warned, setup,
-						gun);
+					SeatsOfOtherGroups(setup, wdef, gid, replaced, gun, siblingSeats);
+					ComplainIfTwoSeats(setup, wdef, gid, gun, ids, siblingSeats, said);
 				}
 			}
 		}
+		WarnIfStartFlagsDead(setup, reach, warned);
 
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 attachment group(s) ask about TWO"
@@ -1236,15 +1584,15 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every seat, on this gun, that some other attachment group of the same weapon takes. Read
-	//! off the weapon def rather than an offer: a group reaches a weapon only through
-	//! wdef.m_aGroups.
+	//! off the weapon def rather than an offer; a group a role swaps in is asked against the
+	//! weapon's other groups, never against the one it replaces.
 	protected static void SeatsOfOtherGroups(notnull RK29_KitSetup setup,
-		notnull RK29_WeaponDef wdef, string exceptGroupId,
+		notnull RK29_WeaponDef wdef, string exceptGroupId, string replacedGroupId,
 		ResourceName gun, notnull array<string> outSeats)
 	{
 		foreach (string gid : wdef.m_aGroups)
 		{
-			if (gid == exceptGroupId)
+			if (gid == exceptGroupId || gid == replacedGroupId)
 				continue;
 			RK29_AttachmentGroup other = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
 			if (!other || !other.m_bEnabled)
@@ -1255,9 +1603,7 @@ class RK29_KitLint
 			foreach (string aid : ids)
 			{
 				RK29_AttachmentDef adef = setup.FindAttachmentDef(aid);
-				if (!adef || adef.m_sPrefab == ResourceName.Empty)
-					continue;
-				if (RK29_KitCompose.WeaponRejectsAttachment(gun, adef.m_sPrefab))
+				if (!adef || !GunKeeps(setup, wdef, gun, adef))
 					continue;
 
 				array<string> seats = {};
@@ -1292,7 +1638,7 @@ class RK29_KitLint
 	//! One ERROR when two of this group's entries take seats with nothing in common on this
 	//! gun. The first entry that seats anywhere is the anchor, so the first disagreement is the
 	//! whole story.
-	protected static void ComplainIfTwoSeats(notnull RK29_KitSetup setup, string weaponId,
+	protected static void ComplainIfTwoSeats(notnull RK29_KitSetup setup, notnull RK29_WeaponDef wdef,
 		string groupId, ResourceName gun,
 		notnull array<string> attachmentIds, notnull array<string> siblingSeats,
 		notnull array<string> said)
@@ -1304,11 +1650,9 @@ class RK29_KitLint
 		{
 			array<string> seats = {};
 			RK29_AttachmentDef adef = setup.FindAttachmentDef(aid);
-			if (!adef || adef.m_sPrefab == ResourceName.Empty)
-				continue;
 			// exactly what PruneUnmountable keeps - what this gun refuses is not this group's
 			// fault
-			if (RK29_KitCompose.WeaponRejectsAttachment(gun, adef.m_sPrefab))
+			if (!adef || !GunKeeps(setup, wdef, gun, adef))
 				continue;
 
 			RK29_KitCompose.SeatsTakenOn(gun, adef.m_sPrefab, seats);
@@ -1338,7 +1682,7 @@ class RK29_KitLint
 
 			Complain(string.Format("attachment group '%1' asks about two"
 				+ " seats on weapon '%2': '%3' takes %4 while '%5' takes %6",
-				groupId, weaponId, anchorId, anchorSeats[0], aid, seats[0]), said);
+				groupId, wdef.m_sId, anchorId, anchorSeats[0], aid, seats[0]), said);
 			return;
 		}
 	}
@@ -1350,21 +1694,35 @@ class RK29_KitLint
 	protected static void CollectAttachmentIds(notnull RK29_KitSetup setup,
 		notnull RK29_ChoiceGroup g, notnull array<string> outIds)
 	{
-		AppendAttachmentIds(g, outIds);
+		array<RK29_EntryAttachment> rows = {};
+		CollectAttachmentRows(setup, g, rows);
+		foreach (RK29_EntryAttachment row : rows)
+		{
+			if (!outIds.Contains(row.m_sAttachment))
+				outIds.Insert(row.m_sAttachment);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectAttachmentRows(notnull RK29_KitSetup setup,
+		notnull RK29_ChoiceGroup g, notnull array<RK29_EntryAttachment> outRows)
+	{
+		AppendAttachmentRows(g, outRows);
 
 		if (!g.m_aIncludeGroups)
 			return;
 		foreach (string includeId : g.m_aIncludeGroups)
 		{
 			RK29_ChoiceGroup inc = setup.FindChoiceGroup(includeId);
-			if (!inc || !inc.m_bEnabled)
+			if (!inc || !inc.m_bEnabled || (inc.m_aIncludeGroups && !inc.m_aIncludeGroups.IsEmpty()))
 				continue;
-			AppendAttachmentIds(inc, outIds);
+			AppendAttachmentRows(inc, outRows);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void AppendAttachmentIds(notnull RK29_ChoiceGroup g, notnull array<string> outIds)
+	protected static void AppendAttachmentRows(notnull RK29_ChoiceGroup g,
+		notnull array<RK29_EntryAttachment> outRows)
 	{
 		if (!g.m_aEntries)
 			return;
@@ -1372,10 +1730,8 @@ class RK29_KitLint
 		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 		{
 			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
-			if (!att || !att.m_bEnabled || att.m_sAttachment == "")
-				continue;
-			if (!outIds.Contains(att.m_sAttachment))
-				outIds.Insert(att.m_sAttachment);
+			if (att && att.m_bEnabled && att.m_sAttachment != "")
+				outRows.Insert(att);
 		}
 	}
 
@@ -2443,26 +2799,15 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool GunRefuses(notnull RK29_KitSetup setup, ResourceName gun,
-		notnull RK29_ChoiceEntryBase e)
-	{
-		RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
-		if (!att)
-			return false;
-		RK29_AttachmentDef def = setup.FindAttachmentDef(att.m_sAttachment);
-		return def && RK29_KitCompose.WeaponRejectsAttachment(gun, def.m_sPrefab);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Two entries flagged as the default and reachable by one faction: DefaultEntry returns the
 	//! first, so the second flag does nothing. Faction-aware because sniper_ammo flags a US and a
 	//! USSR round.
-	//! An attachment list flags one default per gun it serves, so it is asked about one gun. Only
-	//! ammunition and attachments flag rows, see VerifyStarts.
+	//! Ammunition only: an attachment list starts on the first flagged row that fits the gun, so
+	//! WarnIfStartFlagsDead asks it across every gun it reaches.
 	protected static void ComplainIfTwoDefaults(RK29_ChoiceGroup g, string where,
-		notnull array<string> said, RK29_KitSetup setup = null, ResourceName gun = "")
+		notnull array<string> said)
 	{
-		if (!g || !g.m_aEntries || (!setup && !RK29_AmmoGroup.Cast(g)))
+		if (!g || !g.m_aEntries || !RK29_AmmoGroup.Cast(g))
 			return;
 		int n = g.m_aEntries.Count();
 		for (int i = 0; i < n; i++)
@@ -2476,8 +2821,6 @@ class RK29_KitLint
 				if (!b || !b.m_bEnabled || !b.m_bDefault || RK29_EntryNone.Cast(b))
 					continue;
 				if (!RK29_KitResolve.FactionsOverlap(a, b))
-					continue;
-				if (setup && (GunRefuses(setup, gun, a) || GunRefuses(setup, gun, b)))
 					continue;
 				Warn(string.Format("%1 group '%2' flags both '%3' and"
 					+ " '%4' as the default; the first wins and the second flag does nothing",
@@ -2769,6 +3112,9 @@ class RK29_KitLint
 	protected static const string MAGAZINE_TYPE = "magazines";
 
 	protected static const string HOME_CATALOG = "catalog";
+	protected static const int FIT_ONE_KIND = 0;
+	protected static const int FIT_GUNS = 1;
+	protected static const int FIT_ATTACHMENTS = 2;
 	protected static const string HOME_GUN = "gun";
 	protected static const string HOME_INLINE = "inline";
 

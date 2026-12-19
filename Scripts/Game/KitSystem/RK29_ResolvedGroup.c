@@ -51,6 +51,9 @@ class RK29_ResolvedGroup
 	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)
 	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT groups: named in the Loadout tab too, as a link
 	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_KitResolve.IsEntryLeftOut
+	ref array<string> m_aShedStarts = {};
+	string m_sFitRefusedStart;
+	string m_sFitRule;
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
 
 	//! Catalog groups this one absorbed through m_aIncludeGroups, by id. An override or exclusion addressed

@@ -125,6 +125,7 @@ class RK29_KitResolve
 		PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, outGroups);
 
 		FinalisePasses(comp, overrides, setup, picks, factionKey, withheld, outGroups);
+		ComplainOfLostFitStarts(outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -350,6 +351,17 @@ class RK29_KitResolve
 				return true;
 		}
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsPartRefused(notnull RK29_KitSetup setup, string weaponId,
+		string weaponVersionOf, ResourceName part)
+	{
+		RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
+		if (!def)
+			return false;
+
+		return setup.FitRules().RefusingRule(def, weaponId, weaponVersionOf) != "";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1747,8 +1759,9 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Drops the entries of an attachment group the given weapon cannot mount. Returns FALSE when
-	//! the group is left with no mountable entry - the caller then skips it entirely.
+	//! Drops the entries of an attachment group the given weapon cannot mount or a fit rule keeps
+	//! off it. Returns FALSE when the group is left with no entry - the caller then skips it
+	//! entirely.
 	protected static bool PruneUnmountable(notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab, string factionKey, notnull RK29_KitSetup setup,
 		notnull array<string> withheld)
@@ -1766,6 +1779,7 @@ class RK29_KitResolve
 		if (!group.IsAttachmentGroup())
 			return true;
 
+		RK29_FitRuleIndex fitRules = setup.FitRules();
 		for (int i = group.m_aEntries.Count() - 1; i >= 0; i--)
 		{
 			RK29_ResolvedEntry entry = group.m_aEntries[i];
@@ -1778,12 +1792,25 @@ class RK29_KitResolve
 			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
 			if (adef && adef.m_sPrefab != ResourceName.Empty
 				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, adef.m_sPrefab))
-				continue;
+			{
+				string fitRule = fitRules.RefusingRule(adef, group.m_sOwnerWeapon,
+					group.m_sOwnerVersionOf);
+				if (fitRule == "")
+					continue;
+				if (entry.m_bDefault)
+				{
+					group.m_sFitRefusedStart = entry.m_sId;
+					group.m_sFitRule = fitRule;
+				}
+			}
 
 			// RemoveOrdered, not Remove: Remove swap-drops the last entry into the hole, and entry
 			// order is the row order the player reads
 			group.m_aEntries.RemoveOrdered(i);
 		}
+
+		if (group.m_sFitRefusedStart != "" && ShedStartFits(group, weaponPrefab, setup))
+			InheritShedDefault(group);
 
 		// the seat this group speaks for is the seat its survivors fill
 		DeriveSeatTypes(group, setup);
@@ -1793,13 +1820,52 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void NoteShedStart(notnull RK29_ResolvedGroup g, notnull RK29_ChoiceEntryBase e)
+	{
+		RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
+		if (att && att.m_sAttachment != "")
+			g.m_aShedStarts.Insert(att.m_sAttachment);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ShedStartFits(notnull RK29_ResolvedGroup group, ResourceName weaponPrefab,
+		notnull RK29_KitSetup setup)
+	{
+		foreach (string attachmentId : group.m_aShedStarts)
+		{
+			RK29_AttachmentDef def = setup.FindAttachmentDef(attachmentId);
+			if (def && RK29_KitCompose.PrefabReadable(def.m_sPrefab)
+				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, def.m_sPrefab)
+				&& setup.FitRules().RefusingRule(def, group.m_sOwnerWeapon, group.m_sOwnerVersionOf) == "")
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainOfLostFitStarts(notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || g.m_sFitRefusedStart == "" || HasFlaggedDefault(g) || g.NamedStart() != "")
+				continue;
+
+			ComplainOnce(string.Format("[RK29] config ERROR - fit rule '%1' takes start '%2' off gun"
+				+ " '%3', and list '%4' has no other start that fits it - flag one with m_bDefault",
+				g.m_sFitRule, g.m_sFitRefusedStart, g.m_sOwnerWeapon, g.m_sId), LogLevel.ERROR);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! A seat the gun comes with filled starts on that part and has no None: None would strip it,
-	//! and a muzzle without its flash hider is not something anyone means to pick.
+	//! and a muzzle without its flash hider is not something anyone means to pick. Not when a tag
+	//! or a fit rule keeps that part off the gun.
 	protected static void OfferStandardPart(notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull array<string> withheld)
 	{
 		ResourceName part = RK29_KitCompose.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
-		if (part == ResourceName.Empty || IsPartWithheld(setup, group, part, withheld))
+		if (part == ResourceName.Empty || IsPartWithheld(setup, group, part, withheld)
+			|| IsPartRefused(setup, group.m_sOwnerWeapon, group.m_sOwnerVersionOf, part))
 			return;
 
 		group.m_bAllowEmpty = false;
@@ -2339,7 +2405,10 @@ class RK29_KitResolve
 				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, ownerWeapon, factionKey, setup,
 					withheld, shed);
 				if (shed)
+				{
 					shedDefault = true;
+					NoteShedStart(g, e);
+				}
 				if (copy)
 					g.m_aEntries.Insert(copy);
 			}
@@ -2481,7 +2550,10 @@ class RK29_KitResolve
 				RK29_ResolvedEntry merged = ResolveEntryFor(g, incEntry, g.m_sOwnerWeapon, factionKey,
 					setup, withheld, shed);
 				if (shed)
+				{
 					shedDefault = true;
+					NoteShedStart(g, incEntry);
+				}
 				if (!merged)
 					continue;
 				merged.m_sFromGroup = inc.m_sId;
@@ -4083,11 +4155,9 @@ class RK29_KitResolve
 		}
 		array<string> withheld = {};
 		RK29_KitTags.CollectOff(setup, side, role, withheld);
+		ClearBarredFittedParts(kit, groups, setup, weaponSlots, withheld, outAttachmentOrders);
 		if (!withheld.IsEmpty())
-		{
-			ClearWithheldFittedParts(kit, groups, setup, weaponSlots, withheld, outAttachmentOrders);
 			ClearWithheldGarmentParts(kit, setup, side, withheld);
-		}
 		ClearUnfedMuzzles(groups, weaponPrefabs, weaponSlots, setup, outLoadedMags);
 
 		// Nothing is deducted from the kit's cargo for a mounted attachment: no kit authors an
@@ -4267,7 +4337,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ClearWithheldFittedParts(notnull RK29_KitStruct kit,
+	protected static void ClearBarredFittedParts(notnull RK29_KitStruct kit,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_KitSetup setup,
 		notnull map<string, int> weaponSlots, notnull array<string> withheld,
 		notnull array<ref RK29_AttachmentOrder> outOrders)
@@ -4285,9 +4355,11 @@ class RK29_KitResolve
 			if (!parts)
 				continue;
 
+			string weaponVersionOf = WeaponVersionOf(setup, weaponId);
 			foreach (int at, ResourceName part : parts)
 			{
-				if (!IsFittedPartWithheld(setup, groups, weaponId, slot, weaponPrefab, at, part, withheld))
+				if (!IsPartRefused(setup, weaponId, weaponVersionOf, part) && (withheld.IsEmpty()
+					|| !IsFittedPartWithheld(setup, groups, weaponId, slot, weaponPrefab, at, part, withheld)))
 					continue;
 
 				RK29_AttachmentOrder order = new RK29_AttachmentOrder();

@@ -368,7 +368,7 @@ class RK29_WeaponGroup : RK29_ChoiceGroup
 //! owning weapon drops out at validation, so a broad group can be offered to a gun taking half.
 //!
 //! Author weapon-owned, through a weapon definition's m_aGroups. Only a weapon-owned group is
-//! capability-screened (PruneUnmountable reads the owning weapon's prefab and nothing else), and
+//! capability-screened (PruneUnmountable reads the owning weapon's prefab and its fit rules), and
 //! an ownerless kit-level group is read downstream as the primary's - seated on weapon slot 0.
 //!
 //! There is no slot type here: the seat is derived from the mount types of the entries by

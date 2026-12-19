@@ -89,7 +89,7 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "Leave EMPTY for the standard loading steps (loaded-magazine picker, delete-and-spawn into the well). Set only for a gun those steps get wrong - a tube shotgun - to hand its loading to that loader class", category: "29th")]
 	ref RK29_WeaponLoader m_Loader;
 
-	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business", category: "29th")]
+	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business. A rule in RK29_FitRules.conf may keep some attachments in these lists off this gun", category: "29th")]
 	ref array<string> m_aGroups;
 
 	//------------------------------------------------------------------------------------------------
@@ -216,6 +216,9 @@ class RK29_KitSetup
 	[Attribute(desc: "Gear tag catalogs (Catalogs folder)", params: "conf class=RK29_TagCatalog", category: "29th")]
 	ref array<ResourceName> m_aTagConfigs;
 
+	[Attribute(desc: "Fit rule catalogs (Catalogs folder): which attachments a gun may take beyond what it can physically seat", params: "conf class=RK29_FitRuleCatalog", category: "29th")]
+	ref array<ResourceName> m_aFitRuleConfigs;
+
 	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
 	ref array<string> m_aSectionOrder;
 
@@ -259,6 +262,12 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aTagConfigs", category: "29th")]
 	ref array<ref RK29_TagDef> m_aTagDefs;
 
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
+	ref array<ref RK29_GearList> m_aGearLists;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
+	ref array<ref RK29_FitRule> m_aFitRules;
+
 	//============================================================================================
 	// ID indices, built on first ask and never invalidated. Lazy is safe only because
 	// RK29_KitManager.LoadSetup finishes every catalog merge before any Find is asked and assigns
@@ -281,6 +290,15 @@ class RK29_KitSetup
 	protected ref map<string, string> m_mMagazineColourIndex;
 	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
 	protected ref map<string, RK29_AmmoTags> m_mAmmoTagsIndex;
+	protected ref RK29_FitRuleIndex m_FitRules;
+
+	//------------------------------------------------------------------------------------------------
+	RK29_FitRuleIndex FitRules()
+	{
+		if (!m_FitRules)
+			m_FitRules = new RK29_FitRuleIndex(this);
+		return m_FitRules;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	RK29_ChoiceGroup FindChoiceGroup(string id)

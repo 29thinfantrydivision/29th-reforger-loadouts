@@ -7,7 +7,7 @@
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_AttachmentDef : RK29_GearDef
 {
-	[Attribute(desc: "Id attachment groups refer to", category: "29th")]
+	[Attribute(desc: "Id attachment groups refer to. A rule in RK29_FitRules.conf may keep this attachment off some guns", category: "29th")]
 	string m_sId;
 
 	[Attribute(desc: "The attachment prefab", params: "et", category: "29th")]

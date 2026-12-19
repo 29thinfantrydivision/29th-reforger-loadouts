@@ -98,7 +98,7 @@ Configs/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
     Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
-                              RK29_Overrides · RK29_Tags · RK29_Weapons
+                              RK29_FitRules · RK29_Overrides · RK29_Tags · RK29_Weapons
                               RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
@@ -339,6 +339,31 @@ line of its own under Switched now;
 **Show every tag**, at the bottom under Advanced, lists the whole catalog for every Game Master at once, children named after
 their group ("Thermals / Thermal scopes"). Built-in types the catalog does not place are never
 listed. The switches and Show every tag go into Game Master snapshots under the page id `loadouts`.
+
+## Fit rules
+
+A gun's lists offer every attachment its rails can physically take. Some of those are still wrong
+for the gun: the SU-260 MDO is the M240's sight, a low red dot sits behind an M16A4's front sight
+post. `Catalogs/RK29_FitRules.conf` holds the rules that keep them off.
+
+A rule names gear in `m_aGear` and guns in `m_aOnlyOn` (the gear goes on these guns and no others)
+or `m_aNotOn` (never on these). Its id is the reason, and the startup check names it when something
+is wrong. A rule only takes away: an attachment named by several rules has to pass every one, and
+nothing a gun cannot seat is ever added. A gun id covers its versions; a version covers only
+itself, so a sibling gun (the SR-3M and its SD, an AK and its GP-25 model) is named on its own. A
+name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
+
+A list (`m_aLists`) gives a name to a set of guns or of attachments, never both, and a list can
+name other lists. List names say what the guns or sights are (`front_sight_post`,
+`russian_railed_guns`), never which side carries them.
+
+Fit rules are about the gun, not balance. If the answer would change when another side or role
+carried the same gun, it belongs in that role's overrides instead. They are not tags either: a Game
+Master never switches them.
+
+When a rule takes a list's start off a gun, the list starts on another flagged `m_bDefault` row
+that fits (the first one in the list), or on the sight the gun comes with; with neither, the game
+logs a config error. A sight the gun comes fitted with is taken off at spawn too.
 
 ## Saved kits
 
