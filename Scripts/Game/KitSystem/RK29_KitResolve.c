@@ -176,7 +176,8 @@ class RK29_KitResolve
 
 			array<ref RK29_ResolvedGroup> pulled = {};
 			OfferWeaponAmmoGroup(cls, def, setup, withheld, subs, factionKey, pulled);
-			OfferWeaponReferencedGroups(cls, def, setup, withheld, subs, factionKey, pulled);
+			OfferWeaponReferencedGroups(cls, def, g.m_aAttachmentKinds, setup, withheld, subs,
+				factionKey, pulled);
 			AppendGroupIds(pulled, 0, outIds);
 		}
 	}
@@ -560,6 +561,7 @@ class RK29_KitResolve
 				if (IsParked(def))
 					continue;
 				TryInsertGroup(outGroups, def, factionKey, setup, withheld);
+				StampSlotKinds(outGroups, def.m_sId, RK29_WeaponGroupRef.Cast(g));
 				continue;
 			}
 
@@ -595,6 +597,20 @@ class RK29_KitResolve
 
 			TryInsertGroup(outGroups, g, factionKey, setup, withheld);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void StampSlotKinds(notnull array<ref RK29_ResolvedGroup> groups, string groupId,
+		RK29_WeaponGroupRef slot)
+	{
+		if (!slot || !slot.m_aAttachments)
+			return;
+
+		RK29_ResolvedGroup g = FindGroup(groups, groupId);
+		if (!g || !g.IsWeaponGroup() || !g.m_aAttachmentKinds.IsEmpty())
+			return;
+
+		g.m_aAttachmentKinds.Copy(slot.m_aAttachments);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -660,7 +676,8 @@ class RK29_KitResolve
 				continue;
 
 			OfferWeaponAmmoGroup(cls, def, setup, withheld, subs, factionKey, outGroups);
-			OfferWeaponReferencedGroups(cls, def, setup, withheld, subs, factionKey, outGroups);
+			OfferWeaponReferencedGroups(cls, def, g.m_aAttachmentKinds, setup, withheld, subs,
+				factionKey, outGroups);
 		}
 	}
 
@@ -679,7 +696,8 @@ class RK29_KitResolve
 		if (ammoDef && ammoDef.m_sId != "")
 		{
 			string ammoUseId;
-			if (!SubstitutedGroupId(subs, def.m_sId, ammoDef.m_sId, ammoUseId, def.m_sVersionOf))
+			if (!SubstitutedGroupId(subs, def.m_sId, ammoDef.m_sId, ammoUseId, def.m_sVersionOf,
+				GunTypeId(def.m_eType)))
 			{
 				ammoDef = null;
 			}
@@ -721,22 +739,23 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The shared groups a weapon definition references by id. Capability-screened against this
-	//! weapon's own prefab.
+	//! The shared groups a picked gun brings: the lists its definition names, then the attachment
+	//! lists of the kit slot it was picked in. Capability-screened against this weapon's own prefab.
 	protected static void OfferWeaponReferencedGroups(notnull RK29_ClassSetup cls,
-		notnull RK29_WeaponDef def, notnull RK29_KitSetup setup, notnull array<string> withheld,
-		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> outGroups)
+		notnull RK29_WeaponDef def, array<string> slotKinds, notnull RK29_KitSetup setup,
+		notnull array<string> withheld, notnull array<RK29_OverrideSubstitute> subs,
+		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		if (!def.m_aGroups)
-			return;
+		array<string> refIds = {};
+		GunGroupIds(def, slotKinds, refIds);
+		string ownerType = GunTypeId(def.m_eType);
 
-		foreach (string gid : def.m_aGroups)
+		foreach (string gid : refIds)
 		{
 			// substitution before the duplicate check: the offer knows a group by the id it ends up
 			// with, so two guns naming one id stop colliding once a substitution moves one
 			string useId;
-			if (!SubstitutedGroupId(subs, def.m_sId, gid, useId, def.m_sVersionOf))
+			if (!SubstitutedGroupId(subs, def.m_sId, gid, useId, def.m_sVersionOf, ownerType))
 				continue;
 
 			if (FindGroup(outGroups, useId))
@@ -768,6 +787,28 @@ class RK29_KitResolve
 
 			EvictSameSlot(outGroups, gdef);
 			outGroups.Insert(weaponGroup);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void GunGroupIds(notnull RK29_WeaponDef def, array<string> slotKinds,
+		notnull array<string> outIds)
+	{
+		if (def.m_aGroups)
+		{
+			foreach (string gid : def.m_aGroups)
+			{
+				if (!outIds.Contains(gid))
+					outIds.Insert(gid);
+			}
+		}
+		if (!slotKinds)
+			return;
+
+		foreach (string kind : slotKinds)
+		{
+			if (kind != "" && !outIds.Contains(kind))
+				outIds.Insert(kind);
 		}
 	}
 
@@ -2376,6 +2417,7 @@ class RK29_KitResolve
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
 		g.m_sOwnerVersionOf = WeaponVersionOf(setup, ownerWeapon);
+		g.m_sOwnerType = WeaponTypeOf(setup, ownerWeapon);
 		g.m_iPlace = PlaceOf(setup, def.m_sId);
 		g.m_eSort = def.m_eSort;
 
@@ -2619,6 +2661,7 @@ class RK29_KitResolve
 		g.m_eLoadedSeat = ammoGroup.m_eLoadedSeat;
 		g.m_sOwnerWeapon = ammoGroup.m_sOwnerWeapon;
 		g.m_sOwnerVersionOf = ammoGroup.m_sOwnerVersionOf;
+		g.m_sOwnerType = ammoGroup.m_sOwnerType;
 		// same place as the group it spends from, so the stable sort keeps it directly after it
 		g.m_iPlace = ammoGroup.m_iPlace;
 
@@ -3327,10 +3370,33 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool TargetsWeapon(string targetWeapon, string weaponId, string weaponVersionOf)
+	static bool TargetsWeapon(string targetWeapon, string weaponId, string weaponVersionOf,
+		string weaponType = "")
 	{
 		return targetWeapon == "" || targetWeapon == weaponId
-			|| (weaponVersionOf != "" && targetWeapon == weaponVersionOf);
+			|| (weaponVersionOf != "" && targetWeapon == weaponVersionOf)
+			|| (weaponType != "" && targetWeapon == weaponType);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string WeaponTypeOf(notnull RK29_KitSetup setup, string weaponId)
+	{
+		RK29_WeaponDef def = setup.FindWeaponDef(weaponId);
+		if (!def)
+			return "";
+
+		return GunTypeId(def.m_eType);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GunTypeId(RK29_EGunType type)
+	{
+		if (type == RK29_EGunType.NONE)
+			return "";
+
+		string id = typename.EnumToString(RK29_EGunType, type);
+		id.ToLower();
+		return id;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3355,7 +3421,7 @@ class RK29_KitResolve
 		{
 			if (!g || g.m_sId != id)
 				continue;
-			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf))
+			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf, g.m_sOwnerType))
 				continue;
 			return g;
 		}
@@ -3363,7 +3429,7 @@ class RK29_KitResolve
 		{
 			if (!g || !g.m_aIncludedGroups.Contains(id))
 				continue;
-			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf))
+			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf, g.m_sOwnerType))
 				continue;
 			return g;
 		}
@@ -3497,7 +3563,8 @@ class RK29_KitResolve
 	//! A second substitution over the same reference, and an entry axis (ignored - a substitution
 	//! swaps whole groups), are both named at boot by RK29_KitLint.VerifySubstitutions, never here.
 	static bool SubstitutedGroupId(notnull array<RK29_OverrideSubstitute> subs,
-		string ownerWeapon, string groupId, out string outGroupId, string ownerVersionOf = "")
+		string ownerWeapon, string groupId, out string outGroupId, string ownerVersionOf = "",
+		string ownerType = "")
 	{
 		outGroupId = groupId;
 		bool offered = true;
@@ -3510,7 +3577,7 @@ class RK29_KitResolve
 				continue;
 			if (subGroup != groupId)
 				continue;
-			if (!TargetsWeapon(subWeapon, ownerWeapon, ownerVersionOf))
+			if (!TargetsWeapon(subWeapon, ownerWeapon, ownerVersionOf, ownerType))
 				continue;
 
 			outGroupId = sub.m_sReplaceWith;

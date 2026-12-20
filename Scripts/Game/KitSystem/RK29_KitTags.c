@@ -620,7 +620,7 @@ class RK29_KitTags
 		{
 			if (value == RK29_EGunType.NONE)
 				continue;
-			string typeTag = GunTypeTag(value);
+			string typeTag = RK29_KitResolve.GunTypeId(value);
 			if (!outTags.Contains(typeTag))
 				outTags.Insert(typeTag);
 		}
@@ -669,14 +669,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static string GunTypeTag(RK29_EGunType type)
-	{
-		string tag = typename.EnumToString(RK29_EGunType, type);
-		tag.ToLower();
-		return tag;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Every tag a row has in list `g`: its own, its payload's, and what the payload says it is.
 	//! `ownerWeapon` is the gun whose list this is, "" for a kit's own list.
 	static void TagsOf(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
@@ -693,7 +685,7 @@ class RK29_KitTags
 			if (!def)
 				return;
 			if (def.m_eType != RK29_EGunType.NONE)
-				outTags.Insert(GunTypeTag(def.m_eType));
+				outTags.Insert(RK29_KitResolve.GunTypeId(def.m_eType));
 			AddAll(def.m_aTags, outTags);
 			return;
 		}

@@ -39,7 +39,6 @@ enum RK29_EGunType
 	SIDEARM,
 	ASSAULT_RIFLE,
 	BATTLE_RIFLE,
-	MARKSMAN_RIFLE,
 	BOLT_ACTION_RIFLE,
 	CARBINE,
 	SMG,
@@ -89,7 +88,7 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "Leave EMPTY for the standard loading steps (loaded-magazine picker, delete-and-spawn into the well). Set only for a gun those steps get wrong - a tube shotgun - to hand its loading to that loader class", category: "29th")]
 	ref RK29_WeaponLoader m_Loader;
 
-	[Attribute(desc: "SHARED choice groups this weapon owns by reference - attachment points and anything genuinely cross-weapon. Capability, stated once per gun; what a class actually offers of it is the overrides' business. A rule in RK29_FitRules.conf may keep some attachments in these lists off this gun", category: "29th")]
+	[Attribute(desc: "SHARED ammunition lists this weapon is fed from, by id. Never attachment lists: what a gun is offered to fit comes from the kit's weapon slot (m_aAttachments), and a rule in RK29_FitRules.conf keeps a part off a gun it does not belong on", category: "29th")]
 	ref array<string> m_aGroups;
 
 	//------------------------------------------------------------------------------------------------

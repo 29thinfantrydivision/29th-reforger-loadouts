@@ -20,8 +20,10 @@ class RK29_KitLint
 		VerifyItemTypes(setup, lists, homes, guns, inlineWhere);
 		map<string, ref array<RK29_WeaponDef>> attachmentReach = new map<string, ref array<RK29_WeaponDef>>();
 		map<string, string> standsIn = new map<string, string>();
-		CollectAttachmentReach(setup, attachmentReach, standsIn);
-		VerifyAttachmentSeats(setup, attachmentReach, standsIn);
+		map<string, ref array<string>> gunKinds = new map<string, ref array<string>>();
+		CollectAttachmentReach(setup, attachmentReach, standsIn, gunKinds);
+		VerifyAttachmentSeats(setup, attachmentReach, standsIn, gunKinds);
+		VerifyWeaponSlots(setup, attachmentReach);
 		VerifySubstitutions(setup);
 		VerifySideSubstitutions(setup);
 		VerifySideOptOuts(setup);
@@ -229,34 +231,118 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void CollectAttachmentReach(notnull RK29_KitSetup setup,
-		notnull map<string, ref array<RK29_WeaponDef>> outReach, notnull map<string, string> outStandsIn)
+		notnull map<string, ref array<RK29_WeaponDef>> outReach,
+		notnull map<string, string> outStandsIn, notnull map<string, ref array<string>> outKinds)
 	{
-		map<string, ref array<RK29_OverrideSubstitute>> swapsByGroup = new map<string, ref array<RK29_OverrideSubstitute>>();
+		array<RK29_WeaponDef> slotted = {};
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls)
 				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp || !comp.m_aWeapons)
+				continue;
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, RK29_KitCompose.LoadComposition(cls.m_sComposition),
-				setup, subs);
-			foreach (RK29_OverrideSubstitute sub : subs)
+			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+
+			foreach (RK29_WeaponGroup slot : comp.m_aWeapons)
 			{
-				if (sub.m_sReplaceWith == "")
+				RK29_WeaponGroupRef slotRef = RK29_WeaponGroupRef.Cast(slot);
+				if (!slotRef)
 					continue;
-				string subWeapon, subGroup, subEntry;
-				RK29_KitResolve.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
-				if (subEntry != "")
-					continue;
-				array<RK29_OverrideSubstitute> swaps = swapsByGroup.Get(subGroup);
-				if (!swaps)
+				array<RK29_WeaponDef> guns = {};
+				SlotGuns(setup, subs, slotRef, guns);
+				foreach (RK29_WeaponDef wdef : guns)
 				{
-					swaps = {};
-					swapsByGroup.Set(subGroup, swaps);
+					if (!slotted.Contains(wdef))
+						slotted.Insert(wdef);
+					array<string> named = {};
+					RK29_KitResolve.GunGroupIds(wdef, slotRef.m_aAttachments, named);
+					AddKinds(wdef.m_sId, named, outKinds);
+					foreach (string gid : named)
+					{
+						string useId = SubstitutedOnGun(subs, wdef, gid);
+						if (useId == "")
+							continue;
+						AddAttachmentReach(setup, useId, wdef, outReach);
+						if (useId != gid && !named.Contains(useId))
+							outStandsIn.Set(wdef.m_sId + ":" + useId, gid);
+					}
 				}
-				if (!swaps.Contains(sub))
-					swaps.Insert(sub);
 			}
 		}
+
+		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
+		{
+			if (!wdef || !wdef.m_aGroups || slotted.Contains(wdef))
+				continue;
+			AddKinds(wdef.m_sId, wdef.m_aGroups, outKinds);
+			foreach (string gid : wdef.m_aGroups)
+			{
+				AddAttachmentReach(setup, gid, wdef, outReach);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SlotGuns(notnull RK29_KitSetup setup,
+		notnull array<RK29_OverrideSubstitute> subs, notnull RK29_WeaponGroupRef slot,
+		notnull array<RK29_WeaponDef> outGuns)
+	{
+		string listId;
+		if (!RK29_KitResolve.SubstitutedGroupId(subs, "", slot.m_sRef, listId))
+			return;
+		RK29_ChoiceGroup list = setup.FindChoiceGroup(listId);
+		if (!list || !list.m_bEnabled)
+			return;
+
+		array<string> gunIds = {};
+		CollectWeaponIds(setup, list, gunIds);
+		foreach (string gunId : gunIds)
+		{
+			RK29_WeaponDef wdef = setup.FindWeaponDef(gunId);
+			if (wdef && !outGuns.Contains(wdef))
+				outGuns.Insert(wdef);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string SubstitutedOnGun(notnull array<RK29_OverrideSubstitute> subs,
+		notnull RK29_WeaponDef wdef, string groupId)
+	{
+		string useId;
+		if (!RK29_KitResolve.SubstitutedGroupId(subs, wdef.m_sId, groupId, useId, wdef.m_sVersionOf,
+			RK29_KitResolve.GunTypeId(wdef.m_eType)))
+			return "";
+		return useId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddKinds(string key, array<string> ids,
+		notnull map<string, ref array<string>> outKinds)
+	{
+		if (!ids)
+			return;
+
+		array<string> kinds = outKinds.Get(key);
+		if (!kinds)
+		{
+			kinds = {};
+			outKinds.Set(key, kinds);
+		}
+		foreach (string id : ids)
+		{
+			if (id != "" && !kinds.Contains(id))
+				kinds.Insert(id);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyWeaponSlots(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> reach)
+	{
+		array<string> said = {};
+		array<string> warned = {};
 
 		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
 		{
@@ -264,21 +350,173 @@ class RK29_KitLint
 				continue;
 			foreach (string gid : wdef.m_aGroups)
 			{
-				AddAttachmentReach(setup, gid, wdef, outReach);
-				array<RK29_OverrideSubstitute> swaps = swapsByGroup.Get(gid);
-				if (!swaps)
-					continue;
-				foreach (RK29_OverrideSubstitute swap : swaps)
-				{
-					string swapWeapon, swapGroup, swapEntry;
-					RK29_KitResolve.SplitTarget(swap.m_sTarget, swapWeapon, swapGroup, swapEntry);
-					if (!RK29_KitResolve.TargetsWeapon(swapWeapon, wdef.m_sId, wdef.m_sVersionOf))
-						continue;
-					AddAttachmentReach(setup, swap.m_sReplaceWith, wdef, outReach);
-					if (!wdef.m_aGroups.Contains(swap.m_sReplaceWith))
-						outStandsIn.Set(wdef.m_sId + ":" + swap.m_sReplaceWith, gid);
-				}
+				if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid)))
+					Complain(string.Format("weapon '%1' names attachment list '%2' in m_aGroups -"
+						+ " attachments come from the kit's weapon slot; move it to that slot's"
+						+ " m_aAttachments", wdef.m_sId, gid), said);
 			}
+		}
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp || !comp.m_aWeapons)
+				continue;
+			array<RK29_OverrideSubstitute> subs = {};
+			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+			foreach (RK29_WeaponGroup slot : comp.m_aWeapons)
+			{
+				ComplainIfSlotSightsCompete(setup, cls, subs, RK29_WeaponGroupRef.Cast(slot), said);
+				if (slot && !RK29_WeaponGroupRef.Cast(slot) && slot.m_sId != "")
+					Warn(string.Format("kit '%1' writes weapon list '%2' out in its composition -"
+						+ " only a slot that names a list by m_sRef can offer attachments, so its"
+						+ " guns come bare; move the list to a catalog and name it",
+						cls.m_sKitName, slot.m_sId), warned);
+			}
+			WarnIfSlotKindsDropped(cls.m_sComposition, comp, warned);
+			WarnIfAddedWeaponsBare(setup, cls, comp, warned);
+		}
+
+		WarnIfAttachmentsOfferedNowhere(setup, reach, warned);
+
+		if (!said.IsEmpty())
+			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in what the weapon slots offer"
+				+ " to fit", said.Count()), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfAddedWeaponsBare(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp, notnull array<string> warned)
+	{
+		array<RK29_Override> overrides = {};
+		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+		foreach (RK29_Override step : overrides)
+		{
+			if (!step || !step.m_aAddGroups)
+				continue;
+			foreach (string addId : step.m_aAddGroups)
+			{
+				if (!RK29_WeaponGroup.Cast(setup.FindChoiceGroup(addId)))
+					continue;
+				Warn(string.Format("override '%1' adds weapon list '%2' to kit '%3' - a list added"
+					+ " that way sits in no weapon slot, so its guns are offered no attachments;"
+					+ " give the kit a slot naming it instead", step.m_sId, addId,
+					cls.m_sKitName), warned);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfSlotSightsCompete(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull array<RK29_OverrideSubstitute> subs,
+		RK29_WeaponGroupRef slot, notnull array<string> said)
+	{
+		if (!slot)
+			return;
+
+		array<RK29_WeaponDef> guns = {};
+		SlotGuns(setup, subs, slot, guns);
+		foreach (RK29_WeaponDef wdef : guns)
+		{
+			array<string> named = {};
+			RK29_KitResolve.GunGroupIds(wdef, slot.m_aAttachments, named);
+			array<string> sights = {};
+			foreach (string gid : named)
+			{
+				string useId = SubstitutedOnGun(subs, wdef, gid);
+				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(useId));
+				if (att && att.m_bEnabled && att.m_bIsOpticsPoint && !sights.Contains(useId))
+					sights.Insert(useId);
+			}
+			if (sights.Count() > 1)
+				Complain(string.Format("kit '%1' weapon slot '%2' offers two sight lists, '%3' and"
+					+ " '%4', on one gun - both want its one optic seat; offer one, and swap it for"
+					+ " the other with an override's substitution where a kit needs the other",
+					cls.m_sKitName, slot.m_sRef, sights[0], sights[1]), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfSlotKindsDropped(ResourceName composition,
+		notnull RK29_KitComposition comp, notnull array<string> warned)
+	{
+		array<ref RK29_KitComposition> chain = {};
+		array<ResourceName> files = {};
+		LoadAncestors(composition, chain, files);
+		if (chain.IsEmpty())
+			return;
+
+		WarnIfKindsDropped(comp, composition, chain[0], warned);
+		for (int k = 1, n = chain.Count(); k < n; k++)
+		{
+			WarnIfKindsDropped(chain[k - 1], files[k - 1], chain[k], warned);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfKindsDropped(notnull RK29_KitComposition child, ResourceName file,
+		notnull RK29_KitComposition parent, notnull array<string> warned)
+	{
+		if (!child.m_aWeapons || !parent.m_aWeapons)
+			return;
+
+		int n = child.m_aWeapons.Count();
+		if (parent.m_aWeapons.Count() < n)
+			n = parent.m_aWeapons.Count();
+		for (int i = 0; i < n; i++)
+		{
+			RK29_WeaponGroupRef mine = RK29_WeaponGroupRef.Cast(child.m_aWeapons[i]);
+			RK29_WeaponGroupRef inherited = RK29_WeaponGroupRef.Cast(parent.m_aWeapons[i]);
+			if (!mine || !inherited || !inherited.m_aAttachments)
+				continue;
+
+			array<string> dropped = {};
+			foreach (string kind : inherited.m_aAttachments)
+			{
+				if (kind != "" && (!mine.m_aAttachments || !mine.m_aAttachments.Contains(kind)))
+					dropped.Insert(kind);
+			}
+			if (!dropped.IsEmpty())
+				Warn(string.Format("%1 writes the m_aAttachments of weapon slot '%2' with a bare"
+					+ " brace, which replaces the lists it inherits and drops '%3' - put a \"+\""
+					+ " before the brace to add a list, or swap one for another with an override's"
+					+ " substitution", file, mine.m_sRef, SCR_StringHelper.Join("', '", dropped)),
+					warned);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfAttachmentsOfferedNowhere(notnull RK29_KitSetup setup,
+		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull array<string> warned)
+	{
+		array<string> offered = {};
+		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
+		{
+			RK29_ChoiceGroup reached = setup.FindChoiceGroup(groupId);
+			if (reached && !guns.IsEmpty())
+				CollectAttachmentIds(setup, reached, offered);
+		}
+
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		{
+			RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(g);
+			if (!att || !att.m_bEnabled)
+				continue;
+
+			array<RK29_EntryAttachment> rows = {};
+			AppendAttachmentRows(att, rows);
+			array<string> nowhere = {};
+			foreach (RK29_EntryAttachment row : rows)
+			{
+				if (!offered.Contains(row.m_sAttachment) && !nowhere.Contains(row.m_sAttachment))
+					nowhere.Insert(row.m_sAttachment);
+			}
+			if (!nowhere.IsEmpty())
+				Warn(string.Format("attachment list '%1' holds '%2', which no kit offers on any gun"
+					+ " - name the list in a weapon slot's m_aAttachments, or take the rows out",
+					att.m_sId, SCR_StringHelper.Join("', '", nowhere)), warned);
 		}
 	}
 
@@ -1545,7 +1783,8 @@ class RK29_KitLint
 	//! carry-handle and AK dovetail sights together and is coherent, so each weapon is run only
 	//! against the entries it does not refuse.
 	protected static void VerifyAttachmentSeats(notnull RK29_KitSetup setup,
-		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull map<string, string> standsIn)
+		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull map<string, string> standsIn,
+		notnull map<string, ref array<string>> gunKinds)
 	{
 		array<string> said = {};
 		array<string> warned = {};
@@ -1560,6 +1799,7 @@ class RK29_KitLint
 				array<ResourceName> guns = {};
 				GunPrefabsOf(wdef, guns);
 				string replaced = standsIn.Get(wdef.m_sId + ":" + gid);
+				array<string> kinds = gunKinds.Get(wdef.m_sId);
 				foreach (ResourceName gun : guns)
 				{
 					// the harm is entirely in SharesSeatWith, whose only callers clear a sibling
@@ -1567,7 +1807,7 @@ class RK29_KitLint
 					// The SVD is the live case: RHS bolts slot_akOptics beside the rifle's own
 					// Dovetail.
 					array<string> siblingSeats = {};
-					SeatsOfOtherGroups(setup, wdef, gid, replaced, gun, siblingSeats);
+					SeatsOfOtherGroups(setup, wdef, kinds, gid, replaced, gun, siblingSeats);
 					ComplainIfTwoSeats(setup, wdef, gid, gun, ids, siblingSeats, said);
 				}
 			}
@@ -1584,18 +1824,24 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every seat, on this gun, that some other attachment group of the same weapon takes. Read
-	//! off the weapon def rather than an offer; a group a role swaps in is asked against the
-	//! weapon's other groups, never against the one it replaces.
+	//! off the lists every slot reaching the gun names rather than an offer; a group a role swaps
+	//! in is asked against the weapon's other groups, never against the one it replaces.
 	protected static void SeatsOfOtherGroups(notnull RK29_KitSetup setup,
-		notnull RK29_WeaponDef wdef, string exceptGroupId, string replacedGroupId,
-		ResourceName gun, notnull array<string> outSeats)
+		notnull RK29_WeaponDef wdef, array<string> groupIds, string exceptGroupId,
+		string replacedGroupId, ResourceName gun, notnull array<string> outSeats)
 	{
-		foreach (string gid : wdef.m_aGroups)
+		if (!groupIds)
+			return;
+
+		RK29_AttachmentGroup asked = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(exceptGroupId));
+		foreach (string gid : groupIds)
 		{
 			if (gid == exceptGroupId || gid == replacedGroupId)
 				continue;
 			RK29_AttachmentGroup other = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
 			if (!other || !other.m_bEnabled)
+				continue;
+			if (asked && asked.m_bIsOpticsPoint && other.m_bIsOpticsPoint)
 				continue;
 
 			array<string> ids = {};
@@ -1744,6 +1990,9 @@ class RK29_KitLint
 	protected static void VerifyExclusions(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
+		array<string> warned = {};
+		array<string> weaponOwned = {};
+		CollectWeaponOwnedIds(setup, weaponOwned);
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls)
@@ -1752,6 +2001,7 @@ class RK29_KitLint
 			if (!comp || !comp.m_aExclusions)
 				continue;
 
+			string place = "kit '" + cls.m_sKitName + "' exclusion";
 			foreach (RK29_Exclusion exclusion : comp.m_aExclusions)
 			{
 				if (!exclusion)
@@ -1759,6 +2009,7 @@ class RK29_KitLint
 				ComplainIfNoSuchGroup(setup, cls, exclusion.m_sWhen, "watches", said);
 				ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sWhen, "watches", false, said);
 				ComplainIfExclusionCannotFire(setup, cls, comp, exclusion, said);
+				WarnIfGunAxisAmbiguous(setup, place, exclusion.m_sWhen, warned);
 
 				array<string> targets = {};
 				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
@@ -1774,7 +2025,9 @@ class RK29_KitLint
 					ComplainIfNoSuchGroup(setup, cls, aimed, "rules on", said);
 					if (!allowOnly)
 						ComplainIfNoneTargetIsWrong(setup, cls, aimed, "blocks", true, said);
-					ComplainIfAimedTooLate(setup, cls, comp, exclusion.m_sWhen, aimed, said);
+					ComplainIfAimedTooLate(setup, cls, comp, weaponOwned, exclusion.m_sWhen, aimed,
+						said);
+					WarnIfGunAxisAmbiguous(setup, place, aimed, warned);
 				}
 			}
 		}
@@ -1802,11 +2055,12 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfAimedTooLate(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp, string when, string aimed,
-		notnull array<string> said)
+		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+		notnull array<string> weaponOwned, string when, string aimed, notnull array<string> said)
 	{
 		if (IsWeaponGroupTarget(setup, comp, aimed)
-			&& (IsWeaponOwnedTarget(setup, when) || IsGearSetOwnedTarget(setup, cls, when)))
+			&& (IsWeaponOwnedTarget(setup, weaponOwned, when)
+			|| IsGearSetOwnedTarget(setup, cls, when)))
 			Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a"
 				+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
 				+ " a weapon or gear set brings, which exists only after the weapons are chosen",
@@ -1937,8 +2191,10 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether an exclusion target names a group that only a weapon brings into the offer: spelled with
-	//! a weapon prefix, listed in some weapon definition's m_aGroups, or a weapon's inline ammo.
-	protected static bool IsWeaponOwnedTarget(notnull RK29_KitSetup setup, string path)
+	//! a weapon prefix, listed in a weapon definition's m_aGroups or a kit weapon slot's
+	//! m_aAttachments (or substituted in for one of those), or a weapon's inline ammo.
+	protected static bool IsWeaponOwnedTarget(notnull RK29_KitSetup setup,
+		notnull array<string> weaponOwned, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
@@ -1946,12 +2202,61 @@ class RK29_KitLint
 			return true;
 		if (IsSynthesizedAmmoGroup(setup, path))
 			return true;
+		return weaponOwned.Contains(groupId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectWeaponOwnedIds(notnull RK29_KitSetup setup,
+		notnull array<string> outIds)
+	{
 		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
 		{
-			if (wdef && wdef.m_aGroups && wdef.m_aGroups.Contains(groupId))
-				return true;
+			if (!wdef || !wdef.m_aGroups)
+				continue;
+			foreach (string gid : wdef.m_aGroups)
+			{
+				if (!outIds.Contains(gid))
+					outIds.Insert(gid);
+			}
 		}
-		return false;
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp || !comp.m_aWeapons)
+				continue;
+			foreach (RK29_WeaponGroup slot : comp.m_aWeapons)
+			{
+				RK29_WeaponGroupRef slotRef = RK29_WeaponGroupRef.Cast(slot);
+				if (!slotRef || !slotRef.m_aAttachments)
+					continue;
+				foreach (string kind : slotRef.m_aAttachments)
+				{
+					if (kind != "" && !outIds.Contains(kind))
+						outIds.Insert(kind);
+				}
+			}
+		}
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			array<RK29_OverrideSubstitute> subs = {};
+			RK29_KitResolve.CollectSubstitutions(cls, RK29_KitCompose.LoadComposition(cls.m_sComposition),
+				setup, subs);
+			foreach (RK29_OverrideSubstitute sub : subs)
+			{
+				if (sub.m_sReplaceWith == "" || outIds.Contains(sub.m_sReplaceWith))
+					continue;
+				string subWeapon, subGroup, subEntry;
+				RK29_KitResolve.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
+				if (subWeapon != "" || outIds.Contains(subGroup))
+					outIds.Insert(sub.m_sReplaceWith);
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3495,8 +3800,10 @@ class RK29_KitLint
 			{
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
 				if (gun && RK29_KitResolve.TargetsWeapon(weaponId, gun.m_sWeapon,
-					RK29_KitResolve.WeaponVersionOf(setup, gun.m_sWeapon))
-					&& GunReaches(setup, cls, subs, gun.m_sWeapon, groupId, entryId))
+					RK29_KitResolve.WeaponVersionOf(setup, gun.m_sWeapon),
+					RK29_KitResolve.WeaponTypeOf(setup, gun.m_sWeapon))
+					&& GunReaches(setup, cls, subs, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId,
+					entryId))
 					return true;
 
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
@@ -3542,28 +3849,27 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static bool GunReaches(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
-		notnull array<RK29_OverrideSubstitute> subs, string gunId, string groupId, string entryId)
+		notnull array<RK29_OverrideSubstitute> subs, string gunId, array<string> slotKinds,
+		string groupId, string entryId)
 	{
 		RK29_WeaponDef def = setup.FindWeaponDef(gunId);
 		if (!def)
 			return false;
 
 		array<string> offered = {};
-		if (def.m_aGroups)
-		{
-			foreach (string gid : def.m_aGroups)
-				offered.Insert(gid);
-		}
+		RK29_KitResolve.GunGroupIds(def, slotKinds, offered);
 		RK29_ChoiceGroup ammo = def.m_AmmoGroup;
 		if (ammo && ammo.m_sId == "" && groupId == RK29_KitResolve.AmmoIdOf(gunId))
 			return DefinitionHolds(setup, ammo, "", entryId, cls.m_sSideFactionKey);
 		if (ammo && ammo.m_sId != "")
 			offered.Insert(ammo.m_sId);
 
+		string gunType = RK29_KitResolve.GunTypeId(def.m_eType);
 		foreach (string refId : offered)
 		{
 			string useId;
-			if (!RK29_KitResolve.SubstitutedGroupId(subs, gunId, refId, useId, def.m_sVersionOf))
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, gunId, refId, useId, def.m_sVersionOf,
+				gunType))
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
 			if (ammo && useId == ammo.m_sId)
@@ -4057,10 +4363,13 @@ class RK29_KitLint
 	//! construction: a step meant to restrict a kit that reaches no group simply does not run,
 	//! and the kit looks exactly like the stock one. So every substitution is measured at boot against
 	//! the group references its kit can ever make - the composition's catalog ids and inline
-	//! groups, plus each resolvable weapon's inline ammo group and m_aGroups, which is exactly
-	//! what BuildOffer substitutes at. ERROR: no target, a target naming an entry, or
-	//! m_sReplaceWith naming a group no catalog holds. WARNING: a target reaching nothing, or two
-	//! substitutions reaching one reference (the later wins). An empty m_sReplaceWith is the removal form.
+	//! groups, plus each resolvable weapon's inline ammo group, its m_aGroups and the attachment
+	//! lists of the slot offering it, which is exactly what BuildOffer substitutes at. ERROR: no
+	//! target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
+	//! WARNING: a target reaching nothing; two substitutions reaching one reference (the later
+	//! wins) from one file, where a later file in the inheritance chain refining an earlier one's
+	//! is meant; a side's substitution that one of the kit's own outranks. An empty
+	//! m_sReplaceWith is the removal form.
 	protected static void VerifySubstitutions(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
@@ -4076,31 +4385,47 @@ class RK29_KitLint
 
 			// the order the resolver reads them in, and therefore what "later wins" is measured
 			// against - mirrors RK29_KitResolve.CollectSubstitutions, which is authored order
-			array<RK29_OverrideSubstitute> subs = {};
 			array<RK29_Override> overrides = {};
 			RK29_KitResolve.CollectSteps(comp.m_aOverrides, setup, overrides);
+			bool substitutes = false;
 			foreach (RK29_Override step : overrides)
 			{
-				if (!step || !step.m_aSubstitute)
-					continue;
-				foreach (RK29_OverrideSubstitute sub : step.m_aSubstitute)
-				{
-					if (sub)
-						subs.Insert(sub);
-				}
+				if (step.m_aSubstitute && !step.m_aSubstitute.IsEmpty())
+					substitutes = true;
 			}
-			if (subs.IsEmpty())
+			if (!substitutes)
 				continue;
 
 			array<string> refs = {};
 			CollectGroupRefs(setup, cls, comp, refs);
+			array<int> depths = {};
+			StepDepths(setup, cls.m_sComposition, overrides, depths);
+			map<string, RK29_Override> sideClaims = new map<string, RK29_Override>();
+			CollectSideClaims(setup, cls, comp, overrides.Count(), refs, sideClaims);
 
+			string place = "kit '" + cls.m_sKitName + "'";
 			// references an earlier substitution already took, so the second can say it replaces one
-			array<string> claimed = {};
-			foreach (RK29_OverrideSubstitute sub : subs)
+			map<string, int> claimed = new map<string, int>();
+			foreach (int i, RK29_Override step : overrides)
 			{
-				ComplainIfSubstitutionMisses(setup,
-					"kit '" + cls.m_sKitName + "'", sub, refs, claimed, warned, said);
+				if (!step.m_aSubstitute)
+					continue;
+				foreach (RK29_OverrideSubstitute sub : step.m_aSubstitute)
+				{
+					if (!sub)
+						continue;
+					array<string> reached = {};
+					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached, warned, said);
+					foreach (string offered : reached)
+					{
+						WarnIfSideOutranked(place, sideClaims, offered, step, warned);
+						int earlier;
+						bool taken = claimed.Find(offered, earlier);
+						if (taken && depths[i] >= depths[earlier])
+							WarnSubstitutedTwice(place, offered, sub, warned);
+						claimed.Set(offered, i);
+					}
+				}
 			}
 		}
 
@@ -4135,6 +4460,7 @@ class RK29_KitLint
 
 			array<RK29_Override> overrides = {};
 			RK29_KitResolve.CollectSteps(first.m_aSideOverrides, setup, overrides);
+			string place = "side '" + first.m_sSideFactionKey + "'";
 			array<string> claimed = {};
 			foreach (RK29_Override step : overrides)
 			{
@@ -4142,9 +4468,17 @@ class RK29_KitLint
 					continue;
 				foreach (RK29_OverrideSubstitute sub : step.m_aSubstitute)
 				{
-					if (sub)
-						ComplainIfSubstitutionMisses(setup,
-							"side '" + first.m_sSideFactionKey + "'", sub, refs, claimed, warned, said);
+					if (!sub)
+						continue;
+					array<string> reached = {};
+					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached, warned, said);
+					foreach (string offered : reached)
+					{
+						if (claimed.Contains(offered))
+							WarnSubstitutedTwice(place, offered, sub, warned);
+						else
+							claimed.Insert(offered);
+					}
 				}
 			}
 		}
@@ -4222,11 +4556,176 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void LoadAncestors(ResourceName composition,
+		notnull array<ref RK29_KitComposition> outComps, notnull array<ResourceName> outFiles)
+	{
+		Resource res = Resource.Load(composition);
+		if (!res.IsValid())
+			return;
+
+		BaseContainer up = res.GetResource().ToBaseContainer().GetAncestor();
+		while (up)
+		{
+			RK29_KitComposition comp = RK29_KitComposition.Cast(
+				BaseContainerTools.CreateInstanceFromContainer(up));
+			if (!comp)
+				return;
+			outComps.Insert(comp);
+			outFiles.Insert(up.GetResourceName());
+			up = up.GetAncestor();
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void StepDepths(notnull RK29_KitSetup setup, ResourceName composition,
+		notnull array<RK29_Override> steps, notnull array<int> outDepths)
+	{
+		for (int i = 0, n = steps.Count(); i < n; i++)
+		{
+			outDepths.Insert(0);
+		}
+
+		array<ref RK29_KitComposition> ancestors = {};
+		array<ResourceName> files = {};
+		LoadAncestors(composition, ancestors, files);
+		foreach (int depth, RK29_KitComposition ancestor : ancestors)
+		{
+			array<RK29_Override> inherited = {};
+			RK29_KitResolve.CollectSteps(ancestor.m_aOverrides, setup, inherited);
+			foreach (int k, RK29_Override step : steps)
+			{
+				if (HoldsStep(inherited, step))
+					outDepths[k] = depth + 1;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsStep(notnull array<RK29_Override> steps, notnull RK29_Override step)
+	{
+		if (steps.Contains(step))
+			return true;
+		if (step.m_sId == "")
+			return false;
+
+		foreach (RK29_Override other : steps)
+		{
+			if (other.m_sId == step.m_sId)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectSideClaims(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+		notnull RK29_KitComposition comp, int ownSteps, notnull array<string> refs,
+		notnull map<string, RK29_Override> outClaims)
+	{
+		array<RK29_Override> all = {};
+		RK29_KitResolve.CollectOverrides(cls, comp, setup, all);
+		int sideSteps = all.Count() - ownSteps;
+		for (int i = 0; i < sideSteps; i++)
+		{
+			RK29_Override step = all[i];
+			if (!step.m_aSubstitute)
+				continue;
+			foreach (RK29_OverrideSubstitute sub : step.m_aSubstitute)
+			{
+				if (!sub)
+					continue;
+				array<string> reached = {};
+				SubstitutionReaches(setup, sub, refs, reached);
+				foreach (string offered : reached)
+				{
+					outClaims.Set(offered, step);
+				}
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfSideOutranked(string place,
+		notnull map<string, RK29_Override> sideClaims, string offered,
+		notnull RK29_Override kitStep, notnull array<string> warned)
+	{
+		RK29_Override sideStep = sideClaims.Get(offered);
+		if (!sideStep)
+			return;
+
+		Warn(string.Format("%1 substitutes '%2' in its side's override '%3' and again in its own"
+			+ " override '%4' - the side's is read first and always loses, so it never runs on this"
+			+ " kit; drop one of the two, or leave '%3' off this kit with m_aSideOptOuts",
+			place, offered, sideStep.m_sId, kitStep.m_sId), warned);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnSubstitutedTwice(string place, string offered,
+		notnull RK29_OverrideSubstitute later, notnull array<string> warned)
+	{
+		Warn(string.Format("%1 substitutes '%2' twice -"
+			+ " '%3' is the later step and wins",
+			place, offered, later.m_sTarget), warned);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SubstitutionReaches(notnull RK29_KitSetup setup,
+		notnull RK29_OverrideSubstitute sub, notnull array<string> refs,
+		notnull array<string> outReached)
+	{
+		string subWeapon, subGroup, subEntry;
+		RK29_KitResolve.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
+		if (sub.m_sTarget == "" || subEntry != "")
+			return;
+
+		foreach (string offered : refs)
+		{
+			string refWeapon, refGroup, refEntry;
+			RK29_KitResolve.SplitTarget(offered, refWeapon, refGroup, refEntry);
+			if (refGroup != subGroup)
+				continue;
+			// an empty weapon axis matches any owner - the reading targets had before the axis
+			// existed
+			if (!RK29_KitResolve.TargetsWeapon(subWeapon, refWeapon,
+				RK29_KitResolve.WeaponVersionOf(setup, refWeapon),
+				RK29_KitResolve.WeaponTypeOf(setup, refWeapon)))
+				continue;
+			outReached.Insert(offered);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfGunAxisAmbiguous(notnull RK29_KitSetup setup, string place,
+		string path, notnull array<string> warned)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+		if (weaponId == "" || !setup.FindWeaponDef(weaponId) || !IsGunTypeId(weaponId))
+			return;
+
+		Warn(string.Format("%1 '%2' names '%3', which is both a gun and a gun type - it matches"
+			+ " that gun AND every gun of type %3; give the gun another id if only it is meant",
+			place, path, weaponId), warned);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsGunTypeId(string id)
+	{
+		array<int> values = {};
+		SCR_Enum.GetEnumValues(RK29_EGunType, values);
+		foreach (int value : values)
+		{
+			if (value != RK29_EGunType.NONE && RK29_KitResolve.GunTypeId(value) == id)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! What can never run goes to `said`, warnings to `warned`, which is not counted: one that
 	//! reaches nothing is authored wrongly but is not malformed.
 	protected static void ComplainIfSubstitutionMisses(notnull RK29_KitSetup setup, string place,
 		notnull RK29_OverrideSubstitute sub,
-		notnull array<string> refs, notnull array<string> claimed,
+		notnull array<string> refs, notnull array<string> outReached,
 		notnull array<string> warned, notnull array<string> said)
 	{
 		if (sub.m_sTarget == "")
@@ -4252,31 +4751,10 @@ class RK29_KitLint
 			return;
 		}
 
-		int hits = 0;
-		foreach (string offered : refs)
-		{
-			string refWeapon, refGroup, refEntry;
-			RK29_KitResolve.SplitTarget(offered, refWeapon, refGroup, refEntry);
-			if (refGroup != subGroup)
-				continue;
-			// an empty weapon axis matches any owner - the reading targets had before the axis
-			// existed
-			if (!RK29_KitResolve.TargetsWeapon(subWeapon, refWeapon,
-				RK29_KitResolve.WeaponVersionOf(setup, refWeapon)))
-				continue;
-
-			hits++;
-			if (claimed.Contains(offered))
-			{
-				Warn(string.Format("%1 substitutes '%2' twice -"
-					+ " '%3' is the later step and wins",
-					place, offered, sub.m_sTarget), warned);
-				continue;
-			}
-			claimed.Insert(offered);
-		}
-
-		if (hits == 0)
+		WarnIfGunAxisAmbiguous(setup, place + " substitution", sub.m_sTarget, warned);
+		int before = outReached.Count();
+		SubstitutionReaches(setup, sub, refs, outReached);
+		if (outReached.Count() == before)
 			Warn(string.Format("%1 substitutes '%2', which"
 				+ " matches no group offered there - the step does NOTHING, and a step meant to"
 				+ " restrict a kit that does nothing hands the player more than the author"
@@ -4285,12 +4763,14 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every group reference a kit can make, spelled the way an override target spells it: "group"
-	//! for a kit-level one, "weapon:group" for one a weapon definition owns. Not chased: a weapon
-	//! group a substitution itself replaces.
+	//! for a kit-level one, "weapon:group" for one a gun brings - its definition's lists and the
+	//! attachment lists of the slot offering it. Not chased: a weapon group a substitution itself
+	//! replaces.
 	protected static void CollectGroupRefs(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
 		notnull RK29_KitComposition comp, notnull array<string> outRefs)
 	{
 		array<RK29_ChoiceGroup> groups = {};
+		map<string, ref array<string>> kindsByList = new map<string, ref array<string>>();
 
 		array<RK29_ChoiceGroup> stated = {};
 		comp.Collect(stated);
@@ -4307,6 +4787,9 @@ class RK29_KitLint
 				RK29_ChoiceGroup def = setup.FindChoiceGroup(refId);
 				if (def)
 					groups.Insert(def);
+				RK29_WeaponGroupRef slot = RK29_WeaponGroupRef.Cast(g);
+				if (slot)
+					AddKinds(refId, slot.m_aAttachments, kindsByList);
 				continue;
 			}
 
@@ -4348,6 +4831,21 @@ class RK29_KitLint
 				weaponIds.Insert(gun.m_sWeapon);
 		}
 
+		map<string, ref array<string>> kindsByGun = new map<string, ref array<string>>();
+		foreach (string listId, array<string> kinds : kindsByList)
+		{
+			RK29_ChoiceGroup list = setup.FindChoiceGroup(listId);
+			if (!list)
+				continue;
+			array<string> gunIds = {};
+			CollectWeaponIds(setup, list, gunIds);
+			foreach (string gunId : gunIds)
+			{
+				AddKinds(gunId, kinds, kindsByGun);
+			}
+		}
+		AddContentsGunKinds(setup, overrides, kindsByList, kindsByGun);
+
 		foreach (string wid : weaponIds)
 		{
 			RK29_WeaponDef wdef = setup.FindWeaponDef(wid);
@@ -4359,11 +4857,45 @@ class RK29_KitLint
 			if (wdef.m_AmmoGroup && wdef.m_AmmoGroup.m_sId != "")
 				AppendGroupRef(outRefs, wid, wdef.m_AmmoGroup.m_sId);
 
-			if (!wdef.m_aGroups)
-				continue;
-			foreach (string gid : wdef.m_aGroups)
+			array<string> named = {};
+			RK29_KitResolve.GunGroupIds(wdef, kindsByGun.Get(wid), named);
+			foreach (string gid : named)
 			{
 				AppendGroupRef(outRefs, wid, gid);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddContentsGunKinds(notnull RK29_KitSetup setup,
+		notnull array<RK29_Override> overrides, notnull map<string, ref array<string>> kindsByList,
+		notnull map<string, ref array<string>> outKinds)
+	{
+		foreach (RK29_Override step : overrides)
+		{
+			if (!step.m_aContents)
+				continue;
+			foreach (RK29_OverrideContents change : step.m_aContents)
+			{
+				if (!change || !change.m_aAdd)
+					continue;
+				array<string> kinds = kindsByList.Get(change.m_sGroup);
+				if (!kinds)
+					continue;
+				foreach (string what : change.m_aAdd)
+				{
+					string weaponId, listId, entryId;
+					RK29_KitResolve.SplitTarget(what, weaponId, listId, entryId);
+					RK29_ChoiceGroup from = setup.FindChoiceGroup(listId);
+					if (!from || !from.m_aEntries)
+						continue;
+					foreach (RK29_ChoiceEntryBase e : from.m_aEntries)
+					{
+						RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e);
+						if (gun && (entryId == "" || RK29_KitResolve.EntryIdOf(gun) == entryId))
+							AddKinds(gun.m_sWeapon, kinds, outKinds);
+					}
+				}
 			}
 		}
 	}

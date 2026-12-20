@@ -38,7 +38,9 @@ class RK29_ResolvedGroup
 	bool m_bCarryWhenUnfitted; // attachment groups: a None answer stows the item rather than dropping it
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
 	string m_sOwnerVersionOf;
-	string m_sOwnerGearSet;          // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
+	string m_sOwnerType;
+	ref array<string> m_aAttachmentKinds = {};
+	string m_sOwnerGearSet;         // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
 	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
 	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
 	bool m_bNeverEmpty;      // loaded selector over a loader that refuses an empty chamber: LOADED_PICK_EMPTY is ignored

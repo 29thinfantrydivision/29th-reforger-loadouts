@@ -367,9 +367,10 @@ class RK29_WeaponGroup : RK29_ChoiceGroup
 //! A physical attachment point on a weapon, as an exclusive group. Whatever cannot mount on the
 //! owning weapon drops out at validation, so a broad group can be offered to a gun taking half.
 //!
-//! Author weapon-owned, through a weapon definition's m_aGroups. Only a weapon-owned group is
-//! capability-screened (PruneUnmountable reads the owning weapon's prefab and its fit rules), and
-//! an ownerless kit-level group is read downstream as the primary's - seated on weapon slot 0.
+//! Author on a kit's weapon slot, RK29_WeaponGroupRef.m_aAttachments: the slot offers it on
+//! whichever gun is picked there. Only a weapon-owned group is capability-screened
+//! (PruneUnmountable reads the owning weapon's prefab and its fit rules), and an ownerless
+//! kit-level group is read downstream as the primary's - seated on weapon slot 0.
 //!
 //! There is no slot type here: the seat is derived from the mount types of the entries by
 //! RK29_KitResolve.DeriveSeatTypes into RK29_ResolvedGroup.m_aSeatTypes. The fields below are
@@ -497,14 +498,17 @@ class RK29_GroupRefTitle : BaseContainerCustomTitle
 
 //------------------------------------------------------------------------------------------------
 //! A shared catalog group named by id, sitting in the same section as the kit's inline groups.
-//! One class per kind because each section's list is typed to its kind. Only m_sRef is read - the
-//! group fields inherited below are dead on a reference, and the definition it names answers for
-//! all of them, its parked flag included.
+//! One class per kind because each section's list is typed to its kind. Only the fields declared
+//! here are read - the group fields inherited below are dead on a reference, and the definition it
+//! names answers for all of them, its parked flag included.
 [BaseContainerProps(), RK29_GroupRefTitle()]
 class RK29_WeaponGroupRef : RK29_WeaponGroup
 {
 	[Attribute(desc: "Id of a weapon group in a choice catalog", category: "29th")]
 	string m_sRef;
+
+	[Attribute(desc: "Attachment lists this slot offers on whichever gun is picked in it, by id (RK29_AttachmentChoices.conf) - only the parts that fit that gun show. A role or kit ADDS to what it inherits with \"m_aAttachments +{\"; a bare \"{\" replaces the whole inherited list and is warned of at boot. To swap one list for another, use an override's substitution (\"optics\" -> \"sniper_optics\")", category: "29th")]
+	ref array<string> m_aAttachments;
 
 	//------------------------------------------------------------------------------------------------
 	override string RefId()

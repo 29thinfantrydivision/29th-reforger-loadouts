@@ -204,14 +204,23 @@ lists is for officers.
 A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
 or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
 
-A gun's line in `RK29_Weapons.conf` names the attachment lists it takes: `optics` (rifles and
-machine guns), `sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`. Of those lists only what
-physically fits the gun is offered, so a new sight goes into the list for its kind and needs no list
-of its own. A gun only some kits get a scope for stays plain: it names the empty list `optics_none`,
-and the kit swaps the real list in (`svd_sniper` in `role_sniper.conf`). Where the gun itself comes with a part on that spot, that part is
-what the kit starts on and there is no None, so a list never names a flash hider or iron sights. A
-spot with a single answer is not shown. A new kind of attachment, such as suppressors, is a new list
-in `RK29_AttachmentChoices.conf` plus its name on the guns that may take it.
+A gun's line in `RK29_Weapons.conf` names only its ammunition. The attachments a kit offers come
+from its weapon slot: `m_aAttachments` on the slot in `m_aWeapons` names the lists, `optics`,
+`sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`, `bipods`, and every gun picked in that
+slot is offered what fits it from them. `infantry.conf` gives the primary slot `optics`, `muzzles`
+and `bayonets` and the secondary slot `launcher_optics`; a role adds with `m_aAttachments +{`, as
+the automatic rifleman and the sniper add `bipods`. A slot that names none offers its guns as they
+come (sidearms, the parade rifles). To trade one list for another, a kit's
+override swaps it: the sniper turns `optics` into `sniper_optics`, and the rifleman keeps sights off
+every battle rifle with `battle_rifle:optics` -> "", which the UK rifleman undoes for the L1A1 with
+`l1a1:optics` -> `optics`. The part before the colon is a gun id or a gun type.
+
+Only what physically fits a gun is offered, so a new sight goes into the list for its kind and needs
+no list of its own. A part that seats but does not belong on a gun is kept off it by a rule in
+`RK29_FitRules.conf`. Where the gun itself comes with a part on that spot, that part is what the kit
+starts on and there is no None, so a list never names a flash hider or iron sights. A spot with a
+single answer is not shown. A new kind of attachment, such as suppressors, is a new list in
+`RK29_AttachmentChoices.conf` plus its name on the slots that may offer it.
 
 Where an item is packed and what gets left out of a kit that is too full is decided by its
 **type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
