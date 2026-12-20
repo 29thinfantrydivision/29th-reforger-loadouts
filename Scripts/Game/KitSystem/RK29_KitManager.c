@@ -399,6 +399,12 @@ class RK29_KitManager
 			m_Setup.m_aAttachments = {};
 		if (!m_Setup.m_aGarments)
 			m_Setup.m_aGarments = {};
+		if (!m_Setup.m_aWeaponVersions)
+			m_Setup.m_aWeaponVersions = {};
+		if (!m_Setup.m_aAttachmentVersions)
+			m_Setup.m_aAttachmentVersions = {};
+		if (!m_Setup.m_aGarmentVersions)
+			m_Setup.m_aGarmentVersions = {};
 		if (!m_Setup.m_aWeaponDefs)
 			m_Setup.m_aWeaponDefs = {};
 		if (!m_Setup.m_aOverrides)
@@ -605,6 +611,31 @@ class RK29_KitManager
 					if (fitRule)
 						m_Setup.m_aFitRules.Insert(fitRule);
 				}
+			}
+		}
+
+		MergeVersions(m_Setup.m_aWeaponVersionConfigs, m_Setup.m_aWeaponVersions, "weapon version");
+		MergeVersions(m_Setup.m_aAttachmentVersionConfigs, m_Setup.m_aAttachmentVersions,
+			"attachment version");
+		MergeVersions(m_Setup.m_aGarmentVersionConfigs, m_Setup.m_aGarmentVersions, "garment version");
+		RK29_Versions.Stamp(m_Setup);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void MergeVersions(array<ResourceName> sources, notnull array<ref RK29_VersionFamily> into,
+		string label)
+	{
+		array<ref Managed> catalogs = LoadCatalogs(sources, RK29_VersionCatalog, label);
+		foreach (Managed versionRaw : catalogs)
+		{
+			RK29_VersionCatalog versionCat = RK29_VersionCatalog.Cast(versionRaw);
+			if (!versionCat.m_aFamilies)
+				continue;
+
+			foreach (RK29_VersionFamily family : versionCat.m_aFamilies)
+			{
+				if (family)
+					into.Insert(family);
 			}
 		}
 	}

@@ -5,7 +5,7 @@ class RK29_GearList
 	[Attribute(desc: "Name the rules and other lists use for this list. Say what the gear IS, never which side carries it: front_sight_post, low_mount_sights", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Gun ids or attachment ids, never both, and names of other lists of the same kind. A gun or attachment named here covers its versions (m_sVersionOf); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
+	[Attribute(desc: "Gun ids or attachment ids, never both, and names of other lists of the same kind. A gun or attachment named here covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
 	ref array<string> m_aMembers;
 }
 

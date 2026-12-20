@@ -2880,80 +2880,103 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifyVersions(notnull RK29_KitSetup setup)
 	{
-		array<RK29_GearDef> defs = {};
-		if (setup.m_aWeaponDefs)
-		{
-			foreach (RK29_WeaponDef weaponDef : setup.m_aWeaponDefs)
-				defs.Insert(weaponDef);
-		}
-
-		if (setup.m_aAttachments)
-		{
-			foreach (RK29_AttachmentDef attachmentDef : setup.m_aAttachments)
-				defs.Insert(attachmentDef);
-		}
-
-		if (setup.m_aGarments)
-		{
-			foreach (RK29_GarmentDef garmentDef : setup.m_aGarments)
-				defs.Insert(garmentDef);
-		}
-
 		array<string> said = {};
-		map<string, string> namesTaken = new map<string, string>();
-		foreach (RK29_GearDef def : defs)
+		VerifyVersionFamilies(setup, setup.m_aWeaponVersions, "weapon", said);
+		VerifyVersionFamilies(setup, setup.m_aAttachmentVersions, "attachment", said);
+		VerifyVersionFamilies(setup, setup.m_aGarmentVersions, "garment", said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyVersionFamilies(notnull RK29_KitSetup setup,
+		array<ref RK29_VersionFamily> families, string kind, notnull array<string> said)
+	{
+		if (!families)
+			return;
+
+		map<string, string> familyOf = new map<string, string>();
+		foreach (RK29_VersionFamily family : families)
 		{
-			if (!def || def.m_sVersionOf == "")
+			if (!family)
 				continue;
 
-			string place = def.GearPlace();
-			RK29_GearDef main = def.FindOfKind(setup, def.m_sVersionOf);
-			if (def.m_sVersionOf == def.GearId())
-				Complain(place + " is a version of itself", said);
-			else if (!main)
-				Complain(string.Format("%1 is a version of '%2', which the catalog does not have",
-					place, def.m_sVersionOf), said);
-			else if (main.m_sVersionOf != "")
-				Complain(string.Format("%1 is a version of '%2', which is itself a version of '%3' -"
-					+ " name '%3' instead", place, def.m_sVersionOf, main.m_sVersionOf), said);
+			string main = family.m_sMain;
+			if (main == "")
+			{
+				Complain(string.Format("a %1 version family names no m_sMain", kind), said);
+				continue;
+			}
 
-			if (def.m_sVersionHeading != "")
-				Complain(string.Format("%1 sets m_sVersionHeading, which only '%2' is read for", place,
-					def.m_sVersionOf), said);
+			string place = string.Format("the %1 versions of '%2'", kind, main);
+			RK29_GearDef mainDef = RK29_Versions.FindGear(setup, kind, main);
+			if (!mainDef)
+				Complain(string.Format("%1: the %2 catalog has no '%3'", place, kind, main), said);
 
-			RK29_WeaponDef gun = RK29_WeaponDef.Cast(def);
-			RK29_WeaponDef mainGun = RK29_WeaponDef.Cast(main);
-			if (gun && mainGun && mainGun.m_eType != gun.m_eType)
-				Complain(string.Format("%1 is a version of '%2' but a different kind of gun -"
-					+ " the list shows them as one row", place, def.m_sVersionOf), said);
+			ClaimVersionId(kind, main, main, familyOf, said);
+			if (!family.m_aVersions || family.m_aVersions.IsEmpty())
+			{
+				Complain(place + " list no other version, so there is no pick", said);
+				continue;
+			}
 
-			if (main && main.m_sVersionName != "")
-				ComplainIfVersionNameTaken(main, main.m_sVersionName, namesTaken, said);
+			array<string> names = {};
+			if (family.m_sMainName != "")
+				names.Insert(family.m_sMainName);
 
-			if (def.m_sVersionName != "")
-				ComplainIfVersionNameTaken(def, def.m_sVersionName, namesTaken, said);
+			RK29_WeaponDef mainGun = RK29_WeaponDef.Cast(mainDef);
+			foreach (RK29_Version version : family.m_aVersions)
+			{
+				if (!version)
+					continue;
+
+				string id = version.m_sId;
+				if (id == "")
+				{
+					Complain(place + " have a version with no m_sId", said);
+					continue;
+				}
+
+				if (id == main)
+				{
+					Complain(string.Format("%1 list '%2' as a version of itself", place, main), said);
+					continue;
+				}
+
+				RK29_GearDef def = RK29_Versions.FindGear(setup, kind, id);
+				if (!def)
+					Complain(string.Format("%1 list '%2', which the %3 catalog does not have", place, id,
+						kind), said);
+
+				ClaimVersionId(kind, id, main, familyOf, said);
+
+				RK29_WeaponDef gun = RK29_WeaponDef.Cast(def);
+				if (gun && mainGun && mainGun.m_eType != gun.m_eType)
+					Complain(string.Format("%1 list '%2', a different kind of gun - the list shows them"
+						+ " as one row", place, id), said);
+
+				if (version.m_sName == "")
+					continue;
+
+				if (names.Contains(version.m_sName))
+					Complain(string.Format("%1 call two versions '%2'", place, version.m_sName), said);
+				else
+					names.Insert(version.m_sName);
+			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfVersionNameTaken(notnull RK29_GearDef def, string name,
-		notnull map<string, string> namesTaken, notnull array<string> said)
+	protected static void ClaimVersionId(string kind, string id, string main,
+		notnull map<string, string> familyOf, notnull array<string> said)
 	{
-		string family = def.m_sVersionOf;
-		if (family == "")
-			family = def.GearId();
-
-		string key = def.GearKind() + ":" + family + ":" + name;
 		string holder;
-		if (!namesTaken.Find(key, holder))
+		if (!familyOf.Find(id, holder))
 		{
-			namesTaken.Insert(key, def.GearId());
+			familyOf.Insert(id, main);
 			return;
 		}
 
-		if (holder != def.GearId())
-			Complain(string.Format("%1 and '%2' are both called '%3' in the version pick of '%4'",
-				def.GearPlace(), holder, name, family), said);
+		Complain(string.Format("%1 '%2' is in the versions of both '%3' and '%4' - a version cannot have"
+			+ " versions, and the first one wins", kind, id, holder, main), said);
 	}
 
 	//------------------------------------------------------------------------------------------------

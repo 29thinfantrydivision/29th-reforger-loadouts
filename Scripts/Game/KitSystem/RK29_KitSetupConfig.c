@@ -209,6 +209,15 @@ class RK29_KitSetup
 	[Attribute(desc: "Garment catalogs (Catalogs folder)", params: "conf class=RK29_GarmentCatalog", category: "29th")]
 	ref array<ResourceName> m_aGarmentConfigs;
 
+	[Attribute(desc: "Weapon version catalogs (Catalogs folder): which guns are versions of one another, shown as one row with a pick of versions under it", params: "conf class=RK29_VersionCatalog", category: "29th")]
+	ref array<ResourceName> m_aWeaponVersionConfigs;
+
+	[Attribute(desc: "Attachment version catalogs (Catalogs folder): which attachments are versions of one another, shown as one row with a pick of versions under it", params: "conf class=RK29_VersionCatalog", category: "29th")]
+	ref array<ResourceName> m_aAttachmentVersionConfigs;
+
+	[Attribute(desc: "Garment version catalogs (Catalogs folder): which garments are versions of one another, shown as one row with a pick of versions under it", params: "conf class=RK29_VersionCatalog", category: "29th")]
+	ref array<ResourceName> m_aGarmentVersionConfigs;
+
 	[Attribute(desc: "Override catalogs - steps a kit names by id rather than copying", category: "29th")]
 	ref array<ResourceName> m_aOverrideConfigs;
 
@@ -254,6 +263,15 @@ class RK29_KitSetup
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentConfigs", category: "29th")]
 	ref array<ref RK29_GarmentDef> m_aGarments;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aWeaponVersionConfigs", category: "29th")]
+	ref array<ref RK29_VersionFamily> m_aWeaponVersions;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentVersionConfigs", category: "29th")]
+	ref array<ref RK29_VersionFamily> m_aAttachmentVersions;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentVersionConfigs", category: "29th")]
+	ref array<ref RK29_VersionFamily> m_aGarmentVersions;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aOverrideConfigs", category: "29th")]
 	ref array<ref RK29_Override> m_aOverrides;
