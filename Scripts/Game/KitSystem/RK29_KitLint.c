@@ -29,6 +29,7 @@ class RK29_KitLint
 		VerifySideOptOuts(setup);
 		VerifyOverrideTargets(setup);
 		VerifyKitLines(setup);
+		VerifyDefaultKits(setup);
 		VerifyTargetsReached(setup);
 		VerifyContents(setup);
 		VerifyDuplicateEntries(setup, lists, homes, guns, inlineWhere);
@@ -3561,6 +3562,30 @@ class RK29_KitLint
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 override target(s) name no group",
 				said.Count()), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyDefaultKits(notnull RK29_KitSetup setup)
+	{
+		map<string, string> defaults = new map<string, string>();
+		array<string> sideKits = {};
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			sideKits.Insert(cls.m_sSideFactionKey + "|" + cls.m_sKitName);
+			if (cls.m_sSideDefaultKit != "" && !defaults.Contains(cls.m_sSideFactionKey))
+				defaults.Set(cls.m_sSideFactionKey, cls.m_sSideDefaultKit);
+		}
+
+		array<string> said = {};
+		foreach (string factionKey, string kitName : defaults)
+		{
+			if (sideKits.Contains(factionKey + "|" + kitName))
+				continue;
+			Complain(string.Format("side '%1' default kit '%2' is not a kit on that side - its"
+				+ " players start on its first offered kit instead", factionKey, kitName), said);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
