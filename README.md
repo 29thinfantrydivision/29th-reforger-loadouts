@@ -71,7 +71,7 @@ Garand, the shotguns) arrives with the arsenal: none of them is optional content
 
 The kit config may name prefabs from **any** mod, dependency or not. Two such prefabs are in the
 config today, both aliases in `Catalogs/RK29_Aliases.conf`: ACE Medical's epinephrine
-(`5B2FD067D70C1E8F`) and Wirecutters 2's wirecutters (`42232FFE6E7AC415`). Everything else the
+(`5B2FD067D70C1E8F`) and ACE Wirecutters' bolt cutters (`8554ED3F088BADA6`). Everything else the
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
 nothing, and a group left with nothing is not offered. A kit whose start is missing takes the next
