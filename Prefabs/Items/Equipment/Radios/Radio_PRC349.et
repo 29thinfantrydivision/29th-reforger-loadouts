@@ -1,0 +1,17 @@
+GenericEntity : "{5879D8E9C56E358D}Prefabs/Items/Core/Radio_base.et" {
+ ID "508AB2013EEE1E00"
+ components {
+  BaseRadioComponent "{5A30BAE7673C63CA}" {
+   Transceivers {
+    RadioTransceiver "{610725AAB1363814}" {
+     "Transmitting Range" 1300
+     "Frequency resolution" 200
+    }
+    RadioTransceiver "{6192C062DB9B053B}" {
+     "Transmitting Range" 1300
+     "Frequency resolution" 200
+    }
+   }
+  }
+ }
+}
