@@ -252,7 +252,7 @@ Gear also has some tags nobody writes: its gun type in lower case (`light_machin
 magnified tally counts, and `donor` on a donor row. A catalog tag can hold others in `m_aContains`,
 to any depth, and switching it reaches everything inside: `anti_tank` holds light and heavy;
 `machine_gun` holds `automatic_rifle` (magazine-fed) and `belt_fed` (light and general purpose);
-`emplaced_weapon` holds `emplaced_machine_gun` (M2, NSV), `guided_missile` (TOW, Kornet) and
+`emplaced_weapon` holds `emplaced_machine_gun` (M2, NSV, DShK), `guided_missile` (TOW, Kornet) and
 `mortar`; `smoke` holds `white_smoke` (the screening grenades' item type), `coloured_smoke` (the
 signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `standalone_grenade_launcher` (the M79's gun type) and `underbarrel_launcher`; `shotgun`, `sight`,
