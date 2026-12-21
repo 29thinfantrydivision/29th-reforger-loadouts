@@ -98,8 +98,9 @@ Configs/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
     Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
-                              RK29_FitRules · RK29_Overrides · RK29_Tags · RK29_Weapons
-                              RK29_<Weapon|Ammo|Attachment|Clothing|Item|GearSet>Choices   the lists
+                              RK29_AmmoLoads · RK29_FitRules · RK29_Overrides · RK29_Tags
+                              RK29_Weapons
+                              RK29_<Weapon|Attachment|Clothing|Item|GearSet>Choices   the lists
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -241,6 +242,46 @@ it, so never change it. What players read is `m_sDisplayName`, which is free to 
 Only the *Current Kit* rows, one per side, go through the kit system. The *29th TP* rows are plain
 vanilla loadouts spawned from their body prefab and never appear in the kit menu.
 
+## Ammunition
+
+No kit and no gun lists its magazines. Three files answer it between them:
+
+- `Catalogs/RK29_Magazines.conf` holds the magazines, in sets. A gun finds its set by its magazine
+  well, or by the name in its `m_sMagazineSet` (shotguns, launchers and a few guns whose well would
+  bring the wrong ones). A magazine says its type (`ball`, `tracer`, `ap`, ...), and only where it
+  matters its size, what it counts for, its sides and a name. A magazine written for a side replaces
+  the one for everybody of the same type and size.
+- `Catalogs/RK29_AmmoLoads.conf` holds the amounts: a row per kind of gun, a cell per load. A cell
+  gives the most, the fewest and the start lines. A line names types best first and takes the first
+  one the gun has; the magazine in the gun is the first line's. All numbers are allowance points, so
+  a magazine that counts 2 takes 2 of them.
+- A gun names its row in `m_sAmmoRow` (`RK29_Weapons.conf`), and one more per grenade list in
+  `m_aMoreAmmo`. A role names its load in `m_sAmmoLoad`; a role that says nothing has `normal`.
+
+| Load | Used by |
+| --- | --- |
+| `normal` | everybody else |
+| `reduced` | crewman, pilot |
+| `normal_plus` | medic |
+| `extra` | rifleman |
+| `heavy` | automatic rifleman; large magazines where the gun has them |
+| `sniper` | sniper |
+| `parade` | the parade kits |
+
+A row with no cell for a load uses its `normal` one. Belt-fed guns have only `heavy`, so handing one
+to another role is a startup error until its row says how much that role gets.
+
+A large magazine (`m_eSize LARGE`) shows only on a gun or in a load that asks for large in `m_aSizes`.
+Where both sizes show, a start line takes the size named first there. A magazine with no name of its own
+and none on its type shows the name its prefab has.
+
+A gun's list is called after its row, `<row>_ammo`, and its entries after the types: an override that
+has to reach one kit's magazines aims at `rifle_ammo/tracer`. Saved kits store those names, so
+renaming a row or a type loses the picks made on it. Guns on one row share their counts: switching
+between them keeps what was set, and starts the list over when the counts name a magazine the new gun
+does not have or a tag has since taken away. To add a gun, give it a row; if its magazines are
+new, add them to the well's set. Nothing else is needed, and the startup check names what is missing.
+
 ## Gear tags
 
 A tag says what a piece of gear is, so a script can take that kind of gear away from a side
@@ -249,9 +290,9 @@ and a role, or give it back, without touching a kit file. The tag names live in
 item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type) and
 `heavy_anti_tank`.
 
-Ammunition is tagged by name, once, in `m_aAmmoTags` at the end of `Catalogs/RK29_Magazines.conf`.
-The name is a magazine variant's (`ap`) or the one a gun gives its own round (`pg7vl`), and every
-gun using that name has the tag. The ammunition tags are `he`, `heat` and `ap`. A disposable
+Ammunition is tagged by type, once, in `m_aAmmoTypes` at the end of `Catalogs/RK29_Magazines.conf`,
+and every magazine of that type has the tag. The ammunition tags are `he`, `heat`, `ap` and
+`special_ball` (match and sniper ball). A disposable
 launcher is its own round, so its warhead tag sits on the gun: the M72, RPG-22, RPG-75, LAW 66 and
 LAW 80 carry `heat`, and switching `heat` off takes the launcher away with its spares. A row has its
 own `m_aTags` only where it names a prefab directly, or is a gear set.
@@ -270,7 +311,15 @@ signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `m_aAlsoReaches` instead, as `anti_tank` does `guided_missile`.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
-`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor`, `integral_suppressor`, `ap` and `special_ball` start off.
+
+`m_aExcept` on a tag that starts off says who has its gear anyway: a side, a role, a gun, or any of
+them together. `ap` and `special_ball` name the sniper role, so only snipers get those magazines. An
+exception for a gun covers the gun, its versions, its ammunition and what fits on it. Written on a
+group, it reaches the tags inside. A tag can be switched to three states: on, off, or default, which
+is what the catalog says with its exceptions. On and off beat the exceptions wherever the switch is
+aimed: turning `ap` off for everybody takes it from the snipers too.
+
 Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the night sights: the
 five 1PN93s and the 1P87 with the 1PN138, all AFRF. Neither vanilla nor RHS has a Cold War night
 sight, so US and USSR have none. Thermals are kept apart: `thermals` holds `thermal_goggles` (the
@@ -301,9 +350,7 @@ keeps only the 6Kh4. The carbines, the short-barrel M4s and the AK-102/104/105 h
 A gun with a built-in suppressor is its own gun, tagged `integral_suppressor`, and sits in every
 list its plain version is in, for the same sides: the MP5SD1 and MP5SD3 beside the MP5, the L34A1
 beside the L2A3, the suppressed M/45 beside the M/45, the suppressed Precision Marksman beside the
-Precision Marksman, and the Welrod in `sidearms` for the UK. Each copies its plain version's
-magazines under its own list id, so an override on the plain gun's ammunition must name the copy
-too (`reduced_rifle_ammo` does, for the L34A1 and both MP5SDs). `suppressor` stands for
+Precision Marksman, and the Welrod in `sidearms` for the UK. `suppressor` stands for
 `detachable_suppressor` and `integral_suppressor`, so giving it back offers both. RHS has no
 built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `muzzles`.
 
@@ -331,15 +378,15 @@ only job is its tag (the PVS-31 TAN/BLK, and the Patrol IR thermal under `therma
 states its role in `m_sRole`, which is what a switch for a role reaches.
 
 From a script, on the server of a Game Master game mode:
-`RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`, `RK29_KitTags.Add_S(...)` and
-`RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all. Each answers `""` when done,
+`RK29_KitTags.Remove_S("heavy_anti_tank", "US", "rifleman")`, `RK29_KitTags.Add_S(...)`,
+`RK29_KitTags.Default_S(...)` and `RK29_KitTags.Reset_S()`. Leave the side or the role `""` for all. Each answers `""` when done,
 else the reason. Switches last the session and reach every machine.
 
 A Game Master switches them on the **Loadouts** page of the 29th Menu's Mods tab (29th Game
 Master's mod-settings API, `Scripts/Game/KitSystem/RK29_TagSettingsPage.c`). Side and Role picks
 choose whom a switch reaches and are only that Game Master's view. The **Switch** dropdown offers
 each listed tag as "turn on" or "turn off", whichever the kits inside the pick are not already
-(both when they are mixed). Under it, **Switched now** has one line per switch, each a button with
+(both when they are mixed), and as "back to default" where it is switched away from it. Under it, **Switched now** has one line per switch, each a button with
 a cross at its right end that takes it out. Nothing takes effect until APPLY: picks and crosses
 collect, and the list shows the switches as they will be after APPLY, a line not in force yet drawn
 in orange and a line about to go drawn in red (its cross keeps it). A cross on an
@@ -409,6 +456,7 @@ Chat commands:
 | `kitmenu` | Toggles the loadout menu (local, ungated, same as F4) |
 | `kittag remove <tag> [side] [role]` | Takes a gear tag away, e.g. `kittag remove anti_tank US rifleman`; `all` or nothing means every side or role. Admins and Game Masters only (anyone in Workbench) |
 | `kittag add <tag> [side] [role]` | Gives it back the same way |
+| `kittag default <tag> [side] [role]` | Puts it back to what the catalog says there, exceptions included |
 | `kittag reset` | Undoes every switch |
 | `kittag list` / `kittag tags` | What is switched now / every tag, side and role (local, ungated) |
 

@@ -1,5 +1,5 @@
 MetaFileClass {
- Name "{AB29C0FFEEE83101}Configs/KitSystem/Catalogs/RK29_AmmoChoices.conf"
+ Name "{AB29C0FFEEE862BB}Configs/KitSystem/Catalogs/RK29_AmmoLoads.conf"
  Configurations {
   CONFResourceClass PC {
   }

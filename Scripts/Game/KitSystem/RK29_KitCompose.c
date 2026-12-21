@@ -118,9 +118,9 @@ class RK29_KitCompose
 	//! here through RK29_KitResolve.ApplyItemGroup - so placement is decided once.
 	//!
 	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
-	//! (a row naming a prefab), else the alias's, else the gun's for its own ammunition.
-	static void EmitAmmo(notnull RK29_KitStruct kit, ResourceName weapon, RK29_WeaponDef def,
-		array<ref RK29_WeaponAmmo> ammoList, notnull RK29_KitSetup setup)
+	//! (a row naming a prefab), else the alias's.
+	static void EmitAmmo(notnull RK29_KitStruct kit, array<ref RK29_WeaponAmmo> ammoList,
+		notnull RK29_KitSetup setup)
 	{
 		if (!ammoList)
 			return;
@@ -135,7 +135,7 @@ class RK29_KitCompose
 			if (ammo.m_sSlot != "")
 				EmitWornRow(kit, ammo, setup);
 			else
-				EmitCarriedRow(kit, weapon, def, ammo, setup);
+				EmitCarriedRow(kit, ammo, setup);
 		}
 	}
 
@@ -163,31 +163,20 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void EmitCarriedRow(notnull RK29_KitStruct kit, ResourceName weapon,
-		RK29_WeaponDef def, notnull RK29_WeaponAmmo ammo, notnull RK29_KitSetup setup)
+	protected static void EmitCarriedRow(notnull RK29_KitStruct kit, notnull RK29_WeaponAmmo ammo,
+		notnull RK29_KitSetup setup)
 	{
-		// literal, then the weapon's own ammo table, then the faction item catalog, then a
-		// magazine variant, then the weapon's authored default
-		ResourceName round;
+		ResourceName round = ammo.m_sPrefab;
 		string typeId = ammo.m_sType;
 		bool cargoOnly = false;
-		if (ammo.m_sPrefab != ResourceName.Empty)
-			round = ammo.m_sPrefab;
-		else if (ammo.m_sAlias != "" && def && DeclaresAmmo(def, ammo.m_sAlias))
-			round = ResolveAmmo(def, weapon, ammo.m_sAlias, kit, setup);
-		else if (ammo.m_sAlias != "")
+		if (round == ResourceName.Empty && ammo.m_sAlias != "")
 		{
 			round = setup.ResolveAlias(ammo.m_sAlias, kit.m_sFactionKey);
 			typeId = setup.ResolveAliasType(ammo.m_sAlias);
 			cargoOnly = setup.ResolveAliasCargoOnly(ammo.m_sAlias);
 			if (round == ResourceName.Empty)
-				Print(string.Format("[RK29] config ERROR - ammo '%1' is neither declared by"
-					+ " %2 nor an item alias (%3)",
-					ammo.m_sAlias, FilePath.StripPath(weapon), kit.m_sKitName), LogLevel.ERROR);
-		}
-		else
-		{
-			round = RoundFrom(ResourceName.Empty, ammo.m_sVariant, weapon, kit, setup);
+				Print(string.Format("[RK29] config ERROR - '%1' is not an item alias (%2)",
+					ammo.m_sAlias, kit.m_sKitName), LogLevel.ERROR);
 		}
 
 		if (round == ResourceName.Empty)
@@ -198,9 +187,6 @@ class RK29_KitCompose
 			rounds = 1;
 
 		RK29_KitItemBatch batch = new RK29_KitItemBatch();
-
-		if (typeId == "" && def)
-			typeId = def.m_sAmmoType;
 
 		RK29_ItemType type = setup.FindItemType(typeId);
 		if (type)
@@ -214,67 +200,6 @@ class RK29_KitCompose
 		for (int i = 0; i < rounds; i++)
 			batch.m_aPrefabs.Insert(round);
 		kit.m_aItems.Insert(batch);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool DeclaresAmmo(RK29_WeaponDef def, string alias)
-	{
-		if (!def || !def.m_aAmmo)
-			return false;
-		foreach (RK29_WeaponAmmoDef ammo : def.m_aAmmo)
-		{
-			if (ammo && ammo.m_sAlias == alias)
-				return true;
-		}
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static ResourceName ResolveAmmo(RK29_WeaponDef def, ResourceName weapon, string alias,
-		RK29_KitStruct kit, notnull RK29_KitSetup setup)
-	{
-		if (!def || !def.m_aAmmo)
-		{
-			Print(string.Format("[RK29] config ERROR - AMMO \"%1\" but the weapon has no"
-				+ " catalog entry (%2)", alias, kit.m_sKitName), LogLevel.ERROR);
-			return ResourceName.Empty;
-		}
-
-		foreach (RK29_WeaponAmmoDef ammo : def.m_aAmmo)
-		{
-			if (!ammo || ammo.m_sAlias != alias)
-				continue;
-
-			return RoundFrom(ammo.m_sPrefab, ammo.m_sVariant, weapon, kit, setup);
-		}
-
-		Print(string.Format("[RK29] config ERROR - AMMO \"%1\" is not declared by %2 (%3)",
-			alias, def.m_sId, kit.m_sKitName), LogLevel.ERROR);
-		return ResourceName.Empty;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The ammo precedence rule, stated once: literal prefab, then a magazine variant through the
-	//! weapon's own well, then the weapon's authored default magazine. Both ways in land here, so a
-	//! weapon-table row and a resolved choice row cannot answer differently.
-	protected static ResourceName RoundFrom(ResourceName prefab, string variant, ResourceName weapon,
-		RK29_KitStruct kit, notnull RK29_KitSetup setup)
-	{
-		if (prefab != ResourceName.Empty)
-			return prefab;
-
-		if (variant != "")
-		{
-			ResourceName resolved = setup.FindMagVariant(WellsOf(weapon), variant,
-				kit.m_sFactionKey, weapon);
-			if (resolved == ResourceName.Empty)
-				Print(string.Format("[RK29] config ERROR - ammo variant '%1' not defined"
-					+ " for %2 (%3)",
-					variant, FilePath.StripPath(weapon), kit.m_sKitName), LogLevel.ERROR);
-			return resolved;
-		}
-
-		return DefaultMagOf(weapon);
 	}
 
 	//------------------------------------------------------------------------------------------------

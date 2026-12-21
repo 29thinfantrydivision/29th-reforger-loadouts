@@ -929,7 +929,7 @@ class RK29_MenuTileColumn
 			if (chipCount)
 				chipCount.SetText(count.ToString() + "x");
 
-			RK29_MenuRowKit.StampChipPreview(chip, m_Menu.ItemEntryPrefab(g, e));
+			RK29_MenuRowKit.StampChipPreview(chip, m_Menu.ItemEntryPrefab(e));
 		}
 	}
 

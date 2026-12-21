@@ -121,8 +121,7 @@ class RK29_KitStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! How much of one ammo type a kit carries with one weapon. The alias is resolved by the weapon
-//! definition, so "belt" means one magazine on an M249 and another on a PKM.
+//! How many of one item a kit carries.
 //! Runtime DTO, not config - built only by RK29_KitResolve.ApplyItemGroup for
 //! RK29_KitCompose.EmitAmmo, so it carries no [Attribute]s.
 class RK29_WeaponAmmo
@@ -139,13 +138,10 @@ class RK29_WeaponAmmo
 	//! which routes the row to the garment-attachment map instead of either of the two above.
 	string m_sGarmentSlot;
 
-	//! Magazine variant from RK29_Magazines.conf, resolved through the weapon's magazine well.
-	string m_sVariant;
-
-	//! Literal prefab, for ammo that is not a magazine of this weapon. Wins over everything else.
+	//! Literal prefab. Wins over the alias.
 	ResourceName m_sPrefab;
 
-	//! The row's own item type, "" where an alias or the gun answers for it.
+	//! The row's own item type, "" where an alias answers for it.
 	string m_sType;
 
 	int m_iCount = 1;

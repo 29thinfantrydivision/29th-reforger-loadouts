@@ -12,12 +12,11 @@ class RK29_KitLint
 	{
 		array<RK29_ChoiceGroup> lists = {};
 		array<string> homes = {};
-		array<RK29_WeaponDef> guns = {};
 		array<string> inlineWhere = {};
-		CollectAllLists(setup, lists, homes, guns, inlineWhere);
+		CollectAllLists(setup, lists, homes, inlineWhere);
 
-		ReportUnloadedContent(setup, lists, homes, guns, inlineWhere);
-		VerifyItemTypes(setup, lists, homes, guns, inlineWhere);
+		ReportUnloadedContent(setup, lists, homes, inlineWhere);
+		VerifyItemTypes(setup, lists, homes, inlineWhere);
 		map<string, ref array<RK29_WeaponDef>> attachmentReach = new map<string, ref array<RK29_WeaponDef>>();
 		map<string, string> standsIn = new map<string, string>();
 		map<string, ref array<string>> gunKinds = new map<string, ref array<string>>();
@@ -32,22 +31,20 @@ class RK29_KitLint
 		VerifyDefaultKits(setup);
 		VerifyTargetsReached(setup);
 		VerifyContents(setup);
-		VerifyDuplicateEntries(setup, lists, homes, guns, inlineWhere);
-		VerifyNoneEntries(setup, lists, homes, guns, inlineWhere);
-		VerifyStarts(setup, lists, homes, guns, inlineWhere);
-		VerifySorting(setup, lists, homes, guns, inlineWhere);
-		VerifyBudgets(setup, lists, homes, guns, inlineWhere);
-		VerifyFactionKeys(setup, lists, homes, guns, inlineWhere);
-		VerifyMagazineColours(setup);
+		VerifyDuplicateEntries(setup, lists, homes, inlineWhere);
+		VerifyNoneEntries(setup, lists, homes, inlineWhere);
+		VerifyStarts(setup, lists, homes, inlineWhere);
+		VerifySorting(setup, lists, homes, inlineWhere);
+		VerifyBudgets(setup, lists, homes, inlineWhere);
+		VerifyFactionKeys(setup, lists, homes, inlineWhere);
+		VerifyAmmo(setup);
 		VerifyVersions(setup);
 		VerifyExclusions(setup);
-		VerifyGarmentAttachments(setup, lists, homes, guns, inlineWhere);
+		VerifyGarmentAttachments(setup, lists, homes, inlineWhere);
 		VerifyGarmentRows(setup, lists, homes, inlineWhere);
-		VerifyChamberIds(setup);
-		VerifyChungusFloors(setup);
-		VerifyWireIds(setup, lists, homes, guns, inlineWhere);
-		VerifyGearSets(setup, lists, homes, guns, inlineWhere);
-		VerifyTags(setup, lists, homes, guns, inlineWhere);
+		VerifyWireIds(setup, lists, homes, inlineWhere);
+		VerifyGearSets(setup, lists, homes, inlineWhere);
+		VerifyTags(setup, lists, homes, inlineWhere);
 		VerifyFitRules(setup, attachmentReach);
 	}
 
@@ -235,7 +232,6 @@ class RK29_KitLint
 		notnull map<string, ref array<RK29_WeaponDef>> outReach,
 		notnull map<string, string> outStandsIn, notnull map<string, ref array<string>> outKinds)
 	{
-		array<RK29_WeaponDef> slotted = {};
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls)
@@ -255,10 +251,8 @@ class RK29_KitLint
 				SlotGuns(setup, subs, slotRef, guns);
 				foreach (RK29_WeaponDef wdef : guns)
 				{
-					if (!slotted.Contains(wdef))
-						slotted.Insert(wdef);
 					array<string> named = {};
-					RK29_KitResolve.GunGroupIds(wdef, slotRef.m_aAttachments, named);
+					CollectNamed(slotRef.m_aAttachments, named);
 					AddKinds(wdef.m_sId, named, outKinds);
 					foreach (string gid : named)
 					{
@@ -270,17 +264,6 @@ class RK29_KitLint
 							outStandsIn.Set(wdef.m_sId + ":" + useId, gid);
 					}
 				}
-			}
-		}
-
-		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
-		{
-			if (!wdef || !wdef.m_aGroups || slotted.Contains(wdef))
-				continue;
-			AddKinds(wdef.m_sId, wdef.m_aGroups, outKinds);
-			foreach (string gid : wdef.m_aGroups)
-			{
-				AddAttachmentReach(setup, gid, wdef, outReach);
 			}
 		}
 	}
@@ -319,6 +302,19 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void CollectNamed(array<string> ids, notnull array<string> outNamed)
+	{
+		if (!ids)
+			return;
+
+		foreach (string id : ids)
+		{
+			if (id != "" && !outNamed.Contains(id))
+				outNamed.Insert(id);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void AddKinds(string key, array<string> ids,
 		notnull map<string, ref array<string>> outKinds)
 	{
@@ -344,19 +340,6 @@ class RK29_KitLint
 	{
 		array<string> said = {};
 		array<string> warned = {};
-
-		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
-		{
-			if (!wdef || !wdef.m_aGroups)
-				continue;
-			foreach (string gid : wdef.m_aGroups)
-			{
-				if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid)))
-					Complain(string.Format("weapon '%1' names attachment list '%2' in m_aGroups -"
-						+ " attachments come from the kit's weapon slot; move it to that slot's"
-						+ " m_aAttachments", wdef.m_sId, gid), said);
-			}
-		}
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
@@ -422,7 +405,7 @@ class RK29_KitLint
 		foreach (RK29_WeaponDef wdef : guns)
 		{
 			array<string> named = {};
-			RK29_KitResolve.GunGroupIds(wdef, slot.m_aAttachments, named);
+			CollectNamed(slot.m_aAttachments, named);
 			array<string> sights = {};
 			foreach (string gid : named)
 			{
@@ -650,7 +633,7 @@ class RK29_KitLint
 	//! The wire RK29_TagRules sends splits on ':' and ';', so neither may sit in a tag or a role.
 	protected static void VerifyTags(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		array<string> seen = {};
@@ -663,6 +646,7 @@ class RK29_KitLint
 				Complain(place + " is written twice in the tag catalog", said);
 			seen.Insert(def.m_sId);
 			ComplainIfBadName(def.m_sId, place, said);
+			ComplainIfBadExcepts(setup, def, place, said);
 			if (!def.m_aAlsoReaches)
 				continue;
 
@@ -713,27 +697,17 @@ class RK29_KitLint
 			if (alias)
 				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried, said);
 		}
-		array<string> seenAmmo = {};
-		foreach (RK29_AmmoTags ammoTags : setup.m_aAmmoTags)
+		foreach (RK29_AmmoType ammoType : setup.m_aAmmoTypes)
 		{
-			if (!ammoTags)
-				continue;
-			string ammoPlace = "ammunition name '" + ammoTags.m_sName + "'";
-			if (seenAmmo.Contains(ammoTags.m_sName))
-				Complain(ammoPlace + " is tagged twice in the magazine catalog", said);
-			seenAmmo.Insert(ammoTags.m_sName);
-			if (!IsAmmoName(setup, ammoTags.m_sName))
-				Complain(ammoPlace + " has tags, but no magazine variant and no gun's own"
-					+ " ammunition is called that", said);
-			ComplainIfUnknownTags(setup, ammoTags.m_aTags, ammoPlace, carried, said);
+			if (ammoType)
+				ComplainIfUnknownTags(setup, ammoType.m_aTags, "ammunition type '" + ammoType.m_sId + "'",
+					carried, said);
 		}
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "gun '" + guns[i].m_sId + "' ammo";
 			ComplainIfRowTagsUnknown(setup, g, where, carried, said);
 		}
 
@@ -762,26 +736,40 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsAmmoName(notnull RK29_KitSetup setup, string name)
+	protected static void ComplainIfBadExcepts(notnull RK29_KitSetup setup, notnull RK29_TagDef def,
+		string place, notnull array<string> said)
 	{
-		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		if (!def.m_aExcept || def.m_aExcept.IsEmpty())
+			return;
+
+		array<string> offAtStart = setup.OffAtStartTags();
+		array<string> reached = {};
+		RK29_KitTags.Expand(setup, def.m_sId, reached);
+		bool anyOff = false;
+		foreach (string tag : reached)
 		{
-			if (!magSet || !magSet.m_aVariants)
+			if (offAtStart.Contains(tag))
+				anyOff = true;
+		}
+		if (!anyOff)
+			Complain(place + " makes an exception, but neither it nor a tag inside it is off at start", said);
+
+		foreach (RK29_TagExcept except : def.m_aExcept)
+		{
+			if (!except)
 				continue;
-			foreach (RK29_MagVariant magVariant : magSet.m_aVariants)
-			{
-				if (magVariant && magVariant.m_sName == name)
-					return true;
-			}
+			if (except.m_sFactionKey == "" && except.m_sRole == "" && except.m_sGun == "")
+				Complain(place + " makes an exception for everybody - give it a side, a role or a gun", said);
+			if (except.m_sFactionKey != "" && !RK29_KitTags.IsSide(setup, except.m_sFactionKey))
+				Complain(string.Format("%1 makes an exception for '%2', which is not a side", place,
+					except.m_sFactionKey), said);
+			if (except.m_sRole != "" && !RK29_KitTags.IsRole(setup, except.m_sRole))
+				Complain(string.Format("%1 makes an exception for '%2', which is not a role", place,
+					except.m_sRole), said);
+			if (except.m_sGun != "" && !setup.FindWeaponDef(except.m_sGun))
+				Complain(string.Format("%1 makes an exception for '%2', which is not a gun", place,
+					except.m_sGun), said);
 		}
-
-		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
-		{
-			if (gun && RK29_KitCompose.DeclaresAmmo(gun, name))
-				return true;
-		}
-
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -844,7 +832,7 @@ class RK29_KitLint
 	//! wrong.
 	protected static void VerifyGearSets(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		array<string> warned = {};
@@ -954,8 +942,6 @@ class RK29_KitLint
 			if (RK29_ClothingGroup.Cast(def) || RK29_GarmentAttachmentGroup.Cast(def))
 				Complain(string.Format("%1 group '%2' dresses a worn slot - a gear"
 					+ " set issues carried items; dress the slot from the kit's clothing", place, id), said);
-
-			ComplainIfSetRowsNeedAGun(def, place, id, said);
 		}
 	}
 
@@ -1041,25 +1027,6 @@ class RK29_KitLint
 			}
 			foreach (string taken : listIds)
 				owners.Set(taken, "gear set group '" + listDef.m_sId + "'");
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A magazine variant resolves through the owning gun's magazine well, and a set's group has no
-	//! gun: such a row resolves to nothing.
-	protected static void ComplainIfSetRowsNeedAGun(RK29_ItemGroup def, string place, string id,
-		notnull array<string> said)
-	{
-		if (!def || !def.m_aEntries)
-			return;
-
-		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
-		{
-			if (!e || !RK29_KitResolve.NeedsAGun(e))
-				continue;
-			Complain(string.Format("%1 group '%2' row '%3' names a magazine variant"
-				+ " - a gear set has no gun to resolve it through; use a prefab or an alias", place, id,
-				RK29_KitResolve.EntryIdOf(e)), said);
 		}
 	}
 
@@ -1276,7 +1243,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether a target names the variant pick a gear set synthesizes, for some set this kit can
-	//! offer. Such a group is in no catalog and no composition, like a weapon's inline ammo.
+	//! offer. Such a group is in no catalog and no composition, like a gun's ammunition.
 	protected static bool IsGearSetVariantGroup(notnull RK29_KitSetup setup,
 		notnull RK29_ClassSetup cls, string groupId)
 	{
@@ -1314,41 +1281,6 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A Chungus shotgun's own ammo group must not let a kit carry zero shells: its loader then has
-	//! nothing to seat and the gun keeps its spawn tube, free. The floor is the BUDGETED group's
-	//! m_iBudgetMin, or a COUNTED group's summed entry minimums.
-	protected static void VerifyChungusFloors(notnull RK29_KitSetup setup)
-	{
-		array<string> said = {};
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
-		{
-			if (!def || !RK29_ChungusShotgunLoader.Cast(def.m_Loader))
-				continue;
-
-			RK29_AmmoGroup ammo = def.m_AmmoGroup;
-			int minShells = 0;
-			if (ammo && ammo.m_eKind == RK29_EChoiceKind.BUDGETED)
-			{
-				minShells = ammo.m_iBudgetMin;
-			}
-			else if (ammo && ammo.m_aEntries)
-			{
-				foreach (RK29_ChoiceEntryBase entry : ammo.m_aEntries)
-				{
-					RK29_EntryItem item = RK29_EntryItem.Cast(entry);
-					if (item)
-						minShells += item.m_iMin;
-				}
-			}
-
-			if (minShells < 1)
-				Complain(string.Format("weapon '%1' has a Chungus loader but its"
-					+ " inline ammo group lets a kit carry no shells - give it a floor",
-					def.m_sId), said);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Every prefab the config names that does not load this session, once each, and where it is
 	//! named. The kit config may name content from any mod, dependency or not: the resolver leaves
 	//! out whatever does not load (RK29_KitResolve.IsEntryUnloaded), silently, so this list is the
@@ -1356,7 +1288,7 @@ class RK29_KitLint
 	//! shows. Also warms RK29_KitCompose.PrefabReadable, so no offer build pays the first loads.
 	protected static void ReportUnloadedContent(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<ResourceName> seen = {};
 		int unloaded = 0;
@@ -1374,13 +1306,14 @@ class RK29_KitLint
 
 		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
 		{
-			if (!magSet || !magSet.m_aVariants)
+			if (!magSet || !magSet.m_aMagazines)
 				continue;
-			foreach (RK29_MagVariant magVariant : magSet.m_aVariants)
+			string setWhere = NameOfSet(magSet);
+			foreach (RK29_Magazine magazine : magSet.m_aMagazines)
 			{
-				if (magVariant)
-					unloaded += ReportIfUnloaded(magVariant.m_sPrefab, "magazine variant '"
-						+ magVariant.m_sName + "' of " + magSet.m_sMagazineWell, seen);
+				if (magazine)
+					unloaded += ReportIfUnloaded(magazine.m_sPrefab, setWhere + " magazine '"
+						+ magazine.EntryId() + "'", seen);
 			}
 		}
 
@@ -1410,16 +1343,6 @@ class RK29_KitLint
 						unloaded += ReportIfUnloaded(pf.m_sPrefab, weaponWhere, seen);
 				}
 			}
-			if (wdef.m_aAmmo)
-			{
-				foreach (RK29_WeaponAmmoDef ammo : wdef.m_aAmmo)
-				{
-					if (ammo)
-						unloaded += ReportIfUnloaded(ammo.m_sPrefab, weaponWhere + " ammo '"
-							+ ammo.m_sAlias + "'", seen);
-				}
-			}
-			unloaded += ReportGroupIfUnloaded(wdef.m_AmmoGroup, weaponWhere + " ammo", seen);
 		}
 
 		foreach (int i, RK29_ChoiceGroup g : lists)
@@ -1438,7 +1361,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The literal prefabs of one group's entries. Alias, variant and weapon entries resolve
+	//! The literal prefabs of one group's entries. Alias and weapon entries resolve
 	//! through the catalogs swept above. Parked authoring is skipped - it is not offered either way.
 	protected static int ReportGroupIfUnloaded(RK29_ChoiceGroup g, string where,
 		notnull array<ResourceName> seen)
@@ -1483,7 +1406,7 @@ class RK29_KitLint
 	//! group ids ";" "=" "|"; entry ids ";" ":" "|". Player-typed kit names are escaped, not linted.
 	protected static void VerifyWireIds(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -1497,8 +1420,6 @@ class RK29_KitLint
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfGroupReserved(g, where, said);
 		}
 
@@ -1554,7 +1475,7 @@ class RK29_KitLint
 	//! to name.
 	protected static void VerifyGarmentAttachments(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		foreach (int i, RK29_ChoiceGroup g : lists)
@@ -1615,8 +1536,8 @@ class RK29_KitLint
 						+ " not have", place, garment.m_sGarment), said);
 
 				if (item.m_sPrefab != ResourceName.Empty || item.m_sAlias != ""
-					|| item.m_sVariant != "" || item.m_sType != "")
-					Complain(place + " states a prefab, alias, variant or type beside its garment -"
+					|| item.m_sType != "")
+					Complain(place + " states a prefab, alias or type beside its garment -"
 						+ " the garment states what is worn", said);
 			}
 		}
@@ -1687,93 +1608,6 @@ class RK29_KitLint
 		if (g.RefId() != "")
 			return setup.FindChoiceGroup(g.RefId());
 		return g;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! One id space per gun. Ammo pools feeding one muzzle share one loaded selector
-	//! (RK29_KitResolve.OfferLoadedSelectors merges them), and the selector, the loaded toggle and
-	//! the saved pick all know a round by its entry id alone. Asked across every counted group a
-	//! weapon owns, not per muzzle: the muzzle is only derived at resolve time. Faction-aware like
-	//! the duplicate check: "he" for US and "he" for USSR are one row to any one player.
-	protected static void VerifyChamberIds(notnull RK29_KitSetup setup)
-	{
-		array<string> said = {};
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
-		{
-			if (!def)
-				continue;
-
-			array<RK29_ChoiceEntryBase> entries = {};
-			array<string> homes = {};
-			AppendCountedEntries(setup, def.m_AmmoGroup, def.m_sId + " inline ammo", entries, homes);
-			if (def.m_aGroups)
-			{
-				foreach (string gid : def.m_aGroups)
-					AppendCountedEntries(setup, setup.FindChoiceGroup(gid), gid, entries, homes);
-			}
-
-			int n = entries.Count();
-			for (int i = 0; i < n; i++)
-			{
-				string aid = RK29_KitResolve.EntryIdOf(entries[i]);
-				if (aid == "")
-					continue;
-				for (int j = i + 1; j < n; j++)
-				{
-					if (homes[j] == homes[i] || RK29_KitResolve.EntryIdOf(entries[j]) != aid)
-						continue;
-					if (!RK29_KitResolve.FactionsOverlap(entries[i], entries[j]))
-						continue;
-
-					Complain(string.Format("weapon '%1' owns counted groups '%2'"
-						+ " and '%3' that both name an entry '%4' for one faction - the loaded"
-						+ " selector they share cannot tell them apart",
-						def.m_sId, homes[i], homes[j], aid), said);
-				}
-			}
-		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 entry id(s) shared between a weapon's"
-				+ " ammo pools", said.Count()), LogLevel.ERROR);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The enabled entries of one COUNTED or BUDGETED item group a weapon owns, each tagged with the
-	//! group it came from, plus those of the groups it includes (one level, as ResolveGroup merges
-	//! them - under the including group's name, since that is the group they resolve into).
-	protected static void AppendCountedEntries(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
-		string home, notnull array<RK29_ChoiceEntryBase> outEntries, notnull array<string> outHomes)
-	{
-		RK29_ItemGroup item = RK29_ItemGroup.Cast(g);
-		if (!item || !item.m_bEnabled || item.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			return;
-
-		AppendEnabledEntries(item, home, outEntries, outHomes);
-
-		if (!item.m_aIncludeGroups)
-			return;
-		foreach (string includeId : item.m_aIncludeGroups)
-		{
-			RK29_ChoiceGroup inc = setup.FindChoiceGroup(includeId);
-			if (inc && inc.m_bEnabled)
-				AppendEnabledEntries(inc, home, outEntries, outHomes);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void AppendEnabledEntries(notnull RK29_ChoiceGroup g, string home,
-		notnull array<RK29_ChoiceEntryBase> outEntries, notnull array<string> outHomes)
-	{
-		if (!g.m_aEntries)
-			return;
-		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
-		{
-			if (!e || !e.m_bEnabled)
-				continue;
-			outEntries.Insert(e);
-			outHomes.Insert(home);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2192,8 +2026,8 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether an exclusion target names a group that only a weapon brings into the offer: spelled with
-	//! a weapon prefix, listed in a weapon definition's m_aGroups or a kit weapon slot's
-	//! m_aAttachments (or substituted in for one of those), or a weapon's inline ammo.
+	//! a weapon prefix, listed in a kit weapon slot's m_aAttachments (or substituted in for one of
+	//! those), or a gun's ammunition.
 	protected static bool IsWeaponOwnedTarget(notnull RK29_KitSetup setup,
 		notnull array<string> weaponOwned, string path)
 	{
@@ -2201,7 +2035,7 @@ class RK29_KitLint
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
 		if (weaponId != "")
 			return true;
-		if (IsSynthesizedAmmoGroup(setup, path))
+		if (IsAmmoList(setup, groupId))
 			return true;
 		return weaponOwned.Contains(groupId);
 	}
@@ -2210,17 +2044,6 @@ class RK29_KitLint
 	protected static void CollectWeaponOwnedIds(notnull RK29_KitSetup setup,
 		notnull array<string> outIds)
 	{
-		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
-		{
-			if (!wdef || !wdef.m_aGroups)
-				continue;
-			foreach (string gid : wdef.m_aGroups)
-			{
-				if (!outIds.Contains(gid))
-					outIds.Insert(gid);
-			}
-		}
-
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls)
@@ -2273,7 +2096,8 @@ class RK29_KitLint
 			return;
 		}
 
-		if (FindAuthoredGroup(setup, cls, groupId) || IsGearSetVariantGroup(setup, cls, groupId))
+		if (IsAmmoList(setup, groupId) || FindAuthoredGroup(setup, cls, groupId)
+			|| IsGearSetVariantGroup(setup, cls, groupId))
 			return;
 
 		Complain(string.Format("kit '%1' %2 group '%3', which this kit never"
@@ -2346,7 +2170,7 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifyNoneEntries(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> sides = {};
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -2361,8 +2185,6 @@ class RK29_KitLint
 			string where = inlineWhere[i] + " group";
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfNoneWrong(setup, g, where, sides, said);
 		}
 
@@ -2429,7 +2251,7 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifyStarts(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		foreach (int i, RK29_ChoiceGroup g : lists)
@@ -2437,8 +2259,6 @@ class RK29_KitLint
 			string where = inlineWhere[i] + " group";
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfStartWrong(setup, g, where, said);
 		}
 
@@ -2452,7 +2272,7 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifySorting(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		array<string> listIds = {};
@@ -2464,8 +2284,6 @@ class RK29_KitLint
 				continue;
 			if (g.m_sId != "")
 				listIds.Insert(g.m_sId);
-			else if (homes[i] == HOME_GUN)
-				listIds.Insert(guns[i].m_sId + RK29_KitResolve.AMMO_SUFFIX);
 		}
 		VerifySectionOrder(setup, listIds, said);
 
@@ -2474,8 +2292,6 @@ class RK29_KitLint
 			string where = inlineWhere[i] + " group";
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfSortWrong(g, where, said);
 		}
 	}
@@ -2544,11 +2360,11 @@ class RK29_KitLint
 
 		string place = string.Format("%1 '%2'", where, g.m_sId);
 		bool names = g.m_aDefaultList && !g.m_aDefaultList.IsEmpty();
-		if (RK29_AmmoGroup.Cast(g) || RK29_AttachmentGroup.Cast(g))
+		if (RK29_AttachmentGroup.Cast(g))
 		{
 			if (names)
-				Complain(place + " sets m_aDefaultList - ammunition and attachments flag the row with"
-					+ " m_bDefault instead", said);
+				Complain(place + " sets m_aDefaultList - attachments flag the row with m_bDefault"
+					+ " instead", said);
 			return;
 		}
 
@@ -2746,10 +2562,10 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every list there is: the catalog's, each gun's own ammo, then those written inline.
+	//! Every list written down: the catalog's, then those written inline.
 	protected static void CollectAllLists(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> outLists, notnull array<string> outHomes,
-		notnull array<RK29_WeaponDef> outGuns, notnull array<string> outInlineWhere)
+		notnull array<string> outInlineWhere)
 	{
 		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
 		{
@@ -2757,17 +2573,6 @@ class RK29_KitLint
 				continue;
 			outLists.Insert(g);
 			outHomes.Insert(HOME_CATALOG);
-			outGuns.Insert(null);
-			outInlineWhere.Insert("");
-		}
-
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
-		{
-			if (!def || !def.m_AmmoGroup)
-				continue;
-			outLists.Insert(def.m_AmmoGroup);
-			outHomes.Insert(HOME_GUN);
-			outGuns.Insert(def);
 			outInlineWhere.Insert("");
 		}
 
@@ -2778,7 +2583,6 @@ class RK29_KitLint
 		{
 			outLists.Insert(inlined);
 			outHomes.Insert(HOME_INLINE);
-			outGuns.Insert(null);
 			outInlineWhere.Insert(inlineWhere[i]);
 		}
 	}
@@ -2980,56 +2784,408 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void VerifyMagazineColours(notnull RK29_KitSetup setup)
+	protected static void VerifyAmmo(notnull RK29_KitSetup setup)
 	{
-		if (!setup.m_aWeaponDefs)
-			return;
+		array<string> said = {};
+		ComplainIfAmmoTypesWrong(setup, said);
+		ComplainIfMagazinesWrong(setup, said);
+		ComplainIfAmountsWrong(setup, said);
+		ComplainIfGunAmmoWrong(setup, said);
 
-		array<string> colours = {};
-		if (setup.m_aMagazineSets)
+		map<string, bool> checked = new map<string, bool>();
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
-			foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+			if (cls)
+				ComplainIfKitAmmoWrong(setup, cls, checked, said);
+		}
+
+		if (!said.IsEmpty())
+			Print(string.Format("[RK29] config ERROR - %1 ammunition mistake(s)", said.Count()),
+				LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfAmmoTypesWrong(notnull RK29_KitSetup setup,
+		notnull array<string> said)
+	{
+		array<string> held = {};
+		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		{
+			if (!magSet || !magSet.m_aMagazines)
+				continue;
+			foreach (RK29_Magazine magazine : magSet.m_aMagazines)
 			{
-				if (magSet && magSet.m_sColour != "")
-					colours.Insert(magSet.m_sColour);
+				if (magazine && !held.Contains(magazine.m_sType))
+					held.Insert(magazine.m_sType);
 			}
 		}
 
-		array<string> said = {};
-		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		array<string> seen = {};
+		foreach (RK29_AmmoType type : setup.m_aAmmoTypes)
 		{
-			if (!gun)
+			if (!type)
 				continue;
-			if (gun.m_sMagazineColour != "" && !colours.Contains(gun.m_sMagazineColour))
-				Complain(string.Format("weapon '%1' prefers magazine colour '%2', which no"
-					+ " magazine set has", gun.m_sId, gun.m_sMagazineColour), said);
+			string place = "ammunition type '" + type.m_sId + "'";
+			ComplainIfBadName(type.m_sId, place, said);
+			if (seen.Contains(type.m_sId))
+				Complain(place + " is written twice", said);
+			seen.Insert(type.m_sId);
+			if (!held.Contains(type.m_sId))
+				Warn(place + " is in no magazine", said);
+		}
+	}
 
-			array<ResourceName> prefabs = {gun.m_sPrefab};
-			if (gun.m_aPerFaction)
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfMagazinesWrong(notnull RK29_KitSetup setup,
+		notnull array<string> said)
+	{
+		array<string> seen = {};
+		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		{
+			if (!magSet)
+				continue;
+
+			string place = NameOfSet(magSet);
+			if ((magSet.m_sId == "") == (magSet.m_sMagazineWell == ""))
+				Complain(place + " needs either a name or a magazine well, and only one of them", said);
+			string key = magSet.m_sId + "|" + magSet.m_sMagazineWell + "|" + magSet.m_sColour;
+			if (seen.Contains(key))
+				Complain(place + " is written twice", said);
+			seen.Insert(key);
+			if (magSet.m_sItemType != "")
+				ComplainIfNoSuchType(setup, magSet.m_sItemType, place, said);
+			if (!magSet.m_aMagazines || magSet.m_aMagazines.IsEmpty())
 			{
-				foreach (RK29_WeaponFactionPrefab pf : gun.m_aPerFaction)
-				{
-					if (pf)
-						prefabs.Insert(pf.m_sPrefab);
-				}
+				Complain(place + " holds no magazine", said);
+				continue;
 			}
-			foreach (ResourceName prefab : prefabs)
+
+			array<string> forEverybody = {};
+			foreach (RK29_Magazine magazine : magSet.m_aMagazines)
 			{
-				string first = setup.MagazineColourOf(prefab);
-				if (prefab != ResourceName.Empty && first != gun.m_sMagazineColour)
-					Complain(string.Format("weapon '%1' wants magazine colour '%2' but shares %3 with"
-						+ " an earlier weapon of colour '%4', which wins", gun.m_sId,
-						gun.m_sMagazineColour, prefab, first), said);
+				if (!magazine)
+					continue;
+				string id = magazine.EntryId();
+				string where = place + " magazine '" + id + "'";
+				if (!setup.FindAmmoType(magazine.m_sType))
+					Complain(string.Format("%1 has the type '%2', which is not one of the file's"
+						+ " ammunition types", where, magazine.m_sType), said);
+				if (magazine.m_sPrefab == ResourceName.Empty)
+					Complain(where + " names no prefab", said);
+				if (magazine.m_iCountsAs < 1)
+					Complain(where + " counts for less than one", said);
+				ComplainIfReserved("magazine id", id, ";:|/", place, said);
+				if (magazine.m_aFactionKeys && !magazine.m_aFactionKeys.IsEmpty())
+					continue;
+				if (forEverybody.Contains(id))
+					Complain(where + " is written twice for every side - give the second an m_sId of"
+						+ " its own", said);
+				forEverybody.Insert(id);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every faction key an author can write: choice entries in all three authoring homes, plus
-	//! the alias catalog, per-faction weapon prefabs and magazine variants.
+	protected static string NameOfSet(notnull RK29_MagazineSet magSet)
+	{
+		string name = magSet.m_sId;
+		if (name == "")
+			name = magSet.m_sMagazineWell;
+		if (magSet.m_sColour != "")
+			name += " " + magSet.m_sColour;
+		return "magazine set '" + name + "'";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfAmountsWrong(notnull RK29_KitSetup setup,
+		notnull array<string> said)
+	{
+		array<string> seenLoads = {};
+		foreach (RK29_AmmoLoad load : setup.m_aAmmoLoads)
+		{
+			if (!load)
+				continue;
+			ComplainIfBadName(load.m_sId, "ammunition load '" + load.m_sId + "'", said);
+			if (seenLoads.Contains(load.m_sId))
+				Complain("ammunition load '" + load.m_sId + "' is written twice", said);
+			seenLoads.Insert(load.m_sId);
+		}
+
+		array<string> seenRows = {};
+		foreach (RK29_AmmoRow row : setup.m_aAmmoRows)
+		{
+			if (!row)
+				continue;
+			string place = "ammunition row '" + row.m_sId + "'";
+			ComplainIfBadName(row.m_sId, place, said);
+			if (seenRows.Contains(row.m_sId))
+				Complain(place + " is written twice", said);
+			seenRows.Insert(row.m_sId);
+			if (setup.FindChoiceGroup(RK29_AmmoRow.GroupIdOf(row.m_sId)))
+				Complain(string.Format("%1 makes the list '%2', which a catalog also has", place,
+					RK29_AmmoRow.GroupIdOf(row.m_sId)), said);
+			if (!row.m_aCells || row.m_aCells.IsEmpty())
+			{
+				Complain(place + " has no amounts", said);
+				continue;
+			}
+
+			array<string> seenCells = {};
+			foreach (RK29_AmmoCell cell : row.m_aCells)
+			{
+				if (!cell)
+					continue;
+				string where = place + " load '" + cell.m_sLoad + "'";
+				if (!seenLoads.Contains(cell.m_sLoad))
+					Complain(where + " is not one of the file's loads", said);
+				if (seenCells.Contains(cell.m_sLoad))
+					Complain(where + " is written twice", said);
+				seenCells.Insert(cell.m_sLoad);
+				ComplainIfCellWrong(setup, cell, where, said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfCellWrong(notnull RK29_KitSetup setup, notnull RK29_AmmoCell cell,
+		string where, notnull array<string> said)
+	{
+		if (cell.m_iMin < 0 || cell.m_iMax < cell.m_iMin)
+			Complain(string.Format("%1 has a max of %2 and a min of %3", where, cell.m_iMax, cell.m_iMin), said);
+
+		int total = 0;
+		if (cell.m_aStart)
+		{
+			foreach (RK29_AmmoStart line : cell.m_aStart)
+			{
+				if (!line)
+					continue;
+				total += line.m_iCount;
+				if (line.m_iCount < 1 || !line.m_aTypes || line.m_aTypes.IsEmpty())
+				{
+					Complain(where + " has a start line without a count or a type", said);
+					continue;
+				}
+				foreach (string type : line.m_aTypes)
+				{
+					if (!setup.FindAmmoType(type))
+						Complain(string.Format("%1 starts on '%2', which is no ammunition type", where, type), said);
+				}
+			}
+		}
+		if (total < cell.m_iMin || total > cell.m_iMax)
+			Complain(string.Format("%1 starts with %2, outside its own min %3 and max %4", where, total,
+				cell.m_iMin, cell.m_iMax), said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfGunAmmoWrong(notnull RK29_KitSetup setup,
+		notnull array<string> said)
+	{
+		array<string> colours = {};
+		array<string> usedSets = {};
+		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
+		{
+			if (magSet && magSet.m_sColour != "")
+				colours.Insert(magSet.m_sColour);
+		}
+
+		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		{
+			if (!gun)
+				continue;
+			string place = "weapon '" + gun.m_sId + "'";
+			if (gun.m_sMagazineColour != "" && !colours.Contains(gun.m_sMagazineColour))
+				Complain(string.Format("%1 prefers magazine colour '%2', which no magazine set has",
+					place, gun.m_sMagazineColour), said);
+			if (gun.m_sAmmoRow == "" && (gun.m_sMagazineSet != ""
+				|| (gun.m_aMoreAmmo && !gun.m_aMoreAmmo.IsEmpty())))
+				Complain(place + " names magazines but no m_sAmmoRow to say how many", said);
+
+			array<string> rows = {};
+			array<ref RK29_GunAmmo> sources = {};
+			RK29_AmmoOffer.SourcesOf(gun, sources);
+			foreach (RK29_GunAmmo source : sources)
+			{
+				if (!setup.FindAmmoRow(source.m_sAmmoRow))
+					Complain(string.Format("%1 has the ammunition row '%2', which RK29_AmmoLoads.conf"
+						+ " does not have", place, source.m_sAmmoRow), said);
+				if (rows.Contains(source.m_sAmmoRow))
+					Complain(string.Format("%1 has the ammunition row '%2' twice", place,
+						source.m_sAmmoRow), said);
+				rows.Insert(source.m_sAmmoRow);
+
+				if (source.m_sMagazineSet == "")
+					continue;
+				usedSets.Insert(source.m_sMagazineSet);
+				if (!setup.FindMagazineSet(source.m_sMagazineSet))
+					Complain(string.Format("%1 has the magazine set '%2', which RK29_Magazines.conf"
+						+ " does not have", place, source.m_sMagazineSet), said);
+			}
+		}
+
+		foreach (RK29_MagazineSet named : setup.m_aMagazineSets)
+		{
+			if (named && named.m_sId != "" && !usedSets.Contains(named.m_sId))
+				Warn(NameOfSet(named) + " is on no gun", said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfKitAmmoWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull map<string, bool> checked, notnull array<string> said)
+	{
+		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		if (!comp)
+			return;
+
+		string load = RK29_KitResolve.LoadOf(comp);
+		if (!setup.FindAmmoLoad(load))
+		{
+			Complain(string.Format("kit '%1' has the ammunition load '%2', which RK29_AmmoLoads.conf"
+				+ " does not have", cls.m_sKitName, load), said);
+			return;
+		}
+
+		string role = RK29_KitTags.RoleOf(cls);
+		RK29_TagsOff withheld = new RK29_TagsOff();
+		RK29_KitTags.CollectOffIn(setup, null, cls.m_sSideFactionKey, role, withheld);
+
+		array<ref RK29_ResolvedGroup> own = {};
+		CollectOwnGroups(setup, cls, comp, own);
+		map<string, int> slotOf = new map<string, int>();
+		foreach (int slot, RK29_ResolvedGroup g : own)
+		{
+			if (!g || !g.IsWeaponGroup())
+				continue;
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				RK29_EntryWeapon entry = RK29_EntryWeapon.Cast(e.m_Def);
+				if (!entry)
+					continue;
+				RK29_WeaponDef gun = setup.FindWeaponDef(entry.m_sWeapon);
+				if (!gun)
+					continue;
+
+				string key = gun.m_sId + "|" + load + "|" + cls.m_sSideFactionKey + "|" + role;
+				if (!checked.Contains(key))
+				{
+					checked.Set(key, true);
+					ComplainIfOfferWrong(setup, gun, load, cls.m_sSideFactionKey, withheld, said);
+				}
+				ComplainIfRowShared(cls, gun, slot, slotOf, said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfRowShared(notnull RK29_ClassSetup cls, notnull RK29_WeaponDef gun,
+		int slot, notnull map<string, int> slotOf, notnull array<string> said)
+	{
+		array<ref RK29_GunAmmo> sources = {};
+		RK29_AmmoOffer.SourcesOf(gun, sources);
+		foreach (RK29_GunAmmo source : sources)
+		{
+			int other;
+			if (!slotOf.Find(source.m_sAmmoRow, other))
+				slotOf.Set(source.m_sAmmoRow, slot);
+			else if (other != slot)
+				Complain(string.Format("kit '%1' has guns with the ammunition row '%2' in two weapon"
+					+ " slots - with both picked, only the first gets any", cls.m_sKitName,
+					source.m_sAmmoRow), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfOfferWrong(notnull RK29_KitSetup setup, notnull RK29_WeaponDef gun,
+		string load, string factionKey, notnull RK29_TagsOff withheld, notnull array<string> said)
+	{
+		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId, factionKey);
+		if (!RK29_KitCompose.PrefabReadable(prefab))
+			return;
+
+		map<string, string> rowOf = new map<string, string>();
+		array<ref RK29_GunAmmo> sources = {};
+		RK29_AmmoOffer.SourcesOf(gun, sources);
+		foreach (RK29_GunAmmo source : sources)
+		{
+			RK29_AmmoRow row = setup.FindAmmoRow(source.m_sAmmoRow);
+			if (!row)
+				continue;
+
+			string place = string.Format("weapon '%1' row '%2' load '%3' side '%4'", gun.m_sId,
+				source.m_sAmmoRow, load, factionKey);
+			RK29_AmmoCell cell = row.CellFor(load);
+			if (!cell)
+			{
+				Complain(place + ": the row has amounts for neither that load nor normal", said);
+				continue;
+			}
+			if (cell.m_iMax <= 0)
+				continue;
+			if (cell.m_iMin < 1 && RK29_ChungusShotgunLoader.Cast(gun.m_Loader))
+				Complain(place + ": a kit may carry no shells, and this gun's loader needs one", said);
+
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, gun, source, load, factionKey);
+			if (!offer)
+			{
+				Complain(place + ": the gun finds no magazine", said);
+				continue;
+			}
+			ComplainIfOfferedRowsWrong(setup, gun, offer, place, rowOf, source.m_sAmmoRow, withheld, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfOfferedRowsWrong(notnull RK29_KitSetup setup,
+		notnull RK29_WeaponDef gun, notnull RK29_AmmoOffer offer, string place,
+		notnull map<string, string> rowOf, string ammoRow, notnull RK29_TagsOff withheld,
+		notnull array<string> said)
+	{
+		array<RK29_EntryMagazine> offered = {};
+		foreach (RK29_ChoiceEntryBase e : offer.m_Group.m_aEntries)
+		{
+			RK29_EntryMagazine magazine = RK29_EntryMagazine.Cast(e);
+			if (!magazine)
+				continue;
+			array<string> tags = {};
+			RK29_KitTags.TagsOf(setup, null, magazine, tags);
+			if (!withheld.Withholds(setup, tags, gun.m_sId))
+				offered.Insert(magazine);
+
+			string other;
+			if (rowOf.Find(magazine.m_sId, other))
+				Complain(string.Format("%1: '%2' is also in the gun's row '%3' - the loaded round is"
+					+ " known by that name alone", place, magazine.m_sId, other), said);
+			else
+				rowOf.Set(magazine.m_sId, ammoRow);
+			if (magazine.m_iMax < 1)
+				Complain(string.Format("%1: '%2' counts for more than the whole allowance", place,
+					magazine.m_sId), said);
+		}
+
+		if (!offer.m_Cell.m_aStart)
+			return;
+		foreach (RK29_AmmoStart line : offer.m_Cell.m_aStart)
+		{
+			if (!line)
+				continue;
+			RK29_EntryMagazine start = offer.StartOf(line, offered);
+			if (!start)
+				Complain(string.Format("%1: the gun has none of the types it should start with %2 of, or a tag that is off at start keeps them away",
+					place, line.m_iCount), said);
+			else if (line.m_iCount % start.m_iCost != 0)
+				Complain(string.Format("%1: it starts with %2 of '%3', which counts for %4 each", place,
+					line.m_iCount, start.m_sId, start.m_iCost), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every faction key an author can write: choice entries in both authoring homes, plus
+	//! the alias catalog, per-faction weapon prefabs and magazines.
 	protected static void VerifyFactionKeys(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> known = {};
 		foreach (RK29_ClassSetup c : setup.m_aClasses)
@@ -3046,8 +3202,6 @@ class RK29_KitLint
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfUnknownFaction(g, known, where, said);
 		}
 
@@ -3079,21 +3233,22 @@ class RK29_KitLint
 
 		foreach (RK29_MagazineSet magSet : setup.m_aMagazineSets)
 		{
-			if (!magSet || !magSet.m_aVariants)
+			if (!magSet || !magSet.m_aMagazines)
 				continue;
-			map<string, ref array<string>> variantNamed = new map<string, ref array<string>>();
-			foreach (RK29_MagVariant v : magSet.m_aVariants)
+			map<string, ref array<string>> magazineNamed = new map<string, ref array<string>>();
+			foreach (RK29_Magazine magazine : magSet.m_aMagazines)
 			{
-				if (!v)
+				if (!magazine)
 					continue;
-				array<string> named = variantNamed.Get(v.m_sName);
+				string magazineId = magazine.EntryId();
+				array<string> named = magazineNamed.Get(magazineId);
 				if (!named)
 				{
 					named = {};
-					variantNamed.Set(v.m_sName, named);
+					magazineNamed.Set(magazineId, named);
 				}
-				ComplainIfFactionKeysWrong(v.m_aFactionKeys, known, named, "magazine variant '"
-					+ v.m_sName + "' of " + magSet.m_sMagazineWell, said);
+				ComplainIfFactionKeysWrong(magazine.m_aFactionKeys, known, named,
+					NameOfSet(magSet) + " magazine '" + magazineId + "'", said);
 			}
 		}
 
@@ -3128,43 +3283,11 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Two entries flagged as the default and reachable by one faction: DefaultEntry returns the
-	//! first, so the second flag does nothing. Faction-aware because sniper_ammo flags a US and a
-	//! USSR round.
-	//! Ammunition only: an attachment list starts on the first flagged row that fits the gun, so
-	//! WarnIfStartFlagsDead asks it across every gun it reaches.
-	protected static void ComplainIfTwoDefaults(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
-	{
-		if (!g || !g.m_aEntries || !RK29_AmmoGroup.Cast(g))
-			return;
-		int n = g.m_aEntries.Count();
-		for (int i = 0; i < n; i++)
-		{
-			RK29_ChoiceEntryBase a = g.m_aEntries[i];
-			if (!a || !a.m_bEnabled || !a.m_bDefault || RK29_EntryNone.Cast(a))
-				continue;
-			for (int j = i + 1; j < n; j++)
-			{
-				RK29_ChoiceEntryBase b = g.m_aEntries[j];
-				if (!b || !b.m_bEnabled || !b.m_bDefault || RK29_EntryNone.Cast(b))
-					continue;
-				if (!RK29_KitResolve.FactionsOverlap(a, b))
-					continue;
-				Warn(string.Format("%1 group '%2' flags both '%3' and"
-					+ " '%4' as the default; the first wins and the second flag does nothing",
-					where, g.m_sId, RK29_KitResolve.EntryIdOf(a), RK29_KitResolve.EntryIdOf(b)), said);
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! One entry id stated twice inside a single group. ResolveGroup keeps the first and drops
 	//! the rest, so the twin is absorbed in silence. Usually not a typo: bare-brace arrays in a
 	//! child conf merge with the parent's entries, so restating an entry to "override" its count
 	//! appends a second copy - what that author wants is an override step's m_aAdjust.
-	//! Faction-aware, and it has to be: sniper_ammo states "ball" twice and ugl_grenades "he"
-	//! twice, split by m_aFactionKeys, and those are correct.
+	//! Faction-aware, and it has to be: one id written twice and split by m_aFactionKeys is correct.
 	protected static void ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where,
 		notnull array<string> said)
 	{
@@ -3201,25 +3324,20 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sweeps all three authoring homes: a group can live in a catalog, on a weapon def, or
-	//! inline on a composition. A composition's *Ref elements are skipped - the catalog sweep
+	//! Sweeps both authoring homes: a group can live in a catalog or inline on a composition. A
+	//! composition's *Ref elements are skipped - the catalog sweep
 	//! above already read the definitions they name.
 	protected static void VerifyDuplicateEntries(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
-		array<string> warned = {};
-
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			ComplainIfDuplicateEntries(g, where, said);
-			ComplainIfTwoDefaults(g, where, warned);
 		}
 
 		if (!said.IsEmpty())
@@ -3266,7 +3384,7 @@ class RK29_KitLint
 	//! something in a group they never touched. A floor above the ceiling is the same mistake
 	//! stated twice - the runtime clamps it, the authoring is still wrong.
 	//!
-	//! Per faction, because ugl_grenades authors a US and a USSR "he" row and only one
+	//! Per faction, because a list can hold a US and a USSR "he" row and only one
 	//! reaches any player. Not covered: an override's m_aAdjust moving a default or a budget per kit.
 	protected static void ComplainIfBudgetUnworkable(RK29_ChoiceGroup group, string where,
 		array<string> reaching, notnull array<string> said)
@@ -3361,10 +3479,10 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Same three authoring homes as VerifyDuplicateEntries.
+	//! Same authoring homes as VerifyDuplicateEntries.
 	protected static void VerifyBudgets(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		map<string, ref array<string>> sidesOf = new map<string, ref array<string>>();
@@ -3375,8 +3493,6 @@ class RK29_KitLint
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
 			array<string> reaching;
 			if (g)
 				reaching = sidesOf.Get(g.m_sId);
@@ -3394,7 +3510,7 @@ class RK29_KitLint
 	//! number for what gives way. Worn rows go to a slot and need none.
 	protected static void VerifyItemTypes(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<RK29_WeaponDef> guns, notnull array<string> inlineWhere)
+		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
 		array<string> seen = {};
@@ -3431,9 +3547,7 @@ class RK29_KitLint
 			string where = inlineWhere[i];
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			else if (homes[i] == HOME_GUN)
-				where = "weapon '" + guns[i].m_sId + "' ammo";
-			ComplainIfRowsUntyped(setup, g, where, guns[i], said);
+			ComplainIfRowsUntyped(setup, g, where, said);
 		}
 	}
 
@@ -3444,7 +3558,6 @@ class RK29_KitLint
 	protected static const int FIT_ONE_KIND = 0;
 	protected static const int FIT_GUNS = 1;
 	protected static const int FIT_ATTACHMENTS = 2;
-	protected static const string HOME_GUN = "gun";
 	protected static const string HOME_INLINE = "inline";
 
 	//------------------------------------------------------------------------------------------------
@@ -3457,10 +3570,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! `gun` is the weapon whose own ammunition this is, null for a list that belongs to none. A
-	//! magazine variant always lands on a gun, whichever list offers it.
 	protected static void ComplainIfRowsUntyped(notnull RK29_KitSetup setup, RK29_ChoiceGroup group,
-		string where, RK29_WeaponDef gun, notnull array<string> said)
+		string where, notnull array<string> said)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
 		if (!g || !g.m_aEntries || RK29_ClothingGroup.Cast(g) || RK29_GarmentAttachmentGroup.Cast(g))
@@ -3479,7 +3590,7 @@ class RK29_KitLint
 			{
 				if (row.m_sType != "")
 					ComplainIfNoSuchType(setup, row.m_sType, rowWhere, said);
-				else if (!gun)
+				else
 					Complain(string.Format("%1 names a prefab but no m_sType",
 						rowWhere), said);
 				continue;
@@ -3489,8 +3600,7 @@ class RK29_KitLint
 				Complain(string.Format("%1 sets m_sType, which is only read beside"
 					+ " an m_sPrefab", rowWhere), said);
 
-			bool ofTheGun = gun && RK29_KitCompose.DeclaresAmmo(gun, row.m_sAlias);
-			if (row.m_sAlias != "" && !ofTheGun && setup.ResolveAliasType(row.m_sAlias) == "")
+			if (row.m_sAlias != "" && setup.ResolveAliasType(row.m_sAlias) == "")
 				Complain(string.Format("%1 carries item '%2', which has no m_sType",
 					rowWhere, row.m_sAlias), said);
 		}
@@ -3525,18 +3635,14 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a target names the ammo group a weapon carries inline with no id of its own - the
-	//! resolver addresses that one as "<weapon>_ammo", so it is in no catalog and no composition.
-	protected static bool IsSynthesizedAmmoGroup(notnull RK29_KitSetup setup, string target)
+	protected static bool IsAmmoList(notnull RK29_KitSetup setup, string groupId)
 	{
-		string weaponId, groupId, entryId;
-		RK29_KitResolve.SplitTarget(target, weaponId, groupId, entryId);
-		string ammoSuffix = RK29_KitResolve.AMMO_SUFFIX;
-		int suffix = groupId.LastIndexOf(ammoSuffix);
-		if (suffix <= 0 || suffix != groupId.Length() - ammoSuffix.Length())
-			return false;
-		RK29_WeaponDef def = setup.FindWeaponDef(groupId.Substring(0, suffix));
-		return def && def.m_AmmoGroup;
+		foreach (RK29_AmmoRow row : setup.m_aAmmoRows)
+		{
+			if (row && RK29_AmmoRow.GroupIdOf(row.m_sId) == groupId)
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3561,7 +3667,11 @@ class RK29_KitLint
 				{
 					foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
 					{
-						if (!adj || IsSynthesizedAmmoGroup(setup, adj.m_sTarget))
+						if (!adj)
+							continue;
+						string adjWeapon, adjGroup, adjEntry;
+						RK29_KitResolve.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
+						if (IsAmmoList(setup, adjGroup))
 							continue;
 						ComplainIfNoSuchGroup(setup, cls, adj.m_sTarget, "adjusts", said);
 						if (adj.m_bDefault)
@@ -3876,7 +3986,7 @@ class RK29_KitLint
 			if (!e || !e.m_bEnabled || RK29_EntryNone.Cast(e)
 				|| !RK29_KitResolve.EntryServesFaction(e, factionKey))
 				continue;
-			if (!RK29_KitResolve.IsEntryUnloaded(e, "", factionKey, setup))
+			if (!RK29_KitResolve.IsEntryUnloaded(e, factionKey, setup))
 				return false;
 			any = true;
 		}
@@ -3904,14 +4014,20 @@ class RK29_KitLint
 		if (!def)
 			return false;
 
-		array<string> offered = {};
-		RK29_KitResolve.GunGroupIds(def, slotKinds, offered);
-		RK29_ChoiceGroup ammo = def.m_AmmoGroup;
-		if (ammo && ammo.m_sId == "" && groupId == RK29_KitResolve.AmmoIdOf(gunId))
-			return DefinitionHolds(setup, ammo, "", entryId, cls.m_sSideFactionKey);
-		if (ammo && ammo.m_sId != "")
-			offered.Insert(ammo.m_sId);
+		string load = RK29_KitResolve.LoadOf(RK29_KitCompose.LoadComposition(cls.m_sComposition));
+		array<ref RK29_GunAmmo> sources = {};
+		RK29_AmmoOffer.SourcesOf(def, sources);
+		foreach (RK29_GunAmmo source : sources)
+		{
+			if (source.GroupId() != groupId)
+				continue;
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, def, source, load, cls.m_sSideFactionKey);
+			if (offer && DefinitionHolds(setup, offer.m_Group, groupId, entryId, cls.m_sSideFactionKey))
+				return true;
+		}
 
+		array<string> offered = {};
+		CollectNamed(slotKinds, offered);
 		string gunType = RK29_KitResolve.GunTypeId(def.m_eType);
 		foreach (string refId : offered)
 		{
@@ -3920,8 +4036,6 @@ class RK29_KitLint
 				gunType))
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
-			if (ammo && useId == ammo.m_sId)
-				g = ammo;
 			if (g && g.m_bEnabled && DefinitionHolds(setup, g, groupId, entryId, cls.m_sSideFactionKey))
 				return true;
 		}
@@ -4035,7 +4149,7 @@ class RK29_KitLint
 		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
 		array<RK29_OverrideSubstitute> subs = {};
 		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
-		array<string> withheld = {};
+		RK29_TagsOff withheld = new RK29_TagsOff();
 		RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, outGroups);
 		RK29_KitResolve.ApplyContents(overrides, setup, withheld, cls.m_sSideFactionKey, outGroups);
 	}
@@ -4066,7 +4180,7 @@ class RK29_KitLint
 		array<string> warned = {};
 		array<string> hits = {};
 		array<string> misses = {};
-		array<string> withheld = {};
+		RK29_TagsOff withheld = new RK29_TagsOff();
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
 			if (!cls)
@@ -4386,7 +4500,7 @@ class RK29_KitLint
 		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
 	{
-		array<string> off = {};
+		RK29_TagsOff off = new RK29_TagsOff();
 		RK29_KitTags.CollectOff(setup, cls.m_sSideFactionKey, RK29_KitTags.RoleOf(cls), off);
 		if (off.IsEmpty())
 			return;
@@ -4411,8 +4525,7 @@ class RK29_KitLint
 	//! construction: a step meant to restrict a kit that reaches no group simply does not run,
 	//! and the kit looks exactly like the stock one. So every substitution is measured at boot against
 	//! the group references its kit can ever make - the composition's catalog ids and inline
-	//! groups, plus each resolvable weapon's inline ammo group, its m_aGroups and the attachment
-	//! lists of the slot offering it, which is exactly what BuildOffer substitutes at. ERROR: no
+	//! groups, plus the attachment lists of the slot offering each resolvable weapon, which is exactly what BuildOffer substitutes at. ERROR: no
 	//! target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
 	//! WARNING: a target reaching nothing; two substitutions reaching one reference (the later
 	//! wins) from one file, where a later file in the inheritance chain refining an earlier one's
@@ -4811,8 +4924,8 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every group reference a kit can make, spelled the way an override target spells it: "group"
-	//! for a kit-level one, "weapon:group" for one a gun brings - its definition's lists and the
-	//! attachment lists of the slot offering it. Not chased: a weapon group a substitution itself
+	//! for a kit-level one, "weapon:group" for one a gun brings - the attachment lists of the slot
+	//! offering it. Not chased: a weapon group a substitution itself
 	//! replaces.
 	protected static void CollectGroupRefs(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
 		notnull RK29_KitComposition comp, notnull array<string> outRefs)
@@ -4900,13 +5013,8 @@ class RK29_KitLint
 			if (!wdef)
 				continue;
 
-			// an ammo group with no id of its own is addressed by nobody: the resolver names it
-			// "<weapon>_ammo" only after substitution has had its say
-			if (wdef.m_AmmoGroup && wdef.m_AmmoGroup.m_sId != "")
-				AppendGroupRef(outRefs, wid, wdef.m_AmmoGroup.m_sId);
-
 			array<string> named = {};
-			RK29_KitResolve.GunGroupIds(wdef, kindsByGun.Get(wid), named);
+			CollectNamed(kindsByGun.Get(wid), named);
 			foreach (string gid : named)
 			{
 				AppendGroupRef(outRefs, wid, gid);

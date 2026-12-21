@@ -73,8 +73,6 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 			return s;
 		if (source.Get("m_sAlias", s) && s != "")
 			return s;
-		if (source.Get("m_sVariant", s) && s != "")
-			return s;
 
 		ResourceName rn;
 		if (source.Get("m_sPrefab", rn) && rn != ResourceName.Empty)
@@ -123,16 +121,12 @@ class RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! An item taken in quantity. Payload precedence: literal prefab beats magazine variant beats
-//! item alias.
+//! An item taken in quantity. A literal prefab beats an item alias.
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryItem : RK29_ChoiceEntryBase
 {
 	[Attribute(desc: "Item alias (faction-resolved through the alias catalog)", category: "29th")]
 	string m_sAlias;
-
-	[Attribute(desc: "Magazine variant, resolved through the owning weapon's magazine well", category: "29th")]
-	string m_sVariant;
 
 	[Attribute(desc: "Literal prefab. Wins over everything", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
@@ -151,7 +145,7 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute("1", desc: "BUDGETED only: what one costs against the group's m_iBudget. Ignored by EXCLUSIVE and COUNTED groups, which have no budget to spend against", category: "29th")]
 	int m_iCost;
 
-	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf. Only for a row that names a prefab itself: an alias brings its own type, and a gun's own ammunition takes the gun's", category: "29th")]
+	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf. Only for a row that names a prefab itself: an alias brings its own type", category: "29th")]
 	string m_sType;
 }
 
@@ -292,7 +286,7 @@ class RK29_EntryEquipment : RK29_EntryItem
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryGarment : RK29_EntryItem
 {
-	[Attribute(desc: "Garment id from the garment catalog, RK29_Garments.conf. Leave the alias, variant and prefab fields empty: the garment states its prefab", category: "29th")]
+	[Attribute(desc: "Garment id from the garment catalog, RK29_Garments.conf. Leave the alias and prefab fields empty: the garment states its prefab", category: "29th")]
 	string m_sGarment;
 }
 
@@ -343,15 +337,6 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 	//! group's home whether this is set or not - see RK29_MenuTileColumn.StampGarmentLink.
 	[Attribute("0", desc: "Also name this group in the Loadout tab, as one line that navigates to the garment it seats on. Off = it appears only under that garment, on the Appearance tab. On is for things notable enough to belong beside the weapons - night vision, which a player who never opens Appearance would otherwise never learn exists - and not for every pouch on a rig", category: "29th")]
 	bool m_bSignpostInLoadout;
-}
-
-//------------------------------------------------------------------------------------------------
-//! An item group a weapon is fed from. States nothing of its own - the muzzle is asked of the metal
-//! by RK29_KitCompose.DeriveLoadedSeat - but the type is load-bearing: RK29_WeaponDef.m_AmmoGroup
-//! is declared as this, so a weapon's ammo cannot be authored as a weapon or attachment group.
-[BaseContainerProps(), RK29_ChoiceGroupTitle()]
-class RK29_AmmoGroup : RK29_ItemGroup
-{
 }
 
 //------------------------------------------------------------------------------------------------
@@ -623,12 +608,7 @@ class RK29_ChoiceGroupSet
 [BaseContainerProps(configRoot: true)]
 class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 {
-	// ammo and attachment groups are weapon-owned by construction (a weapon def names them in
-	// m_aGroups or inline), so only a catalog authors them - a kit has no way to seat or feed one
-	[Attribute(desc: "Ammo groups - what feeds a weapon; a weapon def names one by id or authors it inline", category: "29th")]
-	ref array<ref RK29_AmmoGroup> m_aAmmo;
-
-	[Attribute(desc: "Attachment groups - what mounts on a weapon; a weapon def names them by id", category: "29th")]
+	[Attribute(desc: "Attachment groups - what mounts on a weapon; a kit's weapon slot names them by id", category: "29th")]
 	ref array<ref RK29_AttachmentGroup> m_aAttachments;
 
 	[Attribute(desc: "Face paint lists - a side's 'face_paint' override adds one to its kits", category: "29th")]
@@ -638,14 +618,6 @@ class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
 	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
 		super.Collect(outGroups);
-		if (m_aAmmo)
-		{
-			foreach (RK29_AmmoGroup g : m_aAmmo)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
-		}
 		if (m_aAttachments)
 		{
 			foreach (RK29_AttachmentGroup g : m_aAttachments)

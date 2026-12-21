@@ -391,8 +391,12 @@ class RK29_KitManager
 			m_Setup.m_aAliases = {};
 		if (!m_Setup.m_aMagazineSets)
 			m_Setup.m_aMagazineSets = {};
-		if (!m_Setup.m_aAmmoTags)
-			m_Setup.m_aAmmoTags = {};
+		if (!m_Setup.m_aAmmoTypes)
+			m_Setup.m_aAmmoTypes = {};
+		if (!m_Setup.m_aAmmoLoads)
+			m_Setup.m_aAmmoLoads = {};
+		if (!m_Setup.m_aAmmoRows)
+			m_Setup.m_aAmmoRows = {};
 		if (!m_Setup.m_aChoiceGroups)
 			m_Setup.m_aChoiceGroups = {};
 		if (!m_Setup.m_aAttachments)
@@ -428,7 +432,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Nine loops rather than one because Enforce cannot say "that field, of that type"
+	//! Ten loops rather than one because Enforce cannot say "that field, of that type"
 	//! generically.
 	protected void MergeCatalogs()
 	{
@@ -482,12 +486,12 @@ class RK29_KitManager
 		foreach (Managed magRaw : catalogs)
 		{
 			RK29_MagazineSetCatalog mcat = RK29_MagazineSetCatalog.Cast(magRaw);
-			if (mcat.m_aAmmoTags)
+			if (mcat.m_aAmmoTypes)
 			{
-				foreach (RK29_AmmoTags ammoTags : mcat.m_aAmmoTags)
+				foreach (RK29_AmmoType ammoType : mcat.m_aAmmoTypes)
 				{
-					if (ammoTags)
-						m_Setup.m_aAmmoTags.Insert(ammoTags);
+					if (ammoType)
+						m_Setup.m_aAmmoTypes.Insert(ammoType);
 				}
 			}
 			if (!mcat.m_aMagazineSets)
@@ -496,6 +500,27 @@ class RK29_KitManager
 			{
 				if (magSet)
 					m_Setup.m_aMagazineSets.Insert(magSet);
+			}
+		}
+
+		catalogs = LoadCatalogs(m_Setup.m_aAmmoLoadConfigs, RK29_AmmoLoadCatalog, "ammunition amount");
+		foreach (Managed loadRaw : catalogs)
+		{
+			RK29_AmmoLoadCatalog lcat = RK29_AmmoLoadCatalog.Cast(loadRaw);
+			if (lcat.m_aAmmoLoads)
+			{
+				foreach (RK29_AmmoLoad load : lcat.m_aAmmoLoads)
+				{
+					if (load)
+						m_Setup.m_aAmmoLoads.Insert(load);
+				}
+			}
+			if (!lcat.m_aAmmoRows)
+				continue;
+			foreach (RK29_AmmoRow row : lcat.m_aAmmoRows)
+			{
+				if (row)
+					m_Setup.m_aAmmoRows.Insert(row);
 			}
 		}
 

@@ -1292,7 +1292,7 @@ class RK29_MenuDetailPanel
 	protected void StampCountRowPicture(notnull Widget row, notnull RK29_ResolvedGroup g,
 		notnull RK29_ResolvedEntry e)
 	{
-		ResourceName itemPrefab = m_Menu.ItemEntryPrefab(g, e);
+		ResourceName itemPrefab = m_Menu.ItemEntryPrefab(e);
 		int ammoFlags = RK29_MenuRowKit.AmmoTypeFlagsOf(itemPrefab);
 		if (ammoFlags == 0)
 		{

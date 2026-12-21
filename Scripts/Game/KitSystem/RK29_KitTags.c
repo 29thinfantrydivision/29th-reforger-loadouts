@@ -1,4 +1,37 @@
 //------------------------------------------------------------------------------------------------
+[BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sFactionKey", "m_sRole", "m_sGun"}, "%1 %2 %3")]
+class RK29_TagExcept
+{
+	[Attribute(desc: "Side that has the gear anyway, e.g. RHS_AFRF. EMPTY = every side", category: "29th")]
+	string m_sFactionKey;
+
+	[Attribute(desc: "Role that has the gear anyway, an m_sRole, e.g. sniper. EMPTY = every role", category: "29th")]
+	string m_sRole;
+
+	[Attribute(desc: "Gun that has the gear anyway, a weapon id, e.g. sr3m: the gun itself, its ammunition and what fits on it. A gun with versions reaches all of them. EMPTY = everything the side and role hold", category: "29th")]
+	string m_sGun;
+
+	//------------------------------------------------------------------------------------------------
+	bool Reaches(string factionKey, string role)
+	{
+		return (m_sFactionKey == "" || m_sFactionKey == factionKey) && (m_sRole == "" || m_sRole == role);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string Describe()
+	{
+		array<string> parts = {};
+		if (m_sFactionKey != "")
+			parts.Insert(m_sFactionKey);
+		if (m_sRole != "")
+			parts.Insert(m_sRole);
+		if (m_sGun != "")
+			parts.Insert(m_sGun);
+		return SCR_StringHelper.Join(" ", parts);
+	}
+}
+
+//------------------------------------------------------------------------------------------------
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_TagDef
 {
@@ -13,6 +46,9 @@ class RK29_TagDef
 
 	[Attribute("0", desc: "Gear with this tag is in no kit until a script gives the tag back. For gear that is ready but not handed out", category: "29th")]
 	bool m_bOffAtStart;
+
+	[Attribute(desc: "Who has the gear anyway while the tag is off at start: a side, a role, a gun, or any of them together. A switch made in game beats these where it is aimed", category: "29th")]
+	ref array<ref RK29_TagExcept> m_aExcept;
 
 	[Attribute("0", desc: "Listed on the Loadouts page of the Game Master's 29th Menu. Unticked tags are listed there only under Show every tag, or once switched, and stay switchable by /kittag and script", category: "29th")]
 	bool m_bShowInGmMenu;
@@ -41,11 +77,87 @@ class RK29_TagCatalog
 }
 
 //------------------------------------------------------------------------------------------------
-//! One switch: a tag on or off for one side or all ("") and one role or all ("").
+enum RK29_ETagState
+{
+	OFF,
+	ON,
+	DEFAULT,
+}
+
+//------------------------------------------------------------------------------------------------
+class RK29_TagsOff
+{
+	protected ref array<string> m_aTags = {};
+	protected ref map<string, ref array<string>> m_mExceptGuns = new map<string, ref array<string>>();
+
+	//------------------------------------------------------------------------------------------------
+	void Insert(string tag, array<string> exceptGuns = null)
+	{
+		if (m_aTags.Contains(tag))
+			return;
+
+		m_aTags.Insert(tag);
+		if (exceptGuns && !exceptGuns.IsEmpty())
+			m_mExceptGuns.Set(tag, exceptGuns);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsEmpty()
+	{
+		return m_aTags.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Contains(string tag)
+	{
+		return m_aTags.Contains(tag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasExceptGuns(string tag)
+	{
+		return m_mExceptGuns.Contains(tag);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CollectTags(notnull array<string> outTags)
+	{
+		outTags.InsertAll(m_aTags);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Withholds(notnull RK29_KitSetup setup, notnull array<string> tags, string gun)
+	{
+		foreach (string tag : tags)
+		{
+			if (m_aTags.Contains(tag) && !IsExceptGun(setup, tag, gun))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsExceptGun(notnull RK29_KitSetup setup, string tag, string gun)
+	{
+		if (gun == "" || !m_mExceptGuns.Contains(tag))
+			return false;
+
+		array<string> guns = m_mExceptGuns.Get(tag);
+		if (guns.Contains(gun))
+			return true;
+
+		string versionOf = RK29_KitResolve.WeaponVersionOf(setup, gun);
+		return versionOf != "" && guns.Contains(versionOf);
+	}
+}
+
+//------------------------------------------------------------------------------------------------
+//! One switch: a tag on, off or as the catalog has it, for one side or all ("") and one role or
+//! all ("").
 class RK29_TagRule
 {
 	string m_sTag;
-	bool m_bOn;
+	RK29_ETagState m_eState;
 	string m_sFactionKey;
 	string m_sRole;
 
@@ -62,6 +174,14 @@ class RK29_TagRule
 	{
 		return Reaches(other.m_sTag, other.m_sFactionKey, other.m_sRole);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Overlaps(notnull RK29_TagRule other)
+	{
+		return m_sTag == other.m_sTag
+			&& (m_sFactionKey == "" || other.m_sFactionKey == "" || m_sFactionKey == other.m_sFactionKey)
+			&& (m_sRole == "" || other.m_sRole == "" || m_sRole == other.m_sRole);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -74,13 +194,13 @@ class RK29_TagRules
 	protected ref array<ref RK29_TagRule> m_aRules = {};
 
 	//------------------------------------------------------------------------------------------------
-	//! `onAtStart` is what the catalog says with no switch made: a switch for everybody that only
+	//! `atStart` is what the catalog says with no switch made: a switch for everybody that only
 	//! says that again is dropped rather than kept.
-	void Switch(string tag, bool on, string factionKey, string role, bool onAtStart)
+	void Switch(string tag, RK29_ETagState state, string factionKey, string role, RK29_ETagState atStart)
 	{
 		RK29_TagRule rule = new RK29_TagRule();
 		rule.m_sTag = tag;
-		rule.m_bOn = on;
+		rule.m_eState = state;
 		rule.m_sFactionKey = factionKey;
 		rule.m_sRole = role;
 
@@ -90,22 +210,56 @@ class RK29_TagRules
 				m_aRules.RemoveOrdered(i);
 		}
 
-		if (factionKey == "" && role == "" && on == onAtStart)
-			return;
-
-		m_aRules.Insert(rule);
+		if (factionKey != "" || role != "" || state != atStart)
+			m_aRules.Insert(rule);
+		DropIdleDefaults();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool IsOn(string tag, bool onAtStart, string factionKey, string role)
+	protected void DropIdleDefaults()
 	{
-		bool on = onAtStart;
+		for (int i = m_aRules.Count() - 1; i >= 0; i--)
+		{
+			if (m_aRules[i].m_eState != RK29_ETagState.DEFAULT)
+				continue;
+
+			bool undoes = false;
+			for (int j = 0; j < i; j++)
+			{
+				if (m_aRules[j].m_eState != RK29_ETagState.DEFAULT && m_aRules[i].Overlaps(m_aRules[j]))
+					undoes = true;
+			}
+
+			if (!undoes)
+				m_aRules.RemoveOrdered(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsSwitchedIn(string tag, string factionKey, string role)
+	{
+		RK29_TagRule there = new RK29_TagRule();
+		there.m_sTag = tag;
+		there.m_sFactionKey = factionKey;
+		there.m_sRole = role;
+		foreach (RK29_TagRule rule : m_aRules)
+		{
+			if (rule.m_eState != RK29_ETagState.DEFAULT && rule.Overlaps(there))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_ETagState StateFor(string tag, string factionKey, string role)
+	{
+		RK29_ETagState state = RK29_ETagState.DEFAULT;
 		foreach (RK29_TagRule rule : m_aRules)
 		{
 			if (rule.Reaches(tag, factionKey, role))
-				on = rule.m_bOn;
+				state = rule.m_eState;
 		}
-		return on;
+		return state;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -138,6 +292,7 @@ class RK29_TagRules
 			if (RecordOf(m_aRules[i]) != record)
 				continue;
 			m_aRules.RemoveOrdered(i);
+			DropIdleDefaults();
 			return true;
 		}
 		return false;
@@ -146,11 +301,30 @@ class RK29_TagRules
 	//------------------------------------------------------------------------------------------------
 	static string RecordOf(notnull RK29_TagRule rule)
 	{
-		string on = "0";
-		if (rule.m_bOn)
-			on = "1";
-		return rule.m_sTag + FIELD_SEPARATOR + on + FIELD_SEPARATOR + rule.m_sFactionKey + FIELD_SEPARATOR
-			+ rule.m_sRole;
+		return rule.m_sTag + FIELD_SEPARATOR + StateText(rule.m_eState) + FIELD_SEPARATOR
+			+ rule.m_sFactionKey + FIELD_SEPARATOR + rule.m_sRole;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string StateText(RK29_ETagState state)
+	{
+		int number = state;
+		return number.ToString();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool ReadState(string text, out RK29_ETagState state)
+	{
+		array<RK29_ETagState> states = {RK29_ETagState.OFF, RK29_ETagState.ON, RK29_ETagState.DEFAULT};
+		foreach (RK29_ETagState known : states)
+		{
+			if (StateText(known) != text)
+				continue;
+
+			state = known;
+			return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -188,7 +362,8 @@ class RK29_TagRules
 
 			RK29_TagRule rule = new RK29_TagRule();
 			rule.m_sTag = fields[0];
-			rule.m_bOn = fields[1] == "1";
+			if (!ReadState(fields[1], rule.m_eState))
+				continue;
 			rule.m_sFactionKey = fields[2];
 			rule.m_sRole = fields[3];
 			m_aRules.Insert(rule);
@@ -206,7 +381,7 @@ class RK29_KitTags
 	//! A word in a switch that means every side or every role.
 	static const string EVERY = "all";
 
-	protected static const string USAGE = "/kittag add|remove <tag> [side|all] [role|all], /kittag reset, /kittag list, /kittag tags";
+	protected static const string USAGE = "/kittag add|remove|default <tag> [side|all] [role|all], /kittag reset, /kittag list, /kittag tags";
 	protected static const string NOT_SWITCHED_HERE = "tags are switched on the server of a Game Master game mode";
 	protected static const string NO_RIGHTS = "Switching kit tags needs an admin or a Game Master";
 
@@ -219,15 +394,21 @@ class RK29_KitTags
 	//! Answers "" when done, else why not.
 	static string Add_S(string tag, string factionKey = "", string role = "")
 	{
-		return Switch_S(tag, true, factionKey, role);
+		return Switch_S(tag, RK29_ETagState.ON, factionKey, role);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Takes gear with this tag away from a side ("" = every side) and a role ("" = every role).
-	//! Answers "" when done, else why not.
+	//! Takes gear with this tag away from a side ("" = every side) and a role ("" = every role),
+	//! the catalog's exceptions among them. Answers "" when done, else why not.
 	static string Remove_S(string tag, string factionKey = "", string role = "")
 	{
-		return Switch_S(tag, false, factionKey, role);
+		return Switch_S(tag, RK29_ETagState.OFF, factionKey, role);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string Default_S(string tag, string factionKey = "", string role = "")
+	{
+		return Switch_S(tag, RK29_ETagState.DEFAULT, factionKey, role);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -244,7 +425,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static string Switch_S(string tag, bool on, string factionKey, string role)
+	protected static string Switch_S(string tag, RK29_ETagState state, string factionKey, string role)
 	{
 		SCR_GameModeEditor gm = Holder();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -253,18 +434,18 @@ class RK29_KitTags
 
 		RK29_TagRules rules = new RK29_TagRules();
 		rules.FromWire(gm.RK29_GetTagWire());
-		string refused = SwitchIn(mgr.Setup(), rules, tag, on, factionKey, role);
+		string refused = SwitchIn(mgr.Setup(), rules, tag, state, factionKey, role);
 		if (refused != "")
 			return refused;
 
 		gm.RK29_SetTagWire_S(rules.ToWire());
-		Print(string.Format("[RK29] kit tags: %1", Describe(tag, on, factionKey, role)), LogLevel.NORMAL);
+		Print(string.Format("[RK29] kit tags: %1", Describe(tag, state, factionKey, role)), LogLevel.NORMAL);
 		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string SwitchIn(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag, bool on,
-		string factionKey, string role)
+	static string SwitchIn(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag,
+		RK29_ETagState state, string factionKey, string role)
 	{
 		if (!IsKnown(setup, tag))
 			return "there is no tag called '" + tag + "'";
@@ -277,7 +458,7 @@ class RK29_KitTags
 		Expand(setup, tag, tags);
 		foreach (string t : tags)
 		{
-			rules.Switch(t, on, factionKey, role, OnAtStart(setup, t));
+			rules.Switch(t, state, factionKey, role, StateAtStart(setup, t));
 		}
 
 		return "";
@@ -318,7 +499,8 @@ class RK29_KitTags
 			return "Every tag is as the catalog says again";
 		}
 
-		if ((verb != "add" && verb != "remove") || words.Count() < 2 || words.Count() > 4)
+		RK29_ETagState state;
+		if (!ReadVerb(verb, state) || words.Count() < 2 || words.Count() > 4)
 			return USAGE;
 
 		string tag = words[1];
@@ -342,15 +524,25 @@ class RK29_KitTags
 				return "'" + words[i] + "' is not a side or a role";
 		}
 
-		bool on = verb == "add";
-		string refused;
-		if (on)
-			refused = Add_S(tag, factionKey, role);
-		else
-			refused = Remove_S(tag, factionKey, role);
+		string refused = Switch_S(tag, state, factionKey, role);
 		if (refused != "")
 			return refused;
-		return Describe(tag, on, factionKey, role) + ". Gear already worn stays until the kit is issued again";
+		return Describe(tag, state, factionKey, role) + ". Gear already worn stays until the kit is issued again";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool ReadVerb(string verb, out RK29_ETagState state)
+	{
+		if (verb == "add")
+			state = RK29_ETagState.ON;
+		else if (verb == "remove")
+			state = RK29_ETagState.OFF;
+		else if (verb == "default")
+			state = RK29_ETagState.DEFAULT;
+		else
+			return false;
+
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -391,8 +583,8 @@ class RK29_KitTags
 			verb.ToLower();
 		}
 
-		bool known = verb == "add" || verb == "remove" || verb == "reset" || verb == "list"
-			|| verb == "tags";
+		RK29_ETagState state;
+		bool known = ReadVerb(verb, state) || verb == "reset" || verb == "list" || verb == "tags";
 		if (!known)
 			return USAGE;
 
@@ -430,20 +622,12 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsOnIn(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag, string factionKey,
-		string role)
-	{
-		return rules.IsOn(tag, OnAtStart(setup, tag), factionKey, role);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected static string SwitchedList(notnull RK29_KitSetup setup)
 	{
 		array<string> lines = {};
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (string tag : setup.OffAtStartTags())
 		{
-			if (def && def.m_bOffAtStart)
-				lines.Insert(def.m_sId + " is off at start");
+			lines.Insert(tag + " is off at start" + ExceptText(setup.TagExceptsOf(tag)));
 		}
 
 		RK29_TagRules rules = Rules();
@@ -452,13 +636,27 @@ class RK29_KitTags
 			for (int i = 0, n = rules.Count(); i < n; i++)
 			{
 				RK29_TagRule rule = rules.RuleAt(i);
-				lines.Insert(Describe(rule.m_sTag, rule.m_bOn, rule.m_sFactionKey, rule.m_sRole));
+				lines.Insert(Describe(rule.m_sTag, rule.m_eState, rule.m_sFactionKey, rule.m_sRole));
 			}
 		}
 
 		if (lines.IsEmpty())
 			return "No tag is switched: every kit has all its gear";
 		return SCR_StringHelper.Join("\n", lines);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string ExceptText(array<RK29_TagExcept> excepts)
+	{
+		if (!excepts || excepts.IsEmpty())
+			return "";
+
+		array<string> who = {};
+		foreach (RK29_TagExcept except : excepts)
+		{
+			who.Insert(except.Describe());
+		}
+		return ", except for " + SCR_StringHelper.Join(", ", who);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -485,7 +683,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string Describe(string tag, bool on, string factionKey, string role)
+	static string Describe(string tag, RK29_ETagState state, string factionKey, string role)
 	{
 		string who = "every side";
 		if (factionKey != "")
@@ -495,25 +693,34 @@ class RK29_KitTags
 		else
 			who += ", every role";
 
-		if (on)
+		if (state == RK29_ETagState.ON)
 			return string.Format("%1 given back to %2", tag, who);
+		if (state == RK29_ETagState.DEFAULT)
+			return string.Format("%1 back to default for %2", tag, who);
 		return string.Format("%1 taken away from %2", tag, who);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The tags off for this side and role now, the catalog's off-at-start ones included.
 	static void CollectOff(notnull RK29_KitSetup setup, string factionKey, string role,
-		notnull array<string> outTags)
+		notnull RK29_TagsOff outOff)
 	{
-		RK29_TagRules rules = Rules();
+		CollectOffIn(setup, Rules(), factionKey, role, outOff);
+	}
 
+	//------------------------------------------------------------------------------------------------
+	static void CollectOffIn(notnull RK29_KitSetup setup, RK29_TagRules rules, string factionKey, string role,
+		notnull RK29_TagsOff outOff)
+	{
 		array<string> offAtStart = setup.OffAtStartTags();
 		foreach (string startOff : offAtStart)
 		{
-			if (outTags.Contains(startOff))
+			if (rules && rules.StateFor(startOff, factionKey, role) != RK29_ETagState.DEFAULT)
 				continue;
-			if (!rules || !rules.IsOn(startOff, false, factionKey, role))
-				outTags.Insert(startOff);
+
+			array<string> guns = {};
+			if (!IsExcepted(setup, startOff, factionKey, role, guns))
+				outOff.Insert(startOff, guns);
 		}
 
 		if (!rules)
@@ -523,9 +730,29 @@ class RK29_KitTags
 		rules.CollectTags(switched);
 		foreach (string tag : switched)
 		{
-			if (!outTags.Contains(tag) && !rules.IsOn(tag, !offAtStart.Contains(tag), factionKey, role))
-				outTags.Insert(tag);
+			if (rules.StateFor(tag, factionKey, role) == RK29_ETagState.OFF)
+				outOff.Insert(tag);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsExcepted(notnull RK29_KitSetup setup, string tag, string factionKey, string role,
+		notnull array<string> outGuns)
+	{
+		array<RK29_TagExcept> excepts = setup.TagExceptsOf(tag);
+		if (!excepts)
+			return false;
+
+		foreach (RK29_TagExcept except : excepts)
+		{
+			if (!except.Reaches(factionKey, role))
+				continue;
+			if (except.m_sGun == "")
+				return true;
+			if (!outGuns.Contains(except.m_sGun))
+				outGuns.Insert(except.m_sGun);
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -545,10 +772,14 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool OnAtStart(notnull RK29_KitSetup setup, string tag)
+	static RK29_ETagState StateAtStart(notnull RK29_KitSetup setup, string tag)
 	{
 		array<string> offAtStart = setup.OffAtStartTags();
-		return !offAtStart.Contains(tag);
+		if (!offAtStart.Contains(tag))
+			return RK29_ETagState.ON;
+		if (setup.TagExceptsOf(tag))
+			return RK29_ETagState.DEFAULT;
+		return RK29_ETagState.OFF;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -636,7 +867,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
+	static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
 	{
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
@@ -647,7 +878,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsRole(notnull RK29_KitSetup setup, string role)
+	static bool IsRole(notnull RK29_KitSetup setup, string role)
 	{
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
@@ -672,7 +903,7 @@ class RK29_KitTags
 	//! Every tag a row has in list `g`: its own, its payload's, and what the payload says it is.
 	//! `ownerWeapon` is the gun whose list this is, "" for a kit's own list.
 	static void TagsOf(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
-		notnull RK29_ChoiceEntryBase e, string ownerWeapon, notnull array<string> outTags)
+		notnull RK29_ChoiceEntryBase e, notnull array<string> outTags)
 	{
 		AddAll(e.m_aTags, outTags);
 		if (e.m_bDonorOnly)
@@ -710,7 +941,7 @@ class RK29_KitTags
 
 		RK29_EntryItem item = RK29_EntryItem.Cast(e);
 		if (item)
-			ItemTagsOf(setup, item, ownerWeapon, outTags);
+			ItemTagsOf(setup, item, outTags);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -724,36 +955,18 @@ class RK29_KitTags
 
 	//------------------------------------------------------------------------------------------------
 	//! The type by the precedence RK29_KitCompose.EmitCarriedRow packs by: the row's own beside a
-	//! prefab, an item's, then the gun's ammunition type.
+	//! prefab, else the item's.
 	protected static void ItemTagsOf(notnull RK29_KitSetup setup, notnull RK29_EntryItem item,
-		string ownerWeapon, notnull array<string> outTags)
+		notnull array<string> outTags)
 	{
-		RK29_WeaponDef gun = setup.FindWeaponDef(ownerWeapon);
-		bool ofTheGun = item.m_sAlias != "" && RK29_KitCompose.DeclaresAmmo(gun, item.m_sAlias);
-
-		string ammoName;
-		if (item.m_sPrefab == ResourceName.Empty)
-		{
-			if (ofTheGun)
-				ammoName = item.m_sAlias;
-			else if (item.m_sAlias == "")
-				ammoName = item.m_sVariant;
-		}
-		AddAll(setup.FindAmmoTags(ammoName), outTags);
-
 		string typeId = item.m_sType;
-		if (item.m_sAlias != "" && !ofTheGun)
+		RK29_ItemAlias alias = setup.FindAlias(item.m_sAlias);
+		if (alias)
 		{
-			RK29_ItemAlias alias = setup.FindAlias(item.m_sAlias);
-			if (alias)
-			{
-				AddAll(alias.m_aTags, outTags);
-				if (item.m_sPrefab == ResourceName.Empty)
-					typeId = alias.m_sType;
-			}
+			AddAll(alias.m_aTags, outTags);
+			if (item.m_sPrefab == ResourceName.Empty)
+				typeId = alias.m_sType;
 		}
-		if (typeId == "" && gun)
-			typeId = gun.m_sAmmoType;
 
 		if (typeId != "" && !outTags.Contains(typeId))
 			outTags.Insert(typeId);

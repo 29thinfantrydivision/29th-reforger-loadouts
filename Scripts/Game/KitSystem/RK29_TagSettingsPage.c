@@ -1,4 +1,12 @@
 //------------------------------------------------------------------------------------------------
+class RK29_TagScope
+{
+	string m_sSide;
+	string m_sRole;
+	ref RK29_TagsOff m_Off = new RK29_TagsOff();
+}
+
+//------------------------------------------------------------------------------------------------
 class RK29_TagSettingsPage : GM29_ModSettingsPage
 {
 	static const string PAGE_ID = "loadouts";
@@ -12,8 +20,6 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	static const string SNAPSHOT_RULES = "rules";
 
 	static const string PICK_NONE = "none";
-	static const string SWITCH_ON = "1";
-	static const string SWITCH_OFF = "0";
 	static const string TOKEN_SEPARATOR = ":";
 
 	protected static const string LABEL_SEPARATOR = " / ";
@@ -120,7 +126,9 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		bool showAll = GetShownValue(KEY_SHOW_ALL) == GM29_ModSetting.BoolValue(true);
 		array<string> switchIds = { PICK_NONE };
 		array<string> switchLabels = { "Switch a tag..." };
-		DeclareSwitchOptions(setup, rules, showAll, switched, kitSides, kitRoles, switchIds, switchLabels);
+		array<ref RK29_TagScope> scopes = {};
+		PickedScopes(setup, rules, kitSides, kitRoles, scopes);
+		DeclareSwitchOptions(setup, rules, showAll, switched, scopes, switchIds, switchLabels);
 		rows.Insert(GM29_ModSetting.OptionDynamic(KEY_SWITCH, "Switch", PICK_NONE, switchIds, switchLabels));
 
 		array<string> live = {};
@@ -133,9 +141,8 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 
 	//------------------------------------------------------------------------------------------------
 	protected void DeclareSwitchOptions(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, bool showAll,
-		notnull array<string> switched,
-		notnull array<string> kitSides, notnull array<string> kitRoles, notnull array<string> outIds,
-		notnull array<string> outLabels)
+		notnull array<string> switched, notnull array<ref RK29_TagScope> scopes,
+		notnull array<string> outIds, notnull array<string> outLabels)
 	{
 		array<string> contained = {};
 		foreach (RK29_TagDef def : setup.m_aTagDefs)
@@ -152,14 +159,14 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		foreach (RK29_TagDef root : setup.m_aTagDefs)
 		{
 			if (root && root.m_sId != "" && !contained.Contains(root.m_sId))
-				ListTag(setup, rules, root, "", showAll, switched, kitSides, kitRoles, outIds, outLabels);
+				ListTag(setup, rules, root, "", showAll, switched, scopes, outIds, outLabels);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void ListTag(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, notnull RK29_TagDef def,
 		string parentLabel, bool showAll,
-		notnull array<string> switched, notnull array<string> kitSides, notnull array<string> kitRoles,
+		notnull array<string> switched, notnull array<ref RK29_TagScope> scopes,
 		notnull array<string> outIds, notnull array<string> outLabels)
 	{
 		string label = parentLabel;
@@ -169,16 +176,21 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			if (parentLabel != "")
 				label = parentLabel + LABEL_SEPARATOR + label;
 
-			int state = StateOf(setup, rules, def.m_sId, kitSides, kitRoles);
+			int state = StateOf(setup, def.m_sId, scopes);
 			if (state != STATE_ON)
 			{
-				outIds.Insert(SwitchToken(true, def.m_sId));
+				outIds.Insert(SwitchToken(RK29_ETagState.ON, def.m_sId));
 				outLabels.Insert(label + " - turn on");
 			}
 			if (state != STATE_OFF)
 			{
-				outIds.Insert(SwitchToken(false, def.m_sId));
+				outIds.Insert(SwitchToken(RK29_ETagState.OFF, def.m_sId));
 				outLabels.Insert(label + " - turn off");
+			}
+			if (IsSwitched(setup, rules, def.m_sId, scopes))
+			{
+				outIds.Insert(SwitchToken(RK29_ETagState.DEFAULT, def.m_sId));
+				outLabels.Insert(label + " - back to default");
 			}
 		}
 
@@ -188,7 +200,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		foreach (RK29_TagDef child : def.m_aContains)
 		{
 			if (child)
-				ListTag(setup, rules, child, label, showAll, switched, kitSides, kitRoles, outIds, outLabels);
+				ListTag(setup, rules, child, label, showAll, switched, scopes, outIds, outLabels);
 		}
 	}
 
@@ -392,17 +404,17 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 				continue;
 			}
 
-			bool on;
+			RK29_ETagState state;
 			string tag;
 			string factionKey;
 			string role;
-			if (!ReadSwitch(op, on, tag, factionKey, role))
+			if (!ReadSwitch(op, state, tag, factionKey, role))
 			{
 				outRefusals.Insert(op + ": not a switch");
 				continue;
 			}
 
-			string refused = RK29_KitTags.SwitchIn(setup, rules, tag, on, factionKey, role);
+			string refused = RK29_KitTags.SwitchIn(setup, rules, tag, state, factionKey, role);
 			if (refused != "")
 				outRefusals.Insert(op + ": " + refused);
 			else
@@ -438,7 +450,6 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			sizes.InsertAt(reached.Count(), at);
 		}
 
-		array<string> offAtStart = setup.OffAtStartTags();
 		foreach (string group : groups)
 		{
 			array<string> members = {};
@@ -450,12 +461,12 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 					continue;
 
 				array<int> matches = {};
-				if (!MatchGroup(rules, outLineOf, members, like, offAtStart, matches))
+				if (!MatchGroup(setup, rules, outLineOf, group, members, like, matches))
 					continue;
 
 				RK29_TagRule head = new RK29_TagRule();
 				head.m_sTag = group;
-				head.m_bOn = like.m_bOn;
+				head.m_eState = like.m_eState;
 				head.m_sFactionKey = like.m_sFactionKey;
 				head.m_sRole = like.m_sRole;
 				int line = outHeads.Insert(head);
@@ -474,17 +485,21 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool MatchGroup(notnull RK29_TagRules rules, notnull array<int> lineOf,
-		notnull array<string> members, notnull RK29_TagRule like, notnull array<string> offAtStart,
-		notnull array<int> outMatches)
+	protected static bool MatchGroup(notnull RK29_KitSetup setup, notnull RK29_TagRules rules,
+		notnull array<int> lineOf, string group, notnull array<string> members,
+		notnull RK29_TagRule like, notnull array<int> outMatches)
 	{
+		bool headed = FindSame(rules, lineOf, group, like) >= 0;
 		bool everywhere = like.m_sFactionKey == "" && like.m_sRole == "";
 		foreach (string member : members)
 		{
 			int same = FindSame(rules, lineOf, member, like);
 			if (same >= 0)
 				outMatches.Insert(same);
-			else if (!everywhere || offAtStart.Contains(member) == like.m_bOn)
+			else if (like.m_eState == RK29_ETagState.DEFAULT && (headed || IsGroup(setup.FindTagDef(member)))
+				&& !rules.IsSwitchedIn(member, like.m_sFactionKey, like.m_sRole))
+				continue;
+			else if (!everywhere || RK29_KitTags.StateAtStart(setup, member) != like.m_eState)
 				return false;
 		}
 
@@ -501,7 +516,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 				continue;
 
 			RK29_TagRule rule = rules.RuleAt(j);
-			if (rule.m_sTag == tag && rule.m_bOn == like.m_bOn && rule.m_sFactionKey == like.m_sFactionKey
+			if (rule.m_sTag == tag && rule.m_eState == like.m_eState && rule.m_sFactionKey == like.m_sFactionKey
 				&& rule.m_sRole == like.m_sRole)
 				return j;
 		}
@@ -513,8 +528,10 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	protected static string LineLabel(notnull RK29_TagRule rule)
 	{
 		string state = " off";
-		if (rule.m_bOn)
+		if (rule.m_eState == RK29_ETagState.ON)
 			state = " on";
+		else if (rule.m_eState == RK29_ETagState.DEFAULT)
+			state = " default";
 
 		string side = "every side";
 		if (rule.m_sFactionKey != "")
@@ -646,12 +663,12 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			string undone = RecordOfAction(op);
 			if (undone == "")
 			{
-				bool on;
+				RK29_ETagState state;
 				string tag;
 				string factionKey;
 				string role;
-				if (ReadSwitch(op, on, tag, factionKey, role))
-					lines.Insert(RK29_KitTags.Describe(Pretty(tag), on, factionKey, role));
+				if (ReadSwitch(op, state, tag, factionKey, role))
+					lines.Insert(RK29_KitTags.Describe(Pretty(tag), state, factionKey, role));
 				continue;
 			}
 
@@ -666,8 +683,8 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 
 			foreach (RK29_TagRule head : heads)
 			{
-				lines.Insert("undone: " + RK29_KitTags.Describe(Pretty(head.m_sTag), head.m_bOn, head.m_sFactionKey,
-					head.m_sRole));
+				lines.Insert("undone: " + RK29_KitTags.Describe(Pretty(head.m_sTag), head.m_eState,
+					head.m_sFactionKey, head.m_sRole));
 			}
 		}
 
@@ -713,40 +730,73 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected int StateOf(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag,
-		notnull array<string> kitSides, notnull array<string> kitRoles)
+	protected void PickedScopes(notnull RK29_KitSetup setup, notnull RK29_TagRules rules,
+		notnull array<string> kitSides, notnull array<string> kitRoles, notnull array<ref RK29_TagScope> outScopes)
 	{
-		array<string> leaves = {};
-		CollectLeaves(setup, tag, leaves);
-
-		array<string> sides = {};
-		array<string> roles = {};
 		foreach (int k, string kitSide : kitSides)
 		{
 			if (m_sSide != RK29_KitTags.EVERY && kitSide != m_sSide)
 				continue;
 			if (m_sRole != RK29_KitTags.EVERY && kitRoles[k] != m_sRole)
 				continue;
-			sides.Insert(kitSide);
-			roles.Insert(kitRoles[k]);
+
+			RK29_TagScope scope = new RK29_TagScope();
+			scope.m_sSide = kitSide;
+			scope.m_sRole = kitRoles[k];
+			outScopes.Insert(scope);
 		}
 
-		if (sides.IsEmpty())
+		if (outScopes.IsEmpty())
 		{
-			sides.Insert(PickedSide());
-			roles.Insert(PickedRole());
+			RK29_TagScope picked = new RK29_TagScope();
+			picked.m_sSide = PickedSide();
+			picked.m_sRole = PickedRole();
+			outScopes.Insert(picked);
 		}
+
+		foreach (RK29_TagScope each : outScopes)
+		{
+			RK29_KitTags.CollectOffIn(setup, rules, each.m_sSide, each.m_sRole, each.m_Off);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool IsSwitched(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, string tag,
+		notnull array<ref RK29_TagScope> scopes)
+	{
+		if (rules.Count() == 0)
+			return false;
+
+		array<string> reached = {};
+		RK29_KitTags.Expand(setup, tag, reached);
+		foreach (RK29_TagScope scope : scopes)
+		{
+			foreach (string t : reached)
+			{
+				if (rules.StateFor(t, scope.m_sSide, scope.m_sRole) != RK29_ETagState.DEFAULT)
+					return true;
+			}
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int StateOf(notnull RK29_KitSetup setup, string tag, notnull array<ref RK29_TagScope> scopes)
+	{
+		array<string> leaves = {};
+		CollectLeaves(setup, tag, leaves);
 
 		int on;
 		int off;
-		foreach (int i, string side : sides)
+		foreach (RK29_TagScope scope : scopes)
 		{
 			foreach (string leaf : leaves)
 			{
-				if (RK29_KitTags.IsOnIn(setup, rules, leaf, side, roles[i]))
-					on++;
-				else
+				bool isOff = scope.m_Off.Contains(leaf);
+				if (isOff)
 					off++;
+				if (!isOff || scope.m_Off.HasExceptGuns(leaf))
+					on++;
 			}
 		}
 
@@ -774,8 +824,10 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsGroup(notnull RK29_TagDef def)
+	protected static bool IsGroup(RK29_TagDef def)
 	{
+		if (!def)
+			return false;
 		return (def.m_aContains && !def.m_aContains.IsEmpty())
 			|| (def.m_aAlsoReaches && !def.m_aAlsoReaches.IsEmpty());
 	}
@@ -873,26 +925,23 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected string SwitchToken(bool on, string tag)
+	protected string SwitchToken(RK29_ETagState state, string tag)
 	{
-		string state = SWITCH_OFF;
-		if (on)
-			state = SWITCH_ON;
-		return state + TOKEN_SEPARATOR + tag + TOKEN_SEPARATOR + m_sSide + TOKEN_SEPARATOR + m_sRole;
+		return RK29_TagRules.StateText(state) + TOKEN_SEPARATOR + tag + TOKEN_SEPARATOR + m_sSide + TOKEN_SEPARATOR
+			+ m_sRole;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool ReadSwitch(string value, out bool on, out string tag, out string factionKey,
-		out string role)
+	protected static bool ReadSwitch(string value, out RK29_ETagState state, out string tag,
+		out string factionKey, out string role)
 	{
 		array<string> fields = {};
 		value.Split(TOKEN_SEPARATOR, fields, false);
 		if (fields.Count() != 4)
 			return false;
 
-		if (fields[0] != SWITCH_ON && fields[0] != SWITCH_OFF)
+		if (!RK29_TagRules.ReadState(fields[0], state))
 			return false;
-		on = fields[0] == SWITCH_ON;
 
 		tag = fields[1];
 		if (tag == "")

@@ -846,6 +846,12 @@ class RK29_LoadoutMenu
 	protected bool DropBlockedPicks()
 	{
 		bool changed = false;
+		foreach (RK29_ResolvedGroup ammo : m_aOffer)
+		{
+			if (ammo && RK29_KitResolve.PicksGoneAmmo(ammo, m_aPicks) && DropPicksOf(ammo.m_sId))
+				changed = true;
+		}
+
 		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
 		{
 			RK29_ChoicePick pick = m_aPicks[i];
@@ -899,16 +905,24 @@ class RK29_LoadoutMenu
 				continue;
 			if (RK29_MenuRowKit.GroupSpendOf(budgeted, m_aPicks) <= budgeted.m_iBudget)
 				continue;
-			for (int i = m_aPicks.Count() - 1; i >= 0; i--)
-			{
-				if (m_aPicks[i] && m_aPicks[i].m_sGroup == budgeted.m_sId)
-				{
-					m_aPicks.RemoveOrdered(i);
-					changed = true;
-				}
-			}
+			if (DropPicksOf(budgeted.m_sId))
+				changed = true;
 		}
 		return changed;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool DropPicksOf(string groupId)
+	{
+		bool dropped = false;
+		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
+		{
+			if (!m_aPicks[i] || m_aPicks[i].m_sGroup != groupId)
+				continue;
+			m_aPicks.RemoveOrdered(i);
+			dropped = true;
+		}
+		return dropped;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1296,7 +1310,7 @@ class RK29_LoadoutMenu
 		if (gearSet)
 			return gearSet.m_sIconPrefab;
 
-		return ItemEntryPrefab(g, e);
+		return ItemEntryPrefab(e);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1387,7 +1401,7 @@ class RK29_LoadoutMenu
 		if (defined != "")
 			return defined;
 
-		ResourceName prefab = ItemEntryPrefab(g, e);
+		ResourceName prefab = ItemEntryPrefab(e);
 		if (prefab != ResourceName.Empty)
 		{
 			string itemName = RK29_ItemNames.Get(prefab);
@@ -1402,12 +1416,9 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What one item entry will become, resolved the way the apply pass resolves it: through the
-	//! owning weapon's own ammo table where the group has an owner, the faction item catalog
-	//! otherwise. Empty for an entry this faction does not field, and for one that is not an item.
-	//! The group is optional: it matters only for a variant or a weapon-scoped alias, where the
-	//! round is a different prefab per gun.
-	ResourceName ItemEntryPrefab(RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
+	//! What one item entry will become, resolved the way the apply pass resolves it. Empty for an
+	//! entry this faction does not field, and for one that is not an item.
+	ResourceName ItemEntryPrefab(notnull RK29_ResolvedEntry e)
 	{
 		RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
 		if (!item)
@@ -1417,16 +1428,7 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return ResourceName.Empty;
 
-		ResourceName ownerPrefab;
-		RK29_WeaponDef ownerDef;
-		if (g && g.m_sOwnerWeapon != "")
-		{
-			ownerPrefab = RK29_KitResolve.WeaponPrefabOfId(setup, g.m_sOwnerWeapon, m_sFactionKey);
-			ownerDef = setup.FindWeaponDef(g.m_sOwnerWeapon);
-		}
-
-		return RK29_KitResolve.ResolveItemPrefabFor(item, ownerPrefab, ownerDef, m_sFactionKey,
-			setup);
+		return RK29_KitResolve.ResolveItemPrefabFor(item, m_sFactionKey, setup);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1717,7 +1719,7 @@ class RK29_LoadoutMenu
 	//! not carry. One item per line either way; a comma-joined list of six magazines is unreadable.
 	protected bool ApplyBlockers(notnull array<string> outReasons)
 	{
-		// by id: a class carrying two grenade launchers offers ugl_grenades twice, and picks are keyed
+		// by id: a class carrying two grenade launchers offers their grenades twice, and picks are keyed
 		// by group id, so both copies are the same shortfall said once
 		array<string> named = {};
 		foreach (RK29_ResolvedGroup g : m_aOffer)
