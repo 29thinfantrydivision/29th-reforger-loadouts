@@ -50,8 +50,8 @@ class RK29_KitResolve
 	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
 	//!   -> PullGearSetOwnedGroups -> FinalisePasses
 	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceWornAreas,
-	//!   EnforceGarmentSlots, EnforceExclusions (the rest), OfferLoadedSelectors, DropEmptyGroups,
-	//!   SortOfferByPlace).
+	//!   EnforceGarmentSlots, EnforceGearRules, EnforceExclusions (the rest), EnforceWornAreas,
+	//!   OfferLoadedSelectors, DropEmptyGroups, SortOfferByPlace).
 	//!
 	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
@@ -67,7 +67,7 @@ class RK29_KitResolve
 	//!     OfferWeaponReferencedGroups); DropEmptyGroups drops whole groups; ApplyContents drops either, from the kit's own groups, and a gear set's
 	//!     variant from that set's. Nothing else removes anything.
 	//!   Mark only - EnforceAttachmentLegality, EnforceWornAreas and EnforceGarmentSlots set
-	//!     m_bBlocked and leave the row on screen; EnforceExclusions does the same for the kit's own rulings and stamps
+	//!     m_bBlocked and leave the row on screen; EnforceGearRules and EnforceExclusions do the same for the gear rules and the kit's own rulings and stamp
 	//!     m_sExcludes on the rows that cause them.
 	//!   Reorder - PutDonorsLast wherever entries arrive (entries), SortOfferByPlace last (groups).
 	//!
@@ -946,6 +946,7 @@ class RK29_KitResolve
 		EnforceAttachmentLegality(outGroups, picks, setup, factionKey);
 		EnforceWornAreas(outGroups, picks, setup, factionKey);
 		EnforceGarmentSlots(outGroups, picks, setup, factionKey, withheld);
+		EnforceGearRules(outGroups, picks, setup);
 		EnforceExclusions(outGroups, picks, comp, false);
 		EnforceWornAreas(outGroups, picks, setup, factionKey);
 		OfferLoadedSelectors(outGroups, setup);
@@ -1478,6 +1479,119 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void EnforceGearRules(notnull array<ref RK29_ResolvedGroup> groups,
+		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup)
+	{
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || !g.IsClothingGroup())
+				continue;
+
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				array<RK29_IndexedFitRule> rules = {};
+				CollectGearRules(setup, e, rules);
+				if (!rules.IsEmpty())
+					EnforceGearRulesOn(g, e, rules, groups, picks, setup);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void CollectGearRules(notnull RK29_KitSetup setup, RK29_ResolvedEntry e,
+		notnull array<RK29_IndexedFitRule> outRules)
+	{
+		if (!e)
+			return;
+
+		RK29_EntryGarment worn = RK29_EntryGarment.Cast(e.m_Def);
+		if (!worn)
+			return;
+
+		RK29_GarmentDef def = setup.FindGarmentDef(worn.m_sGarment);
+		if (def)
+			setup.FitRules().CollectGarmentRules(def, outRules);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void EnforceGearRulesOn(notnull RK29_ResolvedGroup g,
+		notnull RK29_ResolvedEntry e, notnull array<RK29_IndexedFitRule> rules,
+		notnull array<ref RK29_ResolvedGroup> groups, array<ref RK29_ChoicePick> picks,
+		notnull RK29_KitSetup setup)
+	{
+		RK29_ResolvedGroup source = FindGearRuleSource(groups, rules, setup);
+		if (source)
+			MarkGearRuled(source, rules, g.m_sId + "/" + e.m_sId, setup);
+
+		foreach (RK29_ResolvedGroup guns : groups)
+		{
+			if (guns && guns.IsWeaponGroup()
+				&& GearRulesAllow(rules, ExclusiveAnswer(guns, picks), setup))
+				return;
+		}
+
+		RK29_ResolvedEntry held;
+		if (source)
+		{
+			held = ExclusiveAnswer(source, picks);
+			if (!held)
+				return;
+		}
+		if (e.m_bBlocked)
+			return;
+
+		e.m_bBlocked = true;
+		e.m_bBlockedMissing = false;
+		e.m_iBlockedOver = 0;
+		if (!held)
+			return;
+
+		e.m_sBlockedGroup = source.m_sId;
+		e.m_sBlockedEntry = held.m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static RK29_ResolvedGroup FindGearRuleSource(notnull array<ref RK29_ResolvedGroup> groups,
+		notnull array<RK29_IndexedFitRule> rules, notnull RK29_KitSetup setup)
+	{
+		foreach (RK29_ResolvedGroup guns : groups)
+		{
+			if (!guns || !guns.IsWeaponGroup())
+				continue;
+
+			foreach (RK29_ResolvedEntry gun : guns.m_aEntries)
+			{
+				if (GearRulesAllow(rules, gun, setup))
+					return guns;
+			}
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool GearRulesAllow(notnull array<RK29_IndexedFitRule> rules, RK29_ResolvedEntry gun,
+		notnull RK29_KitSetup setup)
+	{
+		if (!gun)
+			return false;
+
+		RK29_EntryWeapon held = RK29_EntryWeapon.Cast(gun.m_Def);
+		return held && RK29_FitRuleIndex.AllAllow(rules, held.m_sWeapon,
+			WeaponVersionOf(setup, held.m_sWeapon));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void MarkGearRuled(notnull RK29_ResolvedGroup source,
+		notnull array<RK29_IndexedFitRule> rules, string what, notnull RK29_KitSetup setup)
+	{
+		foreach (RK29_ResolvedEntry gun : source.m_aEntries)
+		{
+			if (gun && gun.m_sExcludes == "" && !GearRulesAllow(rules, gun, setup))
+				gun.m_sExcludes = what;
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The kit's own rulings. Two calls: `weaponTargets` true runs before the weapon pull over the
 	//! exclusions that block a WEAPON group (kit-level, so present), false runs late, after the attachment
 	//! legality pass, over every other exclusion - a thing that pass blocked must not then satisfy an exclusion
@@ -1729,7 +1843,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Drops the entries of an attachment group the given weapon cannot mount or a fit rule keeps
+	//! Drops the entries of an attachment group the given weapon cannot mount or an attachment rule keeps
 	//! off it. Returns FALSE when the group is left with no entry - the caller then skips it
 	//! entirely.
 	protected static bool PruneUnmountable(notnull RK29_ResolvedGroup group,
@@ -1809,7 +1923,7 @@ class RK29_KitResolve
 			if (!g || g.m_sFitRefusedStart == "" || HasFlaggedDefault(g) || g.NamedStart() != "")
 				continue;
 
-			ComplainOnce(string.Format("[RK29] config ERROR - fit rule '%1' takes start '%2' off gun"
+			ComplainOnce(string.Format("[RK29] config ERROR - attachment rule '%1' takes start '%2' off gun"
 				+ " '%3', and list '%4' has no other start that fits it - flag one with m_bDefault",
 				g.m_sFitRule, g.m_sFitRefusedStart, g.m_sOwnerWeapon, g.m_sId), LogLevel.ERROR);
 		}
@@ -1818,7 +1932,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! A seat the gun comes with filled starts on that part and has no None: None would strip it,
 	//! and a muzzle without its flash hider is not something anyone means to pick. Not when a tag
-	//! or a fit rule keeps that part off the gun.
+	//! or an attachment rule keeps that part off the gun.
 	protected static void OfferStandardPart(notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
 	{

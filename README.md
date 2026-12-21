@@ -203,7 +203,8 @@ Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anythin
 lists is for officers.
 
 A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
-or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both.
+or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both. Clothes that only go
+with certain guns are not a kit's rule: that is a gear rule (below).
 
 A gun's line in `RK29_Weapons.conf` names only its ammunition. The attachments a kit offers come
 from its weapon slot: `m_aAttachments` on the slot in `m_aWeapons` names the lists, `optics`,
@@ -337,7 +338,7 @@ suppressor is tagged `detachable_suppressor`, so the list is hidden until that t
 On the M16s and AKs a suppressor greys the bayonet, and the Mark 3 is not offered on the carbine's
 M203; the SVD's TGP-V2 does not block its bayonet (RHS's data). RHS's suppressed SR-3M is the plain
 gun with its can fitted, so the can is a Muzzle pick, not a gun of its own. RHS's data for that can
-also names a 5.45 mount, which would put it on the AK-74, so the fit rule
+also names a 5.45 mount, which would put it on the AK-74, so the attachment rule
 `sr3m_suppressor_is_for_9x39` keeps it on the SR-3M. Left out on purpose: the RHS PBS-4 (a copy of
 the vanilla one) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its own gun).
 
@@ -398,11 +399,11 @@ line of its own under Switched now;
 their group ("Thermals / Thermal scopes"). Built-in types the catalog does not place are never
 listed. The switches and Show every tag go into Game Master snapshots under the page id `loadouts`.
 
-## Fit rules
+## Attachment rules and gear rules
 
 A gun's lists offer every attachment its rails can physically take. Some of those are still wrong
 for the gun: the SU-260 MDO is the M240's sight, a low red dot sits behind an M16A4's front sight
-post. `Catalogs/RK29_FitRules.conf` holds the rules that keep them off.
+post. `m_aAttachmentRules` in `Catalogs/RK29_FitRules.conf` keeps them off.
 
 A rule names gear in `m_aGear` and guns in `m_aOnlyOn` (the gear goes on these guns and no others)
 or `m_aNotOn` (never on these). Its id is the reason, and the startup check names it when something
@@ -415,9 +416,14 @@ A list (`m_aLists`) gives a name to a set of guns or of attachments, never both,
 name other lists. List names say what the guns or sights are (`front_sight_post`,
 `russian_railed_guns`), never which side carries them.
 
-Fit rules are about the gun, not balance. If the answer would change when another side or role
-carried the same gun, it belongs in that role's overrides instead. They are not tags either: a Game
-Master never switches them.
+`m_aGearRules` in the same file is for clothes that only go with certain guns, such as the harness
+with belt pouches: name the garment in `m_aGear` and its guns in `m_aOnlyWith`. The garment is greyed
+out rather than removed, on every kit of every side, while the player holds another gun from the list
+those guns are in. Startup says so if a gun would leave a kit with nothing to wear there.
+
+Both kinds of rule are about the gun, not balance. If the answer would change when another side or
+role carried the same gun, it belongs in that role's overrides instead. They are not tags either: a
+Game Master never switches them.
 
 When a rule takes a list's start off a gun, the list starts on another flagged `m_bDefault` row
 that fits (the first one in the list), or on the sight the gun comes with; with neither, the game

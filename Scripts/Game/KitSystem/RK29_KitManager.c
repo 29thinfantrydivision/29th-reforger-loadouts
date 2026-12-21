@@ -417,8 +417,10 @@ class RK29_KitManager
 			m_Setup.m_aTagDefs = {};
 		if (!m_Setup.m_aGearLists)
 			m_Setup.m_aGearLists = {};
-		if (!m_Setup.m_aFitRules)
-			m_Setup.m_aFitRules = {};
+		if (!m_Setup.m_aAttachmentRules)
+			m_Setup.m_aAttachmentRules = {};
+		if (!m_Setup.m_aGearRules)
+			m_Setup.m_aGearRules = {};
 
 		MergeCatalogs();
 
@@ -629,12 +631,20 @@ class RK29_KitManager
 						m_Setup.m_aGearLists.Insert(gearList);
 				}
 			}
-			if (fitCat.m_aRules)
+			if (fitCat.m_aAttachmentRules)
 			{
-				foreach (RK29_FitRule fitRule : fitCat.m_aRules)
+				foreach (RK29_AttachmentRule attachmentRule : fitCat.m_aAttachmentRules)
 				{
-					if (fitRule)
-						m_Setup.m_aFitRules.Insert(fitRule);
+					if (attachmentRule)
+						m_Setup.m_aAttachmentRules.Insert(attachmentRule);
+				}
+			}
+			if (fitCat.m_aGearRules)
+			{
+				foreach (RK29_GearRule gearRule : fitCat.m_aGearRules)
+				{
+					if (gearRule)
+						m_Setup.m_aGearRules.Insert(gearRule);
 				}
 			}
 		}

@@ -46,6 +46,7 @@ class RK29_KitLint
 		VerifyGearSets(setup, lists, homes, inlineWhere);
 		VerifyTags(setup, lists, homes, inlineWhere);
 		VerifyFitRules(setup, attachmentReach);
+		VerifyGearRules(setup);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -74,24 +75,24 @@ class RK29_KitLint
 		}
 
 		array<string> ruleIds = {};
-		foreach (RK29_FitRule fitRule : setup.m_aFitRules)
+		foreach (RK29_AttachmentRule attachmentRule : setup.m_aAttachmentRules)
 		{
-			if (!fitRule)
+			if (!attachmentRule)
 				continue;
-			string where = "fit rule '" + fitRule.m_sId + "'";
-			if (ruleIds.Contains(fitRule.m_sId))
+			string where = "attachment rule '" + attachmentRule.m_sId + "'";
+			if (ruleIds.Contains(attachmentRule.m_sId))
 				Complain(where + " is written twice", said);
-			ruleIds.Insert(fitRule.m_sId);
+			ruleIds.Insert(attachmentRule.m_sId);
 
-			if (!RK29_FitRuleIndex.NamesAnything(fitRule.m_aGear))
+			if (!RK29_FitRuleIndex.NamesAnything(attachmentRule.m_aGear))
 				Complain(where + " names no gear", said);
-			if (!RK29_FitRuleIndex.NamesAnything(fitRule.m_aOnlyOn)
-				&& !RK29_FitRuleIndex.NamesAnything(fitRule.m_aNotOn))
+			if (!RK29_FitRuleIndex.NamesAnything(attachmentRule.m_aOnlyOn)
+				&& !RK29_FitRuleIndex.NamesAnything(attachmentRule.m_aNotOn))
 				Complain(where + " names no gun in m_aOnlyOn or m_aNotOn", said);
 
-			ComplainIfFitNamesWrong(setup, index, fitRule.m_aGear, FIT_ATTACHMENTS, where + " m_aGear", said);
-			ComplainIfFitNamesWrong(setup, index, fitRule.m_aOnlyOn, FIT_GUNS, where + " m_aOnlyOn", said);
-			ComplainIfFitNamesWrong(setup, index, fitRule.m_aNotOn, FIT_GUNS, where + " m_aNotOn", said);
+			ComplainIfFitNamesWrong(setup, index, attachmentRule.m_aGear, FIT_ATTACHMENTS, where + " m_aGear", said);
+			ComplainIfFitNamesWrong(setup, index, attachmentRule.m_aOnlyOn, FIT_GUNS, where + " m_aOnlyOn", said);
+			ComplainIfFitNamesWrong(setup, index, attachmentRule.m_aNotOn, FIT_GUNS, where + " m_aNotOn", said);
 		}
 
 		array<string> limited = {};
@@ -100,10 +101,144 @@ class RK29_KitLint
 		{
 			RK29_AttachmentDef def = setup.FindAttachmentDef(attachmentId);
 			if (def && !FitsSomeGun(setup, index, def))
-				Complain(string.Format("fit rules leave attachment '%1' on no gun", attachmentId), said);
+				Complain(string.Format("attachment rules leave '%1' on no gun", attachmentId), said);
 		}
 
 		WarnIfFitRulesIdle(setup, index, reach, ruleIds, said);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyGearRules(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		array<string> ruleIds = {};
+		RK29_FitRuleIndex index = setup.FitRules();
+		foreach (RK29_GearRule gearRule : setup.m_aGearRules)
+		{
+			if (!gearRule)
+				continue;
+			string where = "gear rule '" + gearRule.m_sId + "'";
+			if (ruleIds.Contains(gearRule.m_sId))
+				Complain(where + " is written twice", said);
+			ruleIds.Insert(gearRule.m_sId);
+
+			if (!RK29_FitRuleIndex.NamesAnything(gearRule.m_aGear))
+				Complain(where + " names no garment", said);
+			if (!RK29_FitRuleIndex.NamesAnything(gearRule.m_aOnlyWith))
+				Complain(where + " names no gun in m_aOnlyWith", said);
+			ComplainIfFitNamesWrong(setup, index, gearRule.m_aOnlyWith, FIT_GUNS, where + " m_aOnlyWith",
+				said);
+			if (!gearRule.m_aGear)
+				continue;
+			foreach (string garmentId : gearRule.m_aGear)
+			{
+				if (!setup.FindGarmentDef(garmentId))
+					Complain(string.Format("%1 names '%2', which is no garment", where, garmentId), said);
+			}
+		}
+		if (ruleIds.IsEmpty())
+			return;
+
+		array<string> used = {};
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls)
+				continue;
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (!comp)
+				continue;
+
+			array<ref RK29_ResolvedGroup> groups = {};
+			CollectOwnGroups(setup, cls, comp, groups);
+			foreach (RK29_ResolvedGroup g : groups)
+			{
+				if (g && g.IsClothingGroup())
+					VerifyGearRulesOn(setup, cls, g, groups, used, said);
+			}
+		}
+
+		foreach (string ruleId : ruleIds)
+		{
+			if (!used.Contains(ruleId))
+				Warn(string.Format("gear rule '%1' greys nothing out on any kit", ruleId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void VerifyGearRulesOn(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+		notnull RK29_ResolvedGroup worn, notnull array<ref RK29_ResolvedGroup> groups,
+		notnull array<string> used, notnull array<string> said)
+	{
+		bool limited = false;
+		foreach (RK29_ResolvedEntry e : worn.m_aEntries)
+		{
+			array<RK29_IndexedFitRule> rules = {};
+			RK29_KitResolve.CollectGearRules(setup, e, rules);
+			if (rules.IsEmpty())
+				continue;
+
+			limited = true;
+			RK29_ResolvedGroup source = RK29_KitResolve.FindGearRuleSource(groups, rules, setup);
+			if (!source)
+			{
+				Complain(string.Format("kit '%1' offers '%2' in list '%3', but none of the guns gear"
+					+ " rule '%4' allows it with", cls.m_sKitName, e.m_sId, worn.m_sId, rules[0].m_sId), said);
+			}
+			foreach (RK29_IndexedFitRule indexed : rules)
+			{
+				if (!used.Contains(indexed.m_sId) && (!source || RefusesAGun(setup, indexed, source)))
+					used.Insert(indexed.m_sId);
+			}
+		}
+		if (!limited || worn.m_bAllowEmpty)
+			return;
+
+		foreach (RK29_ResolvedGroup guns : groups)
+		{
+			if (!guns || !guns.IsWeaponGroup())
+				continue;
+			foreach (RK29_ResolvedEntry gun : guns.m_aEntries)
+			{
+				if (gun && !CanWearWith(setup, worn, groups, guns, gun))
+					Complain(string.Format("kit '%1' must wear something from list '%2', but gear rules"
+						+ " leave nothing in it for gun '%3'", cls.m_sKitName, worn.m_sId, gun.m_sId), said);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RefusesAGun(notnull RK29_KitSetup setup, notnull RK29_IndexedFitRule indexed,
+		notnull RK29_ResolvedGroup guns)
+	{
+		array<RK29_IndexedFitRule> alone = {indexed};
+		foreach (RK29_ResolvedEntry gun : guns.m_aEntries)
+		{
+			if (gun && !RK29_KitResolve.GearRulesAllow(alone, gun, setup))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool CanWearWith(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup worn,
+		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_ResolvedGroup guns,
+		notnull RK29_ResolvedEntry gun)
+	{
+		foreach (RK29_ResolvedEntry e : worn.m_aEntries)
+		{
+			if (!e || !e.m_Def || e.m_Def.m_bDonorOnly)
+				continue;
+
+			array<RK29_IndexedFitRule> rules = {};
+			RK29_KitResolve.CollectGearRules(setup, e, rules);
+			if (rules.IsEmpty() || RK29_KitResolve.GearRulesAllow(rules, gun, setup))
+				return true;
+
+			RK29_ResolvedGroup source = RK29_KitResolve.FindGearRuleSource(groups, rules, setup);
+			if (source && source != guns)
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -209,7 +344,7 @@ class RK29_KitLint
 		foreach (string ruleId : ruleIds)
 		{
 			if (!used.Contains(ruleId))
-				Warn(string.Format("fit rule '%1' takes nothing off any gun", ruleId), said);
+				Warn(string.Format("attachment rule '%1' takes nothing off any gun", ruleId), said);
 		}
 	}
 

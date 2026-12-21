@@ -213,7 +213,7 @@ class RK29_KitSetup
 	[Attribute(desc: "Gear tag catalogs (Catalogs folder)", params: "conf class=RK29_TagCatalog", category: "29th")]
 	ref array<ResourceName> m_aTagConfigs;
 
-	[Attribute(desc: "Fit rule catalogs (Catalogs folder): which attachments a gun may take beyond what it can physically seat", params: "conf class=RK29_FitRuleCatalog", category: "29th")]
+	[Attribute(desc: "Fit rule catalogs (Catalogs folder): which attachments a gun may take beyond what it can physically seat, and which clothes only go with certain guns", params: "conf class=RK29_FitRuleCatalog", category: "29th")]
 	ref array<ResourceName> m_aFitRuleConfigs;
 
 	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
@@ -278,7 +278,10 @@ class RK29_KitSetup
 	ref array<ref RK29_GearList> m_aGearLists;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
-	ref array<ref RK29_FitRule> m_aFitRules;
+	ref array<ref RK29_AttachmentRule> m_aAttachmentRules;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
+	ref array<ref RK29_GearRule> m_aGearRules;
 
 	//============================================================================================
 	// ID indices, built on first ask and never invalidated. Lazy is safe only because
