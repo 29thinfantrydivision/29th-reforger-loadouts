@@ -492,7 +492,7 @@ class RK29_WeaponGroupRef : RK29_WeaponGroup
 	[Attribute(desc: "Id of a weapon group in a choice catalog", category: "29th")]
 	string m_sRef;
 
-	[Attribute(desc: "Attachment lists this slot offers on whichever gun is picked in it, by id (RK29_AttachmentChoices.conf) - only the parts that fit that gun show. A role or kit ADDS to what it inherits with \"m_aAttachments +{\"; a bare \"{\" replaces the whole inherited list and is warned of at boot. To swap one list for another, use an override's substitution (\"optics\" -> \"sniper_optics\")", category: "29th")]
+	[Attribute(desc: "Attachment lists this slot offers on whichever gun is picked in it, by id (RK29_Choices.conf) - only the parts that fit that gun show. A role or kit ADDS to what it inherits with \"m_aAttachments +{\"; a bare \"{\" replaces the whole inherited list and is warned of at boot. To swap one list for another, use an override's substitution (\"optics\" -> \"sniper_optics\")", category: "29th")]
 	ref array<string> m_aAttachments;
 
 	//------------------------------------------------------------------------------------------------

@@ -100,7 +100,7 @@ Configs/
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_AmmoLoads · RK29_FitRules · RK29_Overrides · RK29_Tags
                               RK29_Weapons
-                              RK29_<Weapon|Attachment|Clothing|Item|GearSet>Choices   the lists
+                              RK29_Choices   the lists: guns, clothing, items, gear sets, attachments, face paint
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -125,7 +125,7 @@ those say wins. `donor_headgear` adds the donor hats to whatever hat list a kit 
 included; `optional_armor` lets a kit go without. To keep a kit out of one, list the override's
 name in that kit's `m_aSideOptOuts`. The same line in a role file keeps that role out on every
 side (`role_parade.conf`). The face paint list itself is at the end of
-`RK29_ClothingChoices.conf`; the `face_paint` override adds it by its id.
+`RK29_Choices.conf`; the `face_paint` override adds it by its id.
 
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
@@ -198,7 +198,7 @@ setting on a line where only `m_sRef` is read, an opt-out from something the sid
 Start the game once after every change and look for that text.
 
 The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
-reaches them. Their clothes sit in the `parade_` lists of the `Choices` files, one row per side.
+reaches them. Their clothes sit in the `parade_` lists of `RK29_Choices.conf`, one row per side.
 Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
 lists is for officers.
 
@@ -222,7 +222,7 @@ no list of its own. A part that seats but does not belong on a gun is kept off i
 `RK29_FitRules.conf`. Where the gun itself comes with a part on that spot, that part is what the kit
 starts on and there is no None, so a list never names a flash hider or iron sights. A spot with a
 single answer is not shown. A new kind of attachment, such as suppressors, is a new list in
-`RK29_AttachmentChoices.conf` plus its name on the slots that may offer it.
+`RK29_Choices.conf` plus its name on the slots that may offer it.
 
 Where an item is packed and what gets left out of a kit that is too full is decided by its
 **type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
@@ -330,7 +330,7 @@ the M40 (USAF), and the SMAW's MBS. A USAF, AFRF or ION rifle's sight stays at o
 the Russian IT-1TWS (6.6x) is left out.
 
 Every gun that can take a vanilla or RHS suppressor lists `muzzles` (shown as **Muzzle**,
-in `Catalogs/RK29_AttachmentChoices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD, the M40
+in `Catalogs/RK29_Choices.conf`): the M16s, the AK-74N and AKS-74UN, the SVD, the M40
 and the SR-3M.
 The shotguns list it for their chokes; a choke and a suppressor take the same threads.
 Each gun keeps only the suppressors that fit it and starts on its own muzzle part, or None. Every
@@ -363,7 +363,7 @@ can never hold more guns than the body has slots. Parade does not inherit the fi
 
 A tag can only hide or return what a kit's lists already hold. To make a weapon something a
 switch can hand to any kit, put it in the list of the slot it takes. The secondary entry's own
-list is `secondary` (shown as **Drill weapon**, in `Catalogs/RK29_WeaponChoices.conf`): it starts
+list is `secondary` (shown as **Drill weapon**, in `Catalogs/RK29_Choices.conf`): it starts
 on None, and `launchers` and `grenade_launchers` include it, so the engineer and those grenadiers
 pick it instead of their launcher. It holds the Stinger (US, UK) and the Igla (USSR, FIA, IRR),
 both `anti_air`, so none of it shows until `anti_air` is given back. A switchable sidearm goes
