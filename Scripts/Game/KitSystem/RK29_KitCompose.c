@@ -82,7 +82,7 @@ class RK29_KitCompose
 		if (comp.m_UIInfo)
 			kit.m_UIInfo = comp.m_UIInfo;
 
-		CopyTraits(comp, kit, cls.m_sComposition);
+		AddTraits(comp, kit);
 		kit.m_bHolidayGear = comp.m_bHolidayGear;
 
 		// Nothing else is seeded from the body: gear comes from the choice groups at resolve, and
@@ -92,23 +92,16 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Composition chain alone - the captured prefab's own labels are the engine's business. NONE is
-	//! the zero value, so an unfilled row reads as one and is logged as a config fault.
-	protected static void CopyTraits(notnull RK29_KitComposition comp, notnull RK29_KitStruct kit,
-		ResourceName composition)
+	//! Config alone - the captured prefab's own labels are the engine's business. NONE is the zero
+	//! value, so an unfilled row reads as one; RK29_KitLint.VerifyKitLines names it.
+	static void AddTraits(notnull RK29_KitParts parts, notnull RK29_KitStruct kit)
 	{
-		if (!comp.m_aTraits)
+		if (!parts.m_aTraits)
 			return;
 
-		foreach (RK29_ETrait trait : comp.m_aTraits)
+		foreach (RK29_ETrait trait : parts.m_aTraits)
 		{
-			if (trait == RK29_ETrait.NONE)
-			{
-				Print(string.Format("[RK29] '%1' declares an unset trait row in %2",
-					kit.m_sKitName, FilePath.StripPath(composition)), LogLevel.WARNING);
-				continue;
-			}
-			if (!kit.m_aTraits.Contains(trait))
+			if (trait != RK29_ETrait.NONE && !kit.m_aTraits.Contains(trait))
 				kit.m_aTraits.Insert(trait);
 		}
 	}

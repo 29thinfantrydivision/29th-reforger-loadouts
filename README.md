@@ -231,7 +231,8 @@ clothing slot by its name, in `m_sGroup`, then says what to take out and what to
 - `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
 - `m_aDefaultList`: what the kit starts on, best first, ahead of the names the list gives itself.
 
-The side's overrides run first, then the role's, then the kit's, and the later one wins. In a
+The side's overrides run first, then the role's, then the kit's, then the picked specialty's, and the
+later one wins. In a
 pick-one list nothing added becomes what the kit starts on unless `m_aDefaultList` names it. Taking the
 start out moves the kit on to the next name it has; name another one only if that is the wrong one.
 In a list of amounts an added entry brings its own counts.
@@ -271,10 +272,56 @@ nothing in it, an opt-out from something the side does not have.
 Start the game once after every change and look for that text.
 
 The parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
-reaches them. Their clothes are the `parade_` types in each roster, with the officers' own in
-`parade_hats_officer`, `parade_jackets_officer` and `parade_pants_officer`.
-Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
-slots is for officers.
+reaches them. Their clothes are the `parade_` types in each roster. Enlisted and Officer are two
+specialties (below): the kit has what everyone wears, and Officer adds the `parade_hats_officer`,
+`parade_jackets_officer` and `parade_pants_officer` types, the vest, and leaving off the rifle, sidearm
+or gloves. Officers start in all of it, with no rifle or sidearm; a new officer hat, jacket or trousers
+starts on only once Officer's `m_aDefaultList` names it.
+
+## Specialties
+
+A kit can be played in more than one way: Parade is Enlisted or Officer. Each way is a line in the kit's
+`m_aSpecialties`, and players pick it at the top of the kit. The kit starts on the first one.
+
+A specialty has the same blocks a kit has (guns, clothes, item lists, gear sets, overrides, exclusions
+and traits) and **adds** them to the kit's. So:
+
+- What every specialty has stays on the kit, and only what differs goes in the specialty.
+- A weapon or clothing slot the kit already has gains the types and guns written here. A slot it does not
+  have is added, for that specialty only.
+- To take something away, use an override in the specialty, the same as anywhere else.
+- A rule about something only one specialty has goes in that specialty.
+- A trait on the kit is every specialty's. One that only some have goes in those.
+- A specialty's `m_aDefaultList` comes before the kit's.
+
+```
+m_aSpecialties {
+ RK29_Specialty "{...}" {
+  m_sId "enlisted"
+  m_sDisplayName "Enlisted"
+ }
+ RK29_Specialty "{...}" {
+  m_sId "officer"
+  m_sDisplayName "Officer"
+  m_aClothing {
+   RK29_ClothingSlot "{...}" {
+    m_sSlot "Hat"
+    m_aTypes {
+     "parade_hats_officer"
+    }
+   }
+  }
+ }
+}
+```
+
+One side's kit changes an inherited specialty by reusing its GUID, as `us_parade.conf` does for Officer.
+Saved kits remember the pick by its `m_sId`.
+
+Use a specialty when the choice changes several things at once, or a trait. For a bundle of items a player
+takes or leaves, use a gear set; for one thing ruling out another, an exclusion.
+
+## Rules and attachments
 
 A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
 or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both. Clothes that only go

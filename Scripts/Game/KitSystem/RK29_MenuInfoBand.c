@@ -131,15 +131,11 @@ class RK29_MenuInfoBand
 		if (!cls)
 			return;
 
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return;
-
 		// Weight first: it pins the one number that moves on every pick to the top of the band, where it
 		// stands in the same place on every class
 		BuildWeightSection();
 
-		RK29_KitStruct kit = mgr.KitByName(cls.m_sKitName);
+		RK29_KitStruct kit = m_Menu.PreviewKit();
 		if (kit && kit.m_aTraits)
 			BuildTraitSection(kit);
 

@@ -99,9 +99,49 @@ class RK29_KitResolve
 	static void BuildOffer(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
+		array<RK29_ClassSetup> played = cls.AsPlayed();
+		if (played[0] == cls)
+		{
+			BuildKitOffer(cls, setup, picks, outGroups);
+			return;
+		}
+
+		RK29_ResolvedGroup specialties = SpecialtyPickOf(played, setup);
+		RK29_EntrySpecialty chosen = RK29_EntrySpecialty.Cast(ExclusiveAnswer(specialties, picks).m_Def);
+		BuildKitOffer(chosen.m_Kit, setup, picks, outGroups);
+		// last, so that no override or exclusion above can touch the pick they were built from
+		outGroups.InsertAt(specialties, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static RK29_ResolvedGroup SpecialtyPickOf(notnull array<RK29_ClassSetup> played,
+		notnull RK29_KitSetup setup)
+	{
+		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
+		g.m_sId = SPECIALTY_GROUP;
+		g.m_sDisplayName = "Specialty";
+		g.m_eGroupType = RK29_EGroupType.SPECIALTY;
+		g.m_eKind = RK29_EChoiceKind.EXCLUSIVE;
+		g.m_iPlace = PlaceOf(setup, SPECIALTY_GROUP);
+		foreach (RK29_ClassSetup cls : played)
+		{
+			RK29_EntrySpecialty made = new RK29_EntrySpecialty();
+			made.m_sId = cls.m_Specialty.m_sId;
+			made.m_sDisplayName = cls.m_Specialty.m_sDisplayName;
+			made.m_bEnabled = true;
+			made.m_Kit = cls;
+			g.m_aEntries.Insert(ResolveEntry(made));
+		}
+		return g;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void BuildKitOffer(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
+		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
 		string factionKey = cls.m_sSideFactionKey;
 
-		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		RK29_KitComposition comp = cls.Composition();
 
 		RK29_TagsOff withheld = new RK29_TagsOff();
 		RK29_KitTags.CollectOff(setup, factionKey, RK29_KitTags.RoleOf(cls), withheld);
@@ -134,7 +174,7 @@ class RK29_KitResolve
 		notnull array<string> outIds)
 	{
 		string factionKey = cls.m_sSideFactionKey;
-		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		RK29_KitComposition comp = cls.Composition();
 
 		RK29_TagsOff withheld = new RK29_TagsOff();
 		array<RK29_Override> overrides = {};
@@ -1924,6 +1964,9 @@ class RK29_KitResolve
 	//! allows no None, so a typo cannot read as a working rule.
 	static const string NONE_ENTRY = "none";
 
+	//! The specialty pick's id, also in RK29_KitSetup.m_aSectionOrder.
+	static const string SPECIALTY_GROUP = "specialty";
+
 	//! The word in RK29_KitSetup.m_aSectionOrder that stands for the gun tiles.
 	static const string GUN_SECTIONS = "guns";
 
@@ -3645,7 +3688,7 @@ class RK29_KitResolve
 
 			if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE && (g.m_eGroupType == RK29_EGroupType.ITEM
 				|| g.IsClothingGroup() || g.IsGarmentAttachmentGroup() || g.IsFacePaintGroup()
-				|| g.IsGearSetGroup()))
+				|| g.IsGearSetGroup() || g.IsSpecialtyGroup()))
 			{
 				AddAnswer(outFull, g, ExclusiveAnswer(g, picks));
 				continue;
@@ -3906,6 +3949,13 @@ class RK29_KitResolve
 			if (g.IsFacePaintGroup())
 			{
 				kit.m_eFacePaint = FacePaintAnswer(g, picks);
+				continue;
+			}
+
+			if (g.IsSpecialtyGroup())
+			{
+				RK29_EntrySpecialty taken = RK29_EntrySpecialty.Cast(ExclusiveAnswer(g, picks).m_Def);
+				RK29_KitCompose.AddTraits(taken.m_Kit.m_Specialty, kit);
 				continue;
 			}
 

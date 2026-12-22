@@ -33,6 +33,19 @@ class RK29_ClothingSlot
 
 	[Attribute(desc: "Garments the slot starts on, best first, \"none\" included. The first one it has wins, so a role can name one per side. EMPTY = the roster's own m_aDefaultList, then the first one listed", category: "29th")]
 	ref array<string> m_aDefaultList;
+
+	//------------------------------------------------------------------------------------------------
+	RK29_ClothingSlot With(notnull RK29_ClothingSlot more)
+	{
+		RK29_ClothingSlot made = RK29_ClothingSlot.Cast(Clone());
+		if (more.m_sDisplayName != "")
+			made.m_sDisplayName = more.m_sDisplayName;
+		made.m_aTypes = RK29_SlotFill.Joined(m_aTypes, more.m_aTypes);
+		made.m_aGarments = RK29_SlotFill.Joined(m_aGarments, more.m_aGarments);
+		made.m_aDonorGarments = RK29_SlotFill.Joined(m_aDonorGarments, more.m_aDonorGarments);
+		made.m_aDefaultList = RK29_SlotFill.Joined(more.m_aDefaultList, m_aDefaultList);
+		return made;
+	}
 }
 
 //------------------------------------------------------------------------------------------------

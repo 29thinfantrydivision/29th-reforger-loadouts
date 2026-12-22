@@ -53,6 +53,32 @@ class RK29_WeaponSlot
 
 	[Attribute(desc: "Attachment lists this slot offers on whichever gun is picked in it, by id (RK29_Choices.conf) - only the parts that fit that gun show. A role or kit ADDS to what it inherits with \"m_aAttachments +{\"; a bare \"{\" replaces the whole inherited list and is warned of at boot. To swap one list for another, use an override's substitution", category: "29th")]
 	ref array<string> m_aAttachments;
+
+	//------------------------------------------------------------------------------------------------
+	RK29_WeaponSlot With(notnull RK29_WeaponSlot more)
+	{
+		RK29_WeaponSlot made = RK29_WeaponSlot.Cast(Clone());
+		if (more.m_sDisplayName != "")
+			made.m_sDisplayName = more.m_sDisplayName;
+		made.m_aTypes = RK29_SlotFill.Joined(m_aTypes, more.m_aTypes);
+		made.m_aGuns = RK29_SlotFill.Joined(m_aGuns, more.m_aGuns);
+		made.m_aDonorGuns = RK29_SlotFill.Joined(m_aDonorGuns, more.m_aDonorGuns);
+		made.m_aDefaultList = RK29_SlotFill.Joined(more.m_aDefaultList, m_aDefaultList);
+		made.m_aAttachments = RK29_SlotFill.Joined(m_aAttachments, more.m_aAttachments);
+		made.m_aBadgeGuns = {};
+		made.AddBadgeGuns(m_aBadgeGuns);
+		made.AddBadgeGuns(more.m_aBadgeGuns);
+		return made;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddBadgeGuns(array<ref RK29_BadgeGuns> badges)
+	{
+		if (!badges)
+			return;
+		foreach (RK29_BadgeGuns badge : badges)
+			m_aBadgeGuns.Insert(badge);
+	}
 }
 
 //------------------------------------------------------------------------------------------------

@@ -815,7 +815,7 @@ class RK29_KitTags
 	{
 		if (cls.m_sComposition == ResourceName.Empty)
 			return "";
-		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+		RK29_KitComposition comp = cls.Composition();
 		if (!comp)
 			return "";
 		return comp.m_sRole;

@@ -24,6 +24,17 @@ class RK29_SlotFill
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static array<string> Joined(array<string> first, array<string> second)
+	{
+		array<string> all = {};
+		if (first)
+			all.InsertAll(first);
+		if (second)
+			all.InsertAll(second);
+		return all;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void StartOn(notnull RK29_ChoiceGroup made, array<string> ids)
 	{
 		if (!ids)

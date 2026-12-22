@@ -13,6 +13,7 @@ enum RK29_EGroupType
 	//! A gear set pick, or the variant pick under one (m_sOwnerGearSet set). Issues nothing itself:
 	//! the set's own item groups do, as ITEM groups stamped with m_sOwnerGearSet.
 	GEAR_SET = 6,
+	SPECIALTY = 7,
 }
 
 //------------------------------------------------------------------------------------------------
@@ -211,6 +212,12 @@ class RK29_ResolvedGroup
 	bool IsGearSetGroup()
 	{
 		return m_eGroupType == RK29_EGroupType.GEAR_SET;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsSpecialtyGroup()
+	{
+		return m_eGroupType == RK29_EGroupType.SPECIALTY;
 	}
 
 	//------------------------------------------------------------------------------------------------

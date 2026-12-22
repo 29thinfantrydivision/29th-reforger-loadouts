@@ -123,6 +123,61 @@ class RK29_ClassSetup
 
 	ref array<string> m_aSideDefaultList;
 
+	protected ref array<ref RK29_ClassSetup> m_aBySpecialty = {};
+
+	//! Set on the rows BuildSpecialties makes, null on the ones a roster has.
+	RK29_Specialty m_Specialty;
+	protected ref RK29_KitComposition m_SpecialtyKit;
+
+	//------------------------------------------------------------------------------------------------
+	RK29_KitComposition Composition()
+	{
+		if (m_SpecialtyKit)
+			return m_SpecialtyKit;
+		return RK29_KitCompose.LoadComposition(m_sComposition);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void BuildSpecialties()
+	{
+		m_aBySpecialty.Clear();
+		RK29_KitComposition comp = Composition();
+		if (!comp || !comp.m_aSpecialties)
+			return;
+
+		foreach (RK29_Specialty specialty : comp.m_aSpecialties)
+		{
+			if (!specialty)
+				continue;
+			RK29_ClassSetup made = RK29_ClassSetup.Cast(Clone());
+			made.m_aBySpecialty = {};
+			made.m_Specialty = specialty;
+			made.m_SpecialtyKit = comp.With(specialty);
+			m_aBySpecialty.Insert(made);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The kit's name for a message, with the specialty it is about.
+	string NameAsPlayed()
+	{
+		if (!m_Specialty)
+			return m_sKitName;
+		return m_sKitName + " (" + m_Specialty.m_sId + ")";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! This kit once for each specialty, or itself when it has none.
+	array<RK29_ClassSetup> AsPlayed()
+	{
+		array<RK29_ClassSetup> played = {};
+		foreach (RK29_ClassSetup made : m_aBySpecialty)
+			played.Insert(made);
+		if (played.IsEmpty())
+			played.Insert(this);
+		return played;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	RK29_SideGuns FindSideGuns(string type)
 	{
@@ -519,6 +574,18 @@ class RK29_KitSetup
 		}
 
 		return m_mClassIndex.Get(kitName);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<RK29_ClassSetup> KitsAsPlayed()
+	{
+		array<RK29_ClassSetup> played = {};
+		foreach (RK29_ClassSetup cls : m_aClasses)
+		{
+			if (cls)
+				played.InsertAll(cls.AsPlayed());
+		}
+		return played;
 	}
 
 	//------------------------------------------------------------------------------------------------

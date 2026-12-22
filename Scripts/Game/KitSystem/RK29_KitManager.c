@@ -725,9 +725,13 @@ class RK29_KitManager
 	{
 		foreach (RK29_ClassSetup cls : m_Setup.m_aClasses)
 		{
-			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
-			if (comp)
-				comp.BuildSlots(cls);
+			cls.BuildSpecialties();
+			foreach (RK29_ClassSetup played : cls.AsPlayed())
+			{
+				RK29_KitComposition comp = played.Composition();
+				if (comp)
+					comp.BuildSlots(played);
+			}
 		}
 	}
 
@@ -1046,7 +1050,7 @@ class RK29_KitManager
 		array<ref RK29_ResolvedGroup> offer = {};
 		RK29_KitResolve.BuildOffer(cls, m_Setup, null, offer);
 		if (Replication.IsServer())
-			RK29_KitLint.VerifyWornStarts(kitName, offer);
+			RK29_KitLint.VerifyWornStarts(cls, m_Setup);
 		if (!offer.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
