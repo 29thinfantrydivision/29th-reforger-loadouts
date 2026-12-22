@@ -4,20 +4,18 @@
 class RK29_LintOverrides
 {
 	//------------------------------------------------------------------------------------------------
-	//! The shape of each exclusion. What its names reach is VerifyTargetsReached's to say.
-	//! An exclusion that blocks a weapon runs before the weapons are chosen (RK29_OfferBuilder.Build),
-	//! so its trigger must be a kit-level group: one a weapon owns does not exist yet.
-	static void VerifyExclusions(notnull RK29_KitSetup setup)
+	//! What the names reach is VerifyTargetsReached's to say. An exclusion that blocks a weapon runs before the
+	//! weapons are chosen, so its trigger has to be a list the kit itself has.
+	static void VerifyExclusions(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
+		RK29_KitSetup setup = run.m_Setup;
 		array<string> weaponOwned = {};
-		CollectWeaponOwnedIds(setup, weaponOwned);
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		CollectWeaponOwnedIds(run, weaponOwned);
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_KitComposition comp = sideKit.Composition();
-			if (!comp || !comp.m_aExclusions)
+			RK29_SideKit sideKit = kit.m_SideKit;
+			RK29_KitComposition comp = kit.m_Comp;
+			if (!comp.m_aExclusions)
 				continue;
 
 			foreach (RK29_Exclusion exclusion : comp.m_aExclusions)
@@ -28,67 +26,57 @@ class RK29_LintOverrides
 				if (blocks == exclusion.IsAllowOnly())
 				{
 					RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' needs either m_aBlock or"
-						+ " m_aAllowOnly", sideKit.NameAsPlayed(), exclusion.m_sWhen), said);
+						+ " m_aAllowOnly", sideKit.NameAsPlayed(), exclusion.m_sWhen));
 					continue;
 				}
-				ComplainIfNeverMoreThan(setup, sideKit, exclusion, said);
+				ComplainIfNeverMoreThan(kit, exclusion);
 				foreach (string aimed : exclusion.Named())
 				{
-					ComplainIfUndoesItself(setup, sideKit, exclusion, aimed, said);
-					ComplainIfAimedTooLate(setup, sideKit, weaponOwned, exclusion.m_sWhen, aimed, said);
+					ComplainIfUndoesItself(setup, sideKit, exclusion, aimed);
+					ComplainIfAimedTooLate(setup, kit, weaponOwned, exclusion.m_sWhen, aimed);
 				}
 			}
 		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 exclusion(s) cannot fire as written",
-				said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfAimedTooLate(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit,
-		notnull array<string> weaponOwned, string when, string aimed, notnull array<string> said)
+	protected static void ComplainIfAimedTooLate(notnull RK29_KitSetup setup, notnull RK29_LintKit kit,
+		notnull array<string> weaponOwned, string when, string aimed)
 	{
-		if (IsWeaponGroupTarget(setup, sideKit, aimed)
+		if (IsWeaponGroupTarget(kit, aimed)
 			&& (IsWeaponOwnedTarget(setup, weaponOwned, when)
-			|| IsGearSetOwnedTarget(setup, sideKit, when)))
+			|| IsGearSetOwnedTarget(kit, when)))
 			RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a"
 				+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
 				+ " a weapon or gear set brings, which exists only after the weapons are chosen",
-				sideKit.NameAsPlayed(), when, aimed), said);
-		if (IsGearSetChoiceTarget(setup, sideKit, aimed))
+				kit.m_SideKit.NameAsPlayed(), when, aimed));
+		if (IsGearSetChoiceTarget(kit, aimed))
 			RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a gear"
 				+ " set and its variant are answered before exclusions run, so the ruled-out one's"
 				+ " items are still issued - take it out with an override's m_aContents instead",
-				sideKit.NameAsPlayed(), when, aimed), said);
+				kit.m_SideKit.NameAsPlayed(), when, aimed));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does a path name a gear set pick or a variant pick? RK29_GearSetOffer.PullGearSetOwnedGroups
-	//! answers both before the late EnforceExclusions, and picks the set's groups and the variant's
-	//! changes from those answers. The set's own groups are ordinary targets.
-	protected static bool IsGearSetChoiceTarget(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, string path)
+	//! A gear set pick or a variant pick: both are answered before the late exclusions run.
+	protected static bool IsGearSetChoiceTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(path, weaponId, groupId, entryId);
-		if (RK29_GearSetGroup.Cast(RK29_LintKit.FindAuthoredGroup(setup, sideKit, groupId)))
+		if (RK29_GearSetGroup.Cast(kit.FindAuthoredGroup(groupId)))
 			return true;
 
-		return RK29_LintKit.IsGearSetVariantGroup(setup, sideKit, groupId);
+		return kit.IsGearSetVariantGroup(groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does a path name a group only a gear set brings - one of its groups or its variant pick? Both
-	//! join the offer after the weapon-blocking exclusions have run.
-	protected static bool IsGearSetOwnedTarget(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, string path)
+	//! A list only a gear set brings: it joins the offer after the weapon-blocking exclusions have run.
+	protected static bool IsGearSetOwnedTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(path, weaponId, groupId, entryId);
 		array<RK29_EntryGearSet> sets = {};
-		RK29_LintKit.CollectKitGearSets(setup, sideKit, sets);
+		kit.CollectGearSets(sets);
 		array<string> ids = {};
 		foreach (RK29_EntryGearSet gearSet : sets)
 			gearSet.CollectGroupIds(ids);
@@ -98,8 +86,7 @@ class RK29_LintOverrides
 	//------------------------------------------------------------------------------------------------
 	//! The block zeroes what fired it, so the exclusion flips off again on the next resolve.
 	protected static void ComplainIfUndoesItself(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, notnull RK29_Exclusion exclusion, string aimed,
-		notnull array<string> said)
+		notnull RK29_SideKit sideKit, notnull RK29_Exclusion exclusion, string aimed)
 	{
 		string whenWeapon, whenGroup, whenEntry, aimedWeapon, aimedGroup, aimedEntry;
 		RK29_OfferPath.SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
@@ -111,36 +98,34 @@ class RK29_LintOverrides
 			&& (aimedEntry != RK29_EntryNone.ID || whenEntry == RK29_EntryNone.ID);
 		if (hitsItself || exclusion.IsAllowOnly())
 			RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' names '%3', in the very list that"
-				+ " triggers it, so it can undo itself", sideKit.NameAsPlayed(), exclusion.m_sWhen, aimed),
-				said);
+				+ " triggers it, so it can undo itself", sideKit.NameAsPlayed(), exclusion.m_sWhen, aimed));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfNeverMoreThan(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, notnull RK29_Exclusion exclusion, notnull array<string> said)
+	protected static void ComplainIfNeverMoreThan(notnull RK29_LintKit kit,
+		notnull RK29_Exclusion exclusion)
 	{
 		if (exclusion.m_iMoreThan <= 0)
 			return;
 
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
-		RK29_ChoiceGroup def = RK29_LintKit.FindAuthoredGroup(setup, sideKit, groupId);
+		RK29_ChoiceGroup def = kit.FindAuthoredGroup(groupId);
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(def);
 		if (RK29_SlotGuns.Cast(def) || RK29_SlotClothes.Cast(def) || RK29_AttachmentGroup.Cast(def)
 			|| (item && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE))
 			RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' waits for more than %3 of a list"
-				+ " that holds one pick, so it never happens", sideKit.NameAsPlayed(), exclusion.m_sWhen,
-				exclusion.m_iMoreThan), said);
+				+ " that holds one pick, so it never happens", kit.m_SideKit.NameAsPlayed(), exclusion.m_sWhen,
+				exclusion.m_iMoreThan));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether an exclusion target names one of the kit's weapon slots.
-	protected static bool IsWeaponGroupTarget(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, string path)
+	//! One of the kit's weapon slots.
+	protected static bool IsWeaponGroupTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(path, weaponId, groupId, entryId);
-		return RK29_SlotGuns.Cast(RK29_LintKit.FindAuthoredGroup(setup, sideKit, groupId)) != null;
+		return RK29_SlotGuns.Cast(kit.FindAuthoredGroup(groupId)) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -160,15 +145,13 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectWeaponOwnedIds(notnull RK29_KitSetup setup,
+	protected static void CollectWeaponOwnedIds(notnull RK29_LintRun run,
 		notnull array<string> outIds)
 	{
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_KitComposition comp = sideKit.Composition();
-			if (!comp || !comp.m_aSlotGuns)
+			RK29_KitComposition comp = kit.m_Comp;
+			if (!comp.m_aSlotGuns)
 				continue;
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
 			{
@@ -180,11 +163,9 @@ class RK29_LintOverrides
 			}
 		}
 
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			RK29_OfferContext ctx = kit.m_Ctx;
 			foreach (RK29_OverrideSubstitute sub : ctx.m_aSubstitutes)
 			{
 				if (sub.m_sReplaceWith == "" || outIds.Contains(sub.m_sReplaceWith))
@@ -199,8 +180,7 @@ class RK29_LintOverrides
 
 	//------------------------------------------------------------------------------------------------
 	//! None has no bounds, so an adjust naming it does nothing.
-	protected static void ComplainIfAdjustTargetsNone(notnull RK29_SideKit sideKit, string path,
-		notnull array<string> said)
+	protected static void ComplainIfAdjustTargetsNone(notnull RK29_SideKit sideKit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(path, weaponId, groupId, entryId);
@@ -209,23 +189,19 @@ class RK29_LintOverrides
 
 		RK29_LintReport.Complain(string.Format("kit '%1' adjusts '%2', but None has no"
 			+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
-			+ " m_aRemove in m_aContents", sideKit.m_sKitName, path, groupId), said);
+			+ " m_aRemove in m_aContents", sideKit.m_sKitName, path, groupId));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Adjusts aimed at a list without amounts, and added groups that are in no catalog. The resolver
 	//! skips both silently.
-	static void VerifyOverrideTargets(notnull RK29_KitSetup setup)
+	static void VerifyOverrideTargets(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		RK29_KitSetup setup = run.m_Setup;
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_KitComposition comp = sideKit.Composition();
-			if (!comp)
-				continue;
-			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			RK29_SideKit sideKit = kit.m_SideKit;
+			RK29_OfferContext ctx = kit.m_Ctx;
 			foreach (RK29_Override p : ctx.m_aOverrides)
 			{
 				if (p.m_aAdjust)
@@ -237,12 +213,12 @@ class RK29_LintOverrides
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_OfferPath.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
 						if (RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(adjGroup))
-							|| RK29_LintKit.IsGearSetVariantGroup(setup, sideKit, adjGroup))
+							|| kit.IsGearSetVariantGroup(adjGroup))
 							RK29_LintReport.Complain(string.Format("kit '%1' adjusts '%2', but that list has no amounts to"
 								+ " change - its start and what it holds are changed in m_aContents",
-								sideKit.m_sKitName, adj.m_sTarget), said);
+								sideKit.m_sKitName, adj.m_sTarget));
 						else if (!RK29_LintContext.IsAmmoList(setup, adjGroup))
-							ComplainIfAdjustTargetsNone(sideKit, adj.m_sTarget, said);
+							ComplainIfAdjustTargetsNone(sideKit, adj.m_sTarget);
 					}
 				}
 				if (p.m_aAddGroups)
@@ -252,35 +228,23 @@ class RK29_LintOverrides
 						if (addId == "" || setup.m_ChoiceGroups.Find(addId))
 							continue;
 						RK29_LintReport.Complain(string.Format("kit '%1' override '%2' adds group"
-							+ " '%3', which is in no catalog", sideKit.m_sKitName, p.m_sId, addId), said);
+							+ " '%3', which is in no catalog", sideKit.m_sKitName, p.m_sId, addId));
 					}
 				}
 			}
 		}
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 override target(s) that change nothing",
-				said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An adjustment or exclusion may miss on one kit and reach something on the next - a role's
-	//! serve every side - so it is an error only where it reaches nothing on any kit that has it.
-	static void VerifyTargetsReached(notnull RK29_KitSetup setup)
+	//! A role's overrides serve every side, so a miss is a mistake only where no kit having the rule reaches it.
+	static void VerifyTargetsReached(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		array<string> hits = {};
-		array<string> misses = {};
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		RK29_KitSetup setup = run.m_Setup;
+		RK29_LintTally tally = new RK29_LintTally();
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_KitComposition comp = sideKit.Composition();
-			if (!comp)
-				continue;
-
-			array<ref RK29_ResolvedGroup> own = {};
-			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
-			RK29_OfferBuilder.CollectOwnGroups(ctx, own);
+			RK29_KitComposition comp = kit.m_Comp;
+			RK29_OfferContext ctx = kit.m_Ctx;
 
 			foreach (RK29_Override step : ctx.m_aOverrides)
 			{
@@ -294,9 +258,8 @@ class RK29_LintOverrides
 					string why = RK29_LintContext.WhyMissed(setup, adj.m_sTarget);
 					if (adj.m_iMax == 0)
 						RK29_LintReport.Complain(what + " to a max of 0 - take the row out instead: m_aRemove in"
-							+ " m_aContents, or for ammunition a magazine group without it", said);
-					RK29_LintReport.TallyChange(what + why, RK29_LintKit.KitReaches(ctx, own, adj.m_sTarget),
-						hits, misses);
+							+ " m_aContents, or for ammunition a magazine group without it");
+					tally.Note(what + why, kit.Reaches(adj.m_sTarget));
 				}
 			}
 
@@ -307,75 +270,52 @@ class RK29_LintOverrides
 				if (!exclusion)
 					continue;
 				string rule = string.Format("exclusion on '%1' names '", exclusion.m_sWhen);
-				RK29_LintReport.TallyChange(rule + exclusion.m_sWhen + "'" + RK29_LintContext.WhyMissed(setup, exclusion.m_sWhen),
-					RK29_LintKit.KitReaches(ctx, own, exclusion.m_sWhen), hits, misses);
+				tally.Note(rule + exclusion.m_sWhen + "'" + RK29_LintContext.WhyMissed(setup, exclusion.m_sWhen), kit.Reaches(exclusion.m_sWhen));
 
 				foreach (string aimed : exclusion.Named())
 				{
-					RK29_LintReport.TallyChange(rule + aimed + "'" + RK29_LintContext.WhyMissed(setup, aimed),
-						RK29_LintKit.KitReaches(ctx, own, aimed), hits, misses);
+					tally.Note(rule + aimed + "'" + RK29_LintContext.WhyMissed(setup, aimed), kit.Reaches(aimed));
 				}
-				ComplainIfNothingLeft(sideKit, exclusion, own, said);
+				ComplainIfNothingLeft(kit, exclusion);
 			}
 		}
 
-		foreach (string miss : misses)
-		{
-			if (!hits.Contains(miss))
-				RK29_LintReport.Complain(miss, said);
-		}
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 change(s) or rule(s) that do nothing",
-				said.Count()), LogLevel.ERROR);
+		tally.Report();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfNothingLeft(notnull RK29_SideKit sideKit,
-		notnull RK29_Exclusion exclusion, notnull array<ref RK29_ResolvedGroup> own,
-		notnull array<string> said)
+	protected static void ComplainIfNothingLeft(notnull RK29_LintKit kit, notnull RK29_Exclusion exclusion)
 	{
 		array<RK29_ResolvedGroup> targets = {};
-		RK29_ExclusionBlocks.CollectExclusionTargets(exclusion, own, targets);
+		RK29_ExclusionBlocks.CollectExclusionTargets(exclusion, kit.m_aOwn, targets);
 		foreach (RK29_ResolvedGroup g : targets)
 		{
 			if (g.m_bShed || (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE && !g.IsWeaponGroup()))
 				continue;
 
-			bool answered = g.m_bAllowEmpty && !RK29_ExclusionBlocks.IsRuledOut(exclusion, own, g, null);
+			bool answered = g.m_bAllowEmpty && !RK29_ExclusionBlocks.IsRuledOut(exclusion, kit.m_aOwn, g, null);
 			foreach (RK29_ResolvedEntry e : g.m_aEntries)
 			{
-				if (e && !RK29_ExclusionBlocks.IsRuledOut(exclusion, own, g, e))
+				if (e && !RK29_ExclusionBlocks.IsRuledOut(exclusion, kit.m_aOwn, g, e))
 					answered = true;
 			}
 			if (!answered)
 				RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' leaves nothing to pick in '%3'",
-					sideKit.NameAsPlayed(), exclusion.m_sWhen, g.m_sId), said);
+					kit.m_SideKit.NameAsPlayed(), exclusion.m_sWhen, g.m_sId));
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A substitution that names nothing is the dangerous config error here, and silent by
-	//! construction: a step meant to restrict a kit that reaches no group simply does not run,
-	//! and the kit looks exactly like the stock one. So every substitution is measured at boot against
-	//! the group references its kit can ever make - the lists it names and its slots, plus the
-	//! attachment lists of the slot offering each resolvable weapon, which is exactly what RK29_OfferBuilder.Build
-	//! substitutes at. ERROR: no target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
-	//! WARNING: a target reaching nothing; two substitutions reaching one reference (the later
-	//! wins) from one file, where a later file in the inheritance chain refining an earlier one's
-	//! is meant; a side's substitution that one of the kit's own outranks. An empty
-	//! m_sReplaceWith is the removal form.
-	static void VerifySubstitutions(notnull RK29_KitSetup setup)
+	//! One that reaches nothing does nothing, and the kit looks like the stock one, so each is measured against
+	//! every list its kit can name. A later file refining an earlier one's is meant; two in one file are not.
+	static void VerifySubstitutions(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		array<string> warned = {};
+		RK29_KitSetup setup = run.m_Setup;
 
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-			RK29_KitComposition comp = sideKit.Composition();
-			if (!comp)
-				continue;
+			RK29_SideKit sideKit = kit.m_SideKit;
+			RK29_KitComposition comp = kit.m_Comp;
 
 			// the order the resolver reads them in, and therefore what "later wins" is measured
 			// against - as RK29_OfferContext collects them: in authored order
@@ -391,7 +331,7 @@ class RK29_LintOverrides
 				continue;
 
 			array<string> refs = {};
-			RK29_LintKit.CollectGroupRefs(setup, sideKit, comp, refs);
+			kit.CollectGroupRefs(refs);
 			array<int> depths = {};
 			StepDepths(setup, sideKit.m_sComposition, overrides, depths);
 			if (sideKit.m_Specialty)
@@ -403,7 +343,7 @@ class RK29_LintOverrides
 					depths[k] = -k;
 			}
 			map<string, RK29_Override> sideClaims = new map<string, RK29_Override>();
-			CollectSideClaims(setup, sideKit, comp, overrides.Count(), refs, sideClaims);
+			CollectSideClaims(kit, overrides.Count(), refs, sideClaims);
 
 			string place = "kit '" + sideKit.NameAsPlayed() + "'";
 			// references an earlier substitution already took, so the second can say it replaces one
@@ -417,52 +357,40 @@ class RK29_LintOverrides
 					if (!sub)
 						continue;
 					array<string> reached = {};
-					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached, warned, said);
+					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached);
 					foreach (string offered : reached)
 					{
-						WarnIfSideOutranked(place, sideClaims, offered, step, warned);
+						WarnIfSideOutranked(place, sideClaims, offered, step);
 						int earlier;
 						bool taken = claimed.Find(offered, earlier);
 						if (taken && depths[i] >= depths[earlier])
-							WarnSubstitutedTwice(place, offered, sub, warned);
+							WarnSubstitutedTwice(place, offered, sub);
 						claimed.Set(offered, i);
 					}
 				}
 			}
 		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 override substitution(s) cannot run as"
-				+ " authored. A substitution names a whole GROUP - \"group\" or \"weapon:group\""
-				+ " - and replaces it with another catalog group, or with nothing at all",
-				said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifySideSubstitutions(notnull RK29_KitSetup setup)
+	static void VerifySideSubstitutions(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		array<string> warned = {};
-		array<string> sides = {};
-		foreach (RK29_SideKit first : setup.m_Kits.m_aAll)
+		RK29_KitSetup setup = run.m_Setup;
+		foreach (RK29_SideSetup side : setup.m_Sides.m_aAll)
 		{
-			if (!first || !first.m_Side.m_aOverrides || sides.Contains(first.FactionKey()))
+			if (!side.m_aOverrides)
 				continue;
-			sides.Insert(first.FactionKey());
 
 			array<string> refs = {};
-			foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+			foreach (RK29_LintKit kit : run.m_aKits)
 			{
-				if (!sideKit || sideKit.FactionKey() != first.FactionKey())
-					continue;
-				RK29_KitComposition comp = sideKit.Composition();
-				if (comp)
-					RK29_LintKit.CollectGroupRefs(setup, sideKit, comp, refs);
+				if (kit.m_SideKit.FactionKey() == side.m_sFactionKey)
+					kit.CollectGroupRefs(refs);
 			}
 
 			array<RK29_Override> overrides = {};
-			RK29_OfferContext.CollectSteps(first.m_Side.m_aOverrides, setup, overrides);
-			string place = "side '" + first.FactionKey() + "'";
+			RK29_OfferContext.CollectSteps(side.m_aOverrides, setup, overrides);
+			string place = "side '" + side.m_sFactionKey + "'";
 			array<string> claimed = {};
 			foreach (RK29_Override step : overrides)
 			{
@@ -473,21 +401,17 @@ class RK29_LintOverrides
 					if (!sub)
 						continue;
 					array<string> reached = {};
-					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached, warned, said);
+					ComplainIfSubstitutionMisses(setup, place, sub, refs, reached);
 					foreach (string offered : reached)
 					{
 						if (claimed.Contains(offered))
-							WarnSubstitutedTwice(place, offered, sub, warned);
+							WarnSubstitutedTwice(place, offered, sub);
 						else
 							claimed.Insert(offered);
 					}
 				}
 			}
 		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 side substitution(s) cannot run as"
-				+ " authored", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -531,11 +455,10 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectSideClaims(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
-		notnull RK29_KitComposition comp, int ownSteps, notnull array<string> refs,
+	protected static void CollectSideClaims(notnull RK29_LintKit kit, int ownSteps, notnull array<string> refs,
 		notnull map<string, RK29_Override> outClaims)
 	{
-		array<RK29_Override> all = RK29_OfferContext.EveryTagOn(sideKit, setup).m_aOverrides;
+		array<RK29_Override> all = kit.m_Ctx.m_aOverrides;
 		int sideSteps = all.Count() - ownSteps;
 		for (int i = 0; i < sideSteps; i++)
 		{
@@ -547,7 +470,7 @@ class RK29_LintOverrides
 				if (!sub)
 					continue;
 				array<string> reached = {};
-				SubstitutionReaches(setup, sub, refs, reached);
+				SubstitutionReaches(kit.m_Ctx.m_Setup, sub, refs, reached);
 				foreach (string offered : reached)
 				{
 					outClaims.Set(offered, step);
@@ -559,7 +482,7 @@ class RK29_LintOverrides
 	//------------------------------------------------------------------------------------------------
 	protected static void WarnIfSideOutranked(string place,
 		notnull map<string, RK29_Override> sideClaims, string offered,
-		notnull RK29_Override kitStep, notnull array<string> warned)
+		notnull RK29_Override kitStep)
 	{
 		RK29_Override sideStep = sideClaims.Get(offered);
 		if (!sideStep)
@@ -568,16 +491,16 @@ class RK29_LintOverrides
 		RK29_LintReport.Warn(string.Format("%1 substitutes '%2' in its side's override '%3' and again in its own"
 			+ " override '%4' - the side's is read first and always loses, so it never runs on this"
 			+ " kit; drop one of the two, or leave '%3' off this kit with m_aSideOptOuts",
-			place, offered, sideStep.m_sId, kitStep.m_sId), warned);
+			place, offered, sideStep.m_sId, kitStep.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void WarnSubstitutedTwice(string place, string offered,
-		notnull RK29_OverrideSubstitute later, notnull array<string> warned)
+		notnull RK29_OverrideSubstitute later)
 	{
 		RK29_LintReport.Warn(string.Format("%1 substitutes '%2' twice -"
 			+ " '%3' is the later step and wins",
-			place, offered, later.m_sTarget), warned);
+			place, offered, later.m_sTarget));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -603,17 +526,14 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What can never run goes to `said`, warnings to `warned`, which is not counted: one that
-	//! reaches nothing is authored wrongly but is not malformed.
 	protected static void ComplainIfSubstitutionMisses(notnull RK29_KitSetup setup, string place,
 		notnull RK29_OverrideSubstitute sub,
-		notnull array<string> refs, notnull array<string> outReached,
-		notnull array<string> warned, notnull array<string> said)
+		notnull array<string> refs, notnull array<string> outReached)
 	{
 		if (sub.m_sTarget == "")
 		{
 			RK29_LintReport.Complain(string.Format("%1 states a substitution with no"
-				+ " target - it addresses nothing", place), said);
+				+ " target - it addresses nothing", place));
 			return;
 		}
 
@@ -621,7 +541,7 @@ class RK29_LintOverrides
 		if (sub.m_sReplaceWith != "" && !setup.m_ChoiceGroups.Find(sub.m_sReplaceWith))
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2' with '%3',"
 				+ " which is not in any catalog",
-				place, sub.m_sTarget, sub.m_sReplaceWith), said);
+				place, sub.m_sTarget, sub.m_sReplaceWith));
 
 		string subWeapon, subGroup, subEntry;
 		RK29_OfferPath.SplitTarget(sub.m_sTarget, subWeapon, subGroup, subEntry);
@@ -629,14 +549,14 @@ class RK29_LintOverrides
 		{
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2', which names"
 				+ " an ENTRY - a substitution swaps whole groups, so this substitution will never run",
-				place, sub.m_sTarget), said);
+				place, sub.m_sTarget));
 			return;
 		}
 
 		if (subWeapon != "" && !RK29_LintContext.NamesAGun(setup, subWeapon))
 		{
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2', but '%3' is not a gun's name: %4", place,
-				sub.m_sTarget, subWeapon, RK29_LintContext.WhyUnknown(setup, subWeapon, RK29_LintAttachments.FIT_GUNS)), said);
+				sub.m_sTarget, subWeapon, RK29_LintContext.WhyUnknown(setup, subWeapon, RK29_LintAttachments.FIT_GUNS)));
 			return;
 		}
 
@@ -646,6 +566,6 @@ class RK29_LintOverrides
 			RK29_LintReport.Warn(string.Format("%1 substitutes '%2', which"
 				+ " matches no group offered there - the step does NOTHING, and a step meant to"
 				+ " restrict a kit that does nothing hands the player more than the author"
-				+ " intended", place, sub.m_sTarget), warned);
+				+ " intended", place, sub.m_sTarget));
 	}
 }

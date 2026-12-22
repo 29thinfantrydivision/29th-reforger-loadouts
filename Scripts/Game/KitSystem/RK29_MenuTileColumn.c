@@ -30,18 +30,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	protected ref array<ref RK29_LoadoutRowHandler> m_aTabs = {};
 	protected bool m_bAppearance;
 
-	//! Worn order, not resolve order. Index-parallel: slot i is captioned by caption i.
-	protected static ref array<string> s_aWornSlots = {
-		"Hat", "Jacket", "ArmoredVest", "Vest", "Back", "HandWear", "Pants", "Boots"};
-	protected static ref array<string> s_aWornCaptions = {
-		"HELMET", "JACKET", "BODY ARMOR", "VEST", "BACKPACK", "GLOVES", "TROUSERS", "BOOTS"};
-
-	//------------------------------------------------------------------------------------------------
-	static bool IsWornSlot(string slot)
-	{
-		return s_aWornSlots.Contains(slot);
-	}
-
 	//------------------------------------------------------------------------------------------------
 	void Init(notnull RK29_LoadoutMenu menu, Widget colTiles)
 	{
@@ -139,9 +127,9 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	//! tile.
 	protected void BuildAppearanceTiles()
 	{
-		for (int i = 0, n = s_aWornSlots.Count(); i < n; i++)
+		for (int i = 0, n = RK29_WornSlots.NAMES.Count(); i < n; i++)
 		{
-			string slot = s_aWornSlots[i];
+			string slot = RK29_WornSlots.NAMES[i];
 
 			RK29_ResolvedGroup g = null;
 			// the whole offer, not the kit-level rest: a vest a gun brings with it owns the slot too
@@ -154,7 +142,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 				}
 			}
 
-			StampWornTile(slot, s_aWornCaptions[i], g);
+			StampWornTile(slot, RK29_WornSlots.CAPTIONS[i], g);
 
 			// worn order: the face comes after what sits on the head
 			if (slot == "Hat")

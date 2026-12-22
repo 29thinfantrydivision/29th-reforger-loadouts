@@ -4,15 +4,11 @@
 class RK29_LintLists
 {
 	//------------------------------------------------------------------------------------------------
-	//! Every prefab the config names that does not load this session, once each, and where it is
-	//! named. The kit config may name content from any mod, dependency or not: the resolver leaves
-	//! out whatever does not load (RK29_GroupResolver.IsEntryUnloaded), silently, so this list is the
-	//! one place a mod left off the server's mod list - or a mistyped GUID, which looks the same -
-	//! shows. Also warms RK29_Prefabs.PrefabReadable, so no offer build pays the first loads.
-	static void ReportUnloadedContent(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	//! The resolver leaves out what does not load without a word, so this is the one place a mod left off the
+	//! server or a mistyped GUID shows. It also warms RK29_Prefabs, so no offer build pays the first loads.
+	static void ReportUnloadedContent(notnull RK29_LintRun run)
 	{
+		RK29_KitSetup setup = run.m_Setup;
 		array<ResourceName> seen = {};
 		int unloaded = 0;
 
@@ -61,13 +57,8 @@ class RK29_LintLists
 				unloaded += ReportIfUnloaded(wdef.m_sPrefab, "weapon '" + wdef.m_sId + "'", seen);
 		}
 
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				unloaded += ReportGroupIfUnloaded(g, "catalog", seen);
-			else if (homes[i] == RK29_LintContext.HOME_INLINE)
-				unloaded += ReportGroupIfUnloaded(g, inlineWhere[i], seen);
-		}
+		foreach (RK29_LintList list : run.m_aLists)
+			unloaded += ReportGroupIfUnloaded(list.m_Group, list.m_sWhere, seen);
 
 		if (unloaded > 0)
 			Print(string.Format("[RK29] %1 prefab(s) the kit config names are not loaded this"
@@ -77,8 +68,7 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The literal prefabs of one group's entries. Alias and weapon entries resolve
-	//! through the catalogs swept above. Parked authoring is skipped - it is not offered either way.
+	//! Alias and weapon rows are answered by the catalogs. A switched-off row is offered to nobody, loaded or not.
 	protected static int ReportGroupIfUnloaded(RK29_ChoiceGroup g, string where,
 		notnull array<ResourceName> seen)
 	{
@@ -98,8 +88,7 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! 1 and one line the first time an unloadable prefab is met, 0 otherwise. An empty name is not
-	//! an unloaded one.
+	//! 1 the first time an unloadable prefab is met, else 0.
 	protected static int ReportIfUnloaded(ResourceName prefab, string where,
 		notnull array<ResourceName> seen)
 	{
@@ -116,27 +105,14 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifyNoneEntries(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyNoneEntries(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i] + " group";
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfNoneWrong(g, where, said);
-		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 None entry mistake(s)", said.Count()),
-				LogLevel.ERROR);
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfNoneWrong(list.m_Group, list.m_sWhere);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfNoneWrong(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
+	protected static void ComplainIfNoneWrong(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || !g.m_bEnabled || !g.m_aEntries || RK29_GearSetGroup.Cast(g))
 			return;
@@ -152,7 +128,7 @@ class RK29_LintLists
 			if (noneEntry.m_sId != "" || noneEntry.m_sDisplayName != ""
 				|| noneEntry.m_bDonorOnly)
 				RK29_LintReport.Complain(string.Format("%1 '%2': its None entry sets an id,"
-					+ " name or donor mark - None only reads the faction keys", where, g.m_sId), said);
+					+ " name or donor mark - None only reads the faction keys", where, g.m_sId));
 		}
 		if (!holdsNone)
 			return;
@@ -161,95 +137,75 @@ class RK29_LintLists
 		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 		{
 			RK29_LintReport.Complain(string.Format("%1 '%2' is counted or budgeted, so its None"
-				+ " entry does nothing - take zero of each row instead", where, g.m_sId), said);
+				+ " entry does nothing - take zero of each row instead", where, g.m_sId));
 			return;
 		}
 
 		if (RK29_AttachmentGroup.Cast(g) && (!g.m_aDefaultList || g.m_aDefaultList.IsEmpty()))
 			RK29_LintReport.Complain(string.Format("%1 '%2' does not say what it starts on - name it in m_aDefaultList,"
-				+ " \"none\" for nothing", where, g.m_sId), said);
+				+ " \"none\" for nothing", where, g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifyStarts(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyStarts(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i] + " group";
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfStartWrong(g, where, said);
-		}
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfStartWrong(list.m_Group, list.m_sWhere);
 
-		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
+		foreach (RK29_WeaponDef def : run.m_Setup.m_Weapons.m_aAll)
 		{
 			if (def && def.m_eType == RK29_EGunType.NONE)
-				RK29_LintReport.Complain("weapon '" + def.m_sId + "' has no m_eType, which says where it is listed", said);
+				RK29_LintReport.Complain("weapon '" + def.m_sId + "' has no m_eType, which says where it is listed");
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifySorting(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifySorting(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
 		array<string> listIds = {};
-		foreach (int i, RK29_ChoiceGroup g : lists)
+		foreach (RK29_LintList list : run.m_aLists)
 		{
-			if (!g)
-				continue;
-			if (homes[i] == RK29_LintContext.HOME_INLINE)
-				continue;
-			if (g.m_sId != "")
-				listIds.Insert(g.m_sId);
+			if (list.m_bInCatalog && list.m_Group.m_sId != "")
+				listIds.Insert(list.m_Group.m_sId);
 		}
-		listIds.Insert(RK29_OfferBuilder.SPECIALTY_GROUP);
-		VerifySectionOrder(setup, listIds, said);
 
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i] + " group";
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfSortWrong(g, where, said);
-		}
+		listIds.Insert(RK29_OfferBuilder.SPECIALTY_GROUP);
+		VerifySectionOrder(run.m_Setup, listIds);
+
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfSortWrong(list.m_Group, list.m_sWhere);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifySectionOrder(notnull RK29_KitSetup setup,
-		notnull array<string> listIds, notnull array<string> said)
+		notnull array<string> listIds)
 	{
 		if (!setup.m_aSectionOrder || !setup.m_aSectionOrder.Contains(RK29_KitSetup.GUN_SECTIONS))
 		{
 			RK29_LintReport.Complain("m_aSectionOrder in RK29_KitSetup.conf does not name '"
-				+ RK29_KitSetup.GUN_SECTIONS + "', so nothing can sit above the guns", said);
+				+ RK29_KitSetup.GUN_SECTIONS + "', so nothing can sit above the guns");
 			return;
 		}
 
 		if (setup.m_ChoiceGroups.Find(RK29_KitSetup.GUN_SECTIONS))
 			RK29_LintReport.Complain("a list has the id '" + RK29_KitSetup.GUN_SECTIONS
-				+ "', which m_aSectionOrder uses for the gun tiles", said);
+				+ "', which m_aSectionOrder uses for the gun tiles");
 
 		array<string> seen = {};
 		foreach (string id : setup.m_aSectionOrder)
 		{
 			if (seen.Contains(id))
-				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "' twice", said);
+				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "' twice");
 			seen.Insert(id);
 
 			if (id != RK29_KitSetup.GUN_SECTIONS && !listIds.Contains(id))
-				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "', which is not a list anywhere", said);
+				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "', which is not a list anywhere");
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! A sort that cannot read the rows would leave them as written without a word.
-	protected static void ComplainIfSortWrong(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
+	protected static void ComplainIfSortWrong(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || g.RefId() != "")
 			return;
@@ -264,12 +220,11 @@ class RK29_LintLists
 
 		if (reads != "")
 			RK29_LintReport.Complain(string.Format("%1 '%2' is sorted by %3, which only reads %4", where, g.m_sId,
-				typename.EnumToString(RK29_ESort, g.m_eSort), reads), said);
+				typename.EnumToString(RK29_ESort, g.m_eSort), reads));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfStartWrong(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
+	protected static void ComplainIfStartWrong(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || g.RefId() != "")
 			return;
@@ -281,7 +236,7 @@ class RK29_LintLists
 			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 			{
 				if (e)
-					ComplainIfRowStartWrong(e, place + " row '" + e.Id() + "'", said);
+					ComplainIfRowStartWrong(e, place + " row '" + e.Id() + "'");
 			}
 		}
 		if (!names)
@@ -290,20 +245,19 @@ class RK29_LintLists
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(g);
 		if (item && item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
 		{
-			RK29_LintReport.Complain(place + " sets m_aDefaultList, but in a list of amounts the amounts say it", said);
+			RK29_LintReport.Complain(place + " sets m_aDefaultList, but in a list of amounts the amounts say it");
 			return;
 		}
 
 		foreach (string startId : g.m_aDefaultList)
 		{
-			if (!RK29_LintContext.HoldsId(g, startId))
-				RK29_LintReport.Complain(string.Format("%1 starts on '%2', which it does not hold", place, startId), said);
+			if (!RK29_SlotFill.Holds(g, startId))
+				RK29_LintReport.Complain(string.Format("%1 starts on '%2', which it does not hold", place, startId));
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfRowStartWrong(notnull RK29_ChoiceEntryBase e, string place,
-		notnull array<string> said)
+	protected static void ComplainIfRowStartWrong(notnull RK29_ChoiceEntryBase e, string place)
 	{
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
 		if (!gearSet || !gearSet.m_aVariants)
@@ -319,14 +273,14 @@ class RK29_LintLists
 		if (!gearSet.m_aVariantDefaultList || gearSet.m_aVariantDefaultList.IsEmpty())
 		{
 			if (variantIds.Count() > 1)
-				RK29_LintReport.Complain(place + " does not say which variant it starts on - set m_aVariantDefaultList", said);
+				RK29_LintReport.Complain(place + " does not say which variant it starts on - set m_aVariantDefaultList");
 			return;
 		}
 		foreach (string startId : gearSet.m_aVariantDefaultList)
 		{
 			if (!variantIds.Contains(startId))
 				RK29_LintReport.Complain(string.Format("%1 starts on variant '%2', which it does not have", place,
-					startId), said);
+					startId));
 		}
 	}
 
@@ -335,7 +289,7 @@ class RK29_LintLists
 	//! nobody, survivable with two factions and not with four. The known set is whatever the
 	//! rosters declare; an empty key means every faction.
 	protected static void ComplainIfUnknownFaction(RK29_ChoiceGroup g, notnull array<string> known,
-		string where, notnull array<string> said)
+		string where)
 	{
 		if (!g || !g.m_aEntries)
 			return;
@@ -352,35 +306,25 @@ class RK29_LintLists
 
 				RK29_LintReport.Complain(string.Format("%1 group '%2' entry '%3' names"
 					+ " faction '%4', which no roster declares - it will be offered to nobody",
-					where, g.m_sId, e.Id(), key), said);
+					where, g.m_sId, e.Id(), key));
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every faction key an author can write: choice entries in both authoring homes, plus
-	//! the alias catalog.
-	static void VerifyFactionKeys(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	//! A misspelled side fails silently: the row is offered to nobody.
+	static void VerifyFactionKeys(notnull RK29_LintRun run)
 	{
+		RK29_KitSetup setup = run.m_Setup;
 		array<string> known = {};
-		foreach (RK29_SideKit c : setup.m_Kits.m_aAll)
-		{
-			if (c && c.FactionKey() != "" && !known.Contains(c.FactionKey()))
-				known.Insert(c.FactionKey());
-		}
+		foreach (RK29_SideSetup side : setup.m_Sides.m_aAll)
+			known.Insert(side.m_sFactionKey);
+
 		if (known.IsEmpty())
 			return;
 
-		array<string> said = {};
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfUnknownFaction(g, known, where, said);
-		}
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfUnknownFaction(list.m_Group, known, list.m_sWhere);
 
 		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
@@ -391,21 +335,15 @@ class RK29_LintLists
 			{
 				if (e)
 					ComplainIfFactionKeysWrong(e.m_aFactionKeys, known, aliasNamed,
-						"alias '" + alias.m_sAlias + "'", said);
+						"alias '" + alias.m_sAlias + "'");
 			}
 		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 faction key(s) match no roster or are"
-				+ " named twice", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One per-faction prefab entry's keys. named collects the keys earlier entries of the same
-	//! alias already took: the resolver returns the first entry naming a faction, so a
-	//! later entry naming it again is never read for that faction.
+	//! The first entry naming a side is the one read, so a later one naming it again never is.
 	protected static void ComplainIfFactionKeysWrong(array<string> keys, notnull array<string> known,
-		notnull array<string> named, string where, notnull array<string> said)
+		notnull array<string> named, string where)
 	{
 		if (!keys)
 			return;
@@ -417,22 +355,18 @@ class RK29_LintLists
 
 			if (!known.Contains(key))
 				RK29_LintReport.Complain(string.Format("%1 names faction '%2', which no roster"
-					+ " declares - that key can never be reached", where, key), said);
+					+ " declares - that key can never be reached", where, key));
 			else if (named.Contains(key))
 				RK29_LintReport.Complain(string.Format("%1 names faction '%2' in two entries;"
-					+ " the first wins and the second is never read for it", where, key), said);
+					+ " the first wins and the second is never read for it", where, key));
 			named.Insert(key);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One entry id stated twice inside a single group. ResolveGroup keeps the first and drops
-	//! the rest, so the twin is absorbed in silence. Usually not a typo: bare-brace arrays in a
-	//! child conf merge with the parent's entries, so restating an entry to "override" its count
-	//! appends a second copy - what that author wants is an override step's m_aAdjust.
-	//! Faction-aware, and it has to be: one id written twice and split by m_aFactionKeys is correct.
-	protected static void ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
+	//! The second copy is dropped in silence. Usually a child conf restating a row to change it: its rows join
+	//! the parent's, so what the author wants is an override. One id split by m_aFactionKeys is correct.
+	protected static void ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || !g.m_aEntries)
 			return;
@@ -461,84 +395,45 @@ class RK29_LintLists
 					+ " twice; the second is dropped. To change a count or a default, use a"
 					+ " override step's m_aAdjust - a bare-brace child array MERGES with the"
 					+ " parent's entries, it does not replace them",
-					where, g.m_sId, aid), said);
+					where, g.m_sId, aid));
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sweeps both authoring homes: a group can live in a catalog or inline in a gear set. A gear
-	//! set's *Ref elements are skipped - the catalog sweep already read the definitions they name.
-	static void VerifyDuplicateEntries(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyDuplicateEntries(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfDuplicateEntries(g, where, said);
-		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config WARNING - %1 duplicate entry statement(s) were"
-				+ " dropped; each is a row an author wrote that the offer never shows",
-				said.Count()), LogLevel.WARNING);
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfDuplicateEntries(list.m_Group, list.m_sWhere);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectSidesReaching(notnull RK29_KitSetup setup,
-		notnull map<string, ref array<string>> outSides)
+	protected static void CollectSidesReaching(notnull RK29_LintRun run, string listId,
+		notnull array<string> outSides)
 	{
-		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+		foreach (RK29_LintKit kit : run.m_aKits)
 		{
-			if (!sideKit)
-				continue;
-
-			array<string> reached = {};
-			RK29_OfferReach.CollectReachableGroupIds(sideKit, setup, reached);
-			foreach (string groupId : reached)
-			{
-				array<string> sides = outSides.Get(groupId);
-				if (!sides)
-				{
-					sides = {};
-					outSides.Set(groupId, sides);
-				}
-				if (!sides.Contains(sideKit.FactionKey()))
-					sides.Insert(sideKit.FactionKey());
-			}
+			string side = kit.m_SideKit.FactionKey();
+			if (!outSides.Contains(side) && kit.BringsList(listId))
+				outSides.Insert(side);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Both ways an authored budget leaves a group unusable before anyone has picked anything.
-	//!
-	//! Over the ceiling: spend is measured with defaults standing in for unpicked rows, so the group
-	//! is over budget with no picks at all, RK29_KitEdit.DropRuledOut then discards every pick of it on each
-	//! rebuild, and the stepper's down-step lands back on the default - the player can neither raise
-	//! nor lower a row.
-	//!
-	//! Under the floor: the defaults are what an untouched kit and the Standard preset carry, so a
-	//! floor they do not reach refuses every fresh kit at Apply, and the player is told to raise
-	//! something in a group they never touched. A floor above the ceiling is the same mistake
-	//! stated twice - the runtime clamps it, the authoring is still wrong.
-	//!
-	//! Per faction, because a list can hold a US and a USSR "he" row and only one
-	//! reaches any player. Not covered: an override's m_aAdjust moving a default or a budget per kit.
-	protected static void ComplainIfBudgetUnworkable(RK29_ChoiceGroup group, string where,
-		array<string> reaching, notnull array<string> said)
+	//! Starts count against the budget, so a list can be over it before any pick, and then no row can be stepped,
+	//! or under its minimum, and then every fresh kit is refused. Per side, since rows can name sides. Not covered:
+	//! an override's m_aAdjust.
+	protected static void ComplainIfBudgetUnworkable(notnull RK29_LintRun run, notnull RK29_LintList list)
 	{
-		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
+		string where = list.m_sWhere;
+		RK29_ItemGroup g = RK29_ItemGroup.Cast(list.m_Group);
 		if (!g || !g.m_bEnabled || g.m_eKind != RK29_EChoiceKind.BUDGETED || !g.m_aEntries)
 			return;
 
 		if (g.m_iBudgetMin > g.m_iBudget)
 			RK29_LintReport.Complain(string.Format("%1 group '%2' authors a minimum of %3 against"
 				+ " a budget of %4; nothing could ever spend that much and the floor is clamped to"
-				+ " the budget at runtime", where, g.m_sId, g.m_iBudgetMin, g.m_iBudget), said);
+				+ " the budget at runtime", where, g.m_sId, g.m_iBudgetMin, g.m_iBudget));
 
 		array<string> keys = {};
 		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
@@ -552,17 +447,9 @@ class RK29_LintLists
 			}
 		}
 		if (keys.IsEmpty())
-		{
 			keys.Insert("");
-		}
-		else if (reaching)
-		{
-			foreach (string reachedSide : reaching)
-			{
-				if (!keys.Contains(reachedSide))
-					keys.Insert(reachedSide);
-			}
-		}
+		else
+			CollectSidesReaching(run, g.m_sId, keys);
 
 		foreach (string key : keys)
 		{
@@ -587,7 +474,7 @@ class RK29_LintLists
 				RK29_LintReport.Complain(string.Format("%1 group '%2' authors defaults spending %3"
 					+ " against a budget of %4 (%5); the group is over budget before any pick and no"
 					+ " row of it can be stepped in either direction",
-					where, g.m_sId, spend, g.m_iBudget, side), said);
+					where, g.m_sId, spend, g.m_iBudget, side));
 				continue;
 			}
 
@@ -597,13 +484,12 @@ class RK29_LintLists
 			if (floor > 0 && spend < floor)
 				RK29_LintReport.Complain(string.Format("%1 group '%2' authors defaults spending %3"
 					+ " against a minimum of %4 (%5); the kit as it starts would be refused"
-					+ " at Apply", where, g.m_sId, spend, floor, side), said);
+					+ " at Apply", where, g.m_sId, spend, floor, side));
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfMaxZero(RK29_ChoiceGroup group, string where,
-		notnull array<string> said)
+	protected static void ComplainIfMaxZero(RK29_ChoiceGroup group, string where)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
 		if (!g || !g.m_bEnabled || g.m_eKind == RK29_EChoiceKind.EXCLUSIVE || !g.m_aEntries)
@@ -616,90 +502,64 @@ class RK29_LintLists
 				continue;
 			RK29_LintReport.Complain(string.Format("%1 group '%2' entry '%3' has a max of 0 - clear"
 				+ " its m_bEnabled, or take it out with an override's m_aContents", where, g.m_sId,
-				item.Id()), said);
+				item.Id()));
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Same authoring homes as VerifyDuplicateEntries.
-	static void VerifyBudgets(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyBudgets(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		map<string, ref array<string>> sidesOf = new map<string, ref array<string>>();
-		CollectSidesReaching(setup, sidesOf);
-
-		foreach (int i, RK29_ChoiceGroup g : lists)
+		foreach (RK29_LintList list : run.m_aLists)
 		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			array<string> reaching;
-			if (g)
-				reaching = sidesOf.Get(g.m_sId);
-			ComplainIfBudgetUnworkable(g, where, reaching, said);
-			ComplainIfMaxZero(g, where, said);
+			ComplainIfBudgetUnworkable(run, list);
+			ComplainIfMaxZero(list.m_Group, list.m_sWhere);
 		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 group(s) whose amounts cannot work as"
-				+ " authored", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A type that is not there packs an item by nothing: no container of its own, and the middling
-	//! number for what gives way. Worn rows go to a slot and need none.
-	static void VerifyItemTypes(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	//! An item of no known type is packed by nothing: no container of its own.
+	static void VerifyItemTypes(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
+		RK29_KitSetup setup = run.m_Setup;
 		array<string> seen = {};
 		foreach (RK29_ItemType type : setup.m_ItemTypes.m_aAll)
 		{
 			if (type.m_sId == "" || seen.Contains(type.m_sId))
 				RK29_LintReport.Complain(string.Format("item type '%1' has no name, or one another"
-					+ " type already uses", type.m_sId), said);
+					+ " type already uses", type.m_sId));
 			seen.Insert(type.m_sId);
 			if (!type.m_aPreferredContainers || type.m_aPreferredContainers.IsEmpty())
 				RK29_LintReport.Complain(string.Format("item type '%1' names no container",
-					type.m_sId), said);
+					type.m_sId));
 		}
 
 		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (alias.m_sType != "")
-				ComplainIfNoSuchType(setup, alias.m_sType, "item '" + alias.m_sAlias + "'", said);
+				ComplainIfNoSuchType(setup, alias.m_sType, "item '" + alias.m_sAlias + "'");
 		}
 
 		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
 		{
 			if (def.IsDisposable())
-				ComplainIfNoSuchType(setup, def.m_sItemType, "weapon '" + def.m_sId + "'", said);
+				ComplainIfNoSuchType(setup, def.m_sItemType, "weapon '" + def.m_sId + "'");
 		}
 
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfRowsUntyped(setup, g, where, said);
-		}
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfRowsUntyped(run.m_Setup, list.m_Group, list.m_sWhere);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void ComplainIfNoSuchType(notnull RK29_KitSetup setup, string typeId, string where,
-		notnull array<string> said)
+	static void ComplainIfNoSuchType(notnull RK29_KitSetup setup, string typeId, string where)
 	{
 		if (!setup.m_ItemTypes.Find(typeId))
 			RK29_LintReport.Complain(string.Format("%1 has the type '%2', which RK29_ItemTypes.conf"
-				+ " does not have", where, typeId), said);
+				+ " does not have", where, typeId));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfRowsUntyped(notnull RK29_KitSetup setup, RK29_ChoiceGroup group,
-		string where, notnull array<string> said)
+		string where)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
 		if (!g || !g.m_aEntries || RK29_GarmentAttachmentGroup.Cast(g))
@@ -717,21 +577,21 @@ class RK29_LintLists
 			if (row.m_sPrefab != ResourceName.Empty)
 			{
 				if (row.m_sType != "")
-					ComplainIfNoSuchType(setup, row.m_sType, rowWhere, said);
+					ComplainIfNoSuchType(setup, row.m_sType, rowWhere);
 				else
 					RK29_LintReport.Complain(string.Format("%1 names a prefab but no m_sType",
-						rowWhere), said);
+						rowWhere));
 				continue;
 			}
 
 			if (row.m_sType != "")
 				RK29_LintReport.Complain(string.Format("%1 sets m_sType, which is only read beside"
-					+ " an m_sPrefab", rowWhere), said);
+					+ " an m_sPrefab", rowWhere));
 
 			RK29_ItemAlias carried = setup.m_Aliases.Find(row.m_sAlias);
 			if (row.m_sAlias != "" && (!carried || carried.m_sType == ""))
 				RK29_LintReport.Complain(string.Format("%1 carries item '%2', which has no m_sType",
-					rowWhere, row.m_sAlias), said);
+					rowWhere, row.m_sAlias));
 		}
 	}
 }

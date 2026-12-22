@@ -17,17 +17,6 @@ class RK29_LintContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_SideKit FirstKitOf(notnull RK29_KitSetup setup, string side)
-	{
-		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
-		{
-			if (sideKit && sideKit.FactionKey() == side)
-				return sideKit;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The definition behind an element of a gear set: the catalog group a *Ref names, else itself.
 	static RK29_ChoiceGroup DefinitionOf(notnull RK29_KitSetup setup, RK29_ChoiceGroup g)
 	{
@@ -56,80 +45,6 @@ class RK29_LintContext
 				return noneEntry;
 		}
 		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool HoldsId(notnull RK29_ChoiceGroup g, string id)
-	{
-		if (g.m_aEntries)
-		{
-			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
-			{
-				if (e && e.Id() == id)
-					return true;
-			}
-		}
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every list written down: the catalog's, then those written inline.
-	static void CollectAllLists(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> outLists, notnull array<string> outHomes,
-		notnull array<string> outInlineWhere)
-	{
-		foreach (RK29_ChoiceGroup g : setup.m_ChoiceGroups.m_aAll)
-		{
-			if (!g)
-				continue;
-			outLists.Insert(g);
-			outHomes.Insert(HOME_CATALOG);
-			outInlineWhere.Insert("");
-		}
-
-		array<RK29_ChoiceGroup> inlineGroups = {};
-		array<string> inlineWhere = {};
-		CollectInlineGroups(setup, inlineGroups, inlineWhere);
-		foreach (int i, RK29_ChoiceGroup inlined : inlineGroups)
-		{
-			outLists.Insert(inlined);
-			outHomes.Insert(HOME_INLINE);
-			outInlineWhere.Insert(inlineWhere[i]);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every group authored somewhere other than a catalog's top level, with where at the same index
-	//! ("gear set 'tow'"): what a gear set writes inline. *Refs are skipped: they carry no entries and
-	//! their targets are swept with the catalogs.
-	protected static void CollectInlineGroups(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
-	{
-		foreach (RK29_ChoiceGroup catalogGroup : setup.m_ChoiceGroups.m_aAll)
-			CollectGearSetInlineGroups(catalogGroup, outGroups, outWhere);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The groups the gear sets of one gear set group write inline.
-	protected static void CollectGearSetInlineGroups(RK29_ChoiceGroup g,
-		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
-	{
-		if (!RK29_GearSetGroup.Cast(g) || !g.m_aEntries)
-			return;
-
-		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
-		{
-			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
-			if (!gearSet || !gearSet.m_aGroups)
-				continue;
-			foreach (RK29_ItemGroup setGroup : gearSet.m_aGroups)
-			{
-				if (!setGroup || setGroup.RefId() != "")
-					continue;
-				outGroups.Insert(setGroup);
-				outWhere.Insert("gear set '" + gearSet.m_sId + "'");
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -166,9 +81,6 @@ class RK29_LintContext
 		}
 		return false;
 	}
-
-	static const string HOME_CATALOG = "catalog";
-	static const string HOME_INLINE = "inline";
 
 	//------------------------------------------------------------------------------------------------
 	static bool IsAmmoList(notnull RK29_KitSetup setup, string groupId)

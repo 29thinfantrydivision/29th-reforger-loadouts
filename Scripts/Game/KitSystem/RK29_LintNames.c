@@ -5,11 +5,9 @@ class RK29_LintNames
 {
 	//------------------------------------------------------------------------------------------------
 	//! The wire RK29_TagRules sends splits on ':' and ';', so neither may sit in a tag or a role.
-	static void VerifyTags(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyTags(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
+		RK29_KitSetup setup = run.m_Setup;
 		array<string> seen = {};
 		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
@@ -17,9 +15,9 @@ class RK29_LintNames
 				continue;
 			string place = "tag '" + def.m_sId + "'";
 			if (seen.Contains(def.m_sId))
-				RK29_LintReport.Complain(place + " is written twice in the tag catalog", said);
+				RK29_LintReport.Complain(place + " is written twice in the tag catalog");
 			seen.Insert(def.m_sId);
-			RK29_LintReport.ComplainIfBadName(def.m_sId, place, said);
+			RK29_LintReport.ComplainIfBadName(def.m_sId, place);
 			if (!def.m_aAlsoReaches)
 				continue;
 
@@ -38,51 +36,46 @@ class RK29_LintNames
 			{
 				if (other == def.m_sId || !RK29_KitTags.IsKnown(setup, other))
 				{
-					RK29_LintReport.Complain(string.Format("%1 also reaches '%2', which is not another tag", place, other), said);
+					RK29_LintReport.Complain(string.Format("%1 also reaches '%2', which is not another tag", place, other));
 					continue;
 				}
 				if (inside.Contains(other))
-					RK29_LintReport.Complain(string.Format("%1 also reaches '%2', which is inside it already", place, other), said);
+					RK29_LintReport.Complain(string.Format("%1 also reaches '%2', which is inside it already", place, other));
 				RK29_KitTags.Expand(setup, other, reached);
 			}
 			if (reached.Contains(def.m_sId))
-				RK29_LintReport.Complain(place + " reaches itself again through the tags it also reaches", said);
+				RK29_LintReport.Complain(place + " reaches itself again through the tags it also reaches");
 		}
 
 		array<string> carried = {};
 		foreach (RK29_WeaponDef weapon : setup.m_Weapons.m_aAll)
 		{
 			if (weapon)
-				ComplainIfUnknownTags(setup, weapon.m_aTags, "gun '" + weapon.m_sId + "'", carried, said);
+				ComplainIfUnknownTags(setup, weapon.m_aTags, "gun '" + weapon.m_sId + "'", carried);
 		}
 		foreach (RK29_AttachmentDef att : setup.m_Attachments.m_aAll)
 		{
 			if (att)
-				ComplainIfUnknownTags(setup, att.m_aTags, "attachment '" + att.m_sId + "'", carried, said);
+				ComplainIfUnknownTags(setup, att.m_aTags, "attachment '" + att.m_sId + "'", carried);
 		}
 		foreach (RK29_GarmentDef garment : setup.m_Garments.m_aAll)
 		{
 			if (garment)
-				ComplainIfUnknownTags(setup, garment.m_aTags, "garment '" + garment.m_sId + "'", carried, said);
+				ComplainIfUnknownTags(setup, garment.m_aTags, "garment '" + garment.m_sId + "'", carried);
 		}
 		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (alias)
-				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried, said);
+				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried);
 		}
 		foreach (RK29_Magazine magazine : setup.m_Magazines.m_aAll)
 		{
 			if (magazine)
 				ComplainIfUnknownTags(setup, magazine.m_aTags, "magazine '" + magazine.m_sId + "'",
-					carried, said);
+					carried);
 		}
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfRowTagsUnknown(setup, g, where, carried, said);
-		}
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfRowTagsUnknown(run.m_Setup, list.m_Group, list.m_sWhere, carried);
 
 		foreach (RK29_TagDef unused : setup.m_Tags.m_aAll)
 		{
@@ -92,7 +85,7 @@ class RK29_LintNames
 				|| (unused.m_aAlsoReaches && !unused.m_aAlsoReaches.IsEmpty());
 			if (!isGroup)
 				RK29_LintReport.Warn(string.Format("tag '%1' is on no gear, so switching it"
-					+ " does nothing", unused.m_sId), said);
+					+ " does nothing", unused.m_sId));
 		}
 
 		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
@@ -102,16 +95,16 @@ class RK29_LintNames
 			string role = sideKit.Role();
 			if (role == "")
 				RK29_LintReport.Complain(string.Format("kit '%1' has no m_sRole, so no tag switch for a role"
-					+ " reaches it", sideKit.m_sKitName), said);
+					+ " reaches it", sideKit.m_sKitName));
 			else
-				RK29_LintReport.ComplainIfBadName(role, "role '" + role + "'", said);
+				RK29_LintReport.ComplainIfBadName(role, "role '" + role + "'");
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The rows of a list, a gear set's variants among them.
 	protected static void ComplainIfRowTagsUnknown(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
-		string where, notnull array<string> carried, notnull array<string> said)
+		string where, notnull array<string> carried)
 	{
 		if (!g || !g.m_aEntries)
 			return;
@@ -121,7 +114,7 @@ class RK29_LintNames
 			if (!e)
 				continue;
 			string place = string.Format("%1 list '%2' row '%3'", where, g.m_sId, e.Id());
-			ComplainIfUnknownTags(setup, e.m_aTags, place, carried, said);
+			ComplainIfUnknownTags(setup, e.m_aTags, place, carried);
 
 			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
 			if (!gearSet || !gearSet.m_aVariants)
@@ -129,14 +122,14 @@ class RK29_LintNames
 			foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 			{
 				if (v)
-					ComplainIfUnknownTags(setup, v.m_aTags, place + " variant '" + v.m_sId + "'", carried, said);
+					ComplainIfUnknownTags(setup, v.m_aTags, place + " variant '" + v.m_sId + "'", carried);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfUnknownTags(notnull RK29_KitSetup setup, array<string> tags,
-		string place, notnull array<string> carried, notnull array<string> said)
+		string place, notnull array<string> carried)
 	{
 		if (!tags)
 			return;
@@ -144,7 +137,7 @@ class RK29_LintNames
 		foreach (string tag : tags)
 		{
 			if (!RK29_KitTags.IsKnown(setup, tag))
-				RK29_LintReport.Complain(string.Format("%1 has the tag '%2', which is not a tag", place, tag), said);
+				RK29_LintReport.Complain(string.Format("%1 has the tag '%2', which is not a tag", place, tag));
 			if (!carried.Contains(tag))
 				carried.Insert(tag);
 		}
@@ -155,41 +148,28 @@ class RK29_LintNames
 	//! ("format|kit|picks|name"), neither of which escapes them, so a reserved character in one
 	//! splits a pick or a record in two and the kit silently loses it. Per position: kit names "|";
 	//! group ids ";" "=" "|"; entry ids ";" ":" "|". Player-typed kit names are escaped, not linted.
-	static void VerifyWireIds(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+	static void VerifyWireIds(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
+		foreach (RK29_SideKit sideKit : run.m_Setup.m_Kits.m_aAll)
 		{
 			if (sideKit)
-				RK29_LintReport.ComplainIfReserved("kit name", sideKit.m_sKitName, "|", "roster", said);
+				RK29_LintReport.ComplainIfReserved("kit name", sideKit.m_sKitName, "|", "roster");
 		}
 
-		foreach (int i, RK29_ChoiceGroup g : lists)
-		{
-			string where = inlineWhere[i];
-			if (homes[i] == RK29_LintContext.HOME_CATALOG)
-				where = "catalog";
-			ComplainIfGroupReserved(g, where, said);
-		}
-
-		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 id(s) hold a character the pick wire"
-				+ " reserves", said.Count()), LogLevel.ERROR);
+		foreach (RK29_LintList list : run.m_aLists)
+			ComplainIfGroupReserved(list.m_Group, list.m_sWhere);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void ComplainIfGroupReserved(RK29_ChoiceGroup g, string where,
-		notnull array<string> said)
+	static void ComplainIfGroupReserved(RK29_ChoiceGroup g, string where)
 	{
 		if (!g)
 			return;
 
-		RK29_LintReport.ComplainIfReserved("group id", g.m_sId, ";=|", where, said);
+		RK29_LintReport.ComplainIfReserved("group id", g.m_sId, ";=|", where);
 		if (g.m_sId.IndexOf(":") >= 0 || g.m_sId.IndexOf("/") >= 0)
 			RK29_LintReport.Complain(string.Format("%1 group id '%2' holds ':' or '/', which a path like"
-				+ " 'gun:list/entry' cuts on - no override or exclusion can name it", where, g.m_sId), said);
+				+ " 'gun:list/entry' cuts on - no override or exclusion can name it", where, g.m_sId));
 		if (!g.m_aEntries)
 			return;
 
@@ -197,22 +177,22 @@ class RK29_LintNames
 		{
 			if (e)
 				RK29_LintReport.ComplainIfReserved("entry id", e.Id(), ";:|",
-					where + " '" + g.m_sId + "'", said);
+					where + " '" + g.m_sId + "'");
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifyVersions(notnull RK29_KitSetup setup)
+	static void VerifyVersions(notnull RK29_LintRun run)
 	{
-		array<string> said = {};
-		VerifyVersionFamilies(setup, setup.m_WeaponVersions.m_aAll, "weapon", said);
-		VerifyVersionFamilies(setup, setup.m_AttachmentVersions.m_aAll, "attachment", said);
-		VerifyVersionFamilies(setup, setup.m_GarmentVersions.m_aAll, "garment", said);
+		RK29_KitSetup setup = run.m_Setup;
+		VerifyVersionFamilies(setup, setup.m_WeaponVersions.m_aAll, "weapon");
+		VerifyVersionFamilies(setup, setup.m_AttachmentVersions.m_aAll, "attachment");
+		VerifyVersionFamilies(setup, setup.m_GarmentVersions.m_aAll, "garment");
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void VerifyVersionFamilies(notnull RK29_KitSetup setup,
-		array<ref RK29_VersionFamily> families, string kind, notnull array<string> said)
+		array<ref RK29_VersionFamily> families, string kind)
 	{
 		if (!families)
 			return;
@@ -226,19 +206,19 @@ class RK29_LintNames
 			string main = family.m_sMain;
 			if (main == "")
 			{
-				RK29_LintReport.Complain(string.Format("a %1 version family names no m_sMain", kind), said);
+				RK29_LintReport.Complain(string.Format("a %1 version family names no m_sMain", kind));
 				continue;
 			}
 
 			string place = string.Format("the %1 versions of '%2'", kind, main);
 			RK29_GearDef mainDef = RK29_Versions.FindGear(setup, kind, main);
 			if (!mainDef)
-				RK29_LintReport.Complain(string.Format("%1: the %2 catalog has no '%3'", place, kind, main), said);
+				RK29_LintReport.Complain(string.Format("%1: the %2 catalog has no '%3'", place, kind, main));
 
-			ClaimVersionId(kind, main, main, familyOf, said);
+			ClaimVersionId(kind, main, main, familyOf);
 			if (!family.m_aVersions || family.m_aVersions.IsEmpty())
 			{
-				RK29_LintReport.Complain(place + " list no other version, so there is no pick", said);
+				RK29_LintReport.Complain(place + " list no other version, so there is no pick");
 				continue;
 			}
 
@@ -255,33 +235,33 @@ class RK29_LintNames
 				string id = version.m_sId;
 				if (id == "")
 				{
-					RK29_LintReport.Complain(place + " have a version with no m_sId", said);
+					RK29_LintReport.Complain(place + " have a version with no m_sId");
 					continue;
 				}
 
 				if (id == main)
 				{
-					RK29_LintReport.Complain(string.Format("%1 list '%2' as a version of itself", place, main), said);
+					RK29_LintReport.Complain(string.Format("%1 list '%2' as a version of itself", place, main));
 					continue;
 				}
 
 				RK29_GearDef def = RK29_Versions.FindGear(setup, kind, id);
 				if (!def)
 					RK29_LintReport.Complain(string.Format("%1 list '%2', which the %3 catalog does not have", place, id,
-						kind), said);
+						kind));
 
-				ClaimVersionId(kind, id, main, familyOf, said);
+				ClaimVersionId(kind, id, main, familyOf);
 
 				RK29_WeaponDef gun = RK29_WeaponDef.Cast(def);
 				if (gun && mainGun && mainGun.m_eType != gun.m_eType)
 					RK29_LintReport.Complain(string.Format("%1 list '%2', a different kind of gun - the list shows them"
-						+ " as one row", place, id), said);
+						+ " as one row", place, id));
 
 				if (version.m_sName == "")
 					continue;
 
 				if (names.Contains(version.m_sName))
-					RK29_LintReport.Complain(string.Format("%1 call two versions '%2'", place, version.m_sName), said);
+					RK29_LintReport.Complain(string.Format("%1 call two versions '%2'", place, version.m_sName));
 				else
 					names.Insert(version.m_sName);
 			}
@@ -290,7 +270,7 @@ class RK29_LintNames
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ClaimVersionId(string kind, string id, string main,
-		notnull map<string, string> familyOf, notnull array<string> said)
+		notnull map<string, string> familyOf)
 	{
 		string holder;
 		if (!familyOf.Find(id, holder))
@@ -300,6 +280,6 @@ class RK29_LintNames
 		}
 
 		RK29_LintReport.Complain(string.Format("%1 '%2' is in the versions of both '%3' and '%4' - a version cannot have"
-			+ " versions, and the first one wins", kind, id, holder, main), said);
+			+ " versions, and the first one wins", kind, id, holder, main));
 	}
 }
