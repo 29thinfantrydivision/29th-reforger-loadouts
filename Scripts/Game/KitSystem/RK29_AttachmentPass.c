@@ -21,30 +21,30 @@ class RK29_AttachmentPass
 	//! a muzzle attachment evicting that hider (a semantic conflict no order saves); and RHS's
 	//! Optic_Infratech1tws, which carries a live RIS1913-Short seat and would need
 	//! mount-before-optic ordering.
-	static void ApplyAttachmentOrders(notnull SCR_InventoryStorageManagerComponent manager,
-		notnull map<int, IEntity> slotEntities, notnull array<ref RK29_AttachmentOrder> orders)
+	static void ApplyAttachmentOrders(notnull RK29_DressPass pass,
+		notnull array<ref RK29_AttachmentOrder> orders)
 	{
-		for (int pass = 0; pass < 2; pass++)
+		for (int round = 0; round < 2; round++)
 		{
 			foreach (RK29_AttachmentOrder order : orders)
 			{
 				if (!order)
 					continue;
 				bool clears = order.m_sPrefab == ResourceName.Empty;
-				if (clears != (pass == 0))
+				if (clears != (round == 0))
 					continue;
 
 				IEntity owner;
-				if (!slotEntities.Find(order.m_iOwnerSlot, owner) || !owner)
+				if (!pass.m_mGuns.Find(order.m_iOwnerSlot, owner) || !owner)
 				{
 					// an anomaly: orders are only emitted for slots the kit puts a weapon in
-					RK29_DressPass.Note(string.Format(
+					pass.Note(string.Format(
 						"[RK29] attachment order skipped - weapon slot %1 (%2) is empty",
 						order.m_iOwnerSlot, order.m_sOwnerWeaponId), LogLevel.WARNING);
 					continue;
 				}
 
-				ApplyAttachment(manager, owner, order.m_sPrefab, order.m_sProbe);
+				ApplyAttachment(pass, owner, order.m_sPrefab, order.m_sProbe);
 			}
 		}
 	}
@@ -56,7 +56,8 @@ class RK29_AttachmentPass
 	//! could never match for the SMAW. Delete-then-insert with the displaced attachment restored on
 	//! failure. `probe` is the order's seat probe, any prefab the answering group offers, and is what
 	//! an empty attachment has instead of a prefab - the only way a group removes anything at all.
-	protected static bool ApplyAttachment(notnull SCR_InventoryStorageManagerComponent manager, notnull IEntity weapon, ResourceName attachment, ResourceName probe)
+	protected static bool ApplyAttachment(notnull RK29_DressPass pass, notnull IEntity weapon,
+		ResourceName attachment, ResourceName probe)
 	{
 		// Already there, anywhere on the gun: the weapon prefab may ship with the very thing this
 		// order mounts, and nothing below notices - FindSeatFor prefers an empty seat to the
@@ -69,19 +70,19 @@ class RK29_AttachmentPass
 		if (decision.m_Occupant)
 		{
 			// off its seat before it dies, or the seat reads as occupied and the pick goes to irons
-			RK29_DressPass.ForceDelete(manager, decision.m_Occupant, decision.m_Seat);
+			pass.ForceDelete(decision.m_Occupant, decision.m_Seat);
 		}
 
 		if (attachment == ResourceName.Empty)
 			return true;
 
-		if (!InsertAttachment(manager, weapon, attachment))
+		if (!InsertAttachment(pass, weapon, attachment))
 		{
-			RK29_DressPass.Note(string.Format("[RK29] attachment did not fit weapon: %1", attachment),
+			pass.Note(string.Format("[RK29] attachment did not fit weapon: %1", attachment),
 				LogLevel.WARNING);
 			// misconfiguration turns cosmetic: put the displaced attachment back instead of irons
 			if (decision.m_sOccupant != ResourceName.Empty)
-				InsertAttachment(manager, weapon, decision.m_sOccupant);
+				InsertAttachment(pass, weapon, decision.m_sOccupant);
 			return false;
 		}
 		return true;
@@ -231,19 +232,18 @@ class RK29_AttachmentPass
 	//! first by slot id; engine routing (slot id -1) stays behind it for attachments whose prefab
 	//! declares no mount type - the offer cannot type-check those either, and refusing them here
 	//! would only invent a new way to lose gear.
-	protected static bool InsertAttachment(notnull SCR_InventoryStorageManagerComponent manager, notnull IEntity weapon, ResourceName prefab)
+	protected static bool InsertAttachment(notnull RK29_DressPass pass, notnull IEntity weapon, ResourceName prefab)
 	{
 		BaseInventoryStorageComponent seatStorage;
 		InventoryStorageSlot seat = FindSeatFor(weapon, prefab, seatStorage);
-		IEntity unused;
-		if (seat && seatStorage && RK29_DressPass.SpawnInto(manager, prefab, seatStorage, seat.GetID(), unused))
+		if (seat && seatStorage && pass.SpawnInto(prefab, seatStorage, seat.GetID()))
 			return true;
 
 		array<BaseInventoryStorageComponent> storages = {};
 		CollectAttachmentStorages(weapon, storages);
 		foreach (BaseInventoryStorageComponent storage : storages)
 		{
-			if (RK29_DressPass.SpawnInto(manager, prefab, storage, -1, unused))
+			if (pass.SpawnInto(prefab, storage, -1))
 				return true;
 		}
 		return false;

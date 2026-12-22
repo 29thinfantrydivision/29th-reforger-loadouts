@@ -35,31 +35,6 @@ class RK29_SeatDecision
 }
 
 //------------------------------------------------------------------------------------------------
-//! One placement solve's working state - index-aligned columns of one table, so the per-item steps
-//! take one argument rather than a dozen arrays that could be sorted apart.
-class RK29_PlacementState
-{
-	ref array<BaseInventoryStorageComponent> m_aContainers = {};
-	ref array<int> m_aSlotIds = {};
-	ref array<string> m_aKeys = {};
-	ref array<string> m_aKinds = {};
-	ref array<ResourceName> m_aItems = {};
-	ref array<ref array<string>> m_aPrefs = {};
-	ref array<int> m_aRanks = {};
-	ref array<bool> m_aCargoOnly = {};
-	ref array<ref array<int>> m_aEligible = {};
-	ref array<bool> m_aPlaced = {};
-	ref array<int> m_aHome = {};
-	ref array<IEntity> m_aSpawned = {};
-	//! the order items actually went in, so "placed last" means that and not "declared last"
-	ref array<int> m_aSeq = {};
-	int m_iNextSeq;
-	ref map<ResourceName, int> m_mStackHome = new map<ResourceName, int>();
-	//! items that gave way to something more important, tried once more at the end
-	ref array<int> m_aDisplaced = {};
-}
-
-//------------------------------------------------------------------------------------------------
 class RK29_KitApply
 {
 	//------------------------------------------------------------------------------------------------
@@ -150,58 +125,47 @@ class RK29_KitApply
 	//!
 	//! `quiet` silences this pass's narration, for the preview alone - it re-runs on every pick
 	//! change. `local` places past the inventory manager, for a body that has no replication - the
-	//! preview again, and only ever the preview; see s_bLocal. False only on hard failure: a body
+	//! preview again, and only ever the preview; see RK29_DressPass.m_bLocal. False only on hard failure: a body
 	//! with no inventory storage manager, not a soldier.
 	static bool Place(notnull IEntity character, notnull RK29_ResolvedKit resolved,
 		out array<ResourceName> droppedItems, bool quiet = false, bool local = false, int playerId = 0)
 	{
-		RK29_KitStruct kit = resolved.m_Kit;
-		if (!droppedItems)
-			droppedItems = {};
-
-		RK29_DressPass.s_bQuiet = quiet;
-		RK29_DressPass.s_bLocal = local;
-
-		SCR_InventoryStorageManagerComponent manager = SCR_InventoryStorageManagerComponent.Cast(
-			character.FindComponent(SCR_InventoryStorageManagerComponent));
-		if (!manager)
+		RK29_DressPass pass = new RK29_DressPass(character, resolved.m_Kit);
+		pass.m_bQuiet = quiet;
+		pass.m_bLocal = local;
+		pass.m_iPlayerId = playerId;
+		droppedItems = pass.m_aDropped;
+		if (!pass.m_Manager)
 		{
-			RK29_DressPass.Note("[RK29] apply FAILED - no inventory storage manager on character", LogLevel.ERROR);
+			pass.Note("[RK29] apply FAILED - no inventory storage manager on character", LogLevel.ERROR);
 			return false;
 		}
 
-		EquipedLoadoutStorageComponent loadoutStorage = EquipedLoadoutStorageComponent.Cast(
-			character.FindComponent(EquipedLoadoutStorageComponent));
-		EquipedWeaponStorageComponent weaponStorage = EquipedWeaponStorageComponent.Cast(
-			character.FindComponent(EquipedWeaponStorageComponent));
-
 		// weapons are replaced wholesale: carrying one over carries its state - a part-used magazine,
 		// or an empty chamber the engine gives no way to re-seat (ClearChamber exists, no setter)
-		RK29_StripPass.StripWeapons(manager, weaponStorage);
-		RK29_StripPass.StripGrenadeSlots(manager, character);
+		RK29_StripPass.StripWeapons(pass);
+		RK29_StripPass.StripGrenadeSlots(pass);
 
 		// strip before clothing, then swap clothing slot-by-slot so the outfit-faction score never
 		// hits zero (a full garment strip flips perceived faction to null = disguise popup)
-		RK29_StripPass.StripStorages(manager, character);
-		RK29_WornPass.ReplaceClothing(manager, loadoutStorage, kit);
+		RK29_StripPass.StripStorages(pass);
+		RK29_WornPass.ReplaceClothing(pass);
 
 		// freshly spawned garments arrive with prefab-authored slot spawns (canteens, gadget straps)
-		RK29_StripPass.StripStorages(manager, character);
-		RK29_StripPass.SweepRemaining(manager, character);
-		RK29_WornPass.DressEquipment(manager, character, kit);
-		RK29_WornPass.DressGarmentAttachments(manager, loadoutStorage, kit);
+		RK29_StripPass.StripStorages(pass);
+		RK29_StripPass.SweepRemaining(pass);
+		RK29_WornPass.DressEquipment(pass);
+		RK29_WornPass.DressGarmentAttachments(pass);
 
-		// keyed by the slot an order names; nothing in this pass speaks of "the primary"
-		map<int, IEntity> weaponEntities;
-		RK29_WeaponPass.DressWeapons(manager, weaponStorage, character, kit, weaponEntities);
+		RK29_WeaponPass.DressWeapons(pass);
 
 		// before the cargo pass: the loaded magazine is already deducted from DressItems' counts
-		RK29_LoadedRoundPass.SeatLoadedMags(manager, weaponEntities, resolved.m_mLoaded, playerId);
+		RK29_LoadedRoundPass.SeatLoadedMags(pass, resolved.m_mLoaded);
 
-		RK29_CargoPlanner.DressItems(manager, weaponStorage, character, kit, droppedItems);
+		RK29_CargoPlanner.DressItems(pass);
 
 		// attachments last - the weapons must be fully spawned
-		RK29_AttachmentPass.ApplyAttachmentOrders(manager, weaponEntities, resolved.m_aOrders);
+		RK29_AttachmentPass.ApplyAttachmentOrders(pass, resolved.m_aOrders);
 
 		return true;
 	}

@@ -8,7 +8,7 @@ class RK29_KitItemBatch
 	ref array<string> m_aPreferred;
 
 	//! How important this is when the kit does not fit: lower keeps its place, higher gives way to
-	//! it (RK29_CargoPlanner.MakeRoomByRank). Not an insertion order - the solver still places by fit.
+	//! it (RK29_CargoPlanner.PickVictim). Not an insertion order - the solver still places by fit.
 	static const int KEEP_RANK_DEFAULT = 50;
 	int m_iKeepRank = KEEP_RANK_DEFAULT;
 

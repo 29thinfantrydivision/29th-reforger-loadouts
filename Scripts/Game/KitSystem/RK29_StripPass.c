@@ -5,21 +5,21 @@ class RK29_StripPass
 {
 	//------------------------------------------------------------------------------------------------
 	//! Deletes every weapon-slot occupant, same-prefab weapons included (rationale in Place).
-	static void StripWeapons(SCR_InventoryStorageManagerComponent manager, EquipedWeaponStorageComponent weaponStorage)
+	static void StripWeapons(notnull RK29_DressPass pass)
 	{
-		if (!weaponStorage)
+		if (!pass.m_Weapons)
 			return;
 
-		for (int i = 0, n = weaponStorage.GetSlotsCount(); i < n; i++)
+		for (int i = 0, n = pass.m_Weapons.GetSlotsCount(); i < n; i++)
 		{
-			InventoryStorageSlot slot = weaponStorage.GetSlot(i);
+			InventoryStorageSlot slot = pass.m_Weapons.GetSlot(i);
 			if (!slot)
 				continue;
 			IEntity item = slot.GetAttachedEntity();
 			if (!item)
 				continue;
 
-			RK29_DressPass.ForceDelete(manager, item, slot);
+			pass.ForceDelete(item, slot);
 		}
 	}
 
@@ -27,10 +27,10 @@ class RK29_StripPass
 	//! The throwable slot is a CharacterGrenadeSlotComponent, not enumerated by the equipped-weapon
 	//! storage (proven empirically: a primed smoke survives every apply). Kits carry grenades as
 	//! items only and the dress primes one from cargo, so every occupant goes.
-	static void StripGrenadeSlots(SCR_InventoryStorageManagerComponent manager, IEntity character)
+	static void StripGrenadeSlots(notnull RK29_DressPass pass)
 	{
 		array<Managed> slots = {};
-		character.FindComponents(CharacterGrenadeSlotComponent, slots);
+		pass.m_Body.FindComponents(CharacterGrenadeSlotComponent, slots);
 		foreach (Managed m : slots)
 		{
 			CharacterGrenadeSlotComponent slot = CharacterGrenadeSlotComponent.Cast(m);
@@ -41,7 +41,7 @@ class RK29_StripPass
 				continue;
 
 			RK29_Log.Trace("[RK29] strip: " + RK29_PrefabName.FileOf(grenade) + " from grenade slot");
-			RK29_DressPass.ForceDelete(manager, grenade, slot.GetSlotInfo());
+			pass.ForceDelete(grenade, slot.GetSlotInfo());
 		}
 	}
 
@@ -51,21 +51,19 @@ class RK29_StripPass
 	//! item-category or slot-name knowledge - anything gear-like in a storage slot dies here and
 	//! DressX rebuilds from config. Skipped domains: garment slots, weapon slots, storages on
 	//! weapons, the managed equipment storage, medical/identity. Kept: containers and cloth pieces.
-	static void StripStorages(SCR_InventoryStorageManagerComponent manager, IEntity character)
+	static void StripStorages(notnull RK29_DressPass pass)
 	{
 		// entity-tree walk rather than manager.GetStorages(): the strip wants everything on the body,
 		// managed or not - an unmanaged storage (the Lifchik GL grenade belt) hides stray gear
 		array<BaseInventoryStorageComponent> storages = {};
-		RK29_BodyStorages.CollectBodyStorages(character, storages);
-		array<IEntity> doomed = {};
-		array<InventoryStorageSlot> doomedSlots = {};
+		RK29_BodyStorages.CollectBodyStorages(pass.m_Body, storages);
 		foreach (BaseInventoryStorageComponent storage : storages)
 		{
 			// the whole skip list is IsCargoStorage - exactly the containers the cargo pass refills
-			if (!RK29_BodyStorages.IsCargoStorage(storage, character))
+			if (!RK29_BodyStorages.IsCargoStorage(storage, pass.m_Body))
 				continue;
 
-			// collect first, delete after - the reason is on DrainDoomed
+			// collect first, delete after (RK29_DressPass.Doom)
 			for (int i = 0, n = storage.GetSlotsCount(); i < n; i++)
 			{
 				InventoryStorageSlot slot = storage.GetSlot(i);
@@ -78,30 +76,27 @@ class RK29_StripPass
 				// slot's authored template spawned it and it is a container or a cloth piece.
 				// Authored non-structure - the bayonet a scabbard auto-spawns, vest canteens - is
 				// gear; BI's quirks (a shovel authored as clothing) cannot leak through.
-				if (RK29_BodyStorages.IsSlotAuthored(slot, occupant)
-					&& (occupant.FindComponent(BaseInventoryStorageComponent)
-						|| occupant.FindComponent(BaseLoadoutClothComponent)))
+				if (RK29_BodyStorages.IsBuiltIn(slot, occupant))
 				{
 					RK29_Log.Trace("[RK29] kept(authored): " + RK29_PrefabName.FileOf(occupant) + " @ " + RK29_PrefabName.OwnerFileOf(storage) + "/" + slot.GetSourceName());
 					continue;
 				}
 
-				doomed.Insert(occupant);
-				doomedSlots.Insert(slot);
+				pass.Doom(occupant, slot);
 				RK29_Log.Trace("[RK29] strip: " + RK29_PrefabName.FileOf(occupant) + " from " + RK29_PrefabName.OwnerFileOf(storage) + "/" + slot.GetSourceName());
 			}
 		}
 
-		RK29_DressPass.DrainDoomed(manager, doomed, doomedSlots);
+		pass.DeleteDoomed();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Enforcement backstop: after the strip, any loose item still on the body is unwanted. Logs
 	//! where each survivor hid, then deletes it - what stops the stacking e-tool accumulating.
-	static void SweepRemaining(SCR_InventoryStorageManagerComponent manager, IEntity character)
+	static void SweepRemaining(notnull RK29_DressPass pass)
 	{
 		array<IEntity> items = {};
-		manager.GetItems(items);
+		pass.m_Manager.GetItems(items);
 		foreach (IEntity item : items)
 		{
 			if (!item || item.FindComponent(WeaponComponent))
@@ -120,9 +115,7 @@ class RK29_StripPass
 			if (!slot)
 				continue; // not slotted anywhere the inventory owns - leave it
 			// same keep rule as the strip: authored and structural
-			if (RK29_BodyStorages.IsSlotAuthored(slot, item)
-				&& (item.FindComponent(BaseInventoryStorageComponent)
-					|| item.FindComponent(BaseLoadoutClothComponent)))
+			if (RK29_BodyStorages.IsBuiltIn(slot, item))
 				continue;
 			// Not IsCargoStorage: where that predicate refuses every storage the character entity
 			// owns, this pass wants most of them - the hands and the gadget slot are what nothing
@@ -132,7 +125,7 @@ class RK29_StripPass
 			{
 				if (EquipedLoadoutStorageComponent.Cast(slotStorage))
 					continue; // worn garment
-				if (RK29_BodyStorages.IsManagedEquipmentStorage(slotStorage, character))
+				if (RK29_BodyStorages.IsManagedEquipmentStorage(slotStorage, pass.m_Body))
 					continue; // DressEquipment's delta domain
 				if (RK29_BodyStorages.IsBodyStateStorage(slotStorage))
 					continue;
@@ -147,10 +140,10 @@ class RK29_StripPass
 			string parentName = "none";
 			if (item.GetParent())
 				parentName = RK29_PrefabName.FileOf(item.GetParent());
-			RK29_DressPass.Note(string.Format("[RK29] UNSWEPT: %1 | %2 | parent=%3", RK29_PrefabName.FileOf(item),
+			pass.Note(string.Format("[RK29] UNSWEPT: %1 | %2 | parent=%3", RK29_PrefabName.FileOf(item),
 				where, parentName), LogLevel.WARNING);
 
-			RK29_DressPass.ForceDelete(manager, item, slot);
+			pass.ForceDelete(item, slot);
 		}
 	}
 }

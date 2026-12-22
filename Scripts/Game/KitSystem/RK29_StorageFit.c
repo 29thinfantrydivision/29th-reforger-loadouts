@@ -18,7 +18,7 @@ class RK29_StorageFit
 
 	//------------------------------------------------------------------------------------------------
 	//! Would `storage` take `prefab` at `slotId`, asked of the storage itself on either route and
-	//! never through the manager: the manager cannot answer on a client (see s_bLocal), and two
+	//! never through the manager: the manager cannot answer on a client (see RK29_DressPass.m_bLocal), and two
 	//! referees make the preview pack differently from the apply - a kit that fills its containers
 	//! then fits on one machine and not the other. Placement stays the manager's where it has
 	//! authority (SpawnInto), and a plan it refuses at the last moment reads as a drop like any
@@ -35,7 +35,7 @@ class RK29_StorageFit
 			return false;
 
 		// a mount does not override CanStoreResource, so the base event would say yes to anything -
-		// and ChooseContainer scores a mount tier 0, so without this the whole kit piles onto one
+		// and the planner scores a mount tier 0, so without this the whole kit piles onto one
 		// seat. Cargo storages below need no such help: SCR_UniversalInventoryStorageComponent
 		// overrides it with the real volume and weight checks.
 		if (slotId >= 0)

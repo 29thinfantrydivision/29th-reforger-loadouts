@@ -854,9 +854,12 @@ class RK29_KitManager
 		// a living body commits when its re-dress runs, so an apply cancelled over busy hands, a
 		// death or a respawn during the wait leaves the old kit as the stash too
 		if (alive)
-			QueueLiveApply_S(playerId, character, kit, sel, Resolve(kit, offer));
-		else
-			CommitSelection_S(playerId, kit, sel);
+		{
+			RK29_ResolvedKit resolved = Resolve(kit, offer);
+			QueueLiveApply_S(playerId, character, kit, sel, resolved);
+			return;
+		}
+		CommitSelection_S(playerId, kit, sel);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -4,26 +4,22 @@
 class RK29_WeaponPass
 {
 	//------------------------------------------------------------------------------------------------
-	//! Fills outSlotEntities with every weapon it spawned, keyed by the kit slot it went into - the
-	//! loaded-magazine and attachment passes both address a gun by its slot.
 	//! Exact slot or nothing. A retry at slotId -1 lets the engine route a refused weapon anywhere in
 	//! the weapon storage, which is how an apply comes out with the rifle and the launcher in each
 	//! other's slots; vanilla never blind-routes into weapon storage either. A missing weapon is
 	//! diagnosable, a scrambled loadout is not.
-	static void DressWeapons(SCR_InventoryStorageManagerComponent manager, EquipedWeaponStorageComponent weaponStorage, IEntity character, RK29_KitStruct kit, out map<int, IEntity> outSlotEntities)
+	static void DressWeapons(notnull RK29_DressPass pass)
 	{
-		outSlotEntities = new map<int, IEntity>();
-
-		if (!weaponStorage)
+		if (!pass.m_Weapons)
 		{
-			RK29_DressPass.Note("[RK29] no weapon storage - weapons skipped", LogLevel.WARNING);
+			pass.Note("[RK29] no weapon storage - weapons skipped", LogLevel.WARNING);
 			return;
 		}
 
-		foreach (int slotIdx, ResourceName prefab : kit.m_mWeapons)
+		foreach (int slotIdx, ResourceName prefab : pass.m_Kit.m_mWeapons)
 		{
 			IEntity spawned;
-			if (!RK29_DressPass.SpawnInto(manager, prefab, weaponStorage, slotIdx, spawned))
+			if (!pass.SpawnInto(prefab, pass.m_Weapons, slotIdx, spawned))
 			{
 				// out from under the quiet gate deliberately, the one exception: a slot the kit
 				// names refusing its weapon is a fault every time - it stayed silent while the F4
@@ -31,7 +27,7 @@ class RK29_WeaponPass
 				// separates "the strip left it there" from "the weapon does not fit that slot".
 				Print(string.Format(
 					"[RK29] weapon slot %1 refused %2 (%3) - weapon skipped, not rerouted",
-					slotIdx, FilePath.StripPath("" + prefab), SlotOccupancy(character, slotIdx)),
+					slotIdx, FilePath.StripPath("" + prefab), SlotOccupancy(pass.m_Body, slotIdx)),
 					LogLevel.WARNING);
 				continue;
 			}
@@ -39,9 +35,9 @@ class RK29_WeaponPass
 			// the manager's callback answers through replication, which a preview body may not have
 			if (!spawned)
 			{
-				for (int s = 0, sn = weaponStorage.GetSlotsCount(); s < sn; s++)
+				for (int s = 0, sn = pass.m_Weapons.GetSlotsCount(); s < sn; s++)
 				{
-					InventoryStorageSlot seat = weaponStorage.GetSlot(s);
+					InventoryStorageSlot seat = pass.m_Weapons.GetSlot(s);
 					if (seat && seat.GetID() == slotIdx)
 					{
 						spawned = seat.GetAttachedEntity();
@@ -50,7 +46,7 @@ class RK29_WeaponPass
 				}
 			}
 			if (spawned)
-				outSlotEntities.Set(slotIdx, spawned);
+				pass.m_mGuns.Set(slotIdx, spawned);
 		}
 	}
 
@@ -111,22 +107,21 @@ class RK29_WeaponPass
 	//! a grenade named otherwise is still primed, just without the preference. It must not be
 	//! removed from the batches: the kit struct handed in can be a shared, session-lived object (the
 	//! boot-composed m_mKits entry), and editing it loses the kit a grenade on every later apply.
-	static ResourceName PrimeGrenadeSlot(SCR_InventoryStorageManagerComponent manager, EquipedWeaponStorageComponent weaponStorage, IEntity character, RK29_KitStruct kit)
+	static ResourceName PrimeGrenadeSlot(notnull RK29_DressPass pass)
 	{
-		if (!weaponStorage)
+		if (!pass.m_Weapons)
 			return ResourceName.Empty;
 
 		CharacterGrenadeSlotComponent grenadeSlot = CharacterGrenadeSlotComponent.Cast(
-			character.FindComponent(CharacterGrenadeSlotComponent));
+			pass.m_Body.FindComponent(CharacterGrenadeSlotComponent));
 		if (!grenadeSlot || grenadeSlot.GetWeaponEntity())
 			return ResourceName.Empty; // no slot, or already occupied (kit-authored keep)
 
-		ResourceName grenade = GrenadeToPrime(kit);
+		ResourceName grenade = GrenadeToPrime(pass.m_Kit);
 		if (grenade == ResourceName.Empty)
 			return ResourceName.Empty;
 
-		IEntity unused;
-		if (!RK29_DressPass.SpawnInto(manager, grenade, weaponStorage, -1, unused))
+		if (!pass.SpawnInto(grenade, pass.m_Weapons, -1))
 			return ResourceName.Empty;
 
 		RK29_Log.Trace("[RK29] primed grenade slot: " + FilePath.StripPath("" + grenade));

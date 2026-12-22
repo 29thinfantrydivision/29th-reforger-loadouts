@@ -102,13 +102,13 @@ class RK29_BodyStorages
 	//! that survives an apply or gear that vanishes into it. What another pass owns is not cargo:
 	//! garment slots, weapon slots, anything mounted on a weapon, the medical/identity storages.
 	//! Nothing owned by the character entity is cargo either - those are the hands and the
-	//! gadget/offhand slot, capacity 1 and accepting anything: ChooseContainer scored them like any
+	//! gadget/offhand slot, capacity 1 and accepting anything: the planner scored them like any
 	//! container, each new item displaced the last, and the survivor was taken into the left hand on
 	//! spawn - the auto-equipped compass. Slots on worn gear belong to the garment and are left
 	//! alone. A garment's cloth-node storage (RHS helmet NVG/velcro/rail slots) is
 	//! DressGarmentAttachments' domain: it accepts only cloth pieces, so as a container it could
 	//! only waste probes, and it needs no strip - ReplaceClothing deletes and respawns the garment
-	//! whole. CollectCargoContainers adds one exclusion of its own on top of this.
+	//! whole. RK29_CargoPlanner.CollectPlaces adds one exclusion of its own on top of this.
 	static bool IsCargoStorage(BaseInventoryStorageComponent storage, IEntity character)
 	{
 		if (!storage)
@@ -156,5 +156,15 @@ class RK29_BodyStorages
 				return i;
 		}
 		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Part of the garment rather than gear in it: its prefab put it there, and it is a container or a
+	//! piece of cloth. The bayonet a scabbard spawns with and a vest's canteens are gear.
+	static bool IsBuiltIn(InventoryStorageSlot slot, notnull IEntity occupant)
+	{
+		return IsSlotAuthored(slot, occupant)
+			&& (occupant.FindComponent(BaseInventoryStorageComponent)
+				|| occupant.FindComponent(BaseLoadoutClothComponent));
 	}
 }

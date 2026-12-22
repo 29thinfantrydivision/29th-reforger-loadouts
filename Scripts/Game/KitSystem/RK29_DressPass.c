@@ -1,18 +1,23 @@
 //------------------------------------------------------------------------------------------------
-//! The only code that knows a dress has two routes: a real body goes through the storage manager, a preview
-//! body is written directly. Spawning, seating, deleting and noting all pass through here.
+//! One dress of one body, handed to every step of RK29_KitApply.Place. The only code that knows a dress
+//! has two routes: a real body goes through the storage manager, a preview body is written directly.
 //------------------------------------------------------------------------------------------------
 class RK29_DressPass
 {
-	//! Whether the running placement pass is a preview one and should say nothing. Written at the
-	//! top of Place and never restored: Place is synchronous and every caller states its own `quiet`.
-	//! Only code reached from inside Place may narrate through Note. A helper callable from outside
-	//! it - SeatFor, DecideSeatAt, HasAttachment, OpticsSeatByType - would read whatever the last
-	//! pass left here, so those must Print or RK29_Log.Trace, never Note.
-	static bool s_bQuiet;
+	IEntity m_Body;
+	SCR_InventoryStorageManagerComponent m_Manager;
+	EquipedLoadoutStorageComponent m_Loadout;
+	EquipedWeaponStorageComponent m_Weapons;
+	RK29_KitStruct m_Kit;
+	int m_iPlayerId;
+	bool m_bQuiet;      // a preview runs on every pick, so it says nothing
+	ref map<int, IEntity> m_mGuns = new map<int, IEntity>();    // weapon slot -> the gun this pass put there
+	ref array<ResourceName> m_aDropped = {};
 
-	//! Whether the running pass places into storage slots directly instead of through the inventory
-	//! manager. Written at the top of Place beside s_bQuiet, same lifetime, same rule.
+	protected ref array<IEntity> m_aDoomed = {};
+	protected ref array<InventoryStorageSlot> m_aDoomedSeats = {};
+
+	//! Whether this pass places into storage slots directly instead of through the inventory m_Manager.
 	//!
 	//! The manager's mutating calls (TrySpawnPrefabToStorage, TryInsertItemInStorage, TryDeleteItem)
 	//! are requests to the authority, addressed by replication id: the host runs them at once, a
@@ -41,7 +46,18 @@ class RK29_DressPass
 	//! reported as a drop like any other. Do not soften that into a weight correction on the body:
 	//! it was, and it turned the one routing bug this route has ever had into a 0.45 kg discrepancy
 	//! instead of the twenty-three missing items it actually was.
-	static bool s_bLocal;
+	bool m_bLocal;
+
+	//------------------------------------------------------------------------------------------------
+	void RK29_DressPass(notnull IEntity body, notnull RK29_KitStruct kit)
+	{
+		m_Body = body;
+		m_Kit = kit;
+		m_Manager = SCR_InventoryStorageManagerComponent.Cast(
+			body.FindComponent(SCR_InventoryStorageManagerComponent));
+		m_Loadout = EquipedLoadoutStorageComponent.Cast(body.FindComponent(EquipedLoadoutStorageComponent));
+		m_Weapons = EquipedWeaponStorageComponent.Cast(body.FindComponent(EquipedWeaponStorageComponent));
+	}
 
 	// ============================================================================ placement route
 
@@ -49,17 +65,17 @@ class RK29_DressPass
 	//! Spawn `prefab` into `storage` at `slotId` (-1 = anywhere the storage will take it) through
 	//! whichever route this pass runs on, handing back the entity when it can be known. The manager
 	//! route answers the entity through its callback, which only fires where replication exists -
-	//! a caller that needs the entity regardless asks the storage afterwards (NewestItemIn, or the
+	//! a caller that needs the entity regardless asks the storage afterwards (RK29_CargoPlanner.NewestIn, or the
 	//! slot by id). The local route always knows it.
-	static bool SpawnInto(notnull SCR_InventoryStorageManagerComponent manager, ResourceName prefab,
-		BaseInventoryStorageComponent storage, int slotId, out IEntity outSpawned)
+	bool SpawnInto(ResourceName prefab, BaseInventoryStorageComponent storage, int slotId,
+		out IEntity outSpawned = null)
 	{
 		outSpawned = null;
 
-		if (!s_bLocal)
+		if (!m_bLocal)
 		{
 			SCR_AITakeItemFromArsenal_InventoryCallback cb = new SCR_AITakeItemFromArsenal_InventoryCallback();
-			if (!manager.TrySpawnPrefabToStorage(prefab, storage, slotId, cb: cb))
+			if (!m_Manager.TrySpawnPrefabToStorage(prefab, storage, slotId, cb: cb))
 				return false;
 
 			outSpawned = cb.GetEntity();
@@ -99,7 +115,7 @@ class RK29_DressPass
 	//------------------------------------------------------------------------------------------------
 	//! Puts a spawned item into the seat `storage` already offers, attached the way vanilla's deploy
 	//! preview attaches. No seat means the storage would have to grow one, which only the engine's
-	//! own insertion does - see s_bLocal.
+	//! own insertion does - see m_bLocal.
 	protected static bool SeatLocal(notnull BaseInventoryStorageComponent storage, notnull IEntity item, int slotId)
 	{
 		InventoryStorageSlot slot = RK29_StorageFit.LocalSlotFor(storage, item, slotId);
@@ -124,11 +140,9 @@ class RK29_DressPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One line of the pass's narration, or nothing when the pass is a preview. Every Print inside
-	//! Place's reach goes through here; RK29_Log.Trace lines do not - they have their own switch.
-	static void Note(string message, LogLevel level)
+	void Note(string message, LogLevel level)
 	{
-		if (s_bQuiet)
+		if (m_bQuiet)
 			return;
 
 		Print(message, level);
@@ -141,16 +155,16 @@ class RK29_DressPass
 	//! often enough - an item in a slot the manager does not own, a preview body with no replication
 	//! - that every strip needs the second route: detach first, because a seat still holding a freed
 	//! entity reads as occupied to the next insert. `known` is the seat when the caller has it.
-	static void ForceDelete(notnull SCR_InventoryStorageManagerComponent manager, notnull IEntity victim, InventoryStorageSlot known = null)
+	void ForceDelete(notnull IEntity victim, InventoryStorageSlot known = null)
 	{
 		InventoryStorageSlot seat = SeatOf(victim, known);
 
 		// never asked on the local route: on a client it answers true for a request the server will
 		// never see, and the victim stays standing. The storage's own removal runs instead, so its
 		// slot list and weight tally let go before the entity does.
-		if (s_bLocal)
+		if (m_bLocal)
 			UnseatLocal(victim);
-		else if (RemoveThenDelete(manager, victim, seat) || manager.TryDeleteItem(victim))
+		else if (RemoveThenDelete(victim, seat) || m_Manager.TryDeleteItem(victim))
 			return;
 
 		if (seat && seat.GetAttachedEntity() == victim)
@@ -160,16 +174,15 @@ class RK29_DressPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool RemoveThenDelete(notnull SCR_InventoryStorageManagerComponent manager,
-		notnull IEntity victim, InventoryStorageSlot seat)
+	protected bool RemoveThenDelete(notnull IEntity victim, InventoryStorageSlot seat)
 	{
 		if (!seat)
 			return false;
 
 		BaseInventoryStorageComponent storage = seat.GetStorage();
 		if (!UniversalInventoryStorageComponent.Cast(storage)
-			|| storage.GetOwner() == manager.GetOwner()
-			|| !manager.TryRemoveItemFromStorage(victim, storage))
+			|| storage.GetOwner() == m_Manager.GetOwner()
+			|| !m_Manager.TryRemoveItemFromStorage(victim, storage))
 			return false;
 
 		SCR_EntityHelper.DeleteEntityAndChildren(victim);
@@ -191,19 +204,25 @@ class RK29_DressPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The tail both collect-then-delete passes end in. They collect first because universal storages
-	//! reshuffle their slot list on removal, so deleting while indexing skips survivors (log-proven:
-	//! one item stripped per pouch, the rest left to duplicate). `doomedSlots` is index-aligned with
-	//! `doomed`; a victim a container already took reads non-null until end of frame, hence IsDeleted.
-	static void DrainDoomed(notnull SCR_InventoryStorageManagerComponent manager, notnull array<IEntity> doomed, notnull array<InventoryStorageSlot> doomedSlots)
+	//! Marks an occupant for DeleteDoomed. A walk over a storage only marks, because a universal
+	//! storage reshuffles its slots on removal and a walk that deletes skips survivors.
+	void Doom(notnull IEntity victim, notnull InventoryStorageSlot seat)
 	{
-		for (int d = 0, dn = doomed.Count(); d < dn; d++)
-		{
-			IEntity victim = doomed[d];
-			if (!victim || victim.IsDeleted())
-				continue;
+		m_aDoomed.Insert(victim);
+		m_aDoomedSeats.Insert(seat);
+	}
 
-			ForceDelete(manager, victim, doomedSlots[d]);
+	//------------------------------------------------------------------------------------------------
+	void DeleteDoomed()
+	{
+		for (int i = 0, n = m_aDoomed.Count(); i < n; i++)
+		{
+			// one a container already took with it reads non-null until the end of the frame
+			IEntity victim = m_aDoomed[i];
+			if (victim && !victim.IsDeleted())
+				ForceDelete(victim, m_aDoomedSeats[i]);
 		}
+		m_aDoomed.Clear();
+		m_aDoomedSeats.Clear();
 	}
 }

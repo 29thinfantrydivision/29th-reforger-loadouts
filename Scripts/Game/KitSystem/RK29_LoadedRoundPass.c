@@ -10,7 +10,8 @@ class RK29_LoadedRoundPass
 	//! alone - a freshly spawned weapon arrives with its authored magazine in the well, so doing
 	//! nothing leaves a round behind; against an already-empty muzzle it is a no-op. One weapon can
 	//! take two picks, each stating its own destination: the magazine and the underbarrel grenade.
-	static void SeatLoadedMags(notnull SCR_InventoryStorageManagerComponent manager, notnull map<int, IEntity> slotEntities, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags, int playerId)
+	static void SeatLoadedMags(notnull RK29_DressPass pass,
+		notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
 	{
 		foreach (int slotIdx, array<ref RK29_LoadedPick> picks : loadedMags)
 		{
@@ -18,10 +19,10 @@ class RK29_LoadedRoundPass
 				continue;
 
 			IEntity weapon;
-			if (!slotEntities.Find(slotIdx, weapon) || !weapon)
+			if (!pass.m_mGuns.Find(slotIdx, weapon) || !weapon)
 			{
 				// the resolve already took this round out of the spares - the log is the only witness
-				RK29_DressPass.Note(string.Format("[RK29] loaded magazine skipped - no weapon in slot %1",
+				pass.Note(string.Format("[RK29] loaded magazine skipped - no weapon in slot %1",
 					slotIdx), LogLevel.WARNING);
 				continue;
 			}
@@ -31,7 +32,7 @@ class RK29_LoadedRoundPass
 				weapon.FindComponent(BaseInventoryStorageComponent));
 			if (!storage)
 			{
-				RK29_DressPass.Note(string.Format("[RK29] loaded magazine skipped - no storage on %1",
+				pass.Note(string.Format("[RK29] loaded magazine skipped - no storage on %1",
 					RK29_PrefabName.FileOf(weapon)), LogLevel.WARNING);
 				continue;
 			}
@@ -39,7 +40,7 @@ class RK29_LoadedRoundPass
 			foreach (RK29_LoadedPick pick : picks)
 			{
 				if (pick)
-					SeatOnePick(manager, weapon, storage, pick, playerId);
+					SeatOnePick(pass, weapon, storage, pick);
 			}
 		}
 	}
@@ -48,8 +49,8 @@ class RK29_LoadedRoundPass
 	//! One pick into one muzzle: find the well the pick names, empty it, seat the choice. `storage`
 	//! is the weapon's own, holding attachment slots and magazine wells alike; an underbarrel pick is
 	//! usually answered by a storage on the launcher, so the destination is resolved per pick.
-	protected static void SeatOnePick(notnull SCR_InventoryStorageManagerComponent manager,
-		notnull IEntity weapon, notnull BaseInventoryStorageComponent storage, notnull RK29_LoadedPick pick, int playerId)
+	protected static void SeatOnePick(notnull RK29_DressPass pass, notnull IEntity weapon,
+		notnull BaseInventoryStorageComponent storage, notnull RK29_LoadedPick pick)
 	{
 		// "empty this muzzle", not "no instruction" - the targeting below is the same either way
 		bool clearOnly = pick.m_sPrefab == ResourceName.Empty && !pick.m_Loader;
@@ -67,11 +68,11 @@ class RK29_LoadedRoundPass
 			if (clearOnly)
 				return;
 			if (pick.m_bUnderbarrel)
-				RK29_DressPass.Note(string.Format(
+				pass.Note(string.Format(
 					"[RK29] loaded grenade skipped - no underbarrel muzzle on %1",
 					RK29_PrefabName.FileOf(weapon)), LogLevel.WARNING);
 			else
-				RK29_DressPass.Note(string.Format(
+				pass.Note(string.Format(
 					"[RK29] loaded magazine skipped - no magazine well on %1",
 					RK29_PrefabName.FileOf(weapon)), LogLevel.WARNING);
 			return;
@@ -85,9 +86,9 @@ class RK29_LoadedRoundPass
 			ctx.m_Seated = magSlot.GetAttachedEntity();
 			ctx.m_Muzzle = BaseMuzzleComponent.Cast(magSlot.GetParentContainer());
 			ctx.m_Order = pick;
-			ctx.m_iPlayerId = playerId;
+			ctx.m_iPlayerId = pass.m_iPlayerId;
 			if (!pick.m_Loader.Seat(ctx))
-				RK29_DressPass.Note(string.Format("[RK29] %1 did not seat %2 round(s) in %3", pick.m_Loader.Type().ToString(),
+				pass.Note(string.Format("[RK29] %1 did not seat %2 round(s) in %3", pick.m_Loader.Type().ToString(),
 					pick.m_iRounds, RK29_PrefabName.FileOf(weapon)), LogLevel.WARNING);
 			return;
 		}
@@ -101,22 +102,21 @@ class RK29_LoadedRoundPass
 			if (!clearOnly && seatedPrefab == pick.m_sPrefab)
 				return;
 
-			RK29_DressPass.ForceDelete(manager, seated, magSlot);
+			pass.ForceDelete(seated, magSlot);
 		}
 
 		if (clearOnly)
 			return;
 
-		IEntity unused;
-		if (RK29_DressPass.SpawnInto(manager, pick.m_sPrefab, destStorage, magSlot.GetID(), unused))
+		if (pass.SpawnInto(pick.m_sPrefab, destStorage, magSlot.GetID()))
 			return;
 
-		RK29_DressPass.Note(string.Format("[RK29] loaded magazine did not seat in %1: %2",
+		pass.Note(string.Format("[RK29] loaded magazine did not seat in %1: %2",
 			RK29_PrefabName.FileOf(weapon), pick.m_sPrefab), LogLevel.WARNING);
 		// the round it came with goes back: the spares are already short by one
 		if (seatedPrefab != ResourceName.Empty
-			&& RK29_DressPass.SpawnInto(manager, seatedPrefab, destStorage, magSlot.GetID(), unused))
-			RK29_DressPass.Note(string.Format("[RK29] restored %1 into %2 instead",
+			&& pass.SpawnInto(seatedPrefab, destStorage, magSlot.GetID()))
+			pass.Note(string.Format("[RK29] restored %1 into %2 instead",
 				FilePath.StripPath("" + seatedPrefab), RK29_PrefabName.FileOf(weapon)), LogLevel.WARNING);
 	}
 
