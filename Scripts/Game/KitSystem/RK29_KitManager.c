@@ -399,6 +399,10 @@ class RK29_KitManager
 			m_Setup.m_aAmmoRows = {};
 		if (!m_Setup.m_aChoiceGroups)
 			m_Setup.m_aChoiceGroups = {};
+		if (!m_Setup.m_aAttachmentSetLists)
+			m_Setup.m_aAttachmentSetLists = {};
+		if (!m_Setup.m_aAttachmentSets)
+			m_Setup.m_aAttachmentSets = {};
 		if (!m_Setup.m_aAttachments)
 			m_Setup.m_aAttachments = {};
 		if (!m_Setup.m_aGarments)
@@ -457,7 +461,7 @@ class RK29_KitManager
 				c.m_aSideOverrides = side.m_aOverrides;
 				c.m_aSideGuns = side.m_aGuns;
 				c.m_aSideClothes = side.m_aClothes;
-				c.m_aSideOptics = side.m_aOptics;
+				c.m_aSideAttachments = side.m_aAttachments;
 				c.m_aSideMagazines = side.m_aMagazines;
 				c.m_aSideDefaultList = side.m_aDefaultList;
 				m_Setup.m_aClasses.Insert(c);
@@ -572,7 +576,6 @@ class RK29_KitManager
 				m_Setup.m_aChoiceGroups.Insert(g);
 			}
 		}
-		AddRosterOptics(sides);
 
 		catalogs = LoadCatalogs(m_Setup.m_aOverrideConfigs, RK29_OverrideCatalog, "override");
 		foreach (Managed overrideRaw : catalogs)
@@ -591,6 +594,22 @@ class RK29_KitManager
 		foreach (Managed attRaw : catalogs)
 		{
 			RK29_AttachmentCatalog acat = RK29_AttachmentCatalog.Cast(attRaw);
+			if (acat.m_aSharedLists)
+			{
+				foreach (RK29_AttachmentSetList setList : acat.m_aSharedLists)
+				{
+					if (setList)
+						m_Setup.m_aAttachmentSetLists.Insert(setList);
+				}
+			}
+			if (acat.m_aAttachmentGroups)
+			{
+				foreach (RK29_AttachmentSet given : acat.m_aAttachmentGroups)
+				{
+					if (given)
+						m_Setup.m_aAttachmentSets.Insert(given);
+				}
+			}
 			if (!acat.m_aAttachments)
 				continue;
 			foreach (RK29_AttachmentDef adef : acat.m_aAttachments)
@@ -599,6 +618,7 @@ class RK29_KitManager
 					m_Setup.m_aAttachments.Insert(adef);
 			}
 		}
+		FillAttachmentLists(sides);
 
 		catalogs = LoadCatalogs(m_Setup.m_aGarmentConfigs, RK29_GarmentCatalog, "garment");
 		foreach (Managed garmentRaw : catalogs)
@@ -665,19 +685,38 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddRosterOptics(notnull array<ref Managed> sides)
+	//! One row an attachment for all the sides that have it, in the order the catalog has the groups.
+	protected void FillAttachmentLists(notnull array<ref Managed> sides)
 	{
-		foreach (RK29_ChoiceGroup g : m_Setup.m_aChoiceGroups)
+		map<string, ref array<string>> sidesOfGroup = new map<string, ref array<string>>();
+		foreach (Managed sideRaw : sides)
 		{
-			RK29_AttachmentGroup sights = RK29_AttachmentGroup.Cast(g);
-			if (!sights || !sights.m_bRosterOptics)
+			RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
+			if (!side || !side.m_aAttachments)
 				continue;
-			foreach (Managed sideRaw : sides)
+
+			array<string> groups = {};
+			foreach (string id : side.m_aAttachments)
+				m_Setup.SpreadAttachments(id, groups);
+			foreach (string groupId : groups)
 			{
-				RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
-				if (side)
-					sights.AddForSide(side.m_sFactionKey, side.m_aOptics);
+				array<string> having = sidesOfGroup.Get(groupId);
+				if (!having)
+				{
+					having = {};
+					sidesOfGroup.Set(groupId, having);
+				}
+				if (!having.Contains(side.m_sFactionKey))
+					having.Insert(side.m_sFactionKey);
 			}
+		}
+
+		foreach (RK29_AttachmentSet given : m_Setup.m_aAttachmentSets)
+		{
+			RK29_AttachmentGroup list = RK29_AttachmentGroup.Cast(m_Setup.FindChoiceGroup(given.m_sList));
+			array<string> factionKeys = sidesOfGroup.Get(given.m_sId);
+			if (list && factionKeys && given.m_aAttachments)
+				list.AddForSides(factionKeys, given.m_aAttachments);
 		}
 	}
 

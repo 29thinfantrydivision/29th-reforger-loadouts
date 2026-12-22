@@ -85,12 +85,6 @@ class RK29_ChoiceEntryBase
 	[Attribute(desc: "Id overrides and the wire address this entry by (\"group/entry\"). Empty = derived from the payload - an item stating BOTH a prefab and an alias is addressed by the ALIAS while the prefab still supplies what is issued - fine until an override needs to name it", category: "29th")]
 	string m_sId;
 
-	// RK29_KitResolve.SynthesizeLoadedGroup copies this flag onto the "<id>_loaded"
-	// selector, so on a weapon's COUNTED ammo group it also names the chambered round - invisible
-	// from the group it is authored on, which resolves its own contents by the counts.
-	[Attribute("0", desc: "Ammunition and attachments ONLY. Ammunition: the round the gun starts loaded with. Attachments: what the spot starts on, the first flagged one that fits the gun. Every other list names its start in its own m_aDefaultList, and setting this there is a startup error", category: "29th")]
-	bool m_bDefault;
-
 	[Attribute(desc: "Picker label override. Empty = the resolved item's own display name", category: "29th")]
 	string m_sDisplayName;
 
@@ -241,7 +235,7 @@ class RK29_ChoiceGroup
 	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
+	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. On a gun's attachments, the first one the gun can take", category: "29th")]
 	ref array<string> m_aDefaultList;
 
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
@@ -337,15 +331,9 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one class's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
 
-	[Attribute("0", desc: "Also hold the sights each side names in its roster's m_aOptics, each side's for that side only", category: "29th")]
-	bool m_bRosterOptics;
-
 	//------------------------------------------------------------------------------------------------
-	void AddForSide(string factionKey, array<string> attachments)
+	void AddForSides(notnull array<string> factionKeys, notnull array<string> attachments)
 	{
-		if (!attachments)
-			return;
-
 		if (!m_aEntries)
 			m_aEntries = {};
 		foreach (string id : attachments)
@@ -356,7 +344,7 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 			made.m_sAttachment = id;
 			made.m_bEnabled = true;
 			made.m_aFactionKeys = {};
-			made.m_aFactionKeys.Insert(factionKey);
+			made.m_aFactionKeys.Copy(factionKeys);
 			m_aEntries.Insert(made);
 		}
 	}

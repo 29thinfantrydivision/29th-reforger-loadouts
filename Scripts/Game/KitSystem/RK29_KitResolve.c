@@ -398,25 +398,6 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The flagged default was shed and nothing surviving is flagged: the first row takes the flag.
-	//! Without this a chamber would lose its standing round. Ammunition and attachments only: every
-	//! other group has backups in m_aDefaultList. An override flagging a default later still wins; it runs after this.
-	protected static void InheritShedDefault(notnull RK29_ResolvedGroup g)
-	{
-		if (HasFlaggedDefault(g))
-			return;
-
-		foreach (RK29_ResolvedEntry first : g.m_aEntries)
-		{
-			if (first)
-			{
-				first.m_bDefault = true;
-				return;
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected static bool HasFlaggedDefault(notnull RK29_ResolvedGroup g)
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
@@ -759,8 +740,7 @@ class RK29_KitResolve
 
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
-			bool shed;
-			RK29_ResolvedEntry e = ResolveEntryFor(g, v, factionKey, setup, withheld, shed);
+			RK29_ResolvedEntry e = ResolveEntryFor(g, v, factionKey, setup, withheld);
 			if (e && e.m_sId != "")
 				g.m_aEntries.Insert(e);
 		}
@@ -1150,6 +1130,14 @@ class RK29_KitResolve
 			group.m_aEntries.InsertAt(standard, 0);
 		}
 
+		StartOnStandard(group, standard);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where the list would start bare, the part that comes on it stands in.
+	protected static void StartOnStandard(notnull RK29_ResolvedGroup group,
+		notnull RK29_ResolvedEntry standard)
+	{
 		int bare = group.m_aDefaultList.Find(NONE_ENTRY);
 		if (bare >= 0)
 			group.m_aDefaultList.Set(bare, standard.m_sId);
@@ -1799,7 +1787,7 @@ class RK29_KitResolve
 				string fitRule = fitRules.RefusingRule(adef, group.m_OwnerNames);
 				if (fitRule == "")
 					continue;
-				if (entry.m_bDefault)
+				if (group.m_aDefaultList.Contains(entry.m_sId))
 				{
 					group.m_sFitRefusedStart = entry.m_sId;
 					group.m_sFitRule = fitRule;
@@ -1811,37 +1799,11 @@ class RK29_KitResolve
 			group.m_aEntries.RemoveOrdered(i);
 		}
 
-		if (group.m_sFitRefusedStart != "" && ShedStartFits(group, weaponPrefab, setup))
-			InheritShedDefault(group);
-
 		// the seat this group speaks for is the seat its survivors fill
 		DeriveSeatTypes(group, setup);
 		OfferStandardPart(group, weaponPrefab, setup, withheld);
 
 		return !group.m_aEntries.IsEmpty();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void NoteShedStart(notnull RK29_ResolvedGroup g, notnull RK29_ChoiceEntryBase e)
-	{
-		RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
-		if (att && att.m_sAttachment != "")
-			g.m_aShedStarts.Insert(att.m_sAttachment);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool ShedStartFits(notnull RK29_ResolvedGroup group, ResourceName weaponPrefab,
-		notnull RK29_KitSetup setup)
-	{
-		foreach (string attachmentId : group.m_aShedStarts)
-		{
-			RK29_AttachmentDef def = setup.FindAttachmentDef(attachmentId);
-			if (def && RK29_KitCompose.PrefabReadable(def.m_sPrefab)
-				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, def.m_sPrefab)
-				&& setup.FitRules().RefusingRule(def, group.m_OwnerNames) == "")
-				return true;
-		}
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1853,7 +1815,7 @@ class RK29_KitResolve
 				continue;
 
 			ComplainOnce(string.Format("[RK29] config ERROR - attachment rule '%1' takes start '%2' off gun"
-				+ " '%3', and list '%4' has no other start that fits it - flag one with m_bDefault",
+				+ " '%3', and list '%4' has no other start that fits it - name one in its m_aDefaultList",
 				g.m_sFitRule, g.m_sFitRefusedStart, g.m_sOwnerWeapon, g.m_sId), LogLevel.ERROR);
 		}
 	}
@@ -1893,8 +1855,7 @@ class RK29_KitResolve
 			DeriveSeatTypes(group, setup);
 		}
 
-		if (!HasFlaggedDefault(group))
-			standard.m_bDefault = true;
+		StartOnStandard(group, standard);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2296,13 +2257,11 @@ class RK29_KitResolve
 	//! a twin of an id already copied, a prefab this session does not load, or a tag that is off. The
 	//! one copy rule for a group's own rows and a gear set's variants; first wins, and
 	//! the twin is usually not a typo - bare-brace arrays in a child conf merge with the parent's, so
-	//! restating an entry to "override" it appends a second copy. `outShedDefault` says the entry
-	//! left out was the group's default.
+	//! restating an entry to "override" it appends a second copy.
 	protected static RK29_ResolvedEntry ResolveEntryFor(notnull RK29_ResolvedGroup g,
 		RK29_ChoiceEntryBase e, string factionKey, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, out bool outShedDefault)
+		notnull RK29_TagsOff withheld)
 	{
-		outShedDefault = false;
 		if (!e || !EntryServesFaction(e, factionKey) || IsEntryParked(e))
 			return null;
 
@@ -2314,7 +2273,6 @@ class RK29_KitResolve
 		if (IsEntryLeftOut(e, g, factionKey, setup, withheld))
 		{
 			g.m_bShed = true;
-			outShedDefault = e.m_bDefault;
 			return null;
 		}
 
@@ -2342,8 +2300,6 @@ class RK29_KitResolve
 		if (def.m_aDefaultList)
 			g.m_aDefaultList.Copy(def.m_aDefaultList);
 
-		bool shedDefault = false;
-		bool startsOnNone = false;
 		if (def.m_aEntries)
 		{
 			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
@@ -2352,34 +2308,17 @@ class RK29_KitResolve
 				if (noneEntry)
 				{
 					if (OffersNone(g, noneEntry, factionKey))
-					{
 						g.m_bAllowEmpty = true;
-						if (noneEntry.m_bDefault && !HasFlaggedDefault(g))
-							startsOnNone = true;
-					}
 					continue;
 				}
 
-				bool shed;
-				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, factionKey, setup,
-					withheld, shed);
-				if (shed)
-				{
-					shedDefault = true;
-					NoteShedStart(g, e);
-				}
+				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, factionKey, setup, withheld);
 				if (copy)
 					g.m_aEntries.Insert(copy);
 			}
 		}
 
 		PutDonorsLast(g);
-
-		// after donors, so the flag does not land on a donor row
-		if (startsOnNone)
-			ClearFlaggedDefaults(g);
-		else if (shedDefault)
-			InheritShedDefault(g);
 
 		// last: the seat is read off the entries
 		DeriveSeatTypes(g, setup);
@@ -2557,7 +2496,6 @@ class RK29_KitResolve
 	{
 		RK29_ResolvedEntry e = new RK29_ResolvedEntry();
 		e.m_sId = EntryIdOf(def);
-		e.m_bDefault = def.m_bDefault;
 		e.m_Def = def;
 
 		RK29_SlotGarment worn = RK29_SlotGarment.Cast(def);

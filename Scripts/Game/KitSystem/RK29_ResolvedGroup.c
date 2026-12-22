@@ -52,7 +52,6 @@ class RK29_ResolvedGroup
 	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)
 	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT groups: named in the Loadout tab too, as a link
 	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_KitResolve.IsEntryLeftOut
-	ref array<string> m_aShedStarts = {};
 	string m_sFitRefusedStart;
 	string m_sFitRule;
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
@@ -127,7 +126,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The canonical pick: the named start, else the flagged entry (ammunition and attachments), else
+	//! The canonical pick: the named start, else the flagged entry (ammunition, and a part the gun comes with), else
 	//! bare (when legal), else the first entry.
 	RK29_ResolvedEntry DefaultEntry()
 	{

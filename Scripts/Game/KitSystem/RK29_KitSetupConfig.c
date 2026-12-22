@@ -117,7 +117,7 @@ class RK29_ClassSetup
 	ref array<ref RK29_SideGuns> m_aSideGuns;
 
 	ref array<ref RK29_SideClothes> m_aSideClothes;
-	ref array<string> m_aSideOptics;
+	ref array<string> m_aSideAttachments;
 	ref array<ref RK29_SideMagazines> m_aSideMagazines;
 	ref map<string, ref array<string>> m_mMagazineGroups;
 
@@ -193,8 +193,8 @@ class RK29_SideSetup
 	[Attribute(desc: "This side's clothes by type. A kit's clothing slots name the types they take", category: "29th")]
 	ref array<ref RK29_SideClothes> m_aClothes;
 
-	[Attribute(desc: "Sights this side has, ids from RK29_Attachments.conf. Every gun is offered the ones that fit it. Sniper and launcher sights are lists of their own in RK29_Choices.conf", category: "29th")]
-	ref array<string> m_aOptics;
+	[Attribute(desc: "Attachments this side has: ids of groups or of a shared list from RK29_Attachments.conf, e.g. rco_scopes or common. Every gun is offered the ones that fit it", category: "29th")]
+	ref array<string> m_aAttachments;
 
 	[Attribute(desc: "Guns and garments this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first of the first type the slot takes", category: "29th")]
 	ref array<string> m_aDefaultList;
@@ -297,6 +297,12 @@ class RK29_KitSetup
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aChoiceConfigs", category: "29th")]
 	ref array<ref RK29_ChoiceGroup> m_aChoiceGroups;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
+	ref array<ref RK29_AttachmentSetList> m_aAttachmentSetLists;
+
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
+	ref array<ref RK29_AttachmentSet> m_aAttachmentSets;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
 	ref array<ref RK29_AttachmentDef> m_aAttachments;
@@ -561,6 +567,31 @@ class RK29_KitSetup
 			outGroups.Insert(id);
 		else if (shared.m_aGroups)
 			outGroups.InsertAll(shared.m_aGroups);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SpreadAttachments(string id, notnull array<string> outGroups)
+	{
+		foreach (RK29_AttachmentSetList shared : m_aAttachmentSetLists)
+		{
+			if (shared.m_sId != id)
+				continue;
+			if (shared.m_aGroups)
+				outGroups.InsertAll(shared.m_aGroups);
+			return;
+		}
+		outGroups.Insert(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_AttachmentSet FindAttachmentSet(string id)
+	{
+		foreach (RK29_AttachmentSet held : m_aAttachmentSets)
+		{
+			if (held.m_sId == id)
+				return held;
+		}
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------

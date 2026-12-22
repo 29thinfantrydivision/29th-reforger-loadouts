@@ -5,7 +5,7 @@ class RK29_GearList
 	[Attribute(desc: "What the rules and other lists call this list, with \"list.\" in front: list.front_sight_post. Say what the gear IS, never which side carries it: front_sight_post, low_mount_sights", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Guns or attachment ids, never both, and other lists of the same kind (list.low_mount_sights). A gun goes by its id, or a type or tag (tag.carbine). A gun or attachment id covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
+	[Attribute(desc: "Guns or attachment ids, never both, other lists of the same kind (list.low_mount_sights) and attachment groups of RK29_Attachments.conf (group.russian_rail_scopes). A gun goes by its id, or a type or tag (tag.carbine). A gun or attachment id covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
 	ref array<string> m_aMembers;
 }
 
@@ -16,7 +16,7 @@ class RK29_AttachmentRule
 	[Attribute(desc: "The reason, as a name: mdo_is_the_m240s", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Attachment ids or attachment lists (list.low_mount_sights) this rule limits", category: "29th")]
+	[Attribute(desc: "Attachment ids, attachment groups of RK29_Attachments.conf (group.m240_scopes) or attachment lists (list.low_mount_sights) this rule limits", category: "29th")]
 	ref array<string> m_aGear;
 
 	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is offered on these guns and no others. Empty = no such limit; a name that turns out to hold no gun keeps the gear off every gun. A gun missing from here loses the gear, which shows in the picker", category: "29th")]
@@ -75,6 +75,10 @@ class RK29_IndexedFitRule
 //------------------------------------------------------------------------------------------------
 class RK29_FitRuleIndex
 {
+	static const string GROUP = "group.";
+
+	// own the attachment groups' lists, which the map only points at
+	protected ref array<ref RK29_GearList> m_aGroupLists = {};
 	protected ref map<string, RK29_GearList> m_mLists = new map<string, RK29_GearList>();
 	protected ref array<ref RK29_IndexedFitRule> m_aRules = {};
 	protected ref map<string, ref array<RK29_IndexedFitRule>> m_mRulesByGear = new map<string, ref array<RK29_IndexedFitRule>>();
@@ -90,6 +94,15 @@ class RK29_FitRuleIndex
 				if (list && !m_mLists.Contains(RK29_GunNames.LIST + list.m_sId))
 					m_mLists.Set(RK29_GunNames.LIST + list.m_sId, list);
 			}
+		}
+		foreach (RK29_AttachmentSet given : setup.m_aAttachmentSets)
+		{
+			RK29_GearList members = new RK29_GearList();
+			members.m_sId = given.m_sId;
+			members.m_aMembers = given.m_aAttachments;
+			m_aGroupLists.Insert(members);
+			if (!m_mLists.Contains(GROUP + given.m_sId))
+				m_mLists.Set(GROUP + given.m_sId, members);
 		}
 		if (setup.m_aAttachmentRules)
 		{

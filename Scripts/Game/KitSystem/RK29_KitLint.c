@@ -22,6 +22,7 @@ class RK29_KitLint
 		map<string, ref array<string>> gunKinds = new map<string, ref array<string>>();
 		CollectAttachmentReach(setup, attachmentReach, standsIn, gunKinds);
 		VerifyAttachmentSeats(setup, attachmentReach, standsIn, gunKinds);
+		VerifyAttachmentGroups(setup);
 		VerifySideGear(setup);
 		VerifyWeaponSlots(setup, attachmentReach);
 		VerifySubstitutions(setup);
@@ -449,6 +450,130 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void VerifyAttachmentGroups(notnull RK29_KitSetup setup)
+	{
+		array<string> said = {};
+		array<string> warned = {};
+		array<string> sides = {};
+		array<string> named = {};
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls || sides.Contains(cls.m_sSideFactionKey))
+				continue;
+			sides.Insert(cls.m_sSideFactionKey);
+			if (!cls.m_aSideAttachments || cls.m_aSideAttachments.IsEmpty())
+			{
+				Complain(string.Format("side '%1' names no attachment groups, so its guns get none - name"
+					+ " them in its roster's m_aAttachments", cls.m_sSideFactionKey), said);
+				continue;
+			}
+			ComplainIfSideAttachmentsWrong(setup, cls, named, said);
+		}
+		array<string> seenLists = {};
+		foreach (RK29_AttachmentSetList shared : setup.m_aAttachmentSetLists)
+		{
+			string sharedPlace = "shared attachment list '" + shared.m_sId + "'";
+			ComplainIfBadName(shared.m_sId, sharedPlace, said);
+			if (seenLists.Contains(shared.m_sId))
+				Complain(sharedPlace + " is written twice", said);
+			seenLists.Insert(shared.m_sId);
+			if (setup.FindAttachmentSet(shared.m_sId))
+				Complain(sharedPlace + " has the name of an attachment group, so rosters cannot name that"
+					+ " group", said);
+			if (!named.Contains(shared.m_sId))
+				Warn(sharedPlace + " is named by no roster, so nobody gets it", warned);
+			if (!shared.m_aGroups || shared.m_aGroups.IsEmpty())
+			{
+				Complain(sharedPlace + " holds no group", said);
+				continue;
+			}
+			foreach (string groupId : shared.m_aGroups)
+			{
+				if (!setup.FindAttachmentSet(groupId))
+					Complain(string.Format("%1 names group '%2', which RK29_Attachments.conf does not have",
+						sharedPlace, groupId), said);
+			}
+		}
+
+		array<string> seen = {};
+		array<string> grouped = {};
+		foreach (RK29_AttachmentSet given : setup.m_aAttachmentSets)
+		{
+			string place = "attachment group '" + given.m_sId + "'";
+			ComplainIfBadName(given.m_sId, place, said);
+			if (seen.Contains(given.m_sId))
+				Complain(place + " is written twice", said);
+			seen.Insert(given.m_sId);
+			if (!RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(given.m_sList)))
+				Complain(string.Format("%1 goes into '%2', which is no attachment list of"
+					+ " RK29_Choices.conf", place, given.m_sList), said);
+			if (!named.Contains(given.m_sId))
+				Warn(place + " is named by no roster or shared list, so nobody gets it", warned);
+			if (!given.m_aAttachments || given.m_aAttachments.IsEmpty())
+			{
+				Complain(place + " holds no attachment", said);
+				continue;
+			}
+			foreach (string id : given.m_aAttachments)
+			{
+				if (!setup.FindAttachmentDef(id))
+					Complain(string.Format("%1 names '%2', which is not in RK29_Attachments.conf", place, id),
+						said);
+			}
+			grouped.InsertAll(given.m_aAttachments);
+		}
+		foreach (RK29_AttachmentDef def : setup.m_aAttachments)
+		{
+			if (!grouped.Contains(def.m_sId))
+				Warn("attachment '" + def.m_sId + "' is in no attachment group", warned);
+		}
+
+		if (!said.IsEmpty())
+			Print(string.Format("[RK29] config ERROR - %1 attachment group mistake(s)", said.Count()),
+				LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfSideAttachmentsWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull array<string> outNamed, notnull array<string> said)
+	{
+		string place = string.Format("side '%1' m_aAttachments", cls.m_sSideFactionKey);
+		array<string> groups = {};
+		foreach (string id : cls.m_aSideAttachments)
+			setup.SpreadAttachments(id, groups);
+
+		array<string> seen = {};
+		map<string, string> groupOf = new map<string, string>();
+		foreach (string groupId : groups)
+		{
+			if (seen.Contains(groupId))
+			{
+				Complain(string.Format("%1 has group '%2' more than once, by name or in a shared list", place,
+					groupId), said);
+				continue;
+			}
+			seen.Insert(groupId);
+
+			RK29_AttachmentSet given = setup.FindAttachmentSet(groupId);
+			if (!given && cls.m_aSideAttachments.Contains(groupId))
+				Complain(string.Format("%1 names '%2', which is no group or shared list of"
+					+ " RK29_Attachments.conf", place, groupId), said);
+			if (!given || !given.m_aAttachments)
+				continue;
+			foreach (string attachmentId : given.m_aAttachments)
+			{
+				string row = given.m_sList + "/" + attachmentId;
+				if (groupOf.Contains(row))
+					Complain(string.Format("%1 has '%2' twice in list '%3', from groups '%4' and '%5'", place,
+						attachmentId, given.m_sList, groupOf.Get(row), groupId), said);
+				groupOf.Set(row, groupId);
+			}
+		}
+		outNamed.InsertAll(groups);
+		outNamed.InsertAll(cls.m_aSideAttachments);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void VerifySideGear(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
@@ -472,7 +597,6 @@ class RK29_KitLint
 			heldBySide.Set(cls.m_sSideFactionKey, none);
 			ComplainIfSideGunsWrong(setup, cls, gunTypes, said);
 			ComplainIfSideClothesWrong(setup, cls, clothesTypes, said);
-			ComplainIfSideOpticsWrong(setup, cls, said);
 		}
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -518,7 +642,6 @@ class RK29_KitLint
 			if (!hits.Contains(miss))
 				Complain(miss, said);
 		}
-		ComplainIfRosterOpticsUnused(setup, said);
 
 		foreach (string gunType : gunTypes)
 		{
@@ -681,47 +804,6 @@ class RK29_KitLint
 
 			ComplainIfNoSuchGarment(setup, clothes.m_aGarments, place, said, true);
 			ComplainIfNoSuchGarment(setup, clothes.m_aDonorGarments, place, said);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfSideOpticsWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> said)
-	{
-		if (!cls.m_aSideOptics)
-			return;
-
-		array<string> seen = {};
-		foreach (string id : cls.m_aSideOptics)
-		{
-			string place = string.Format("side '%1' m_aOptics", cls.m_sSideFactionKey);
-			if (!setup.FindAttachmentDef(id))
-				Complain(string.Format("%1 names sight '%2', which is not in RK29_Attachments.conf", place,
-					id), said);
-			else if (seen.Contains(id))
-				Complain(string.Format("%1 names sight '%2' more than once", place, id), said);
-			seen.Insert(id);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfRosterOpticsUnused(notnull RK29_KitSetup setup,
-		notnull array<string> said)
-	{
-		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
-		{
-			RK29_AttachmentGroup sights = RK29_AttachmentGroup.Cast(g);
-			if (sights && sights.m_bEnabled && sights.m_bRosterOptics)
-				return;
-		}
-
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
-		{
-			if (!cls || !cls.m_aSideOptics || cls.m_aSideOptics.IsEmpty())
-				continue;
-			Complain("the rosters name sights, but no attachment list sets m_bRosterOptics, so no gun"
-				+ " is offered them", said);
-			return;
 		}
 	}
 
@@ -978,7 +1060,7 @@ class RK29_KitLint
 			}
 			if (!nowhere.IsEmpty())
 				Warn(string.Format("attachment list '%1' holds '%2', which no kit offers on any gun"
-					+ " - name the list in a weapon slot's m_aAttachments, or take the rows out",
+					+ " - name the list in a weapon slot's m_aAttachments, or give their groups another m_sList",
 					att.m_sId, SCR_StringHelper.Join("', '", nowhere)), warned);
 		}
 	}
@@ -1007,83 +1089,6 @@ class RK29_KitLint
 	{
 		return SeatsOn(wdef, adef)
 			&& setup.FitRules().RefusingRule(adef, setup.GunNames(wdef.m_sId)) == "";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void WarnIfStartFlagsDead(notnull RK29_KitSetup setup,
-		notnull map<string, ref array<RK29_WeaponDef>> reach, notnull array<string> said)
-	{
-		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
-		{
-			RK29_ChoiceGroup g = setup.FindChoiceGroup(groupId);
-			if (!g)
-				continue;
-
-			array<RK29_EntryAttachment> flagged = {};
-			array<RK29_EntryAttachment> rows = {};
-			AppendAttachmentRows(g, rows);
-			foreach (RK29_EntryAttachment row : rows)
-			{
-				if (row.m_bDefault)
-					flagged.Insert(row);
-			}
-
-			for (int k = 1, n = flagged.Count(); k < n; k++)
-			{
-				if (!StartFlagWinsSomewhere(setup, flagged, k, guns))
-					Warn(string.Format("attachment group '%1' flags '%2' as a start, but on every gun"
-						+ " it reaches an earlier flagged row fits and wins - the flag does nothing",
-						groupId, RK29_KitResolve.EntryIdOf(flagged[k])), said);
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool StartFlagWinsSomewhere(notnull RK29_KitSetup setup,
-		notnull array<RK29_EntryAttachment> flagged, int k, notnull array<RK29_WeaponDef> guns)
-	{
-		RK29_AttachmentDef def = setup.FindAttachmentDef(flagged[k].m_sAttachment);
-		if (!def || !RK29_KitCompose.PrefabReadable(def.m_sPrefab))
-			return true;
-
-		bool fitsAny = false;
-		foreach (RK29_WeaponDef gun : guns)
-		{
-			if (!GunKeeps(setup, gun, def))
-				continue;
-			fitsAny = true;
-			if (!EarlierStartCovers(setup, flagged, k, gun))
-				return true;
-		}
-		return !fitsAny;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool EarlierStartCovers(notnull RK29_KitSetup setup,
-		notnull array<RK29_EntryAttachment> flagged, int k, notnull RK29_WeaponDef gun)
-	{
-		array<string> covered = {};
-		for (int i = 0; i < k; i++)
-		{
-			RK29_EntryAttachment earlier = flagged[i];
-			RK29_AttachmentDef def = setup.FindAttachmentDef(earlier.m_sAttachment);
-			if (!def || !RK29_KitCompose.PrefabReadable(def.m_sPrefab) || !GunKeeps(setup, gun, def))
-				continue;
-			if (!earlier.m_aFactionKeys || earlier.m_aFactionKeys.IsEmpty())
-				return true;
-			covered.InsertAll(earlier.m_aFactionKeys);
-		}
-
-		RK29_EntryAttachment row = flagged[k];
-		if (!row.m_aFactionKeys || row.m_aFactionKeys.IsEmpty())
-			return false;
-
-		foreach (string key : row.m_aFactionKeys)
-		{
-			if (!covered.Contains(key))
-				return false;
-		}
-		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2064,13 +2069,13 @@ class RK29_KitLint
 				ComplainIfTwoSeats(setup, wdef, gid, ids, siblingSeats, said);
 			}
 		}
-		WarnIfStartFlagsDead(setup, reach, warned);
 
 		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 attachment group(s) ask about TWO"
-				+ " seats on one weapon. A group is ONE point: picking in it bares its sibling"
+			Print(string.Format("[RK29] config ERROR - %1 attachment list(s) ask about TWO"
+				+ " seats on one weapon. A list is ONE point: picking in it bares its sibling"
 				+ " tiers on that point, and the inspection screen offers it wherever any entry"
-				+ " fits. Split the odd entries into a group of their own", said.Count()),
+				+ " fits. Give the odd ones a list of their own in RK29_Choices.conf and a"
+				+ " group with that m_sList", said.Count()),
 				LogLevel.ERROR);
 	}
 
@@ -2177,7 +2182,7 @@ class RK29_KitLint
 			if (!AnySeatShared(anchorSeats, siblingSeats) && !AnySeatShared(seats, siblingSeats))
 				continue;
 
-			Complain(string.Format("attachment group '%1' asks about two"
+			Complain(string.Format("attachment list '%1' asks about two"
 				+ " seats on weapon '%2': '%3' takes %4 while '%5' takes %6",
 				groupId, wdef.m_sId, anchorId, anchorSeats[0], aid, seats[0]), said);
 			return;
@@ -2574,20 +2579,13 @@ class RK29_KitLint
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
 		notnull array<string> inlineWhere)
 	{
-		array<string> sides = {};
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
-		{
-			if (cls && cls.m_sSideFactionKey != "" && !sides.Contains(cls.m_sSideFactionKey))
-				sides.Insert(cls.m_sSideFactionKey);
-		}
-
 		array<string> said = {};
 		foreach (int i, RK29_ChoiceGroup g : lists)
 		{
 			string where = inlineWhere[i] + " group";
 			if (homes[i] == HOME_CATALOG)
 				where = "catalog";
-			ComplainIfNoneWrong(g, where, sides, said);
+			ComplainIfNoneWrong(g, where, said);
 		}
 
 		if (!said.IsEmpty())
@@ -2597,7 +2595,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfNoneWrong(RK29_ChoiceGroup g, string where,
-		notnull array<string> sides, notnull array<string> said)
+		notnull array<string> said)
 	{
 		if (!g || !g.m_bEnabled || !g.m_aEntries || RK29_GearSetGroup.Cast(g))
 			return;
@@ -2613,8 +2611,7 @@ class RK29_KitLint
 			if (noneEntry.m_sId != "" || noneEntry.m_sDisplayName != ""
 				|| noneEntry.m_bDonorOnly)
 				Complain(string.Format("%1 '%2': its None entry sets an id,"
-					+ " name or donor mark - None only reads the faction keys, and on an"
-					+ " attachment the default flag", where, g.m_sId), said);
+					+ " name or donor mark - None only reads the faction keys", where, g.m_sId), said);
 		}
 		if (!holdsNone)
 			return;
@@ -2627,27 +2624,9 @@ class RK29_KitLint
 			return;
 		}
 
-		// the others name their start, see VerifyStarts
-		if (!RK29_AttachmentGroup.Cast(g))
-			return;
-
-		foreach (string side : sides)
-		{
-			RK29_EntryNone offered = FindNoneEntry(g, side);
-			if (!offered)
-				continue;
-
-			bool holdsRow = false;
-			if (offered.m_bDefault && FlagsADefault(g, side, holdsRow))
-				Complain(string.Format("%1 '%2' flags both None and an entry as the"
-					+ " default for %3 - clear one of them", where, g.m_sId, side), said);
-			if (offered.m_bDefault || StatesAStart(g, side))
-				continue;
-
-			Complain(string.Format("%1 '%2' allows None but flags no default for"
-				+ " %3, so it starts on None without saying so - flag None or the entry it should"
-				+ " start on", where, g.m_sId, side), said);
-		}
+		if (RK29_AttachmentGroup.Cast(g) && (!g.m_aDefaultList || g.m_aDefaultList.IsEmpty()))
+			Complain(string.Format("%1 '%2' does not say what it starts on - name it in m_aDefaultList,"
+				+ " \"none\" for nothing", where, g.m_sId), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2755,14 +2734,6 @@ class RK29_KitLint
 
 		string place = string.Format("%1 '%2'", where, g.m_sId);
 		bool names = g.m_aDefaultList && !g.m_aDefaultList.IsEmpty();
-		if (RK29_AttachmentGroup.Cast(g))
-		{
-			if (names)
-				Complain(place + " sets m_aDefaultList - attachments flag the row with m_bDefault"
-					+ " instead", said);
-			return;
-		}
-
 		if (g.m_aEntries)
 		{
 			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
@@ -2792,10 +2763,6 @@ class RK29_KitLint
 	protected static void ComplainIfRowStartWrong(notnull RK29_ChoiceEntryBase e, string place,
 		notnull array<string> said)
 	{
-		if (e.m_bDefault)
-			Complain(place + " sets m_bDefault - name it in the list's m_aDefaultList instead, or in a"
-				+ " list of amounts set its m_iDefault", said);
-
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
 		if (!gearSet || !gearSet.m_aVariants)
 			return;
@@ -2803,12 +2770,8 @@ class RK29_KitLint
 		array<string> variantIds = {};
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
-			if (!v)
-				continue;
-			variantIds.Insert(v.m_sId);
-			if (v.m_bDefault)
-				Complain(string.Format("%1 variant '%2' sets m_bDefault - name it in the gear set's"
-					+ " m_aVariantDefaultList instead", place, v.m_sId), said);
+			if (v)
+				variantIds.Insert(v.m_sId);
 		}
 
 		if (!gearSet.m_aVariantDefaultList || gearSet.m_aVariantDefaultList.IsEmpty())
@@ -2835,32 +2798,6 @@ class RK29_KitLint
 				if (e && RK29_KitResolve.EntryIdOf(e) == id)
 					return true;
 			}
-		}
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool StatesAStart(notnull RK29_ChoiceGroup g, string side)
-	{
-		bool holdsRow = false;
-		return FlagsADefault(g, side, holdsRow) || !holdsRow;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool FlagsADefault(notnull RK29_ChoiceGroup g, string side, inout bool holdsRow)
-	{
-		if (!g.m_aEntries)
-			return false;
-
-		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
-		{
-			if (!e || !e.m_bEnabled || RK29_EntryNone.Cast(e))
-				continue;
-			if (!RK29_KitResolve.EntryServesFaction(e, side))
-				continue;
-			holdsRow = true;
-			if (e.m_bDefault)
-				return true;
 		}
 		return false;
 	}
@@ -5332,12 +5269,16 @@ class RK29_KitLint
 		if (setup.FitRules().IsList(asList)
 			&& (wanted == FIT_ONE_KIND || NamesAGun(setup, asList) == (wanted == FIT_GUNS)))
 			return string.Format("write '%1' for the list", asList);
+		if (wanted != FIT_GUNS && setup.FitRules().IsList(RK29_FitRuleIndex.GROUP + name))
+			return string.Format("write '%1%2' for the attachment group", RK29_FitRuleIndex.GROUP, name);
 		if (wanted != FIT_ATTACHMENTS && NamesAGun(setup, RK29_GunNames.TAG + name))
 			return string.Format("write '%1%2' for every gun with that tag or type", RK29_GunNames.TAG, name);
 		if (setup.FitRules().IsList(name))
 			return "no gun is in that list";
 		if (name.StartsWith(RK29_GunNames.LIST))
 			return "RK29_FitRules.conf has no such list";
+		if (name.StartsWith(RK29_FitRuleIndex.GROUP))
+			return "RK29_Attachments.conf has no such group";
 		if (name.StartsWith(RK29_GunNames.TAG))
 			return "no gun has that tag or type";
 		if (wanted == FIT_GUNS && setup.FindAttachmentDef(name))

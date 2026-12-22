@@ -132,9 +132,8 @@ reaches every kit of that side that takes rifles. See **Weapon slots** below.
 Under the guns it holds the side's clothes the same way (`m_aClothes`): `packs`, `vests`, `hats`,
 `jackets`, `gloves` and so on. See **Clothing slots** below.
 
-Its sights are one plain list, `m_aOptics`, ids from `RK29_Attachments.conf`. They fill the `optics`
-attachment list for that side, and each gun is offered the ones that fit it. Sniper and launcher sights
-are still lists in `RK29_Choices.conf`.
+Its sights, bayonets, muzzle parts and bipods are `m_aAttachments`: the names of attachment groups from
+`RK29_Attachments.conf`. Each gun is offered the ones that fit it. See **Attachments** below.
 
 Its magazines are a list too, `m_aMagazines`: the names of magazine groups from
 `RK29_Magazines.conf`. Each gun is offered the ones that fit it. See **Ammunition** below.
@@ -150,9 +149,8 @@ A pick-one group names what a kit starts on in `m_aDefaultList`, best first. The
 really has wins, so one list serves every side and the later names are the backups. Giving a side an
 entry that is named before its own start changes what that side starts on. A gear set names its
 starting variant in `m_aVariantDefaultList`. Weapon and clothing slots start on the first thing listed
-unless told otherwise (below).
-Ammunition and attachments are the exception: there `m_bDefault` on a row marks the loaded round or
-the part the spot starts on.
+unless told otherwise (below). For a gun's attachments it is the first name the gun can take. The round a
+gun starts loaded with is the exception: its magazine group says it (`m_sLoaded`).
 
 No list uses order numbers. Each one in `RK29_Choices.conf` states how the menu sorts it in `m_eSort`:
 
@@ -272,13 +270,23 @@ come (sidearms, the parade rifles). To trade one list for another, a kit's
 override swaps it: the sniper turns `optics` into `sniper_optics`. To do it for some guns only, name them in
 front: `m21:optics` or `tag.battle_rifle:optics` (**Naming a gun**, below). Swapping for "" takes the list away.
 
-Only what physically fits a gun is offered, so a new sight goes into the roster of each side that has it
-(a sniper or launcher sight into its list in `RK29_Choices.conf`) and needs
-no list of its own. A part that seats but does not belong on a gun is kept off it by a rule in
-`RK29_FitRules.conf`. Where the gun itself comes with a part on that spot, that part is what the kit
+The lists themselves are empty in `RK29_Choices.conf`: they say how the menu shows and sorts them and
+what a gun starts on. What is in them comes from the side, in groups, the same way as magazines:
+
+- `Catalogs/RK29_Attachments.conf` holds every attachment once, by id, and the groups they are handed out
+  in. A group names the list it goes into (`m_sList`) and its attachments. 1x sights and magnified
+  sights are kept in groups of their own: `russian_rail_1x_sights`, `russian_rail_scopes`.
+- `Rosters/RK29_Roster_<FACTION>.conf` names the side's groups in `m_aAttachments`. `common` is a shared
+  list: the groups that are the same on every side, such as suppressors and most bayonets.
+  A side without the gun sees nothing of them.
+- A group is named after what is in it, never after the side, so another side can take it too.
+
+Only what physically fits a gun is offered, so a new sight goes into a group that the sides with it
+have, or into a new one. A part that seats but does not belong on a gun is kept off it by a rule in
+`RK29_FitRules.conf`, which can name a whole group (`group.m240_scopes`). Where the gun itself comes with a part on that spot, that part is what the kit
 starts on and there is no None, so a list never names a flash hider or iron sights. A spot with a
-single answer is not shown. A new kind of attachment, such as suppressors, is a new list in
-`RK29_Choices.conf` plus its name on the slots that may offer it.
+single answer is not shown. A new kind of attachment is a new list in `RK29_Choices.conf`, its name on
+the slots that may offer it, and a group that goes into it.
 
 Where an item is packed and what gets left out of a kit that is too full is decided by its
 **type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
@@ -543,7 +551,8 @@ M203 model) is not a version, so it is named on its own. A name in `m_aOnlyOn` t
 
 A list (`m_aLists`) gives a name to a set of guns or of attachments, never both, and a list can
 name other lists. Whatever names a list writes `list.` in front, a list of attachments too. List names say what the guns or sights are (`front_sight_post`,
-`russian_railed_guns`), never which side carries them.
+`russian_railed_guns`), never which side carries them. Attachments that already are a group of
+`RK29_Attachments.conf` need no list: a rule names the group, `group.russian_rail_scopes`.
 
 `m_aGearRules` in the same file is for clothes that only go with certain guns, such as the harness
 with belt pouches: name the garment in `m_aGear` and its guns in `m_aOnlyWith`. The garment is greyed
@@ -554,8 +563,8 @@ Both kinds of rule are about the gun, not balance. If the answer would change wh
 role carried the same gun, it belongs in that role's overrides instead. They are not tags either: a
 Game Master never switches them.
 
-When a rule takes a list's start off a gun, the list starts on another flagged `m_bDefault` row
-that fits (the first one in the list), or on the sight the gun comes with; with neither, the game
+When a rule takes a list's start off a gun, the list starts on the next name in its `m_aDefaultList`
+that fits, or on the sight the gun comes with; with neither, the game
 logs a config error. A sight the gun comes fitted with is taken off at spawn too.
 
 ## Saved kits
