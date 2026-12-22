@@ -159,8 +159,8 @@ class RK29_KitResolve
 	{
 		foreach (string seat : g.m_aSeatTypes)
 		{
-			if (RK29_KitCompose.MountFits(seat, mountedType)
-				|| RK29_KitCompose.MountFits(mountedType, seat))
+			if (RK29_GunFacts.MountFits(seat, mountedType)
+				|| RK29_GunFacts.MountFits(mountedType, seat))
 				return true;
 		}
 		return false;

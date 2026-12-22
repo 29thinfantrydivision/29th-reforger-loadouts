@@ -147,7 +147,7 @@ class RK29_GunOffer
 
 			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
 			if (adef && adef.m_sPrefab != ResourceName.Empty
-				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, adef.m_sPrefab))
+				&& !RK29_GunFacts.WeaponRejectsAttachment(weaponPrefab, adef.m_sPrefab))
 			{
 				string fitRule = fitRules.RefusingRule(adef, group.m_OwnerNames);
 				if (fitRule == "")
@@ -192,7 +192,7 @@ class RK29_GunOffer
 	protected static void OfferStandardPart(notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
 	{
-		ResourceName part = RK29_KitCompose.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
+		ResourceName part = RK29_GunFacts.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
 		if (part == ResourceName.Empty
 			|| RK29_GroupResolver.IsPartWithheld(setup, group, part, withheld)
 			|| RK29_GroupResolver.IsPartRefused(setup, group.m_sOwnerWeapon, part))
@@ -206,7 +206,7 @@ class RK29_GunOffer
 			if (!e)
 				continue;
 			RK29_AttachmentDef def = RK29_KitResolve.AttachmentDefOf(setup, e);
-			if (def && RK29_KitCompose.SamePrefab(def.m_sPrefab, part))
+			if (def && RK29_Prefabs.SamePrefab(def.m_sPrefab, part))
 				standard = e;
 		}
 

@@ -8,7 +8,7 @@ class RK29_LintLists
 	//! named. The kit config may name content from any mod, dependency or not: the resolver leaves
 	//! out whatever does not load (RK29_GroupResolver.IsEntryUnloaded), silently, so this list is the
 	//! one place a mod left off the server's mod list - or a mistyped GUID, which looks the same -
-	//! shows. Also warms RK29_KitCompose.PrefabReadable, so no offer build pays the first loads.
+	//! shows. Also warms RK29_Prefabs.PrefabReadable, so no offer build pays the first loads.
 	static void ReportUnloadedContent(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
 		notnull array<string> inlineWhere)
@@ -107,7 +107,7 @@ class RK29_LintLists
 			return 0;
 		seen.Insert(prefab);
 
-		if (RK29_KitCompose.PrefabReadable(prefab))
+		if (RK29_Prefabs.PrefabReadable(prefab))
 			return 0;
 
 		Print(string.Format("[RK29] not loaded, not offered - %1 (%2)", prefab, where),

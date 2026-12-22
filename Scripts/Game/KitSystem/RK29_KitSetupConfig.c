@@ -511,13 +511,13 @@ class RK29_KitSetup
 			{
 				if (!def || def.m_sPrefab == ResourceName.Empty)
 					continue;
-				string key = RK29_KitCompose.PrefabKey(def.m_sPrefab);
+				string key = RK29_Prefabs.PrefabKey(def.m_sPrefab);
 				if (!m_mAttachmentByPrefab.Contains(key))
 					m_mAttachmentByPrefab.Set(key, def);
 			}
 		}
 
-		return m_mAttachmentByPrefab.Get(RK29_KitCompose.PrefabKey(prefab));
+		return m_mAttachmentByPrefab.Get(RK29_Prefabs.PrefabKey(prefab));
 	}
 
 	//------------------------------------------------------------------------------------------------

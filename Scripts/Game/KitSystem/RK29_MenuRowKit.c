@@ -1352,7 +1352,7 @@ class RK29_MenuRowKit
 		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
 		{
 			IEntityComponentSource comp = src.GetComponent(i);
-			if (!comp || !RK29_KitCompose.IsMagazineClass(comp.GetClassName()))
+			if (!comp || !RK29_MagazineFacts.IsMagazineClass(comp.GetClassName()))
 				continue;
 
 			sawMagazine = true;
@@ -1418,7 +1418,7 @@ class RK29_MenuRowKit
 	{
 		float minZoom;
 		float maxZoom;
-		RK29_KitCompose.ReadZoomRange(optic, minZoom, maxZoom);
+		RK29_ZoomRange.ReadZoomRange(optic, minZoom, maxZoom);
 
 		string text = ZoomNumber(minZoom) + "x";
 		if (maxZoom - minZoom > 0.05)

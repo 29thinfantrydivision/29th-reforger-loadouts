@@ -219,13 +219,13 @@ class RK29_KitIssue
 	{
 		foreach (string wornSlot, ResourceName garment : kit.m_mClothing)
 		{
-			array<string> slots = RK29_KitCompose.EnabledClothSlotsOf(garment);
+			array<string> slots = RK29_GarmentFacts.EnabledClothSlotsOf(garment);
 			foreach (string slotName : slots)
 			{
 				string key = RK29_KitStruct.GarmentSlotKey(wornSlot, slotName);
 				if (kit.m_mGarmentAttachments.Contains(key))
 					continue;
-				ResourceName part = RK29_KitCompose.GarmentSlotPart(garment, slotName);
+				ResourceName part = RK29_GarmentFacts.GarmentSlotPart(garment, slotName);
 				if (RK29_GroupResolver.IsGarmentPartWithheld(setup, slotName, part, factionKey, withheld))
 					kit.m_mGarmentAttachments.Set(key, ResourceName.Empty);
 			}

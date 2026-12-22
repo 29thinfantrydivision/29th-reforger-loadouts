@@ -10,7 +10,7 @@ class RK29_GroupResolver
 	//! A prefab that resolves to nothing is not this question - an unresolved alias stays in the
 	//! offer and is complained about where it always was.
 	//!
-	//! Asked through RK29_KitCompose.PrefabReadable, so each prefab is loaded once per session and
+	//! Asked through RK29_Prefabs.PrefabReadable, so each prefab is loaded once per session and
 	//! the answer is a cache read after that. Server and client agree without a word on the wire:
 	//! a client can only join with the server's mod set.
 	static bool IsEntryUnloaded(notnull RK29_ChoiceEntryBase e, string factionKey,
@@ -19,7 +19,7 @@ class RK29_GroupResolver
 		ResourceName prefab = RK29_KitResolve.EntryPrefabOf(e, factionKey, setup);
 		if (prefab == ResourceName.Empty)
 			return false;
-		return !RK29_KitCompose.PrefabReadable(prefab);
+		return !RK29_Prefabs.PrefabReadable(prefab);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -102,7 +102,7 @@ class RK29_GroupResolver
 				if (!item)
 					continue;
 				ResourceName prefab = RK29_KitResolve.ResolveItemPrefabFor(item, factionKey, setup);
-				if (!RK29_KitCompose.SamePrefab(prefab, part))
+				if (!RK29_Prefabs.SamePrefab(prefab, part))
 					continue;
 
 				listed = true;
@@ -217,7 +217,7 @@ class RK29_GroupResolver
 				continue;
 
 			// the cached array, read and never written - see AttachTypesOf
-			array<string> types = RK29_KitCompose.AttachTypesOf(def.m_sPrefab);
+			array<string> types = RK29_GunFacts.AttachTypesOf(def.m_sPrefab);
 			foreach (string t : types)
 			{
 				if (!g.m_aSeatTypes.Contains(t))
@@ -250,7 +250,7 @@ class RK29_GroupResolver
 				continue;
 
 			ResourceName round = RK29_KitResolve.ResolveItemPrefabFor(item, factionKey, setup);
-			RK29_ELoadedSeat seat = RK29_KitCompose.DeriveLoadedSeat(weapon, round);
+			RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(weapon, round);
 			if (seat != RK29_ELoadedSeat.NONE)
 			{
 				g.m_eLoadedSeat = seat;
@@ -272,7 +272,7 @@ class RK29_GroupResolver
 			bool ownGroup = weaponId != "" && g.m_sOwnerWeapon == weaponId;
 			if (!ownGroup && (g.m_sOwnerWeapon != "" || slot != 0))
 				continue;
-			if (!RK29_KitCompose.MountsFitFilledSeat(weaponPrefab, g.m_aSeatTypes, at))
+			if (!RK29_GunFacts.MountsFitFilledSeat(weaponPrefab, g.m_aSeatTypes, at))
 				continue;
 
 			covered = true;

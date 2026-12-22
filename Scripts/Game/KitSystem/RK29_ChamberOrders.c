@@ -91,7 +91,7 @@ class RK29_ChamberOrders
 				continue;
 
 			ResourceName prefab;
-			if (weaponPrefabs.Find(weaponId, prefab) && RK29_KitCompose.PresentsNoWell(prefab))
+			if (weaponPrefabs.Find(weaponId, prefab) && RK29_GunFacts.PresentsNoWell(prefab))
 				continue;
 
 			RK29_WeaponLoader loader = RK29_KitResolve.LoaderOf(setup, weaponId);
@@ -154,7 +154,7 @@ class RK29_ChamberOrders
 		// none, sending a zero-count grenade pick at the rifle's own well instead of the launcher.
 		// The group's own seat is the fallback for an entry naming no round at all.
 		ResourceName round = RK29_KitResolve.ResolveItemPrefabFor(item, kit.m_sFactionKey, setup);
-		RK29_ELoadedSeat seat = RK29_KitCompose.DeriveLoadedSeat(ownerPrefab, round);
+		RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(ownerPrefab, round);
 		if (seat == RK29_ELoadedSeat.NONE)
 			seat = g.m_eLoadedSeat;
 

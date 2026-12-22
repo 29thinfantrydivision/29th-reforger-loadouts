@@ -264,7 +264,7 @@ class RK29_StorageFit
 	//! authored", cached as such: an item without one is not an item of size zero, and caching it as
 	//! one puts it level with the smallest real item in the size tie-break. A prefab that would not
 	//! load is not cached at all - a cold cache can refuse the first load and answer the second, and
-	//! remembering the refusal would make it permanent (see RK29_KitCompose.ReadZoomRange).
+	//! remembering the refusal would make it permanent (see RK29_ZoomRange.ReadZoomRange).
 	protected static bool ReadItemSize(ResourceName prefab)
 	{
 		Resource res = Resource.Load(prefab);

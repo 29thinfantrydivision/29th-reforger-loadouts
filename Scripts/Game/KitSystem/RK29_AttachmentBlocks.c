@@ -15,7 +15,7 @@ class RK29_AttachmentBlocks
 	{
 		// a copy: MountedTypesOf hands back its cache entry, and this pass edits what it gets
 		array<string> mounted = {};
-		foreach (string t : RK29_KitCompose.MountedTypesOf(weapon))
+		foreach (string t : RK29_GunFacts.MountedTypesOf(weapon))
 			mounted.Insert(t);
 
 		foreach (RK29_ResolvedGroup g : groups)
@@ -39,7 +39,7 @@ class RK29_AttachmentBlocks
 			if (!adef || adef.m_sPrefab == ResourceName.Empty)
 				continue;
 
-			foreach (string t : RK29_KitCompose.AttachTypesOf(adef.m_sPrefab))
+			foreach (string t : RK29_GunFacts.AttachTypesOf(adef.m_sPrefab))
 			{
 				if (!mounted.Contains(t))
 					mounted.Insert(t);
@@ -64,7 +64,7 @@ class RK29_AttachmentBlocks
 			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
 			if (!adef || adef.m_sPrefab == ResourceName.Empty)
 				continue;
-			if (!RK29_KitCompose.AttachTypesOf(adef.m_sPrefab).Contains(type))
+			if (!RK29_GunFacts.AttachTypesOf(adef.m_sPrefab).Contains(type))
 				continue;
 
 			return e.m_sId;
@@ -183,7 +183,7 @@ class RK29_AttachmentBlocks
 
 			bool missing;
 			string type;
-			if (!RK29_KitCompose.AttachmentIllegalGiven(mounted, adef.m_sPrefab, missing, type))
+			if (!RK29_GunFacts.AttachmentIllegalGiven(mounted, adef.m_sPrefab, missing, type))
 				continue;
 
 			entry.m_bBlocked = true;

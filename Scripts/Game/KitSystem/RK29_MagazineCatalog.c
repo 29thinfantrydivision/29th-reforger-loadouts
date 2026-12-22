@@ -119,7 +119,7 @@ class RK29_MagazineGroup
 		foreach (string id : m_aMagazines)
 		{
 			RK29_Magazine magazine = setup.FindMagazine(id);
-			if (magazine && magazine.IsOffered() && RK29_KitCompose.Accepts(weapon, magazine.m_sPrefab))
+			if (magazine && magazine.IsOffered() && RK29_MagazineFacts.Accepts(weapon, magazine.m_sPrefab))
 				return true;
 		}
 		return false;

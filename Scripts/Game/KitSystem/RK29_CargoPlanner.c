@@ -292,8 +292,8 @@ class RK29_CargoPlanner
 				if (held.Contains(i))
 					continue;
 
-				int slot = RK29_KitCompose.FreeWeaponSlot(
-					RK29_KitCompose.WeaponSlotTypeOf(st.m_aItems[i]), claimed);
+				int slot = RK29_GunFacts.FreeWeaponSlot(
+					RK29_GunFacts.WeaponSlotTypeOf(st.m_aItems[i]), claimed);
 				if (slot < 0 || (best != -1 && !HoldsBetter(st, i, best)))
 					continue;
 
@@ -695,16 +695,16 @@ class RK29_CargoPlanner
 	//! order survives the apply: pressing R walks the body by storage priority and loads the first
 	//! compatible magazine, so cohesion would let a small last-declared stack (the two tracers) claim
 	//! a fresh high-priority pouch and be first up the spout. Medical and gadgets still stack.
-	//! "Is this a magazine" is asked of the prefab (RK29_KitCompose.IsMagazine), never of where it is
+	//! "Is this a magazine" is asked of the prefab (RK29_MagazineFacts.IsMagazine), never of where it is
 	//! filed: the SMAW's rounds live under Weapons/Magazines and the RPG's under Weapons/Ammo, so a
 	//! path test packs two launchers' rockets by opposite rules for a filesystem reason. An
 	//! unreadable prefab keeps the path answer rather than being declared not-a-magazine; cached.
 	static bool StacksTogether(ResourceName item)
 	{
-		if (!RK29_KitCompose.PrefabReadable(item))
+		if (!RK29_Prefabs.PrefabReadable(item))
 			return !("" + item).Contains("/Magazines/");
 
-		return !RK29_KitCompose.IsMagazine(item);
+		return !RK29_MagazineFacts.IsMagazine(item);
 	}
 
 	//------------------------------------------------------------------------------------------------

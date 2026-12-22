@@ -141,7 +141,7 @@ class RK29_WeaponClaims
 		if (slotType != "secondary")
 			slotType = "primary";
 
-		int slot = RK29_KitCompose.FreeWeaponSlot(slotType, claimed);
+		int slot = RK29_GunFacts.FreeWeaponSlot(slotType, claimed);
 		if (slot >= 0)
 			claimed.Insert(slot);
 		return slot;
@@ -152,7 +152,7 @@ class RK29_WeaponClaims
 	//! "secondary"); a prefab with no weapon component, or one that will not load, reads as primary.
 	protected static string SlotTypeOf(ResourceName weapon)
 	{
-		string slotType = RK29_KitCompose.WeaponSlotTypeOf(weapon);
+		string slotType = RK29_GunFacts.WeaponSlotTypeOf(weapon);
 		if (slotType == "")
 			return "primary";
 		return slotType;

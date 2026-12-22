@@ -490,7 +490,7 @@ class RK29_LintAmmo
 		notnull RK29_TagsOff withheld, notnull array<string> outHandedOut, notnull array<string> said)
 	{
 		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
-		if (!RK29_KitCompose.PrefabReadable(prefab))
+		if (!RK29_Prefabs.PrefabReadable(prefab))
 			return;
 
 		array<RK29_MagazineGroup> given = {};
@@ -587,10 +587,10 @@ class RK29_LintAmmo
 			if (magazine.m_iMax < 1)
 				RK29_LintReport.Complain(string.Format("%1: '%2' counts for more than the whole allowance", place,
 					magazine.m_sId), said);
-			if (gun.IsDisposable() || !RK29_KitCompose.PrefabReadable(magazine.m_sPrefab))
+			if (gun.IsDisposable() || !RK29_Prefabs.PrefabReadable(magazine.m_sPrefab))
 				continue;
 
-			RK29_ELoadedSeat seat = RK29_KitCompose.DeriveLoadedSeat(prefab, magazine.m_sPrefab);
+			RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(prefab, magazine.m_sPrefab);
 			if (seat == RK29_ELoadedSeat.NONE)
 				RK29_LintReport.Complain(string.Format("%1: '%2' does not fit the gun, so it does not belong in the group"
 					+ " it is in", place, magazine.m_sId), said);

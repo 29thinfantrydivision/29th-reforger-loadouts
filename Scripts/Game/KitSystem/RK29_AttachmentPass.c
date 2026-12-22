@@ -158,7 +158,7 @@ class RK29_AttachmentPass
 
 	//------------------------------------------------------------------------------------------------
 	//! The slot on this weapon - or on anything already mounted to it - that accepts `attachment`, by
-	//! the same hierarchy walk that let the menu offer it (RK29_KitCompose.MountFits). `outStorage`
+	//! the same hierarchy walk that let the menu offer it (RK29_GunFacts.MountFits). `outStorage`
 	//! is the storage owning that slot, since seating is TrySpawnPrefabToStorage(prefab, storage,
 	//! slot id) and a seat on a mounted rail belongs to the rail. An empty seat wins over an occupied
 	//! one. Null means no declared mount type, an unreadable prefab, or no matching seat - callers
@@ -171,7 +171,7 @@ class RK29_AttachmentPass
 		if (attachment == ResourceName.Empty)
 			return null;
 
-		array<string> attachTypes = RK29_KitCompose.AttachTypesOf(attachment);
+		array<string> attachTypes = RK29_GunFacts.AttachTypesOf(attachment);
 		if (!attachTypes || attachTypes.IsEmpty())
 			return null;
 
@@ -210,7 +210,7 @@ class RK29_AttachmentPass
 	//------------------------------------------------------------------------------------------------
 	//! Does this live slot take an attachment declaring any of these mount types? The slot's type is
 	//! a typename off its AttachmentSlotComponent and the attachment's are class names off its
-	//! prefab, so both are spelled out and meet in RK29_KitCompose.MountFits - the offer's own call.
+	//! prefab, so both are spelled out and meet in RK29_GunFacts.MountFits - the offer's own call.
 	protected static bool SlotAccepts(notnull InventoryStorageSlot slot, notnull array<string> attachTypes)
 	{
 		AttachmentSlotComponent asc = AttachmentSlotComponent.Cast(slot.GetParentContainer());
@@ -223,7 +223,7 @@ class RK29_AttachmentPass
 		string slotTypeName = slotType.Type().ToString();
 		foreach (string attachType : attachTypes)
 		{
-			if (RK29_KitCompose.MountFits(attachType, slotTypeName))
+			if (RK29_GunFacts.MountFits(attachType, slotTypeName))
 				return true;
 		}
 		return false;
@@ -306,7 +306,7 @@ class RK29_AttachmentPass
 				InventoryStorageSlot slot = storage.GetSlot(i);
 				if (!slot || !slot.GetAttachedEntity())
 					continue;
-				if (RK29_KitCompose.SamePrefab(RK29_PrefabName.Of(slot.GetAttachedEntity()), prefab))
+				if (RK29_Prefabs.SamePrefab(RK29_PrefabName.Of(slot.GetAttachedEntity()), prefab))
 					return slot;
 			}
 		}

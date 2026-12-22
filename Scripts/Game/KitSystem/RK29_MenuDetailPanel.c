@@ -666,13 +666,13 @@ class RK29_MenuDetailPanel
 	protected float SortRankOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
 		if (g.m_eSort == RK29_ESort.STORAGE)
-			return RK29_KitCompose.StorageSizeOf(m_Menu.EntryPreviewPrefab(e, g));
+			return RK29_GarmentFacts.StorageSizeOf(m_Menu.EntryPreviewPrefab(e, g));
 
 		if (g.m_eSort == RK29_ESort.ZOOM)
 		{
 			float minZoom;
 			float maxZoom;
-			RK29_KitCompose.ReadZoomRange(m_Menu.EntryPreviewPrefab(e, g), minZoom, maxZoom);
+			RK29_ZoomRange.ReadZoomRange(m_Menu.EntryPreviewPrefab(e, g), minZoom, maxZoom);
 			return maxZoom;
 		}
 

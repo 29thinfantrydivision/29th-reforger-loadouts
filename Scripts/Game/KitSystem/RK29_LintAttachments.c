@@ -142,7 +142,7 @@ class RK29_LintAttachments
 		{
 			if (!gun || gun.m_sPrefab == ResourceName.Empty)
 				continue;
-			array<ResourceName> parts = RK29_KitCompose.FilledPartsOf(gun.m_sPrefab);
+			array<ResourceName> parts = RK29_GunFacts.FilledPartsOf(gun.m_sPrefab);
 			if (!parts)
 				continue;
 			foreach (ResourceName part : parts)
@@ -164,7 +164,7 @@ class RK29_LintAttachments
 	protected static bool SeatsOn(notnull RK29_WeaponDef gun, notnull RK29_AttachmentDef def)
 	{
 		return gun.m_sPrefab != ResourceName.Empty && def.m_sPrefab != ResourceName.Empty
-			&& !RK29_KitCompose.WeaponRejectsAttachment(gun.m_sPrefab, def.m_sPrefab);
+			&& !RK29_GunFacts.WeaponRejectsAttachment(gun.m_sPrefab, def.m_sPrefab);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -480,7 +480,7 @@ class RK29_LintAttachments
 					continue;
 
 				array<string> seats = {};
-				RK29_KitCompose.SeatsTakenOn(wdef.m_sPrefab, adef.m_sPrefab, seats);
+				RK29_GunFacts.SeatsTakenOn(wdef.m_sPrefab, adef.m_sPrefab, seats);
 				foreach (string s : seats)
 				{
 					if (!outSeats.Contains(s))
@@ -499,8 +499,8 @@ class RK29_LintAttachments
 		{
 			foreach (string theirs : b)
 			{
-				if (RK29_KitCompose.MountFits(mine, theirs)
-					|| RK29_KitCompose.MountFits(theirs, mine))
+				if (RK29_GunFacts.MountFits(mine, theirs)
+					|| RK29_GunFacts.MountFits(theirs, mine))
 					return true;
 			}
 		}
@@ -527,7 +527,7 @@ class RK29_LintAttachments
 			if (!adef || !GunKeeps(setup, wdef, adef))
 				continue;
 
-			RK29_KitCompose.SeatsTakenOn(wdef.m_sPrefab, adef.m_sPrefab, seats);
+			RK29_GunFacts.SeatsTakenOn(wdef.m_sPrefab, adef.m_sPrefab, seats);
 			if (seats.IsEmpty())
 				continue;
 

@@ -28,7 +28,7 @@ class RK29_LoadOrder
 	//------------------------------------------------------------------------------------------------
 	static int CapacityOf(ResourceName weapon)
 	{
-		return RK29_KitCompose.MagazineCapacityOf(RK29_KitCompose.DefaultMagOf(weapon));
+		return RK29_MagazineFacts.MagazineCapacityOf(RK29_GunFacts.DefaultMagOf(weapon));
 	}
 
 	//------------------------------------------------------------------------------------------------

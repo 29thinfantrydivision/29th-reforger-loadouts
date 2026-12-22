@@ -61,7 +61,7 @@ class RK29_AttachmentOrders
 					weaponId = weaponSlots.GetKey(i);
 			}
 
-			array<ResourceName> parts = RK29_KitCompose.FilledPartsOf(weaponPrefab);
+			array<ResourceName> parts = RK29_GunFacts.FilledPartsOf(weaponPrefab);
 			if (!parts)
 				continue;
 
@@ -114,7 +114,7 @@ class RK29_AttachmentOrders
 
 		// WeaponRejectsAttachment answers all three refusals: no seat, obstructed, prerequisite
 		// missing
-		if (RK29_KitCompose.WeaponRejectsAttachment(gun, def.m_sPrefab))
+		if (RK29_GunFacts.WeaponRejectsAttachment(gun, def.m_sPrefab))
 		{
 			Print(string.Format("[RK29] attachment '%1' dropped - %2 cannot mount it (%3)",
 				att.m_sAttachment, RK29_ItemNames.Get(gun), kit.m_sKitName), LogLevel.WARNING);
