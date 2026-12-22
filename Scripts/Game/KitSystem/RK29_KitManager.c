@@ -1261,7 +1261,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Strip a body only once its hands are free, by vanilla's rule (RK29_KitApply.HandsBusy) - an
+	//! Strip a body only once its hands are free, by vanilla's rule (RK29_Hands.IsBusy) - an
 	//! item change cannot be interrupted. The owner drives its own commands and the server learns of
 	//! them late, so the client waits on the same rule before asking and this is the backstop: it
 	//! normally passes on the first tick. Re-scheduled one frame at a time: Remove() is keyed by
@@ -1297,7 +1297,7 @@ class RK29_KitManager
 
 		// a gadget still in the hands counts as busy: it is engine-attached where the strip
 		// cannot see it, so applying over it leaves the old compass beside the one the kit brings
-		bool busy = RK29_KitApply.HandsBusy(character) || ctrl.IsGadgetInHands()
+		bool busy = RK29_Hands.IsBusy(character) || ctrl.IsGadgetInHands()
 			|| ctrl.IsWeaponADS();
 		if (busy && GetGame().GetWorld().GetWorldTime() < pending.m_fDeadline)
 		{
@@ -1441,7 +1441,7 @@ class RK29_KitManager
 			if (spawnedKit && entity)
 			{
 				RK29_KitApply.ApplyTraits_S(entity, spawnedKit);
-				RK29_KitApply.ApplyFacePaint(entity, spawnedKit.m_eFacePaint, false);
+				RK29_FacePaint.Apply(entity, spawnedKit.m_eFacePaint, false);
 			}
 		}
 

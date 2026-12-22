@@ -80,7 +80,7 @@ modded class SCR_PlayerController
 	//! SCR_GadgetManagerComponent.RemoveHeldGadget() - the manager has no skip-animation entry
 	//! point, so it would play a putaway after apply. Same pair vanilla uses in StartLoitering;
 	//! the manager stays in sync through m_OnGadgetStateChangedInvoker.
-	//! The request then waits on this client until the hands are free (RK29_KitApply.HandsBusy):
+	//! The request then waits on this client until the hands are free (RK29_Hands.IsBusy):
 	//! the owner sees its own reload or item change the frame it starts, the server only later.
 	//! Hands still busy at the cap cancel it, unsent.
 	void RK29_RequestKit(string kitName, string choices)
@@ -190,7 +190,7 @@ modded class SCR_PlayerController
 				return true;
 		}
 
-		return RK29_KitApply.HandsBusy(character);
+		return RK29_Hands.IsBusy(character);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -257,7 +257,7 @@ modded class SCR_PlayerController
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(GetControlledEntity());
 		if (!character)
 			return;
-		RK29_EHandsBusy reason = RK29_KitApply.HandsBusyReason(character);
+		RK29_EHandsBusy reason = RK29_Hands.BusyReason(character);
 		if (reason == RK29_EHandsBusy.NONE)
 			return;
 

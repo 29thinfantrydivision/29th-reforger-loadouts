@@ -198,7 +198,7 @@ class RK29_KitCompose
 	//! True when the weapon is known not to take this attachment. A prefab that cannot be read
 	//! answers false - an unreadable resource must never silently empty a picker column.
 	//!
-	//! The offer-side shell over MountFits (RK29_KitApply.FindSeatFor is the apply-side one). It
+	//! The offer-side shell over MountFits (RK29_AttachmentPass.FindSeatFor is the apply-side one). It
 	//! reads the weapon prefab's own merged tree, so slots on a mounted sub-entity (a UGL's own
 	//! rail) are invisible here; the live search looks deeper on purpose, so it may seat something
 	//! this never promised but can never refuse something it did.
@@ -1188,7 +1188,7 @@ class RK29_KitCompose
 	//------------------------------------------------------------------------------------------------
 	//! Is this prefab a magazine - asked of its components, never of the folder it was filed in:
 	//! the SMAW's rounds sit under Weapons/Magazines and the RPG's under Weapons/Ammo, so a path
-	//! test packed two launchers' rockets by opposite rules (RK29_KitApply.StacksTogether).
+	//! test packed two launchers' rockets by opposite rules (RK29_CargoPlanner.StacksTogether).
 	//!
 	//! One flat pass over the merged component list, never an ancestry walk. Matched on the base
 	//! class so a modded subclass of BaseMagazineComponent counts, spelling first because a class

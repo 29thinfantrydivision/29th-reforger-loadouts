@@ -26,7 +26,7 @@ class RK29_MannequinDress
 		array<ResourceName> dropped;
 		outDropped = null;
 		// quiet, and local: the mannequin has no replication, so the inventory manager's requests go
-		// nowhere - the naked mannequin every non-host player saw. See RK29_KitApply.s_bLocal.
+		// nowhere - the naked mannequin every non-host player saw. See RK29_DressPass.s_bLocal.
 		if (!RK29_KitApply.Place(body, kit, dropped, loadedMags, orders, true, true))
 		{
 			Print(string.Format("[RK29] %1: not a soldier - no inventory storage manager on the"
@@ -34,7 +34,7 @@ class RK29_MannequinDress
 			return;
 		}
 
-		RK29_KitApply.ApplyFacePaint(body, kit.m_eFacePaint, true);
+		RK29_FacePaint.Apply(body, kit.m_eFacePaint, true);
 
 		IEntity primary;
 		if (kit.m_mWeapons.Contains(0))
@@ -155,7 +155,7 @@ class RK29_MannequinDress
 		if (!loadoutStorage)
 			return null;
 
-		return RK29_KitApply.GarmentIn(loadoutStorage, slotName);
+		return RK29_BodyStorages.GarmentIn(loadoutStorage, slotName);
 	}
 
 	//------------------------------------------------------------------------------------------------

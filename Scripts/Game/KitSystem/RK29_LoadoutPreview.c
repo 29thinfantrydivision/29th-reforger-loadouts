@@ -120,7 +120,7 @@ modded class SCR_LoadoutPreviewComponent
 	//! Takes our body back out of the world, whole - the gun and everything seated on it hangs off
 	//! its slots. Safe twice, safe on no body, and safe on one something else already took: the
 	//! pointer outlives the entity, so IsDeleted is the only honest test (vanilla's own idiom in
-	//! RK29_KitApply.DrainDoomed).
+	//! RK29_DressPass.DrainDoomed).
 	protected void RK29_ClearPreviewBody()
 	{
 		// before the early return: the signature names a body, so it cannot outlive one

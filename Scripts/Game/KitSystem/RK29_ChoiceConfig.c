@@ -290,7 +290,7 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 //! cloth-node storage, which no character slot can hold. The group
 //! states its slot once, entries are ordinary RK29_EntryItem, author it EXCLUSIVE. Only the
 //! destination differs from any other item row - RK29_KitCompose.EmitWornRow files the pick under
-//! the garment and RK29_KitApply.DressGarmentAttachments seats it once the garment is worn. A host
+//! the garment and RK29_WornPass.DressGarmentAttachments seats it once the garment is worn. A host
 //! without the slot enabled (the vanilla PASGT under RHS) greys every row: EnforceGarmentSlots.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GarmentAttachmentGroup : RK29_ItemGroup

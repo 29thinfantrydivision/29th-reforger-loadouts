@@ -201,7 +201,7 @@ class RK29_QuickBar
 				AddCount(outCounts, prefab);
 		}
 
-		string primed = GuidOf(RK29_KitApply.GrenadeToPrime(kit));
+		string primed = GuidOf(RK29_WeaponPass.GrenadeToPrime(kit));
 		int n;
 		if (primed != "" && outCounts.Find(primed, n))
 			outCounts.Set(primed, n - 1);
@@ -695,7 +695,7 @@ class RK29_QuickBarRestore
 		if (!slot || !slot.GetStorage())
 			return false;
 
-		return RK29_KitApply.IsManagedEquipmentStorage(slot.GetStorage(), body);
+		return RK29_BodyStorages.IsManagedEquipmentStorage(slot.GetStorage(), body);
 	}
 
 	//------------------------------------------------------------------------------------------------

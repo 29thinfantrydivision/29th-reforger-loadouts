@@ -8,7 +8,7 @@ class RK29_KitItemBatch
 	ref array<string> m_aPreferred;
 
 	//! How important this is when the kit does not fit: lower keeps its place, higher gives way to
-	//! it (RK29_KitApply.MakeRoomByRank). Not an insertion order - the solver still places by fit.
+	//! it (RK29_CargoPlanner.MakeRoomByRank). Not an insertion order - the solver still places by fit.
 	static const int KEEP_RANK_DEFAULT = 50;
 	int m_iKeepRank = KEEP_RANK_DEFAULT;
 
@@ -33,7 +33,7 @@ class RK29_KitStruct
 	ref map<string, ResourceName> m_mEquipment = new map<string, ResourceName>();
 
 	//! "<loadout slot>/<slot on that garment>" -> prefab (Hat/NVG), see GarmentSlotKey. Seated by
-	//! RK29_KitApply.DressGarmentAttachments after the garment itself is dressed.
+	//! RK29_WornPass.DressGarmentAttachments after the garment itself is dressed.
 	ref map<string, ResourceName> m_mGarmentAttachments = new map<string, ResourceName>();
 
 	//! weapon slot index -> prefab, as RK29_KitResolve.ClaimSlot numbers them (0/1 rifles, 2 sidearm).

@@ -3949,7 +3949,7 @@ class RK29_KitResolve
 				continue;
 			}
 
-			// nothing issued: the answer rides the kit to RK29_KitApply.ApplyFacePaint
+			// nothing issued: the answer rides the kit to RK29_FacePaint.Apply
 			if (g.IsFacePaintGroup())
 			{
 				kit.m_eFacePaint = FacePaintAnswer(g, picks);
