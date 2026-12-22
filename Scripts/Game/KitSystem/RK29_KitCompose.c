@@ -28,7 +28,7 @@ class RK29_KitCompose
 	//
 	// Every accessor over these hands back the live cache entry, never a copy: read it, never edit
 	// it. A pass that needs to change one copies it first, as
-	// RK29_KitResolve.EffectiveMountedTypes does.
+	// RK29_AttachmentBlocks.EffectiveMountedTypes does.
 	//============================================================================================
 
 	//! Prefab component-tree walks stop here - a guard against a cyclic hierarchy, not a tuning knob.
@@ -92,7 +92,7 @@ class RK29_KitCompose
 
 	//------------------------------------------------------------------------------------------------
 	//! Config alone - the captured prefab's own labels are the engine's business. NONE is the zero
-	//! value, so an unfilled row reads as one; RK29_KitLint.VerifyKitLines names it.
+	//! value, so an unfilled row reads as one; RK29_LintRosters.VerifyKitLines names it.
 	static void AddTraits(notnull RK29_KitParts parts, notnull RK29_KitStruct kit)
 	{
 		if (!parts.m_aTraits)
@@ -107,7 +107,7 @@ class RK29_KitCompose
 
 	//------------------------------------------------------------------------------------------------
 	//! An ammo list into item batches, and the choice path's only exit - every group's picks arrive
-	//! here through RK29_KitResolve.ApplyItemGroup - so placement is decided once.
+	//! here through RK29_KitIssue.ApplyItemGroup - so placement is decided once.
 	//!
 	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
 	//! (a row naming a prefab), else the alias's.
@@ -300,7 +300,7 @@ class RK29_KitCompose
 	//------------------------------------------------------------------------------------------------
 	//! Which of the weapon's declared seat types this attachment answers. Weapon-relative on
 	//! purpose: one group may legitimately offer a carry-handle sight and an AK dovetail sight that
-	//! never fit the same gun. RK29_KitLint.VerifyAttachmentSeats compares these lists to catch a
+	//! never fit the same gun. RK29_LintAttachments.VerifyAttachmentSeats compares these lists to catch a
 	//! group whose entries fill disjoint seats - the one incoherence a derived seat cannot repair.
 	static void SeatsTakenOn(ResourceName weapon, ResourceName attachment, notnull array<string> outSeats)
 	{

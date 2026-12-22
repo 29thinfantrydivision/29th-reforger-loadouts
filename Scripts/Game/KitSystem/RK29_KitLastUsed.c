@@ -147,7 +147,7 @@ class RK29_KitLastUsedStore
 
 	//------------------------------------------------------------------------------------------------
 	//! The saved kit last applied on this kit, when it may be seeded without asking: it reads
-	//! in this build, today's config answers it exactly as saved (RK29_KitResolve.ChangedCount is 0),
+	//! in this build, today's config answers it exactly as saved (RK29_SavedPicks.ChangedCount is 0),
 	//! and no pool is under its minimum. "" otherwise, with outStatus saying why and outPresetName
 	//! naming the kit - the caller tells the player, since the menu is where they can fix it. Callers
 	//! treat "" exactly as no memory at all: the authored defaults, the Standard row.
@@ -190,11 +190,11 @@ class RK29_KitLastUsedStore
 		outStatus = RK29_ELastUsedStatus.OUTDATED;
 		array<ref RK29_ResolvedGroup> changedGroups = {};
 		int gone;
-		if (RK29_KitResolve.ChangedCount(sideKit, setup, preset.m_sPicks, changedGroups, gone) != 0)
+		if (RK29_SavedPicks.ChangedCount(sideKit, setup, preset.m_sPicks, changedGroups, gone) != 0)
 			return "";
 
 		array<ref RK29_ChoicePick> picks = {};
-		RK29_KitResolve.ParsePicks(preset.m_sPicks, picks);
+		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, picks);
 		outStatus = RK29_ELastUsedStatus.SHORT_POOL;
 		if (RK29_KitResolve.FirstUnderMinGroup(sideKit, setup, picks) != "")
 			return "";

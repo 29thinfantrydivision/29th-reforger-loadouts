@@ -151,7 +151,7 @@ class RK29_QuickBar
 			return false;
 
 		array<ref RK29_ChoicePick> picks = {};
-		RK29_KitResolve.ParsePicks(picksWire, picks);
+		RK29_ChoicePicks.ParsePicks(picksWire, picks);
 
 		RK29_KitStruct edited;
 		ResourceName optic;

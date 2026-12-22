@@ -239,7 +239,7 @@ class RK29_MenuRowKit
 	//! The body slot the kit will actually dress with this weapon; the grenade slot and the
 	//! unplaceable fall through to WEAPON. Numbering off the display order instead was the whole bug,
 	//! and no group may override this with an authored caption of its own. 0/1/2 mean what
-	//! RK29_KitResolve.ClaimSlot made them mean - RK29_KitResolve.BuildWeaponSlotMap fills the map
+	//! RK29_WeaponClaims.ClaimSlot made them mean - RK29_WeaponClaims.BuildWeaponSlotMap fills the map
 	//! this index is read out of.
 	static string SlotCaptionOf(int slot)
 	{
@@ -1035,11 +1035,11 @@ class RK29_MenuRowKit
 	//------------------------------------------------------------------------------------------------
 	//! The same sum against any pick set, which is what lets a saved preset be weighed against the
 	//! budget it would land in without first being loaded - see PresetStaleCount. The counts come
-	//! from RK29_KitResolve.PickedCount either way, so this is never a second opinion about clamping.
-	//! Delegates to RK29_KitResolve.SpendOf, so it is the same sum the server spends against.
+	//! from RK29_GroupAnswer.PickedCount either way, so this is never a second opinion about clamping.
+	//! Delegates to RK29_GroupAnswer.SpendOf, so it is the same sum the server spends against.
 	static int GroupSpendOf(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks)
 	{
-		return RK29_KitResolve.SpendOf(g, picks);
+		return RK29_GroupAnswer.SpendOf(g, picks);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -648,7 +648,7 @@ modded class SCR_PlayerController
 	protected void RK29_RpcAsk_SeedKit(string kitName, string choices)
 	{
 		if (kitName.Length() > RK29_KIT_NAME_MAX_CHARS
-			|| choices.Length() > RK29_KitResolve.WIRE_MAX_CHARS)
+			|| choices.Length() > RK29_ChoicePicks.WIRE_MAX_CHARS)
 		{
 			Print(string.Format("[RK29] kit seed dropped - oversized (player %1: name %2 chars,"
 				+ " picks %3 chars)", GetPlayerId(), kitName.Length(), choices.Length()),
@@ -670,7 +670,7 @@ modded class SCR_PlayerController
 	protected void RK29_RpcAsk_Kit(string kitName, string choices)
 	{
 		if (kitName.Length() > RK29_KIT_NAME_MAX_CHARS
-			|| choices.Length() > RK29_KitResolve.WIRE_MAX_CHARS)
+			|| choices.Length() > RK29_ChoicePicks.WIRE_MAX_CHARS)
 		{
 			Print(string.Format("[RK29] kit request dropped - oversized (player %1: name %2 chars,"
 				+ " picks %3 chars)", GetPlayerId(), kitName.Length(), choices.Length()),

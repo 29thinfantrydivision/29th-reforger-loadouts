@@ -90,7 +90,7 @@ class RK29_StashedLoadoutUIInfo
 		// where the catalog copy only knows the kit default
 		array<ref RK29_ChoicePick> picks = {};
 		if (RK29_LocalStash.Kit() == kit.m_sKitName)
-			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), picks);
+			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), picks);
 		RK29_KitStruct edited;
 		ResourceName unusedOptic;
 		if (!mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks, edited, unusedOptic, outOrders,

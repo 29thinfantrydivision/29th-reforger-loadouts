@@ -489,7 +489,7 @@ class RK29_MenuInfoBand
 
 	//------------------------------------------------------------------------------------------------
 	//! How many of a preset's picks today's config would answer differently, without loading it -
-	//! RK29_KitResolve.ChangedCount, the one comparison that decides the row. outSections is the
+	//! RK29_SavedPicks.ChangedCount, the one comparison that decides the row. outSections is the
 	//! changed sections one per line for the tip, "" when nothing changed. No answer (no setup) reads
 	//! as unchanged rather than guessed at, and is not cached.
 	protected int PresetStaleCount(notnull RK29_KitPreset preset, out string outSections)
@@ -511,7 +511,7 @@ class RK29_MenuInfoBand
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
 		array<ref RK29_ResolvedGroup> changed = {};
 		int gone;
-		int counted = RK29_KitResolve.ChangedCount(sideKit, setup, preset.m_sPicks, changed, gone);
+		int counted = RK29_SavedPicks.ChangedCount(sideKit, setup, preset.m_sPicks, changed, gone);
 		if (counted < 0)
 			return 0;
 
@@ -621,7 +621,7 @@ class RK29_MenuInfoBand
 		m_sChosenPreset = chosen;
 
 		m_Menu.SetPicks(new array<ref RK29_ChoicePick>());
-		RK29_KitResolve.ParsePicks(preset.m_sPicks, m_Menu.Picks());
+		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, m_Menu.Picks());
 		m_Menu.AfterPickChanged();
 	}
 
@@ -954,12 +954,12 @@ class RK29_MenuInfoBand
 	//! apply the defaults. Said in the log, as the store's own refusals are.
 	protected bool WireSavable(string name, string wire)
 	{
-		if (RK29_KitResolve.WireFits(wire))
+		if (RK29_ChoicePicks.WireFits(wire))
 			return true;
 
 		Print(string.Format("[RK29] loadout menu: kit '%1' was not saved - its %2-char list is over"
 			+ " the wire caps (%3 chars / %4 picks)", name, wire.Length(),
-			RK29_KitResolve.WIRE_MAX_CHARS, RK29_KitResolve.WIRE_MAX_PICKS), LogLevel.WARNING);
+			RK29_ChoicePicks.WIRE_MAX_CHARS, RK29_ChoicePicks.WIRE_MAX_PICKS), LogLevel.WARNING);
 		return false;
 	}
 

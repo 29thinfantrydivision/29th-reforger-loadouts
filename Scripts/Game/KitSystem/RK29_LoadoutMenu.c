@@ -657,7 +657,7 @@ class RK29_LoadoutMenu
 
 		if (RK29_LocalStash.Kit() == sideKit.m_sKitName)
 		{
-			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
+			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
 			return;
 		}
 
@@ -670,7 +670,7 @@ class RK29_LoadoutMenu
 
 		RK29_ELastUsedStatus status;
 		string presetName;
-		RK29_KitResolve.ParsePicks(store.WireFor(sideKit.m_sKitName, status, presetName), m_aPicks);
+		RK29_ChoicePicks.ParsePicks(store.WireFor(sideKit.m_sKitName, status, presetName), m_aPicks);
 	}
 
 	//============================================================================================
@@ -721,15 +721,15 @@ class RK29_LoadoutMenu
 	string CurrentWire()
 	{
 		array<ref RK29_ChoicePick> full = {};
-		RK29_KitResolve.ExpandPicks(m_aOffer, m_aPicks, full);
-		return RK29_KitResolve.EncodePicks(full);
+		RK29_SavedPicks.ExpandPicks(m_aOffer, m_aPicks, full);
+		return RK29_ChoicePicks.EncodePicks(full);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! What CurrentWire reads while this kit stands at its authored defaults - the Standard row.
 	string StandardWire(RK29_SideKit sideKit)
 	{
-		return RK29_KitResolve.StandardWire(sideKit, RK29_MenuRowKit.Setup());
+		return RK29_SavedPicks.StandardWire(sideKit, RK29_MenuRowKit.Setup());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -825,12 +825,12 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return;
 
-		RK29_KitResolve.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
+		RK29_OfferBuilder.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
 		// a pick the offer ruled out is gone or bounded now, and the offer was built with it as it was
 		if (DropBlockedPicks())
 		{
 			m_aOffer.Clear();
-			RK29_KitResolve.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
+			RK29_OfferBuilder.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
 		}
 	}
 
@@ -838,7 +838,7 @@ class RK29_LoadoutMenu
 	//! A pick the offer has since ruled out is thrown away rather than kept. Keeping it works, but a
 	//! vest quietly returning several picks later reads as the menu acting by itself, and losing it
 	//! is one click to recover. This is also what an outdated saved kit loads through: whatever
-	//! RK29_KitResolve.ChangedCount finds today's config answering differently is dropped or bounded
+	//! RK29_SavedPicks.ChangedCount finds today's config answering differently is dropped or bounded
 	//! here, so the live picks after a load are what the kit issues, and re-saving clears the
 	//! "(outdated)" mark. A group the offer lacks is kept untouched: the other
 	//! rifle's ammo counts come back on a switch and nothing reads them meanwhile. RemoveOrdered,
@@ -848,7 +848,7 @@ class RK29_LoadoutMenu
 		bool changed = false;
 		foreach (RK29_ResolvedGroup ammo : m_aOffer)
 		{
-			if (ammo && RK29_KitResolve.PicksGoneAmmo(ammo, m_aPicks) && DropPicksOf(ammo.m_sId))
+			if (ammo && RK29_GroupAnswer.PicksGoneAmmo(ammo, m_aPicks) && DropPicksOf(ammo.m_sId))
 				changed = true;
 		}
 
@@ -889,7 +889,7 @@ class RK29_LoadoutMenu
 			// a count outside the entry's bounds is read clamped everywhere; write the clamp back
 			array<ref RK29_ChoicePick> single = {};
 			single.Insert(pick);
-			int bounded = RK29_KitResolve.PickedCount(g, e, single);
+			int bounded = RK29_GroupAnswer.PickedCount(g, e, single);
 			if (bounded != pick.m_iCount)
 			{
 				pick.m_iCount = bounded;
@@ -1000,14 +1000,14 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	//! EXCLUSIVE groups: one pick per group, so the group's old pick goes first. The count is inert
 	//! on such a group, with one exception: a loaded selector reads it as
-	//! RK29_KitResolve.LOADED_PICK_EMPTY, and OnLoadedToggle is the only caller that passes it.
+	//! RK29_LoadedChamber.LOADED_PICK_EMPTY, and OnLoadedToggle is the only caller that passes it.
 	void SetPick(string groupId, string entryId, int count = 1)
 	{
 		// read before the old pick goes: only a real change of gear set or variant resets anything
 		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_aOffer, groupId);
 		RK29_ResolvedEntry previous = null;
 		if (g && g.IsGearSetGroup())
-			previous = RK29_KitResolve.PickedEntry(g, m_aPicks);
+			previous = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
 
 		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
 		{
@@ -1036,7 +1036,7 @@ class RK29_LoadoutMenu
 		array<string> cleared = {};
 		if (g.m_sOwnerGearSet != "")
 		{
-			RK29_EntryGearSet gearSet = RK29_KitResolve.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
+			RK29_EntryGearSet gearSet = RK29_GearSetOffer.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
 			if (gearSet)
 				RK29_KitResolve.GearSetGroupIdsOf(gearSet, cleared, false);
 		}
@@ -1253,14 +1253,14 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	ResourceName ResolvedWeaponPrefabOf(notnull RK29_ResolvedGroup g)
 	{
-		return WeaponPrefabOf(RK29_KitResolve.PickedEntry(g, m_aPicks));
+		return WeaponPrefabOf(RK29_GroupAnswer.PickedEntry(g, m_aPicks));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Names the gun, not the group: "AKM", never "Rifle: AKM" - the caption above says which slot.
 	string WeaponLabelOf(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_aPicks);
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
 
 		ResourceName prefab = WeaponPrefabOf(chosen);
 		if (prefab != ResourceName.Empty)
@@ -1276,7 +1276,7 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	string ResolvedWeaponIdOf(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry e = RK29_KitResolve.PickedEntry(g, m_aPicks);
+		RK29_ResolvedEntry e = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
 		if (!e)
 			return "";
 
@@ -1449,7 +1449,7 @@ class RK29_LoadoutMenu
 	//! come here: their row carries a chip per item, because one name cannot say how many of each.
 	string ExclusiveTileSummary(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_aPicks);
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
 		if (!chosen)
 			return "None";
 
@@ -1463,7 +1463,7 @@ class RK29_LoadoutMenu
 			RK29_ResolvedGroup variants = VariantChoiceOf(chosen.m_sId);
 			if (variants)
 			{
-				RK29_ResolvedEntry variant = RK29_KitResolve.PickedEntry(variants, m_aPicks);
+				RK29_ResolvedEntry variant = RK29_GroupAnswer.PickedEntry(variants, m_aPicks);
 				if (variant)
 					label += " - " + EntryLabelIn(variants, variant);
 			}
@@ -1478,7 +1478,7 @@ class RK29_LoadoutMenu
 	//! hands FillPreview.
 	ResourceName ExclusiveTilePreview(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_aPicks);
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
 		if (!chosen)
 			return ResourceName.Empty;
 
@@ -1751,7 +1751,7 @@ class RK29_LoadoutMenu
 
 		// over the wire's caps the server refuses the whole list and issues every default in silence.
 		// The list's length is the offer's, not the player's doing, so this is a config fault to report
-		if (!RK29_KitResolve.WireFits(CurrentWire()))
+		if (!RK29_ChoicePicks.WireFits(CurrentWire()))
 			outReasons.Insert("This kit is too large to send - please report it to the mod team");
 
 		// the dress the preview just ran is what answers this: anything it could not place is gear the

@@ -53,7 +53,7 @@ class RK29_ResolvedGroup
 	string m_sGarmentSlot;           // GARMENT_ATTACHMENT groups: loadout slot of the host garment (Hat)
 	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)
 	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT groups: named in the Loadout tab too, as a link
-	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_KitResolve.IsEntryLeftOut
+	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_GroupResolver.IsEntryLeftOut
 	string m_sFitRefusedStart;
 	string m_sFitRule;
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
@@ -70,7 +70,7 @@ class RK29_ResolvedGroup
 	string m_sUnnamedStart;
 
 	//! Every mount type this group's surviving entries declare, filled by
-	//! RK29_KitResolve.DeriveSeatTypes and authored by nobody - a hand-stated slot type could be
+	//! RK29_GroupResolver.DeriveSeatTypes and authored by nobody - a hand-stated slot type could be
 	//! wrong (smaw_optics said AttachmentOptics for a sight seating in RHS's AttachmentMBS).
 	//! Empty on every non-attachment group, which is what makes SharesSeatWith safe across a whole
 	//! offer.

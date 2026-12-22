@@ -551,7 +551,7 @@ class RK29_KitTags
 	//! Every offer any machine cached was built under the old switches.
 	static void OnChanged()
 	{
-		RK29_KitResolve.ForgetOffers();
+		RK29_OfferCache.ForgetOffers();
 
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)

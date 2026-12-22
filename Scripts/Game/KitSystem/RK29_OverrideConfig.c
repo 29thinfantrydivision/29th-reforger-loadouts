@@ -7,7 +7,7 @@
 //------------------------------------------------------------------------------------------------
 //! Title for an adjustment: its target and what it changes - "tow_items/pod: default 6, max 6",
 //! "m252_shells: budget 30" - so a list of them reads as a summary.
-//! Only the numbers the path form reads are named, matching RK29_KitResolve.ApplyAdjust.
+//! Only the numbers the path form reads are named, matching RK29_OverrideVerbs.ApplyAdjust.
 class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -113,7 +113,7 @@ class RK29_OverrideSubstituteTitle : BaseContainerCustomTitle
 //!
 //! Runs at group-build time, not with the adjustments: the replacement must be capability-pruned
 //! against the owning weapon, and pruning is over by the time the numbers are applied. See
-//! RK29_KitResolve.BuildOffer for the order. Substituting in a group flagged m_bMagnifiedExempt is
+//! RK29_OfferBuilder.BuildOffer for the order. Substituting in a group flagged m_bMagnifiedExempt is
 //! also how a kit gets glass that neither badges nor counts toward the squad tally.
 [BaseContainerProps(), RK29_OverrideSubstituteTitle()]
 class RK29_OverrideSubstitute

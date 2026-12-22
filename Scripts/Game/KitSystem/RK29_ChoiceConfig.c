@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! The choice model: groups and entries live flat in catalogs, referenced by id from compositions
 //! and weapon definitions. Per-kit variance never edits a shared definition - it goes through
-//! RK29_Override. A group declares its kind by its class; RK29_KitResolve.ResolveGroup reads that
+//! RK29_Override. A group declares its kind by its class; RK29_GroupResolver.ResolveGroup reads that
 //! once and downstream reads the marker it leaves, never the entries that survived filtering.
 //! Addressing is "group" / "group/entry", the same spelling in overrides, wire and validator output.
 //------------------------------------------------------------------------------------------------
@@ -354,7 +354,7 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 //! kit-level group is read downstream as the primary's - seated on weapon slot 0.
 //!
 //! There is no slot type here: the seat is derived from the mount types of the entries by
-//! RK29_KitResolve.DeriveSeatTypes into RK29_ResolvedGroup.m_aSeatTypes. The fields below are
+//! RK29_GroupResolver.DeriveSeatTypes into RK29_ResolvedGroup.m_aSeatTypes. The fields below are
 //! author doctrine only.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_AttachmentGroup : RK29_ChoiceGroup
@@ -425,7 +425,7 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 	[Attribute(desc: "Icon name in that imageset", category: "29th")]
 	string m_sIconName;
 
-	// Both fenced by construction: RK29_KitResolve.OfferGearSetGroups hands these only the set's own
+	// Both fenced by construction: RK29_GearSetOffer.OfferGearSetGroups hands these only the set's own
 	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
 	[Attribute(desc: "What this variant goes without, or has on top: the same blocks a kit's overrides hold, reaching ONLY this gear set's own groups. m_sGroup \"tow_items\" without \"launcher\" takes the launcher away from the Assistant. Runs before m_aAdjust", category: "29th")]
 	ref array<ref RK29_OverrideContents> m_aContents;

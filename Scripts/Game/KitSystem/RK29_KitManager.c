@@ -69,7 +69,7 @@ class RK29_KitManager
 	protected static const int RECOMPUTE_SWEEP_TICKS = 10;
 
 	//! Whether the sweep bypasses the two caches this tally added - the per-player memo and
-	//! RK29_KitResolve.s_mStandardMagnified - and reports a disagreement, or just reads them like
+	//! RK29_OfferCache.s_mStandardMagnified - and reports a disagreement, or just reads them like
 	//! any other pass. It proves THOSE TWO and nothing else: the fresh build still reads the
 	//! prefab and composition caches underneath, and a fault both paths share by construction (the
 	//! faction key weapons resolve under, or which selection answers for the kit) is invisible to
@@ -261,7 +261,7 @@ class RK29_KitManager
 		// and the boot lint LoadSetup runs would then report on them
 		RK29_KitCompose.ClearCaches();
 		RK29_KitApply.ClearCaches();
-		RK29_KitResolve.ClearSessionState();
+		RK29_OfferCache.ClearSessionState();
 		RK29_ItemNames.ClearCache();
 
 		LoadSetup();
@@ -837,7 +837,7 @@ class RK29_KitManager
 		RK29_PlayerSelection sel = new RK29_PlayerSelection();
 		sel.m_sKitName = kitName;
 		sel.m_sIdentityUid = SCR_PlayerIdentityUtils.GetPlayerIdentityId(playerId);
-		RK29_KitResolve.ParsePicks(choices, sel.m_aPicks);
+		RK29_ChoicePicks.ParsePicks(choices, sel.m_aPicks);
 
 		// the picker refuses to send a kit that leaves a pool under its floor, so a wire that says
 		// otherwise is not one this server issues. Dropped rather than clamped: the player's own menu
@@ -1067,15 +1067,15 @@ class RK29_KitManager
 		// choice groups at their defaults, so every m_mKits reader sees what a choiceless request
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
 		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_KitResolve.BuildOffer(sideKit, m_Setup, null, offer);
+		RK29_OfferBuilder.BuildOffer(sideKit, m_Setup, null, offer);
 		if (Replication.IsServer())
-			RK29_KitLint.VerifyWornStarts(sideKit, m_Setup);
+			RK29_LintClothes.VerifyWornStarts(sideKit, m_Setup);
 		if (!offer.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
 			array<ref RK29_AttachmentOrder> defaultOrders;
 			ResourceName defaultOptic;
-			RK29_KitResolve.Apply(composed, offer, null, m_Setup, defaultLoadedMags, defaultOrders,
+			RK29_KitIssue.Apply(composed, offer, null, m_Setup, defaultLoadedMags, defaultOrders,
 				defaultOptic);
 		}
 
@@ -1464,7 +1464,7 @@ class RK29_KitManager
 	{
 		SCR_PlayerController pc = PlayerControllerOf(playerId);
 		if (pc)
-			pc.RK29_NotifyKitSaved_S(sel.m_sKitName, RK29_KitResolve.EncodePicks(sel.m_aPicks));
+			pc.RK29_NotifyKitSaved_S(sel.m_sKitName, RK29_ChoicePicks.EncodePicks(sel.m_aPicks));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1603,14 +1603,14 @@ class RK29_KitManager
 		map<string, int> weaponIdSlots = new map<string, int>();
 		if (sideKit)
 		{
-			RK29_KitResolve.BuildOffer(sideKit, m_Setup, sel.m_aPicks, offer);
+			RK29_OfferBuilder.BuildOffer(sideKit, m_Setup, sel.m_aPicks, offer);
 			if (!offer.IsEmpty())
 			{
-				RK29_KitResolve.Apply(edited, offer, sel.m_aPicks, m_Setup, loadedMags, orders,
+				RK29_KitIssue.Apply(edited, offer, sel.m_aPicks, m_Setup, loadedMags, orders,
 					resolvedOptic);
 
 				map<string, int> groupSlots = new map<string, int>();
-				RK29_KitResolve.BuildWeaponSlotMap(offer, sel.m_aPicks, m_Setup,
+				RK29_WeaponClaims.BuildWeaponSlotMap(offer, sel.m_aPicks, m_Setup,
 					groupSlots, weaponIdSlots);
 			}
 		}
@@ -1645,7 +1645,7 @@ class RK29_KitManager
 				continue;
 
 			int coveredSlot;
-			if (!RK29_KitResolve.CoveredSlotOf(opticGroup, weaponIdSlots, coveredSlot))
+			if (!RK29_WeaponClaims.CoveredSlotOf(opticGroup, weaponIdSlots, coveredSlot))
 				continue;
 
 			if (!coveredSlots.Contains(coveredSlot))
@@ -2183,9 +2183,9 @@ class RK29_KitManager
 		int count;
 		bool offered;
 		if (HasPicks(owner))
-			count = RK29_KitResolve.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
+			count = RK29_MagnifiedTally.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
 		else
-			count = RK29_KitResolve.StandardMagnifiedCount(sideKit, m_Setup, offered);
+			count = RK29_MagnifiedTally.StandardMagnifiedCount(sideKit, m_Setup, offered);
 
 		// answered, but never STAMPED when the kit offered nothing to count. A pick-less
 		// player's stamp is a seeded selection that changes on nothing but a pick or a side swap,
@@ -2216,9 +2216,9 @@ class RK29_KitManager
 		int cachedStandard = -1;
 		bool offered;
 		if (hasPicks)
-			fresh = RK29_KitResolve.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
+			fresh = RK29_MagnifiedTally.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
 		else
-			fresh = RK29_KitResolve.VerifyStandardMagnified(sideKit, m_Setup, cachedStandard, offered);
+			fresh = RK29_MagnifiedTally.VerifyStandardMagnified(sideKit, m_Setup, cachedStandard, offered);
 
 		// a build that resolved nothing proves nothing: it convicts no layer and repairs none, so
 		// it reports nothing and leaves both as they stand rather than overwriting a good value
@@ -2245,7 +2245,7 @@ class RK29_KitManager
 		{
 			string picksWire = "<defaults>";
 			if (hasPicks)
-				picksWire = RK29_KitResolve.EncodePicks(owner.m_aPicks);
+				picksWire = RK29_ChoicePicks.EncodePicks(owner.m_aPicks);
 
 			Print(string.Format("[RK29] magnified cache MISMATCH - %1 disagreed with a fresh"
 				+ " build: fresh %2, memo %3, defaults entry %4 (-1 = nothing held). Player %5"

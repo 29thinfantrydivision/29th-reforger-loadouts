@@ -13,7 +13,7 @@ class RK29_ResolvedEntry
 	int m_iCost = 1;
 
 	//! The garment type or catalog list this entry came from; empty for the group's own. An exclusion
-	//! naming that type or list reaches only these - RK29_KitResolve.TargetReaches.
+	//! naming that type or list reaches only these - RK29_OfferPath.TargetReaches.
 	string m_sFromGroup;
 
 	//! Set by EnforceAttachmentLegality: the entry stays in the offer and on screen, marked rather

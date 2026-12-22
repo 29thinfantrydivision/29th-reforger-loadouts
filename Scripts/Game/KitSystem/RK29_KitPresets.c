@@ -12,9 +12,9 @@
 //! was in the file at 14:07:11 with the mod unloaded, and the save 0.3s later erased it. Same root
 //! cause as the keybind wipe RK29_KeybindPrefs exists to undo; a profile file is the fix for both.
 //!
-//! A preset stores the FULL expanded pick list (RK29_KitResolve.ExpandPicks) - an explicit answer
+//! A preset stores the FULL expanded pick list (RK29_SavedPicks.ExpandPicks) - an explicit answer
 //! for every group its own picks offer - so a default moved in config cannot reach it. Whether
-//! today's config would answer it differently is one comparison, RK29_KitResolve.ChangedCount.
+//! today's config would answer it differently is one comparison, RK29_SavedPicks.ChangedCount.
 //! Group/entry ids and counts only, never a ResourceName, and re-resolved server-side like any
 //! other request: a hand-edited profile file is no more dangerous than a typed chat command.
 //!
@@ -37,7 +37,7 @@ class RK29_KitPreset
 	//! A pick names a group of one kit's offer and means nothing against another.
 	string m_sKitName;
 
-	//! exactly as RK29_KitResolve.EncodePicks wrote them
+	//! exactly as RK29_ChoicePicks.EncodePicks wrote them
 	string m_sPicks;
 
 	int m_iFormat;
@@ -172,7 +172,7 @@ class RK29_KitPresetStorage
 		foreach (RK29_KitPreset preset : m_aPresets)
 		{
 			if (preset && preset.m_sKitName == kitName && CanLoad(preset)
-				&& RK29_KitResolve.CachedExpandedWire(sideKit, setup, preset.m_sPicks) == picksWire)
+				&& RK29_SavedPicks.CachedExpandedWire(sideKit, setup, preset.m_sPicks) == picksWire)
 				return preset.m_sName;
 		}
 
@@ -550,13 +550,13 @@ class RK29_KitPresetStorage
 		}
 
 		array<ref RK29_ChoicePick> old = {};
-		RK29_KitResolve.ParsePicks(preset.m_sPicks, old);
+		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, old);
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_KitResolve.BuildOffer(sideKit, setup, old, offer);
+		RK29_OfferBuilder.BuildOffer(sideKit, setup, old, offer);
 
 		array<ref RK29_ChoicePick> full = {};
-		RK29_KitResolve.ExpandPicks(offer, old, full);
+		RK29_SavedPicks.ExpandPicks(offer, old, full);
 
 		foreach (RK29_ChoicePick pick : old)
 		{
@@ -577,7 +577,7 @@ class RK29_KitPresetStorage
 			full.Insert(pick);
 		}
 
-		preset.m_sPicks = RK29_KitResolve.EncodePicks(full);
+		preset.m_sPicks = RK29_ChoicePicks.EncodePicks(full);
 		preset.m_iFormat = PICKS_FORMAT;
 		return preset;
 	}

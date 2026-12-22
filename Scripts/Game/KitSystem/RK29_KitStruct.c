@@ -36,7 +36,7 @@ class RK29_KitStruct
 	//! RK29_WornPass.DressGarmentAttachments after the garment itself is dressed.
 	ref map<string, ResourceName> m_mGarmentAttachments = new map<string, ResourceName>();
 
-	//! weapon slot index -> prefab, as RK29_KitResolve.ClaimSlot numbers them (0/1 rifles, 2 sidearm).
+	//! weapon slot index -> prefab, as RK29_WeaponClaims.ClaimSlot numbers them (0/1 rifles, 2 sidearm).
 	//! Grenades are never here: they are items, primed into the throwable slot by the apply pass.
 	ref map<int, ResourceName> m_mWeapons = new map<int, ResourceName>();
 
@@ -48,7 +48,7 @@ class RK29_KitStruct
 	//! drops one.
 	ref array<RK29_ETrait> m_aTraits = {};
 
-	//! The face paint group's answer, written by RK29_KitResolve.Apply. NONE washes the face, and is
+	//! The face paint group's answer, written by RK29_KitIssue.Apply. NONE washes the face, and is
 	//! what a kit offering no pattern stays at.
 	RK29_EFacePaint m_eFacePaint;
 
@@ -118,7 +118,7 @@ class RK29_KitStruct
 
 //------------------------------------------------------------------------------------------------
 //! How many of one item a kit carries.
-//! Runtime DTO, not config - built only by RK29_KitResolve.ApplyItemGroup for
+//! Runtime DTO, not config - built only by RK29_KitIssue.ApplyItemGroup for
 //! RK29_KitCompose.EmitAmmo, so it carries no [Attribute]s.
 class RK29_WeaponAmmo
 {

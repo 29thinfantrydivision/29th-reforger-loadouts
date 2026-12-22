@@ -389,7 +389,7 @@ class RK29_MenuTileColumn
 
 	//------------------------------------------------------------------------------------------------
 	//! Which body slot each weapon group's current pick claims; the captions and the column order are
-	//! drawn off this, not off display order. One call to RK29_KitResolve.BuildWeaponSlotMap - the
+	//! drawn off this, not off display order. One call to RK29_WeaponClaims.BuildWeaponSlotMap - the
 	//! very claiming Apply does - because a copy of those rules can drift while both still compile.
 	//! An absent group (unresolvable, or no setup yet) is read as the NO_SLOT sink by ClaimedSlotOf.
 	//! Bare answers included: a slot the player emptied keeps its caption and its place in the
@@ -400,7 +400,7 @@ class RK29_MenuTileColumn
 		if (!setup)
 			return;
 
-		RK29_KitResolve.BuildWeaponSlotMap(m_Menu.Offer(), m_Menu.Picks(), setup, outSlots,
+		RK29_WeaponClaims.BuildWeaponSlotMap(m_Menu.Offer(), m_Menu.Picks(), setup, outSlots,
 			null, true);
 	}
 
@@ -431,7 +431,7 @@ class RK29_MenuTileColumn
 	//! Body-slot order for the guns - primary, secondary, sidearm, then whatever claimed no slot -
 	//! and authored order for the rest, in one pass. Insertion sort because it is stable: groups
 	//! sharing a number keep offer order instead of swapping per rebuild, the same reason
-	//! RK29_KitResolve.SortOfferByPlace is one.
+	//! RK29_OfferBuilder.SortOfferByPlace is one.
 	protected void SortTiles(notnull array<RK29_ResolvedGroup> groups,
 		notnull map<string, int> slots)
 	{
@@ -495,7 +495,7 @@ class RK29_MenuTileColumn
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
-			RK29_MenuRowKit.ShowEntryMarks(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()),
+			RK29_MenuRowKit.ShowEntryMarks(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()),
 				m_Menu.HoverTip(), m_aTileTipHandlers);
 			return;
 		}
@@ -509,7 +509,7 @@ class RK29_MenuTileColumn
 			if (!entryDonorOnly && entryBadge == RK29_EBadge.NONE)
 				continue;
 
-			if (RK29_KitResolve.PickedCount(g, e, m_Menu.Picks()) <= 0)
+			if (RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks()) <= 0)
 				continue;
 
 			if (entryDonorOnly)
@@ -663,7 +663,7 @@ class RK29_MenuTileColumn
 
 			// an unpicked group hands the same empty a bare garment slot does
 			RK29_MenuRowKit.FillPreview(row, m_Menu.ExclusiveTilePreview(g));
-			RK29_MenuRowKit.FillGearSetIcon(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()));
+			RK29_MenuRowKit.FillGearSetIcon(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()));
 		}
 		else
 		{
@@ -713,11 +713,11 @@ class RK29_MenuTileColumn
 	protected bool TileIsEmpty(notnull RK29_ResolvedGroup g)
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			return RK29_KitResolve.PickedEntry(g, m_Menu.Picks()) == null;
+			return RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()) == null;
 
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
-			if (e && RK29_KitResolve.PickedCount(g, e, m_Menu.Picks()) > 0)
+			if (e && RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks()) > 0)
 				return false;
 		}
 
@@ -784,7 +784,7 @@ class RK29_MenuTileColumn
 		// the pick set on purpose, ready for the helmet that can take it again.
 		RK29_ResolvedEntry worn;
 		if (!RK29_MenuRowKit.BlockedByHost(g))
-			worn = RK29_KitResolve.ExclusiveAnswer(g, m_Menu.Picks());
+			worn = RK29_GroupAnswer.ExclusiveAnswer(g, m_Menu.Picks());
 
 		Widget row;
 		if (worn)
@@ -888,7 +888,7 @@ class RK29_MenuTileColumn
 		if (RK29_MenuRowKit.SelectableCount(g) > 1)
 			return false;
 
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		if (!chosen)
 			return true;
 
@@ -923,7 +923,7 @@ class RK29_MenuTileColumn
 			if (!e)
 				continue;
 
-			int count = RK29_KitResolve.PickedCount(g, e, m_Menu.Picks());
+			int count = RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks());
 			if (count <= 0)
 				continue;
 
@@ -950,7 +950,7 @@ class RK29_MenuTileColumn
 		if (!setup)
 			return false;
 
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		if (!chosen)
 			return false;
 
@@ -964,7 +964,7 @@ class RK29_MenuTileColumn
 				continue;
 
 			// the apply's read: a pick naming a blocked glass seats the default, not that glass
-			RK29_ResolvedEntry seated = RK29_KitResolve.ExclusiveAnswer(point, m_Menu.Picks());
+			RK29_ResolvedEntry seated = RK29_GroupAnswer.ExclusiveAnswer(point, m_Menu.Picks());
 			if (seated && RK29_KitResolve.IsMagnifiedEntry(setup, point, seated))
 				return true;
 		}

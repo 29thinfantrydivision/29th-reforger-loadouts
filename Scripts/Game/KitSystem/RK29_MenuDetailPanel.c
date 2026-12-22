@@ -30,7 +30,7 @@ class RK29_MenuDetailPanel
 	//! The seated plate when the row it sits on issues NONE: the gun starts empty. Two ways in, and
 	//! the plate cannot tell them apart - the player marked this row while it was empty, or every row
 	//! feeding the chamber is at zero. Any other zero row loses the mark to a stocked one
-	//! (RK29_KitResolve.SeatedLoadedEntry), so this paint always means the chamber is empty and not
+	//! (RK29_LoadedChamber.SeatedLoadedEntry), so this paint always means the chamber is empty and not
 	//! merely that this row is. See StampLoadedToggle.
 	protected static const ref Color LOADED_EMPTY = UIColors.WARNING;
 	protected static const string WEAPON_HEADER = "CHANGE WEAPON";
@@ -382,7 +382,7 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		if (RK29_MenuRowKit.SelectableCount(g) > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
@@ -465,11 +465,11 @@ class RK29_MenuDetailPanel
 		// the answer the label names, whichever caller wrote the label - except a seat the garment
 		// refuses, whose label names no answer at all
 		if (!RK29_MenuRowKit.BlockedByHost(g))
-			RK29_MenuRowKit.ShowEntryMarks(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()),
+			RK29_MenuRowKit.ShowEntryMarks(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()),
 				m_Menu.HoverTip(), m_aDetailTipHandlers);
 
 		RK29_MenuRowKit.FillPreview(row, prefab);
-		RK29_MenuRowKit.FillGearSetIcon(row, RK29_KitResolve.PickedEntry(g, m_Menu.Picks()));
+		RK29_MenuRowKit.FillGearSetIcon(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()));
 		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableRowCount(g) - 1);
 
 		if (magnifiedBadge)
@@ -552,7 +552,7 @@ class RK29_MenuDetailPanel
 		}
 
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 
 		// A seat the worn garment cannot take stays folded and says so on the tile. "None" would be a
 		// lie of the ordinary kind - it reports a choice the player declined, where what happened is
@@ -574,7 +574,7 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	protected void StampVersionChoice(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry chosen = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		if (!chosen)
 			return;
 
@@ -620,7 +620,7 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	protected void BuildExclusiveDetail(notnull RK29_ResolvedGroup g)
 	{
-		RK29_ResolvedEntry current = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry current = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 
 		StampNoneRow(g, current);
 
@@ -702,7 +702,7 @@ class RK29_MenuDetailPanel
 	protected void BuildOpticDetail(notnull RK29_ResolvedGroup g)
 	{
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
-		RK29_ResolvedEntry current = RK29_KitResolve.PickedEntry(g, m_Menu.Picks());
+		RK29_ResolvedEntry current = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		StampNoneRow(g, current);
 
 		array<RK29_ResolvedEntry> rows = {};
@@ -798,7 +798,7 @@ class RK29_MenuDetailPanel
 		foreach (RK29_Exclusion exclusion : excludes)
 		{
 			array<RK29_ResolvedGroup> targets = {};
-			RK29_KitResolve.CollectExclusionTargets(exclusion, m_Menu.Offer(), targets);
+			RK29_ExclusionBlocks.CollectExclusionTargets(exclusion, m_Menu.Offer(), targets);
 			array<string> effects = {};
 			foreach (RK29_ResolvedGroup target : targets)
 			{
@@ -813,9 +813,9 @@ class RK29_MenuDetailPanel
 			if (exclusion.m_iMoreThan > 0)
 			{
 				string weaponId, groupId, entryId;
-				RK29_KitResolve.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
+				RK29_OfferPath.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
 				string counted = exclusion.m_iMoreThan.ToString();
-				RK29_ResolvedGroup source = RK29_KitResolve.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
+				RK29_ResolvedGroup source = RK29_OfferPath.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
 				if (source && entryId == "")
 					counted += " from " + SectionLabel(source);
 				note = "Taking more than " + counted + ": " + note;
@@ -837,7 +837,7 @@ class RK29_MenuDetailPanel
 			if (!e)
 				continue;
 			array<string> list = left;
-			if (RK29_KitResolve.IsRuledOut(exclusion, m_Menu.Offer(), target, e))
+			if (RK29_ExclusionBlocks.IsRuledOut(exclusion, m_Menu.Offer(), target, e))
 				list = gone;
 			string label = m_Menu.EntryLabelIn(target, e);
 			if (!list.Contains(label))
@@ -846,7 +846,7 @@ class RK29_MenuDetailPanel
 
 		string section = SectionLabel(target);
 		bool noneGoes = target.m_bAllowEmpty
-			&& RK29_KitResolve.IsRuledOut(exclusion, m_Menu.Offer(), target, null);
+			&& RK29_ExclusionBlocks.IsRuledOut(exclusion, m_Menu.Offer(), target, null);
 		if (gone.IsEmpty())
 		{
 			if (noneGoes)
@@ -1012,7 +1012,7 @@ class RK29_MenuDetailPanel
 				continue;
 
 			RK29_CountRowBounds bounds = new RK29_CountRowBounds();
-			bounds.m_iCurrent = RK29_KitResolve.PickedCount(g, e, m_Menu.Picks());
+			bounds.m_iCurrent = RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks());
 			bounds.m_iSpend = spend;
 			bounds.m_bPinned = RK29_MenuRowKit.IsPinnedEntry(e);
 			bounds.m_bBlocked = e.m_bBlocked;
@@ -1249,7 +1249,7 @@ class RK29_MenuDetailPanel
 	protected void CarriedOf(notnull RK29_ResolvedGroup g, notnull array<int> outCarried)
 	{
 		int overspend;
-		RK29_KitResolve.ResolveCounts(g, m_Menu.Picks(), outCarried, overspend);
+		RK29_GroupAnswer.ResolveCounts(g, m_Menu.Picks(), outCarried, overspend);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1479,7 +1479,7 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	//! The LOADED toggle on one counted row: lit on the entry the gun is seated with, dim on the
 	//! others, clickable while the loaded sibling has more than one answer. No sibling means no
-	//! toggle (see RK29_KitResolve.LoadedSiblingOf); a one-answer sibling lights but takes no handler. The count does not
+	//! toggle (see RK29_LoadedChamber.LoadedSiblingOf); a one-answer sibling lights but takes no handler. The count does not
 	//! gate the mark - which row wears it is SeatedLoadedEntry's answer, not this stamp's - it only
 	//! colors it, amber for a seated round the kit carries and red for a chamber with nothing left.
 	protected void StampLoadedToggle(notnull Widget row, RK29_ResolvedGroup loadedGroup,
@@ -1599,19 +1599,19 @@ class RK29_MenuDetailPanel
 	//! counts then mean, and the suffix it is named off; all this adds is the offer to look in.
 	protected RK29_ResolvedGroup LoadedSiblingOf(notnull RK29_ResolvedGroup g)
 	{
-		return RK29_KitResolve.LoadedSiblingOf(m_Menu.Offer(), g);
+		return RK29_LoadedChamber.LoadedSiblingOf(m_Menu.Offer(), g);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Which row of the chamber wears the mark; "" for no selector at all. Through
-	//! RK29_KitResolve.SeatedLoadedEntry and not the raw pick, so the row painted LOADED is the row
+	//! RK29_LoadedChamber.SeatedLoadedEntry and not the raw pick, so the row painted LOADED is the row
 	//! the apply chambers - including when the mark has moved off a row the kit stopped carrying.
 	protected string SeatedEntryIdOf(RK29_ResolvedGroup loaded)
 	{
 		if (!loaded)
 			return "";
 
-		RK29_ResolvedEntry seated = RK29_KitResolve.SeatedLoadedEntry(m_Menu.Offer(), loaded,
+		RK29_ResolvedEntry seated = RK29_LoadedChamber.SeatedLoadedEntry(m_Menu.Offer(), loaded,
 			m_Menu.Picks());
 		if (!seated)
 			return "";
@@ -1892,14 +1892,14 @@ class RK29_MenuDetailPanel
 		// indistinguishable from a mark whose row was emptied under it, which asks for the opposite.
 		// A chamber with nothing on it at all is not flagged - it is empty whatever it names, and
 		// the first row to be stocked should take the mark.
-		bool chamberHasStock = RK29_KitResolve.FullestLoadedEntry(m_Menu.Offer(), loaded,
+		bool chamberHasStock = RK29_LoadedChamber.FullestLoadedEntry(m_Menu.Offer(), loaded,
 			m_Menu.Picks()) != null;
-		bool rowIsEmpty = RK29_KitResolve.CarriedCountOfLoaded(m_Menu.Offer(), loaded, clicked,
+		bool rowIsEmpty = RK29_LoadedChamber.CarriedCountOfLoaded(m_Menu.Offer(), loaded, clicked,
 			m_Menu.Picks()) <= 0;
 
 		int count = 1;
 		if (rowIsEmpty && chamberHasStock)
-			count = RK29_KitResolve.LOADED_PICK_EMPTY;
+			count = RK29_LoadedChamber.LOADED_PICK_EMPTY;
 
 		m_Menu.SetPick(loaded.m_sId, entryId, count);
 		m_Menu.AfterPickChanged();
@@ -2033,7 +2033,7 @@ class RK29_MenuDetailPanel
 		int low = RK29_KitResolve.FloorOf(e);
 		int high = RK29_KitResolve.CeilingOf(e);
 
-		int current = RK29_KitResolve.PickedCount(g, e, m_Menu.Picks());
+		int current = RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks());
 
 		// the budget was the one bound this path never checked: DimStepper greys the plus but the button
 		// stays clickable, so a budgeted group could be stepped to 6/5 - and the server, finding an
@@ -2090,7 +2090,7 @@ class RK29_MenuDetailPanel
 		if (!e)
 			return;
 
-		int current = RK29_KitResolve.PickedCount(g, e, m_Menu.Picks());
+		int current = RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks());
 
 		string typed = edit.GetText();
 		typed = typed.Trim();
