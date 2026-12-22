@@ -138,7 +138,7 @@ class RK29_ClassSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_SideClothes FindSideClothes(string type)
+	protected RK29_SideClothes FindSideClothes(string type)
 	{
 		if (!m_aSideClothes)
 			return null;
@@ -149,6 +149,16 @@ class RK29_ClassSetup
 				return clothes;
 		}
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SideClothes FindClothesFor(string type)
+	{
+		RK29_SideClothes clothes = FindSideClothes(type);
+		int cut = type.LastIndexOf("_");
+		if (clothes || cut < 1)
+			return clothes;
+		return FindSideClothes(type.Substring(0, cut));
 	}
 
 	//------------------------------------------------------------------------------------------------

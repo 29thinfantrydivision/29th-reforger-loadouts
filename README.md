@@ -177,8 +177,10 @@ starts that way.
 
 `infantry.conf` has one `RK29_ClothingSlot` in `m_aClothing` for each place clothes go: `Back`, `Hat`,
 `Jacket`, `ArmoredVest`, `Pants`, `Boots`, `HandWear`, `Vest`. Each says in `m_aTypes` which of the side's
-clothes it takes, by the type names in the roster. A type the side does not have adds nothing, so a role
-can name one that only some sides have.
+clothes it takes, by the type names in the roster. A special type is an ordinary one with a word added:
+`jackets_crew`, `hats_sniper`, `packs_sapper`. A side that does not list one wears its ordinary `jackets`,
+`hats` or `packs` there, so a role can name a type that only some sides have, and a side lists only what
+is special about it. Forgetting one gives the ordinary clothes too, with no error.
 
 ```
 RK29_SideClothes {              in the roster         RK29_ClothingSlot {     in role_crewman.conf
@@ -192,17 +194,17 @@ RK29_SideClothes {              in the roster         RK29_ClothingSlot {     in
 - **What a side wears** is its roster. The names are ids from `RK29_Garments.conf`. Garments in
   `m_aDonorGarments` are marked Donor Only and listed last.
 - **What a role wears differently** is the slot's line in the role file. `m_aTypes {` replaces what
-  `infantry.conf` says, so a role that takes both names both. A side's kit can set the line again:
-  `fia_pilot.conf` puts the pilot back in the standard hats.
+  `infantry.conf` says, so a role that takes both names both. A side's kit sets the line again only when
+  that one kit differs: `uk_combat_engineer.conf` takes `packs_at` without the ordinary packs.
 - **One garment for one kit** goes in the slot's own `m_aGarments` or `m_aDonorGarments`, on top of the
   types.
 - **What it starts on** is the first garment listed, so a roster type starts with the usual one. The
   slot's `m_aDefaultList` names another, and can name one per side, best first: the first one the kit
   has wins. A roster's `m_aDefaultList` comes after the slot's.
 - **Going without** is the word `none`. It sits in the roster where sides differ (gloves, the IRR body
-  armour) and in the slot's `m_aTypes` where it is about the role: `packs`, `none` for a rifleman, only
-  `packs` for the automatic rifleman, only `none` for the trousers under a crewman's coveralls. Listed
-  first, it is what the kit starts with.
+  armour, `pants_crew` on the sides whose crew wear coveralls) and in the slot's `m_aTypes` where it is
+  about the role: `packs`, `none` for a rifleman, only `packs` for the automatic rifleman. Listed first, it
+  is what the kit starts with.
 
 A slot left with nothing on some side, with no `none` to say that is meant, is an error at startup that
 names the kit.

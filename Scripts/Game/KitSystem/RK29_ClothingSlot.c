@@ -22,7 +22,7 @@ class RK29_ClothingSlot
 	[Attribute(desc: "Section header in the picker. Empty = the slot's name", category: "29th")]
 	string m_sDisplayName;
 
-	[Attribute(desc: "Which of the side's clothes this slot takes, by the m_sType names in its roster file. A type the side does not have adds nothing. \"none\" among them lets the slot be left bare, and starts it bare when it comes first. \"m_aTypes +{\" adds to what is inherited, a bare \"{\" replaces it", category: "29th")]
+	[Attribute(desc: "Which of the side's clothes this slot takes, by the m_sType names in its roster file. For a special type the side does not list, such as jackets_crew, it takes the ordinary one, jackets; a type with no ordinary one adds nothing. \"none\" among them lets the slot be left bare, and starts it bare when it comes first. \"m_aTypes +{\" adds to what is inherited, a bare \"{\" replaces it", category: "29th")]
 	ref array<string> m_aTypes;
 
 	[Attribute(desc: "Garments anyone may take, ids from RK29_Garments.conf. These come on top of what m_aTypes brings. \"none\" lets the slot be left bare", category: "29th")]
@@ -71,12 +71,12 @@ class RK29_SlotClothes : RK29_ItemGroup
 					RK29_SlotFill.AddNone(made);
 					continue;
 				}
-				RK29_SideClothes clothes = cls.FindSideClothes(type);
-				if (!clothes)
+				RK29_SideClothes clothes = cls.FindClothesFor(type);
+				if (!clothes || made.m_aTypes.Contains(clothes.m_sType))
 					continue;
-				made.m_aTypes.Insert(type);
-				made.AddGarments(clothes.m_aGarments, false, type);
-				made.AddGarments(clothes.m_aDonorGarments, true, type);
+				made.m_aTypes.Insert(clothes.m_sType);
+				made.AddGarments(clothes.m_aGarments, false, clothes.m_sType);
+				made.AddGarments(clothes.m_aDonorGarments, true, clothes.m_sType);
 			}
 		}
 		made.AddGarments(slot.m_aGarments, false, "");
