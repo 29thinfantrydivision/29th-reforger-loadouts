@@ -49,11 +49,6 @@ class RK29_LoadoutMenu
 	protected bool m_bTornDown;
 	protected static ref RK29_LoadoutMenu s_Instance;
 
-	//! Kit name -> that kit's last picks. Client-side, session-lifetime, so unapplied tweaks
-	//! survive a kit switch; the server never reads it and re-validates whatever reaches the wire.
-	protected static ref map<string, ref array<ref RK29_ChoicePick>> s_mSavedPicks
-		= new map<string, ref array<ref RK29_ChoicePick>>();
-	protected static string s_sLastKitName;
 	protected SCR_ConfigurableDialogUi m_Dialog;
 	protected Widget m_wRoot;
 
@@ -81,20 +76,8 @@ class RK29_LoadoutMenu
 	protected ref RK29_MenuTileColumn m_Tiles = new RK29_MenuTileColumn();
 	protected ref RK29_MenuDetailPanel m_Detail = new RK29_MenuDetailPanel();
 	protected ref RK29_MenuInfoBand m_Info = new RK29_MenuInfoBand();
-	protected string m_sFactionKey;
 
-	//! The local faction's kits, in setup order; m_iKitIndex addresses this list.
-	protected ref array<RK29_SideKit> m_aKits = {};
-	protected int m_iKitIndex;
-
-	//! Picks name groups of this offer: the array is swapped on a kit change, the old one parked
-	//! in s_mSavedPicks.
-	protected ref array<ref RK29_ChoicePick> m_aPicks = {};
-	protected ref array<ref RK29_ResolvedGroup> m_aOffer = {};
-
-	//! The Appearance tab reads this kit's clothing map rather than the offer: six of the seven slots
-	//! have no choice group at all.
-	protected ref RK29_KitStruct m_PreviewKit;
+	protected ref RK29_KitEdit m_Edit = new RK29_KitEdit();
 
 	//! Whether Open() got all the way through. A half-built menu is still Closed by Toggle, so every
 	//! close-side step is gated on this.
@@ -213,7 +196,7 @@ class RK29_LoadoutMenu
 		Faction faction;
 		if (pc)
 			faction = SCR_FactionManager.SGetPlayerFaction(pc.GetPlayerId());
-		if (!faction || faction.GetFactionKey() != m_sFactionKey)
+		if (!faction || faction.GetFactionKey() != m_Edit.FactionKey())
 		{
 			RK29_Log.Trace("[RK29] kit menu closed - side changed");
 			Close();
@@ -248,11 +231,9 @@ class RK29_LoadoutMenu
 			s_Instance = null;
 		}
 
-		s_sLastKitName = "";
+		RK29_KitEdit.ForgetSession();
 		// the popup rate limit is world time, which restarts with the world
 		s_fNextNotifyTime = 0;
-		if (s_mSavedPicks)
-			s_mSavedPicks.Clear();
 		RK29_AmmoGlyphs.ClearCaches();
 	}
 
@@ -294,10 +275,19 @@ class RK29_LoadoutMenu
 		if (!pc)
 			return false;
 
-		if (!ResolveKits(mgr, pc))
+		Faction faction = SCR_FactionManager.SGetPlayerFaction(pc.GetPlayerId());
+		if (!faction)
+		{
+			Print("[RK29] loadout menu: no faction yet - join a side first", LogLevel.WARNING);
 			return false;
+		}
 
-		LoadPicks();
+		string side = faction.GetFactionKey();
+		if (!m_Edit.Open(mgr.Kits(), side))
+		{
+			Print(string.Format("[RK29] loadout menu: no kit found for faction %1", side), LogLevel.WARNING);
+			return false;
+		}
 
 		if (!CreateDialog())
 			return false;
@@ -308,7 +298,7 @@ class RK29_LoadoutMenu
 		RefreshAll(true);
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: %1 kit(s) for faction %2",
-			m_aKits.Count(), m_sFactionKey));
+			m_Edit.Kits().Count(), side));
 
 		m_BodyAtOpen = pc.GetControlledEntity();
 
@@ -318,49 +308,6 @@ class RK29_LoadoutMenu
 		GetGame().GetCallqueue().CallLater(WatchRound, WATCH_MS, false);
 
 		m_bOpened = true;
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The local faction's kits, the same ones the server serves a request for. Reopening
-	//! lands on the kit last edited rather than index 0 - the menu is a quick-tweak loop - and
-	//! falls back to the first, because a config change can take the remembered one away between
-	//! sessions.
-	protected bool ResolveKits(notnull RK29_KitManager mgr, notnull PlayerController pc)
-	{
-		Faction faction = SCR_FactionManager.SGetPlayerFaction(pc.GetPlayerId());
-		if (!faction)
-		{
-			Print("[RK29] loadout menu: no faction yet - join a side first", LogLevel.WARNING);
-			return false;
-		}
-		m_sFactionKey = faction.GetFactionKey();
-
-		foreach (RK29_Kit kit : mgr.Kits().OfSide(m_sFactionKey))
-		{
-			if (kit.IsOffered())
-				m_aKits.Insert(kit.m_SideKit);
-		}
-		if (m_aKits.IsEmpty())
-		{
-			Print(string.Format("[RK29] loadout menu: no kit found for faction %1",
-				m_sFactionKey), LogLevel.WARNING);
-			return false;
-		}
-
-		m_iKitIndex = 0;
-		if (s_sLastKitName == "")
-			return true;
-
-		foreach (int i, RK29_SideKit remembered : m_aKits)
-		{
-			if (remembered && remembered.m_sKitName == s_sLastKitName)
-			{
-				m_iKitIndex = i;
-				break;
-			}
-		}
-
 		return true;
 	}
 
@@ -527,8 +474,7 @@ class RK29_LoadoutMenu
 		m_Detail.Release();
 		m_Info.Release();
 
-		m_aOffer.Clear();
-		m_PreviewKit = null;
+		m_Edit.Release();
 
 		if (m_Dialog)
 		{
@@ -569,7 +515,7 @@ class RK29_LoadoutMenu
 
 		if (m_bOpened)
 		{
-			SavePicks();
+			m_Edit.Save();
 
 			// the pump off the call queue, the camera handler off the workspace, the body out of the world,
 			// in that order and for the reasons stated there
@@ -582,146 +528,9 @@ class RK29_LoadoutMenu
 			s_Instance = null;
 	}
 
-	//------------------------------------------------------------------------------------------------
-	//! Parks the open kit's picks under its kit name - the array goes in as it stands, so a reopen
-	//! resumes the same edits. Runs on a kit switch and on close, which is why s_sLastKitName is
-	//! kept current here; Open() reads it back.
-	void SavePicks()
+	RK29_KitEdit Edit()
 	{
-		RK29_SideKit sideKit = CurrentKit();
-		if (!sideKit || sideKit.m_sKitName == "")
-			return;
-
-		s_mSavedPicks.Set(sideKit.m_sKitName, m_aPicks);
-		s_sLastKitName = sideKit.m_sKitName;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Four tiers, most recent first: this session's unapplied edits, then the kit the server says
-	//! is worn (RK29_LocalStash - a rejoin inside the same scenario finds it again), then the saved
-	//! kit last APPLIED on it in any session, then the authored defaults. The third
-	//! tier is why a player who saved a kit once does not rebuild it on a fresh server; a saved kit
-	//! deleted since falls through to the defaults, which is what the Standard row holds.
-	void LoadPicks()
-	{
-		m_aPicks = new array<ref RK29_ChoicePick>();
-
-		RK29_SideKit sideKit = CurrentKit();
-		if (!sideKit || sideKit.m_sKitName == "")
-			return;
-
-		array<ref RK29_ChoicePick> saved;
-		if (s_mSavedPicks.Find(sideKit.m_sKitName, saved) && saved)
-		{
-			m_aPicks = saved;
-			return;
-		}
-
-		if (RK29_LocalStash.Kit() == sideKit.m_sKitName)
-		{
-			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
-			return;
-		}
-
-		// Only a kit WireFor would also seed: one the config has moved under starts the menu at the
-		// defaults, its row marked outdated for the player to load deliberately. Still parsed, not
-		// trusted - the wire is from a profile file. An empty wire parses to nothing, the defaults.
-		RK29_KitLastUsedStore store = RK29_KitLastUsedStore.GetInstance();
-		if (!store)
-			return;
-
-		RK29_ELastUsedStatus status;
-		string presetName;
-		RK29_ChoicePicks.ParsePicks(store.WireFor(sideKit.m_sKitName, status, presetName), m_aPicks);
-	}
-
-	//============================================================================================
-	// State
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	//! Null for an index this column no longer has - a click routed from a handler whose row the
-	//! rebuild has already freed. Same shape as DetailRow, TileGroupAt and PresetName.
-	RK29_SideKit KitAt(int index)
-	{
-		if (index < 0 || index >= m_aKits.Count())
-			return null;
-
-		return m_aKits[index];
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_SideKit CurrentKit()
-	{
-		return KitAt(m_iKitIndex);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What the three column panels reach the shell through, and the whole of it: the offer, the
-	//! picks and the open kit live here, so a panel that wants one asks rather than keeping a
-	//! second copy that can drift.
-	array<ref RK29_ResolvedGroup> Offer()
-	{
-		return m_aOffer;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	array<ref RK29_ChoicePick> Picks()
-	{
-		return m_aPicks;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void SetPicks(array<ref RK29_ChoicePick> picks)
-	{
-		m_aPicks = picks;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The kit on screen as the full list every apply sends and every saved kit stores - never
-	//! EncodePicks(Picks()) for either, or a saved kit leans on today's defaults again. The menu's
-	//! own offer, so no extra build.
-	string CurrentWire()
-	{
-		array<ref RK29_ChoicePick> full = {};
-		RK29_SavedPicks.ExpandPicks(m_aOffer, m_aPicks, full);
-		return RK29_ChoicePicks.EncodePicks(full);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What CurrentWire reads while this kit stands at its authored defaults - the Standard row.
-	string StandardWire(RK29_SideKit sideKit)
-	{
-		return RK29_SavedPicks.StandardWire(sideKit, RK29_KitManager.CurrentSetup());
-	}
-
-	//------------------------------------------------------------------------------------------------
-	array<RK29_SideKit> Kits()
-	{
-		return m_aKits;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	int KitIndex()
-	{
-		return m_iKitIndex;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void SetKitIndex(int index)
-	{
-		m_iKitIndex = index;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	string FactionKey()
-	{
-		return m_sFactionKey;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_KitStruct PreviewKit()
-	{
-		return m_PreviewKit;
+		return m_Edit;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -773,118 +582,6 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The offer is rebuilt against the current picks, not the defaults: a weapon change swaps
-	//! the groups that weapon owns, so the tiles have to be re-resolved after every pick.
-	protected void RebuildOffer()
-	{
-		m_aOffer.Clear();
-
-		RK29_SideKit sideKit = CurrentKit();
-		if (!sideKit)
-			return;
-
-		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
-		if (!setup)
-			return;
-
-		m_aOffer = RK29_OfferBuilder.Build(sideKit, setup, m_aPicks).m_aGroups;
-		// a pick the offer ruled out is gone or bounded now, and the offer was built with it as it was
-		if (DropBlockedPicks())
-			m_aOffer = RK29_OfferBuilder.Build(sideKit, setup, m_aPicks).m_aGroups;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A pick the offer has since ruled out is thrown away rather than kept. Keeping it works, but a
-	//! vest quietly returning several picks later reads as the menu acting by itself, and losing it
-	//! is one click to recover. This is also what an outdated saved kit loads through: whatever
-	//! RK29_SavedPicks.ChangedCount finds today's config answering differently is dropped or bounded
-	//! here, so the live picks after a load are what the kit issues, and re-saving clears the
-	//! "(outdated)" mark. A group the offer lacks is kept untouched: the other
-	//! rifle's ammo counts come back on a switch and nothing reads them meanwhile. RemoveOrdered,
-	//! not Remove: a swap-remove would scramble the pick order.
-	protected bool DropBlockedPicks()
-	{
-		bool changed = false;
-		foreach (RK29_ResolvedGroup ammo : m_aOffer)
-		{
-			if (ammo && RK29_GroupAnswer.PicksGoneAmmo(ammo, m_aPicks) && DropPicksOf(ammo.m_sId))
-				changed = true;
-		}
-
-		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
-		{
-			RK29_ChoicePick pick = m_aPicks[i];
-			if (!pick)
-				continue;
-
-			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_aOffer, pick.m_sGroup);
-			if (!g)
-				continue;
-
-			// a bare pick is an answer only where the group offers None - and only while a rule has
-			// not withheld it, or the wire would keep saying None while the kit issues the default
-			if (pick.m_sEntry == "")
-			{
-				if (!g.NoneAllowed())
-				{
-					m_aPicks.RemoveOrdered(i);
-					changed = true;
-				}
-				continue;
-			}
-
-			// an entry the group no longer has (a catalog revision) goes the same way as a blocked one
-			RK29_ResolvedEntry e = g.FindEntry(pick.m_sEntry);
-			if (!e || e.m_bBlocked)
-			{
-				m_aPicks.RemoveOrdered(i);
-				changed = true;
-				continue;
-			}
-
-			if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-				continue;
-
-			// a count outside the entry's bounds is read clamped everywhere; write the clamp back
-			array<ref RK29_ChoicePick> single = {};
-			single.Insert(pick);
-			int bounded = RK29_GroupAnswer.PickedCount(g, e, single);
-			if (bounded != pick.m_iCount)
-			{
-				pick.m_iCount = bounded;
-				changed = true;
-			}
-		}
-
-		// a BUDGETED group whose picks overspend is issued as its authored defaults wholesale
-		// (ResolveCounts); its picks go the same way so the wire says what the kit issues
-		foreach (RK29_ResolvedGroup budgeted : m_aOffer)
-		{
-			if (!budgeted || budgeted.m_eKind != RK29_EChoiceKind.BUDGETED || budgeted.m_iBudget <= 0)
-				continue;
-			if (RK29_GroupAnswer.SpendOf(budgeted, m_aPicks) <= budgeted.m_iBudget)
-				continue;
-			if (DropPicksOf(budgeted.m_sId))
-				changed = true;
-		}
-		return changed;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected bool DropPicksOf(string groupId)
-	{
-		bool dropped = false;
-		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
-		{
-			if (!m_aPicks[i] || m_aPicks[i].m_sGroup != groupId)
-				continue;
-			m_aPicks.RemoveOrdered(i);
-			dropped = true;
-		}
-		return dropped;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The whole rebuild, in the one order all three flows that move the offer need. The order is
 	//! load-bearing: the tiles picture the body's guns and the weight row weighs the body itself, so
 	//! the body must carry the new kit before either is stamped. one resolve feeds all three, and the
@@ -899,17 +596,16 @@ class RK29_LoadoutMenu
 		// it was about
 		HideApplyError();
 
-		RebuildOffer();
+		m_Edit.Refresh();
 
 		// the panel itself can have gone away with what moved the offer - a weapon swap takes that
 		// weapon's own groups with it - and then both of its folds go too
-		if (m_Detail.OpenGroup() != "" && !RK29_KitOffer.FindGroup(m_aOffer, m_Detail.OpenGroup()))
+		if (m_Detail.OpenGroup() != "" && !m_Edit.Group(m_Detail.OpenGroup()))
 			m_Detail.ClearFold();
 
 		// a weapon pick keeps its own group selected - only the owned set behind it swaps - but a
 		// override can still take the group itself away
-		if (m_Detail.SelectedWeaponGroup() != ""
-			&& !RK29_KitOffer.FindGroup(m_aOffer, m_Detail.SelectedWeaponGroup()))
+		if (m_Detail.SelectedWeaponGroup() != "" && !m_Edit.Group(m_Detail.SelectedWeaponGroup()))
 			m_Detail.SetSelectedWeaponGroup("");
 
 		DressMannequin();
@@ -929,84 +625,20 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! EXCLUSIVE groups: one pick per group, so the group's old pick goes first. The count is inert
-	//! on such a group, with one exception: a loaded selector reads it as
-	//! RK29_LoadedChamber.LOADED_PICK_EMPTY, and OnLoadedToggle is the only caller that passes it.
-	void SetPick(string groupId, string entryId, int count = 1)
+	//! Before the tiles, which picture the guns on this body, and the info band, which weighs it. A body
+	//! that could not be dressed is taken away, not left in the last kit.
+	protected void DressMannequin()
 	{
-		// read before the old pick goes: only a real change of gear set or variant resets anything
-		RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_aOffer, groupId);
-		RK29_ResolvedEntry previous = null;
-		if (g && g.IsGearSetGroup())
-			previous = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
-
-		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
+		RK29_Kit kit = m_Edit.Kit();
+		RK29_ResolvedKit resolved = m_Edit.Resolved();
+		if (!kit || !resolved)
 		{
-			if (m_aPicks[i] && m_aPicks[i].m_sGroup == groupId)
-				m_aPicks.Remove(i);
+			m_Mannequin.ClearMannequin();
+			return;
 		}
 
-		RK29_ChoicePick pick = new RK29_ChoicePick();
-		pick.m_sGroup = groupId;
-		pick.m_sEntry = entryId;
-		pick.m_iCount = count;
-		m_aPicks.Insert(pick);
-
-		if (g && g.IsGearSetGroup() && (!previous || previous.m_sId != entryId))
-			ClearGearSetPicks(g);
+		m_Mannequin.DressLoaded(kit.m_SideKit.m_Side.m_sBodyPrefab, resolved, "mannequin '" + kit.m_sName + "'");
 	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Switching gear set or variant starts the whole set at its defaults, as switching guns does.
-	//! Needed because a pick outlives its group (DropBlockedPicks keeps a pick whose group is not
-	//! offered) and a set's groups are keyed by their own ids whichever variant is picked: a
-	//! Gunner's 3 pods would otherwise ride over to the Assistant, and a set picked again would come
-	//! back as it was left.
-	protected void ClearGearSetPicks(notnull RK29_ResolvedGroup g)
-	{
-		array<string> cleared = {};
-		if (g.m_sOwnerGearSet != "")
-		{
-			RK29_EntryGearSet gearSet = RK29_GearSetOffer.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
-			if (gearSet)
-				gearSet.CollectGroupIds(cleared, false);
-		}
-		else
-		{
-			foreach (RK29_ResolvedEntry e : g.m_aEntries)
-			{
-				RK29_EntryGearSet each = null;
-				if (e)
-					each = RK29_EntryGearSet.Cast(e.m_Def);
-				if (each)
-					each.CollectGroupIds(cleared);
-			}
-		}
-
-		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
-		{
-			if (m_aPicks[i] && cleared.Contains(m_aPicks[i].m_sGroup))
-				m_aPicks.RemoveOrdered(i);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! COUNTED/BUDGETED groups: one pick per (group, entry) pair, carrying the count.
-	void SetCount(string groupId, string entryId, int newCount)
-	{
-		for (int i = m_aPicks.Count() - 1; i >= 0; i--)
-		{
-			if (m_aPicks[i] && m_aPicks[i].m_sGroup == groupId && m_aPicks[i].m_sEntry == entryId)
-				m_aPicks.Remove(i);
-		}
-
-		RK29_ChoicePick pick = new RK29_ChoicePick();
-		pick.m_sGroup = groupId;
-		pick.m_sEntry = entryId;
-		pick.m_iCount = newCount;
-		m_aPicks.Insert(pick);
-	}
-
 	//------------------------------------------------------------------------------------------------
 	//! Gives one widget of a stamped row the identity a click carries back: which kind of row and
 	//! which row of that kind. A layout with no such button is named in the log and left unwired -
@@ -1129,96 +761,6 @@ class RK29_LoadoutMenu
 		Widget plate = row.FindAnyWidget(plateName);
 		if (plate)
 			plate.SetVisible(toggled);
-	}
-
-	//============================================================================================
-	// Mannequin
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	//! Re-dress the mannequin from the open kit and the picks as they stand. Run on every offer
-	//! change, before BuildTiles and BuildInfoPanel, and three readers depend on that order: the
-	//! weapon tiles read their guns off this body, the detail band draws him, the info band weighs
-	//! him. The body carries the whole kit, cargo included - DressLoaded runs RK29_KitApply.Place,
-	//! the same pass a live soldier gets - about 14 ms a pick, the price of a right weight row. On
-	//! failure the body is taken away, not left dressed as the last kit.
-	protected void DressMannequin()
-	{
-		m_PreviewKit = null;
-
-		RK29_SideKit sideKit = CurrentKit();
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		RK29_Kit kit;
-		if (sideKit && mgr)
-			kit = mgr.Kits().Find(sideKit.m_sKitName);
-		if (!kit)
-		{
-			m_Mannequin.ClearMannequin();
-			return;
-		}
-
-		RK29_ResolvedKit resolved = kit.Resolve(mgr.Setup(), m_aPicks);
-
-		// kept for the Appearance tab, which needs the resolved clothing rather than the offer
-		m_PreviewKit = resolved.m_Kit;
-
-		// a dress that could not stand a body up takes the old one away rather than leaving the previous
-		// kit's soldier for the tiles to picture and the weight row to state
-		m_Mannequin.DressLoaded(sideKit.m_Side.m_sBodyPrefab, resolved,
-			"mannequin '" + sideKit.m_sKitName + "'");
-	}
-
-	//------------------------------------------------------------------------------------------------
-	string ResolvedWeaponIdOf(notnull RK29_ResolvedGroup g)
-	{
-		RK29_ResolvedEntry e = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
-		if (!e)
-			return "";
-
-		RK29_EntryWeapon w = RK29_EntryWeapon.Cast(e.m_Def);
-		if (!w)
-			return "";
-
-		return w.m_sWeapon;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A set's variant group, but only where it is a choice: one variant would promise a decision
-	//! that does not exist.
-	RK29_ResolvedGroup VariantChoiceOf(string setId)
-	{
-		RK29_ResolvedGroup variants = RK29_KitOffer.FindGroup(m_aOffer, RK29_EntryGearSet.VariantIdOf(setId));
-		if (variants && variants.AnswerCount() > 1)
-			return variants;
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What an EXCLUSIVE tile's row is named: the one thing this group currently gives the kit, by
-	//! name - the caption above has already said which group is being answered. Counted groups never
-	//! come here: their row carries a chip per item, because one name cannot say how many of each.
-	string ExclusiveTileSummary(notnull RK29_ResolvedGroup g)
-	{
-		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
-		if (!chosen)
-			return "None";
-
-		string label = chosen.Label();
-
-		// a gear set's tile also says which half of it this player carries - "BGM-71 TOW - Assistant".
-		// Asked of the top-level pick only, and only where a variant list exists to answer it. ASCII
-		// dash, not a middle dot: no script literal in the mod carries a non-ASCII character
-		if (g.IsGearSetPick())
-		{
-			RK29_ResolvedGroup variants = VariantChoiceOf(chosen.m_sId);
-			if (variants)
-			{
-				RK29_ResolvedEntry variant = RK29_GroupAnswer.PickedEntry(variants, m_aPicks);
-				if (variant)
-					label += " - " + variant.Label();
-			}
-		}
-
-		return label;
 	}
 
 	//============================================================================================
@@ -1458,12 +1000,12 @@ class RK29_LoadoutMenu
 		// by id: a kit carrying two grenade launchers offers their grenades twice, and picks are keyed
 		// by group id, so both copies are the same shortfall said once
 		array<string> named = {};
-		foreach (RK29_ResolvedGroup g : m_aOffer)
+		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
 		{
 			if (!g || named.Contains(g.m_sId))
 				continue;
 
-			int spend = RK29_GroupAnswer.SpendOf(g, m_aPicks);
+			int spend = m_Edit.SpendOf(g);
 			if (!g.UnderMin(spend))
 				continue;
 
@@ -1473,7 +1015,7 @@ class RK29_LoadoutMenu
 		}
 
 		array<string> ordered = {};
-		foreach (RK29_ResolvedGroup g : m_aOffer)
+		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
 		{
 			if (!g || !g.m_bOffersLoadOrder || ordered.Contains(g.m_sId))
 				continue;
@@ -1487,7 +1029,7 @@ class RK29_LoadoutMenu
 
 		// over the wire's caps the server refuses the whole list and issues every default in silence.
 		// The list's length is the offer's, not the player's doing, so this is a config fault to report
-		if (!RK29_ChoicePicks.WireFits(CurrentWire()))
+		if (!RK29_ChoicePicks.WireFits(m_Edit.Wire()))
 			outReasons.Insert("This kit is too large to send - please report it to the mod team");
 
 		// the dress the preview just ran is what answers this: anything it could not place is gear the
@@ -1561,19 +1103,19 @@ class RK29_LoadoutMenu
 	//! Sends the picks and changes nothing locally - the menu stays open for another edit and apply.
 	protected void Confirm()
 	{
-		RK29_SideKit sideKit = CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Edit.Kit();
+		if (!kit)
 			return;
 
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (!pc)
 			return;
 
-		string wire = CurrentWire();
-		RK29_QuickBarRestore.NoteIntent(sideKit.m_sKitName, m_Info.ChosenPresetName(sideKit, wire));
-		pc.RK29_RequestKit(sideKit.m_sKitName, wire);
+		string wire = m_Edit.Wire();
+		RK29_QuickBarRestore.NoteIntent(kit.m_sName, m_Info.ChosenPresetName(wire));
+		pc.RK29_RequestKit(kit.m_sName, wire);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: applying '%1' picks='%2'",
-			sideKit.m_sKitName, wire));
+			kit.m_sName, wire));
 	}
 
 }

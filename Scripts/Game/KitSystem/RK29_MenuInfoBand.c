@@ -127,21 +127,21 @@ class RK29_MenuInfoBand
 		m_aPresetRows.Clear();
 		m_aPresetAnchors.Clear();
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		// Weight first: it pins the one number that moves on every pick to the top of the band, where it
 		// stands in the same place on every kit
 		BuildWeightSection();
 
-		RK29_KitStruct kit = m_Menu.PreviewKit();
-		if (kit && kit.m_aTraits)
-			BuildTraitSection(kit);
+		RK29_ResolvedKit resolved = m_Menu.Edit().Resolved();
+		if (resolved && resolved.m_Kit.m_aTraits)
+			BuildTraitSection(resolved.m_Kit);
 
 		// Last, and below traits: the only section about the player rather than the kit, and the only one
 		// that grows - a band whose top half moved would put weight somewhere new on every save
-		BuildPresetSection(sideKit);
+		BuildPresetSection(kit);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -260,19 +260,19 @@ class RK29_MenuInfoBand
 	//! An outdated kit never lights once loaded: what loads is not what it holds.
 	//! Stamped even when the store holds nothing - the Standard row and the name box are what an
 	//! empty section is for.
-	protected void BuildPresetSection(notnull RK29_SideKit sideKit)
+	protected void BuildPresetSection(notnull RK29_Kit kit)
 	{
-		if (sideKit.m_sKitName == "")
+		if (kit.m_sName == "")
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
 		if (!store)
 			return;
 
-		string currentWire = m_Menu.CurrentWire();
+		string currentWire = m_Menu.Edit().Wire();
 
 		array<RK29_KitPreset> presets = {};
-		store.PresetsFor(sideKit.m_sKitName, presets);
+		store.PresetsFor(kit.m_sName, presets);
 
 		// Exactly one row lights, and which one is computed from the picks - not remembered - so a
 		// count nudged after a load lights nothing. Two rows CAN hold the same wire, though: a kit
@@ -292,7 +292,7 @@ class RK29_MenuInfoBand
 			if (lit < 0)
 				lit = i;
 
-			if (ChosenKey(sideKit, candidate.m_sName) == m_sChosenPreset)
+			if (ChosenKey(kit, candidate.m_sName) == m_sChosenPreset)
 			{
 				lit = i;
 				break;
@@ -305,7 +305,7 @@ class RK29_MenuInfoBand
 		if (caption)
 			m_Menu.HoverTip().AttachHoverTip(caption, PRESETS_HINT, m_aInfoTipHandlers, false, true);
 
-		StampStandardRow(currentWire == m_Menu.StandardWire(sideKit) && lit < 0);
+		StampStandardRow(currentWire == m_Menu.Edit().StandardWire() && lit < 0);
 
 		foreach (int i, RK29_KitPreset preset : presets)
 		{
@@ -346,7 +346,7 @@ class RK29_MenuInfoBand
 	//! which is why the row carries a mouse probe. Whether it is lit is the caller's answer.
 	//! - Healthy - plain white, no suffix, no tip.
 	//! - Outdated - amber name and "(outdated)", the tip names the changed sections. It still loads:
-	//!   survivors apply and the rest degrade as a stale wire does (DropBlockedPicks).
+	//!   survivors apply and the rest degrade as a stale wire does (RK29_KitEdit.DropRuledOut).
 	//! - Old format - a dialect this build does not speak, so the click does nothing. Dimmed and
 	//!   named on the row, because a row that ignores a click has to say why; delete still works.
 	protected void StampPresetRow(notnull RK29_KitPreset preset, bool lit)
@@ -451,12 +451,12 @@ class RK29_MenuInfoBand
 	//------------------------------------------------------------------------------------------------
 	//! The tie-break key for one preset of one kit. "" for a kit with no name, which can
 	//! never equal a stored key - so a half-built kit ties nothing rather than tying everything.
-	protected static string ChosenKey(RK29_SideKit sideKit, string name)
+	protected static string ChosenKey(RK29_Kit kit, string name)
 	{
-		if (!sideKit || sideKit.m_sKitName == "" || name == "")
+		if (!kit || kit.m_sName == "" || name == "")
 			return "";
 
-		return sideKit.m_sKitName + "|" + name;
+		return kit.m_sName + "|" + name;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -496,11 +496,11 @@ class RK29_MenuInfoBand
 	{
 		outSections = "";
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return 0;
 
-		string cacheKey = sideKit.m_sKitName + "|" + preset.m_sPicks;
+		string cacheKey = kit.m_sName + "|" + preset.m_sPicks;
 		int known;
 		if (m_mPresetStaleCache.Find(cacheKey, known))
 		{
@@ -511,7 +511,7 @@ class RK29_MenuInfoBand
 		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		array<ref RK29_ResolvedGroup> changed = {};
 		int gone;
-		int counted = RK29_SavedPicks.ChangedCount(sideKit, setup, preset.m_sPicks, changed, gone);
+		int counted = RK29_SavedPicks.ChangedCount(kit.m_SideKit, setup, preset.m_sPicks, changed, gone);
 		if (counted < 0)
 			return 0;
 
@@ -551,24 +551,21 @@ class RK29_MenuInfoBand
 
 	//------------------------------------------------------------------------------------------------
 	//! The Standard row: the session's picks for this kit are thrown away and the authored defaults
-	//! come back. A fresh array and not a cleared one - the array parked in s_mSavedPicks under a
-	//! kit the player may switch back to must not be emptied out from under it. The empty set is
-	//! parked in its turn, deliberately: a reset the menu forgot the moment it closed would not be a
-	//! reset.
+	//! come back. The empty set is parked like any other, so the reset is still there after a reopen.
 	void OnPresetStandardClicked()
 	{
 		// already standing at the authored defaults - StandardWire IS that condition - so there is
 		// nothing to throw away and no reason to re-dress the soldier to reach the kit they wear
-		if (m_Menu.CurrentWire() == m_Menu.StandardWire(m_Menu.CurrentKit()))
+		if (m_Menu.Edit().Wire() == m_Menu.Edit().StandardWire())
 			return;
 
-		m_Menu.SetPicks(new array<ref RK29_ChoicePick>());
+		m_Menu.Edit().LoadWire("");
 		m_Menu.AfterPickChanged();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! A preset row: its picks replace this kit's session picks wholesale. An outdated kit loads
-	//! as today's config answers it - DropBlockedPicks, see PresetStaleCount. No confirmation
+	//! as today's config answers it - RK29_KitEdit.DropRuledOut, see PresetStaleCount. No confirmation
 	//! dialog, and the unapplied edits it overwrites are a real cost, spent knowingly: a dialog would
 	//! tax every load to save the occasional misclick, which Standard and the other presets undo
 	//! anyway. A dialect this build cannot read does nothing but log.
@@ -578,15 +575,15 @@ class RK29_MenuInfoBand
 		if (name == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
 		if (!store)
 			return;
 
-		RK29_KitPreset preset = store.Find(sideKit.m_sKitName, name);
+		RK29_KitPreset preset = store.Find(kit.m_sName, name);
 		if (!preset)
 			return;
 
@@ -598,13 +595,13 @@ class RK29_MenuInfoBand
 			return;
 		}
 
-		string chosen = ChosenKey(sideKit, name);
+		string chosen = ChosenKey(kit, name);
 
 		// Already wearing it. Parsing the wire back would rebuild the offer, re-dress the mannequin
 		// and restamp all three columns to arrive exactly where it started - and the dress alone is
 		// the ~14 ms of it. The comparison is sound because both sides are full expanded lists and
-		// the live picks have already been through DropBlockedPicks.
-		if (m_Menu.CurrentWire() == preset.m_sPicks)
+		// the live picks have already been through DropRuledOut.
+		if (m_Menu.Edit().Wire() == preset.m_sPicks)
 		{
 			// but the plate can still have to move: twins share a wire, so clicking the other one
 			// changes which row is chosen without changing a single pick. The band alone, no dress.
@@ -620,8 +617,7 @@ class RK29_MenuInfoBand
 		// in there, and this is what tells it which of several identical wires the player meant
 		m_sChosenPreset = chosen;
 
-		m_Menu.SetPicks(new array<ref RK29_ChoicePick>());
-		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, m_Menu.Picks());
+		m_Menu.Edit().LoadWire(preset.m_sPicks);
 		m_Menu.AfterPickChanged();
 	}
 
@@ -639,13 +635,13 @@ class RK29_MenuInfoBand
 		// only when there is something to clear
 		bool canSaveBar;
 		bool hasBar;
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
+		RK29_Kit kit = m_Menu.Edit().Kit();
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (sideKit && store)
+		if (kit && store)
 		{
-			hasBar = store.QuickBarOf(sideKit.m_sKitName, name) != "";
+			hasBar = store.QuickBarOf(kit.m_sName, name) != "";
 			canSaveBar = RK29_QuickBar.SaveableBody() != null
-				&& RK29_KitPresetStorage.CanLoad(store.Find(sideKit.m_sKitName, name));
+				&& RK29_KitPresetStorage.CanLoad(store.Find(kit.m_sName, name));
 		}
 
 		m_Menu.PresetMenu().Open(PresetAnchor(index), name, canSaveBar, hasBar);
@@ -654,17 +650,18 @@ class RK29_MenuInfoBand
 	//------------------------------------------------------------------------------------------------
 	//! The saved kit the player last chose that holds exactly these picks, "" when none does - the
 	//! same tie-break the lit row takes, so applying a twin restores THAT twin's quick bar.
-	string ChosenPresetName(RK29_SideKit sideKit, string wire)
+	string ChosenPresetName(string wire)
 	{
+		RK29_Kit kit = m_Menu.Edit().Kit();
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (!sideKit || !store)
+		if (!kit || !store)
 			return "";
 
 		array<RK29_KitPreset> presets = {};
-		store.PresetsFor(sideKit.m_sKitName, presets);
+		store.PresetsFor(kit.m_sName, presets);
 		foreach (RK29_KitPreset preset : presets)
 		{
-			if (preset && preset.m_sPicks == wire && ChosenKey(sideKit, preset.m_sName) == m_sChosenPreset)
+			if (preset && preset.m_sPicks == wire && ChosenKey(kit, preset.m_sName) == m_sChosenPreset)
 				return preset.m_sName;
 		}
 
@@ -681,16 +678,16 @@ class RK29_MenuInfoBand
 		if (name == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (!store || !store.Reorder(sideKit.m_sKitName, name, newPos))
+		if (!store || !store.Reorder(kit.m_sName, name, newPos))
 			return;
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: moved preset '%1' of %2 to position %3",
-			name, sideKit.m_sKitName, newPos));
+			name, kit.m_sName, newPos));
 
 		// Next frame, for the reason OnPresetNameCommitted defers its own: the rebuild frees every
 		// preset row, and this one runs inside a mouse-up dispatch that is not finished with them.
@@ -713,25 +710,25 @@ class RK29_MenuInfoBand
 		if (name == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
 		if (!store)
 			return;
 
-		string wire = m_Menu.CurrentWire();
-		if (!WireSavable(name, wire) || !store.Save(sideKit.m_sKitName, name, wire))
+		string wire = m_Menu.Edit().Wire();
+		if (!WireSavable(name, wire) || !store.Save(kit.m_sName, name, wire))
 			return;
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: overwrote preset '%1' of %2 picks='%3'",
-			name, sideKit.m_sKitName, wire));
-		RememberSavedAsWorn(sideKit, name, wire);
+			name, kit.m_sName, wire));
+		RememberSavedAsWorn(kit, name, wire);
 		// a refusal on screen can be about this preset's old picks
 		m_Menu.HideApplyError();
-		RecheckQuickBar(sideKit, name);
-		m_sChosenPreset = ChosenKey(sideKit, name);
+		RecheckQuickBar(kit, name);
+		m_sChosenPreset = ChosenKey(kit, name);
 		BuildInfoPanel();
 	}
 
@@ -747,16 +744,16 @@ class RK29_MenuInfoBand
 		if (name == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (!store || !store.Delete(sideKit.m_sKitName, name))
+		if (!store || !store.Delete(kit.m_sName, name))
 			return;
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: deleted preset '%1' of %2", name,
-			sideKit.m_sKitName));
+			kit.m_sName));
 		// a refusal on screen can name the preset just deleted
 		m_Menu.HideApplyError();
 		BuildInfoPanel();
@@ -775,12 +772,12 @@ class RK29_MenuInfoBand
 		if (name == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
+		RK29_Kit kit = m_Menu.Edit().Kit();
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (!sideKit || !store)
+		if (!kit || !store)
 			return;
 
-		RK29_KitPreset preset = store.Find(sideKit.m_sKitName, name);
+		RK29_KitPreset preset = store.Find(kit.m_sName, name);
 		if (!RK29_KitPresetStorage.CanLoad(preset))
 			return;
 
@@ -798,7 +795,7 @@ class RK29_MenuInfoBand
 		}
 
 		array<ResourceName> missing = {};
-		if (!RK29_QuickBar.MissingFrom(sideKit.m_sKitName, preset.m_sPicks, bar, missing))
+		if (!RK29_QuickBar.MissingFrom(kit.m_sName, preset.m_sPicks, bar, missing))
 		{
 			Print(string.Format("[RK29] loadout menu: quick bar not saved to '%1' - the kit did not"
 				+ " resolve", name), LogLevel.WARNING);
@@ -817,31 +814,31 @@ class RK29_MenuInfoBand
 		}
 
 		string value = RK29_QuickBar.Encode(bar);
-		if (!store.SetQuickBar(sideKit.m_sKitName, name, value))
+		if (!store.SetQuickBar(kit.m_sName, name, value))
 			return;
 
 		// the button's own click is not authored, so a refusal plays only the fail sound
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.CLICK);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: saved quick bar of preset '%1' of %2 qs=%3",
-			name, sideKit.m_sKitName, value));
+			name, kit.m_sName, value));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! A saved kit's picks just changed under its saved quick bar (Save keeps the bar on an
 	//! overwrite). A bar the new picks no longer carry is dropped and the band says why: kept, it
 	//! would fail and notify on every spawn in that kit (RK29_QuickBarRestore.GiveUp).
-	protected void RecheckQuickBar(notnull RK29_SideKit sideKit, string name)
+	protected void RecheckQuickBar(notnull RK29_Kit kit, string name)
 	{
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
 		if (!store)
 			return;
 
-		string value = store.QuickBarOf(sideKit.m_sKitName, name);
+		string value = store.QuickBarOf(kit.m_sName, name);
 		array<string> guids = {};
 		if (value == "" || !RK29_QuickBar.Decode(value, guids))
 			return;
 
-		RK29_KitPreset preset = store.Find(sideKit.m_sKitName, name);
+		RK29_KitPreset preset = store.Find(kit.m_sName, name);
 		if (!preset)
 			return;
 
@@ -850,15 +847,15 @@ class RK29_MenuInfoBand
 			bar.Insert(guid);
 
 		array<ResourceName> missing = {};
-		if (!RK29_QuickBar.MissingFrom(sideKit.m_sKitName, preset.m_sPicks, bar, missing)
+		if (!RK29_QuickBar.MissingFrom(kit.m_sName, preset.m_sPicks, bar, missing)
 			|| missing.IsEmpty())
 			return;
 
-		if (!store.SetQuickBar(sideKit.m_sKitName, name, ""))
+		if (!store.SetQuickBar(kit.m_sName, name, ""))
 			return;
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: dropped the quick bar of preset '%1' of %2"
-			+ " - its new picks no longer carry qs=%3", name, sideKit.m_sKitName, value));
+			+ " - its new picks no longer carry qs=%3", name, kit.m_sName, value));
 
 		array<string> lines = {};
 		RK29_MenuWords.DroppedLines(missing, lines);
@@ -885,13 +882,13 @@ class RK29_MenuInfoBand
 
 		m_Menu.HideApplyError();
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
+		RK29_Kit kit = m_Menu.Edit().Kit();
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
-		if (!sideKit || !store || !store.SetQuickBar(sideKit.m_sKitName, name, ""))
+		if (!kit || !store || !store.SetQuickBar(kit.m_sName, name, ""))
 			return;
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: cleared quick bar of preset '%1' of %2",
-			name, sideKit.m_sKitName));
+			name, kit.m_sName));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -911,40 +908,40 @@ class RK29_MenuInfoBand
 		if (typed == "")
 			return;
 
-		RK29_SideKit sideKit = m_Menu.CurrentKit();
-		if (!sideKit)
+		RK29_Kit kit = m_Menu.Edit().Kit();
+		if (!kit)
 			return;
 
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
 		if (!store)
 			return;
 
-		string wire = m_Menu.CurrentWire();
+		string wire = m_Menu.Edit().Wire();
 		if (!WireSavable(typed, wire))
 			return;
 
-		if (!store.Save(sideKit.m_sKitName, typed, wire))
+		if (!store.Save(kit.m_sName, typed, wire))
 		{
 			Print(string.Format("[RK29] loadout menu: preset '%1' was not saved - %2 already"
-				+ " holds %3 presets", typed, sideKit.m_sKitName,
+				+ " holds %3 presets", typed, kit.m_sName,
 				RK29_KitPresetStorage.MAX_PER_KIT), LogLevel.NORMAL);
 			return;
 		}
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: saved preset '%1' of %2 picks='%3'",
-			typed, sideKit.m_sKitName, wire));
+			typed, kit.m_sName, wire));
 
 		m_Menu.Detail().GuardedSetText(edit, "");
-		RememberSavedAsWorn(sideKit, typed, wire);
+		RememberSavedAsWorn(kit, typed, wire);
 		// a refusal on screen can be about the old picks of the preset this name overwrote
 		m_Menu.HideApplyError();
-		RecheckQuickBar(sideKit, typed);
+		RecheckQuickBar(kit, typed);
 
 		// the kit just saved is the one on screen, and it is saved from picks some OTHER preset may
 		// already hold - without this the new row is stamped dark while its older twin keeps the
 		// plate. The typed name is the stored name: the box caps its own length at MAX_NAME_LENGTH,
 		// so Save's cap cannot shorten it further and only the trim can move it.
-		m_sChosenPreset = ChosenKey(sideKit, typed);
+		m_sChosenPreset = ChosenKey(kit, typed);
 		// next frame - see RK29_LoadoutMenu.AfterPickChangedDeferred: the rebuild destroys this box
 		GetGame().GetCallqueue().CallLater(BuildInfoPanelDeferred, 0, false);
 	}
@@ -971,19 +968,19 @@ class RK29_MenuInfoBand
 	//! not what is on screen: an edited kit saved under a name is a kit the player has not worn.
 	//!
 	//! A worn wire of "" is the server's own default seed, which is the Standard kit.
-	protected void RememberSavedAsWorn(notnull RK29_SideKit sideKit, string name, string wire)
+	protected void RememberSavedAsWorn(notnull RK29_Kit kit, string name, string wire)
 	{
-		if (sideKit.m_sKitName == "" || RK29_LocalStash.Kit() != sideKit.m_sKitName)
+		if (kit.m_sName == "" || RK29_LocalStash.Kit() != kit.m_sName)
 			return;
 
 		string worn = RK29_LocalStash.Picks();
 		if (worn == "")
-			worn = m_Menu.StandardWire(sideKit);
+			worn = m_Menu.Edit().StandardWire();
 		if (worn != wire)
 			return;
 
 		RK29_KitLastUsedStore store = RK29_KitLastUsedStore.GetInstance();
 		if (store)
-			store.MarkPreset(sideKit.m_sKitName, name);
+			store.MarkPreset(kit.m_sName, name);
 	}
 }

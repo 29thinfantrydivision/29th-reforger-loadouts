@@ -517,7 +517,7 @@ class RK29_LintLists
 	//! Both ways an authored budget leaves a group unusable before anyone has picked anything.
 	//!
 	//! Over the ceiling: spend is measured with defaults standing in for unpicked rows, so the group
-	//! is over budget with no picks at all, DropBlockedPicks then discards every pick of it on each
+	//! is over budget with no picks at all, RK29_KitEdit.DropRuledOut then discards every pick of it on each
 	//! rebuild, and the stepper's down-step lands back on the default - the player can neither raise
 	//! nor lower a row.
 	//!

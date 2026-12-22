@@ -3,7 +3,7 @@
 //! What players chose is server state, so RK29_PlayerKits.KitFor asked on a client always answers
 //! the side default. Not authoritative: it decides the deploy row's icon and name, which
 //! re-check it against the live offer, and the picks F4 opens with for that kit
-//! (RK29_LoadoutMenu.LoadPicks), which only matches the kit name.
+//! (RK29_KitEdit.Load), which only matches the kit name.
 //------------------------------------------------------------------------------------------------
 class RK29_LocalStash
 {
