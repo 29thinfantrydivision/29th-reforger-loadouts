@@ -844,7 +844,8 @@ class RK29_KitManager
 		// otherwise is not one this server issues. Dropped rather than clamped: the player's own menu
 		// has already told them which group is short, and quietly issuing something else would put
 		// gear on the body that nobody chose
-		string shortGroup = RK29_KitOffer.FirstUnderMinGroup(sideKit, m_Setup, sel.m_aPicks);
+		RK29_KitOffer asked = RK29_OfferBuilder.Build(sideKit, m_Setup, sel.m_aPicks);
+		string shortGroup = asked.FirstUnderMinGroup();
 		if (shortGroup != "")
 		{
 			Print(string.Format("[RK29] kit request refused - '%1' picks leave group '%2' under its"
@@ -1067,17 +1068,14 @@ class RK29_KitManager
 
 		// choice groups at their defaults, so every m_mKits reader sees what a choiceless request
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
-		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_OfferBuilder.BuildOffer(sideKit, m_Setup, null, offer);
+		RK29_KitOffer offer = RK29_OfferBuilder.Build(sideKit, m_Setup, null);
 		if (Replication.IsServer())
 			RK29_LintClothes.VerifyWornStarts(sideKit, m_Setup);
-		if (!offer.IsEmpty())
+		if (!offer.m_aGroups.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
-			array<ref RK29_AttachmentOrder> defaultOrders;
-			ResourceName defaultOptic;
-			RK29_KitIssue.Apply(composed, offer, null, m_Setup, defaultLoadedMags, defaultOrders,
-				defaultOptic);
+			array<ref RK29_AttachmentOrder> defaultOrders = {};
+			RK29_KitIssue.Apply(composed, offer, defaultLoadedMags, defaultOrders);
 		}
 
 		return composed;
@@ -1580,16 +1578,13 @@ class RK29_KitManager
 	//! because an underbarrel launcher is a second chamber on the same gun. orders is the one
 	//! attachment channel - optics, bayonets and Nones alike - each bound to the weapon slot of
 	//! the gun whose definition owns the group; three parallel outputs could only speak about the
-	//! primary, which is why a SMAW in slot 1 never got its sight. resolvedOptic is for the
-	//! client preview only.
+	//! primary, which is why a SMAW in slot 1 never got its sight.
 	protected void ResolveSelection(RK29_KitStruct kit, RK29_SideKit sideKit, RK29_PlayerSelection sel,
 		out RK29_KitStruct edited,
 		out map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		out array<ref RK29_AttachmentOrder> orders,
-		out ResourceName resolvedOptic = ResourceName.Empty)
+		out array<ref RK29_AttachmentOrder> orders)
 	{
 		orders = {};
-		resolvedOptic = ResourceName.Empty;
 		loadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
 
 		RK29_KitStruct base = m_mKitsBase.Get(kit.m_sKitName);
@@ -1604,11 +1599,11 @@ class RK29_KitManager
 		map<string, int> weaponIdSlots = new map<string, int>();
 		if (sideKit)
 		{
-			RK29_OfferBuilder.BuildOffer(sideKit, m_Setup, sel.m_aPicks, offer);
+			RK29_KitOffer built = RK29_OfferBuilder.Build(sideKit, m_Setup, sel.m_aPicks);
+			offer = built.m_aGroups;
 			if (!offer.IsEmpty())
 			{
-				RK29_KitIssue.Apply(edited, offer, sel.m_aPicks, m_Setup, loadedMags, orders,
-					resolvedOptic);
+				RK29_KitIssue.Apply(edited, built, loadedMags, orders);
 
 				map<string, int> groupSlots = new map<string, int>();
 				RK29_WeaponClaims.BuildWeaponSlotMap(offer, sel.m_aPicks, m_Setup,
@@ -1671,12 +1666,11 @@ class RK29_KitManager
 	//! orders and loaded magazines come back out because the mannequin is dressed by the real
 	//! apply pass and then weighed.
 	bool RK29_ResolvePreviewKit(string kitName, array<ref RK29_ChoicePick> picks,
-		out RK29_KitStruct edited, out ResourceName previewOptic,
+		out RK29_KitStruct edited,
 		out array<ref RK29_AttachmentOrder> orders,
 		out map<int, ref array<ref RK29_LoadedPick>> loadedMags)
 	{
 		edited = null;
-		previewOptic = ResourceName.Empty;
 		orders = null;
 		loadedMags = null;
 
@@ -1701,8 +1695,7 @@ class RK29_KitManager
 
 		map<int, ref array<ref RK29_LoadedPick>> resolvedMags;
 		array<ref RK29_AttachmentOrder> resolvedOrders;
-		ResolveSelection(kit, m_Setup.FindKit(kitName), sel, edited, resolvedMags, resolvedOrders,
-			previewOptic);
+		ResolveSelection(kit, m_Setup.FindKit(kitName), sel, edited, resolvedMags, resolvedOrders);
 		orders = resolvedOrders;
 		loadedMags = resolvedMags;
 		return edited != null;
@@ -2093,7 +2086,7 @@ class RK29_KitManager
 
 		// Nobody can see these outside briefing. The event path is memo reads now, so the death
 		// that most often triggers this in a live round is cheap - but the verification sweep
-		// still costs a full BuildOffer per living player, and there is still nothing to show any
+		// still costs a full RK29_OfferBuilder.Build per living player, and there is still nothing to show any
 		// of it to. Nothing is cleared on the way out; the first pass after briefing returns
 		// overwrites it.
 		if (!IsBriefing())
@@ -2130,7 +2123,7 @@ class RK29_KitManager
 
 			// the tally counts optics, not men: one player can be carrying two magnified sights.
 			// DO NOT fold the call into the add - Enforce replaces a held array read with the last
-			// value of an int/enum foreach run under the call, and BuildOffer ends in face paint's
+			// value of an int/enum foreach run under the call, and RK29_OfferBuilder.Build ends in face paint's
 			// pattern loop: `magnified[idx] + MagnifiedFor_S(...)` read 2 on every US/UK kit. Still
 			// true of the cached read - a memo HIT returns without a foreach, so folding it in
 			// would be right until the first miss, which is the worst way for this to break

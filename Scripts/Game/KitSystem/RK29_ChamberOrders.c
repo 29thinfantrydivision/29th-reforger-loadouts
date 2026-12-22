@@ -145,15 +145,14 @@ class RK29_ChamberOrders
 		if (!chosen)
 			return;
 
-		RK29_EntryItem item = RK29_EntryItem.Cast(chosen.m_Def);
-		if (!item)
+		if (!RK29_EntryItem.Cast(chosen.m_Def))
 			return;
 
 		// The seat is asked of the round this entry names, whether or not any are carried: an empty
 		// pick still has to name the muzzle it empties, and with no round to ask the seat fell to
 		// none, sending a zero-count grenade pick at the rifle's own well instead of the launcher.
 		// The group's own seat is the fallback for an entry naming no round at all.
-		ResourceName round = item.PrefabFor(setup, kit.m_sFactionKey);
+		ResourceName round = chosen.m_sPrefab;
 		RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(ownerPrefab, round);
 		if (seat == RK29_ELoadedSeat.NONE)
 			seat = g.m_eLoadedSeat;
@@ -195,7 +194,7 @@ class RK29_ChamberOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void AddSequenceOrder(notnull RK29_KitStruct kit, notnull RK29_LoadContext ctx,
+	static void AddSequenceOrder(notnull RK29_LoadContext ctx,
 		notnull array<ref RK29_LoadRun> runs, int capacity, notnull RK29_WeaponLoader loader, int slot,
 		bool underbarrel, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
 	{
@@ -207,7 +206,7 @@ class RK29_ChamberOrders
 		array<ResourceName> sequence = {};
 		foreach (int entry : positions)
 		{
-			sequence.Insert(LoadedRoundOf(kit, ctx, entry));
+			sequence.Insert(LoadedRoundOf(ctx, entry));
 		}
 
 		RK29_LoadedPick order = AddLoaderOrder(loadedMags, slot, loader, sequence.Count(), underbarrel,
@@ -216,19 +215,14 @@ class RK29_ChamberOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static ResourceName LoadedRoundOf(notnull RK29_KitStruct kit, notnull RK29_LoadContext ctx,
-		int entry)
+	static ResourceName LoadedRoundOf(notnull RK29_LoadContext ctx, int entry)
 	{
 		if (!ctx.m_Group.m_aEntries.IsIndexValid(entry))
 			return ResourceName.Empty;
 
 		RK29_ResolvedEntry loadedEntry = ctx.m_Group.m_aEntries[entry];
-		RK29_EntryItem loadedItem;
-		if (loadedEntry)
-			loadedItem = RK29_EntryItem.Cast(loadedEntry.m_Def);
-		if (!loadedItem)
+		if (!loadedEntry || !RK29_EntryItem.Cast(loadedEntry.m_Def))
 			return ResourceName.Empty;
-
-		return loadedItem.PrefabFor(ctx.m_Setup, kit.m_sFactionKey);
+		return loadedEntry.m_sPrefab;
 	}
 }

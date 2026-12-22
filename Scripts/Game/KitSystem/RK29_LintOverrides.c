@@ -5,7 +5,7 @@ class RK29_LintOverrides
 {
 	//------------------------------------------------------------------------------------------------
 	//! The shape of each exclusion. What its names reach is VerifyTargetsReached's to say.
-	//! An exclusion that blocks a weapon runs before the weapons are chosen (RK29_OfferBuilder.BuildOffer),
+	//! An exclusion that blocks a weapon runs before the weapons are chosen (RK29_OfferBuilder.Build),
 	//! so its trigger must be a kit-level group: one a weapon owns does not exist yet.
 	static void VerifyExclusions(notnull RK29_KitSetup setup)
 	{
@@ -184,10 +184,8 @@ class RK29_LintOverrides
 		{
 			if (!sideKit)
 				continue;
-			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitOverrides.CollectSubstitutions(sideKit, sideKit.Composition(),
-				setup, subs);
-			foreach (RK29_OverrideSubstitute sub : subs)
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			foreach (RK29_OverrideSubstitute sub : ctx.m_aSubstitutes)
 			{
 				if (sub.m_sReplaceWith == "" || outIds.Contains(sub.m_sReplaceWith))
 					continue;
@@ -227,9 +225,8 @@ class RK29_LintOverrides
 			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
-			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-			foreach (RK29_Override p : overrides)
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			foreach (RK29_Override p : ctx.m_aOverrides)
 			{
 				if (p.m_aAdjust)
 				{
@@ -282,13 +279,10 @@ class RK29_LintOverrides
 				continue;
 
 			array<ref RK29_ResolvedGroup> own = {};
-			RK29_LintKit.CollectOwnGroups(setup, sideKit, comp, own);
-			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			RK29_OfferBuilder.CollectOwnGroups(ctx, own);
 
-			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-			foreach (RK29_Override step : overrides)
+			foreach (RK29_Override step : ctx.m_aOverrides)
 			{
 				if (!step.m_aAdjust)
 					continue;
@@ -301,7 +295,7 @@ class RK29_LintOverrides
 					if (adj.m_iMax == 0)
 						RK29_LintReport.Complain(what + " to a max of 0 - take the row out instead: m_aRemove in"
 							+ " m_aContents, or for ammunition a magazine group without it", said);
-					RK29_LintReport.TallyChange(what + why, RK29_LintKit.KitReaches(setup, sideKit, own, subs, adj.m_sTarget),
+					RK29_LintReport.TallyChange(what + why, RK29_LintKit.KitReaches(ctx, own, adj.m_sTarget),
 						hits, misses);
 				}
 			}
@@ -314,12 +308,12 @@ class RK29_LintOverrides
 					continue;
 				string rule = string.Format("exclusion on '%1' names '", exclusion.m_sWhen);
 				RK29_LintReport.TallyChange(rule + exclusion.m_sWhen + "'" + RK29_LintContext.WhyMissed(setup, exclusion.m_sWhen),
-					RK29_LintKit.KitReaches(setup, sideKit, own, subs, exclusion.m_sWhen), hits, misses);
+					RK29_LintKit.KitReaches(ctx, own, exclusion.m_sWhen), hits, misses);
 
 				foreach (string aimed : exclusion.Named())
 				{
 					RK29_LintReport.TallyChange(rule + aimed + "'" + RK29_LintContext.WhyMissed(setup, aimed),
-						RK29_LintKit.KitReaches(setup, sideKit, own, subs, aimed), hits, misses);
+						RK29_LintKit.KitReaches(ctx, own, aimed), hits, misses);
 				}
 				ComplainIfNothingLeft(sideKit, exclusion, own, said);
 			}
@@ -364,7 +358,7 @@ class RK29_LintOverrides
 	//! construction: a step meant to restrict a kit that reaches no group simply does not run,
 	//! and the kit looks exactly like the stock one. So every substitution is measured at boot against
 	//! the group references its kit can ever make - the lists it names and its slots, plus the
-	//! attachment lists of the slot offering each resolvable weapon, which is exactly what BuildOffer
+	//! attachment lists of the slot offering each resolvable weapon, which is exactly what RK29_OfferBuilder.Build
 	//! substitutes at. ERROR: no target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
 	//! WARNING: a target reaching nothing; two substitutions reaching one reference (the later
 	//! wins) from one file, where a later file in the inheritance chain refining an earlier one's
@@ -384,9 +378,9 @@ class RK29_LintOverrides
 				continue;
 
 			// the order the resolver reads them in, and therefore what "later wins" is measured
-			// against - mirrors RK29_KitOverrides.CollectSubstitutions, which is authored order
+			// against - as RK29_OfferContext collects them: in authored order
 			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectSteps(comp.m_aOverrides, setup, overrides);
+			RK29_OfferContext.CollectSteps(comp.m_aOverrides, setup, overrides);
 			bool substitutes = false;
 			foreach (RK29_Override step : overrides)
 			{
@@ -403,7 +397,7 @@ class RK29_LintOverrides
 			if (sideKit.m_Specialty)
 			{
 				array<RK29_Override> fromSpecialty = {};
-				RK29_KitOverrides.CollectSteps(sideKit.m_Specialty.m_aOverrides, setup, fromSpecialty);
+				RK29_OfferContext.CollectSteps(sideKit.m_Specialty.m_aOverrides, setup, fromSpecialty);
 				// a specialty's step is meant to win over every earlier one, as a deeper file's is
 				for (int k = overrides.Count() - fromSpecialty.Count(); k < overrides.Count(); k++)
 					depths[k] = -k;
@@ -467,7 +461,7 @@ class RK29_LintOverrides
 			}
 
 			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectSteps(first.m_aSideOverrides, setup, overrides);
+			RK29_OfferContext.CollectSteps(first.m_aSideOverrides, setup, overrides);
 			string place = "side '" + first.m_sSideFactionKey + "'";
 			array<string> claimed = {};
 			foreach (RK29_Override step : overrides)
@@ -511,7 +505,7 @@ class RK29_LintOverrides
 		foreach (int depth, RK29_KitComposition ancestor : ancestors)
 		{
 			array<RK29_Override> inherited = {};
-			RK29_KitOverrides.CollectSteps(ancestor.m_aOverrides, setup, inherited);
+			RK29_OfferContext.CollectSteps(ancestor.m_aOverrides, setup, inherited);
 			foreach (int k, RK29_Override step : steps)
 			{
 				if (HoldsStep(inherited, step))
@@ -541,8 +535,7 @@ class RK29_LintOverrides
 		notnull RK29_KitComposition comp, int ownSteps, notnull array<string> refs,
 		notnull map<string, RK29_Override> outClaims)
 	{
-		array<RK29_Override> all = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, all);
+		array<RK29_Override> all = RK29_OfferContext.EveryTagOn(sideKit, setup).m_aOverrides;
 		int sideSteps = all.Count() - ownSteps;
 		for (int i = 0; i < sideSteps; i++)
 		{

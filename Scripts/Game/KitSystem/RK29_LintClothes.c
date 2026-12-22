@@ -45,7 +45,7 @@ class RK29_LintClothes
 				continue;
 
 			array<ref RK29_ResolvedGroup> groups = {};
-			RK29_LintKit.CollectOwnGroups(setup, sideKit, comp, groups);
+			RK29_OfferBuilder.CollectOwnGroups(RK29_OfferContext.EveryTagOn(sideKit, setup), groups);
 			foreach (RK29_ResolvedGroup g : groups)
 			{
 				if (g && g.IsClothingGroup())
@@ -342,10 +342,9 @@ class RK29_LintClothes
 		if (!comp)
 			return;
 
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 		array<RK29_ChoiceGroup> groups = {};
-		RK29_LintKit.CollectKitGroups(setup, comp, subs, groups);
+		RK29_LintKit.CollectKitGroups(ctx, groups);
 
 		foreach (RK29_ChoiceGroup g : groups)
 		{
@@ -378,8 +377,7 @@ class RK29_LintClothes
 		array<string> said = {};
 		foreach (RK29_SideKit played : sideKit.AsPlayed())
 		{
-			array<ref RK29_ResolvedGroup> offer = {};
-			RK29_OfferBuilder.BuildOffer(played, setup, null, offer);
+			array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(played, setup, null).m_aGroups;
 			ComplainIfWornStartBlocked(sideKit.m_sKitName, offer, said);
 		}
 	}
@@ -436,19 +434,15 @@ class RK29_LintClothes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void ComplainIfWornListTaggedAway(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, notnull RK29_KitComposition comp,
-		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
+	static void ComplainIfWornListTaggedAway(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
 	{
-		RK29_TagsOff off = new RK29_TagsOff();
-		RK29_KitTags.CollectOff(setup, sideKit.m_sSideFactionKey, RK29_KitTags.RoleOf(sideKit), off);
-		if (off.IsEmpty())
+		RK29_OfferContext atStart = RK29_OfferContext.Of(ctx.m_SideKit, ctx.m_Setup);
+		if (atStart.m_TagsOff.IsEmpty())
 			return;
 
 		array<ref RK29_ResolvedGroup> tagged = {};
-		RK29_OfferBuilder.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, off, tagged);
-		RK29_OverrideVerbs.ApplyContents(overrides, setup, off, sideKit.m_sSideFactionKey, tagged);
+		RK29_OfferBuilder.CollectOwnGroups(atStart, tagged);
 		foreach (RK29_ResolvedGroup g : groups)
 		{
 			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || !RK29_LintKit.AnyoneCanWear(g))
@@ -457,7 +451,7 @@ class RK29_LintClothes
 			if (!after || !RK29_LintKit.AnyoneCanWear(after))
 				RK29_LintReport.Complain(string.Format("kit '%1' must wear something from list '%2', but"
 					+ " everything it holds for this side is behind a tag that is off at start",
-					sideKit.m_sKitName, g.m_sId), said);
+					ctx.m_SideKit.m_sKitName, g.m_sId), said);
 		}
 	}
 }

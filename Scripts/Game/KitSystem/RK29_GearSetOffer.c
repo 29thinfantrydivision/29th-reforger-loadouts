@@ -7,9 +7,8 @@ class RK29_GearSetOffer
 	//! The groups each picked gear set brings, pulled beside the weapons' and for the same reason:
 	//! which variant and which groups exist depends on the pick. A set an override took out of the
 	//! list left in ApplyContents.
-	static void PullGearSetOwnedGroups(notnull array<RK29_Override> overrides,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, array<ref RK29_ChoicePick> picks,
-		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
+	static void PullGearSetOwnedGroups(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		// this pass only appends, so the groups before it stay put and what it adds is never walked
 		int kitLevelCount = outGroups.Count();
@@ -26,10 +25,8 @@ class RK29_GearSetOffer
 			if (!gearSet)
 				continue;
 
-			RK29_GearSetVariant variant = OfferGearSetVariants(overrides, setup, withheld, g,
-				chosen.m_sId, gearSet, picks, factionKey, outGroups);
-			OfferGearSetGroups(setup, withheld, g, chosen.m_sId, gearSet, variant, factionKey,
-				outGroups);
+			RK29_GearSetVariant variant = OfferGearSetVariants(ctx, g, chosen.m_sId, gearSet, picks, outGroups);
+			OfferGearSetGroups(ctx, g, chosen.m_sId, gearSet, variant, outGroups);
 		}
 	}
 
@@ -66,16 +63,15 @@ class RK29_GearSetOffer
 	//! and answered here, because the variant's overrides are read from the answer. The kit's
 	//! overrides reach it first for that reason: they may say which variant it starts on. Null when
 	//! the set has no variant left: it is carried as its groups say.
-	protected static RK29_GearSetVariant OfferGearSetVariants(notnull array<RK29_Override> overrides,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, notnull RK29_ResolvedGroup host,
-		string setId, notnull RK29_EntryGearSet gearSet, array<ref RK29_ChoicePick> picks,
-		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
+	protected static RK29_GearSetVariant OfferGearSetVariants(notnull RK29_OfferContext ctx,
+		notnull RK29_ResolvedGroup host, string setId, notnull RK29_EntryGearSet gearSet,
+		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		if (!gearSet.m_aVariants || gearSet.m_aVariants.IsEmpty())
 			return null;
 
-		RK29_ResolvedGroup g = VariantPickOf(setup, withheld, host, setId, gearSet, factionKey);
-		RK29_OverrideVerbs.ApplyContentsTo(g, overrides, setup, withheld, factionKey);
+		RK29_ResolvedGroup g = VariantPickOf(ctx, host, setId, gearSet);
+		RK29_OverrideVerbs.ApplyContentsTo(ctx, g);
 		if (g.m_aEntries.IsEmpty())
 			return null;
 
@@ -88,9 +84,8 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_ResolvedGroup VariantPickOf(notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, notnull RK29_ResolvedGroup host, string setId,
-		notnull RK29_EntryGearSet gearSet, string factionKey)
+	static RK29_ResolvedGroup VariantPickOf(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host,
+		string setId, notnull RK29_EntryGearSet gearSet)
 	{
 		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
 		g.m_sId = RK29_EntryGearSet.VariantIdOf(setId);
@@ -104,7 +99,7 @@ class RK29_GearSetOffer
 
 		foreach (RK29_GearSetVariant v : gearSet.m_aVariants)
 		{
-			RK29_ResolvedEntry e = RK29_GroupResolver.ResolveEntryFor(g, v, factionKey, setup, withheld);
+			RK29_ResolvedEntry e = RK29_GroupResolver.ResolveEntryFor(ctx, g, v);
 			if (e && e.m_sId != "")
 				g.m_aEntries.Insert(e);
 		}
@@ -119,9 +114,8 @@ class RK29_GearSetOffer
 	//!
 	//! The variant's changes are handed these groups and nothing else, so a variant can never
 	//! reach outside its own set - nor its own variant pick, which is not in the list.
-	static void OfferGearSetGroups(notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, notnull RK29_ResolvedGroup host, string setId,
-		notnull RK29_EntryGearSet gearSet, RK29_GearSetVariant variant, string factionKey,
+	static void OfferGearSetGroups(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host, string setId,
+		notnull RK29_EntryGearSet gearSet, RK29_GearSetVariant variant,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		if (!gearSet.m_aGroups)
@@ -133,11 +127,11 @@ class RK29_GearSetOffer
 			if (!authored)
 				continue;
 
-			RK29_ItemGroup def = GearSetGroupDefOf(setup, setId, authored);
+			RK29_ItemGroup def = GearSetGroupDefOf(ctx, setId, authored);
 			if (!def || !def.m_bEnabled)
 				continue;
 
-			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, "", factionKey, setup, withheld);
+			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(ctx, def, "");
 			if (g.IsWhollyShed())
 				continue;
 
@@ -156,7 +150,7 @@ class RK29_GearSetOffer
 			foreach (RK29_OverrideContents change : variant.m_aContents)
 			{
 				if (change)
-					RK29_OverrideVerbs.ApplyContentsChange(change, setup, withheld, factionKey, setGroups);
+					RK29_OverrideVerbs.ApplyContentsChange(ctx, change, setGroups);
 			}
 		}
 
@@ -178,14 +172,14 @@ class RK29_GearSetOffer
 	//------------------------------------------------------------------------------------------------
 	//! The definition behind one element of a set's group list: itself, or the catalog item group a
 	//! reference names. Null, with a complaint, for a reference no catalog answers as an item group.
-	protected static RK29_ItemGroup GearSetGroupDefOf(notnull RK29_KitSetup setup, string setId,
+	protected static RK29_ItemGroup GearSetGroupDefOf(notnull RK29_OfferContext ctx, string setId,
 		notnull RK29_ItemGroup authored)
 	{
 		string refId = authored.RefId();
 		if (refId == "")
 			return authored;
 
-		RK29_ItemGroup def = RK29_ItemGroup.Cast(setup.FindChoiceGroup(refId));
+		RK29_ItemGroup def = RK29_ItemGroup.Cast(ctx.m_Setup.FindChoiceGroup(refId));
 		if (!def)
 			RK29_Log.Once(string.Format("[RK29] config ERROR - gear set '%1' names group '%2', which"
 				+ " is not an item group in any catalog", setId, refId), LogLevel.ERROR);

@@ -129,6 +129,22 @@ class RK29_ResolvedEntry
 			m_sBlockedEntry = culprit.m_sId;
 		m_bByRule = false;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the row puts on a gun, empty for anything but an attachment.
+	ResourceName Mount()
+	{
+		if (!m_Attachment)
+			return ResourceName.Empty;
+		return m_sPrefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The mounts it fits, none for anything but an attachment. A cached array: read it, never write it.
+	array<string> MountTypes()
+	{
+		return RK29_GunFacts.AttachTypesOf(Mount());
+	}
 }
 
 //------------------------------------------------------------------------------------------------

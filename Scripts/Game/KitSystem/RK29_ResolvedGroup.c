@@ -361,4 +361,31 @@ class RK29_ResolvedGroup
 	{
 		return !m_bMagnifiedExempt && e.m_Attachment && e.m_Attachment.m_bMagnified;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A group's derived seat - the union of the mount types its entries' prefabs declare. Called at
+	//! the three points the entry list is settled: end of ResolveGroup, end
+	//! of PruneUnmountable (a group speaks for the seat its survivors fill), and after
+	//! BlockIllegalEntries. Never per query.
+	//!
+	//! Non-attachment groups keep an empty list, which is what lets SharesSeatWith be asked of any
+	//! pair of groups.
+	void DeriveSeatTypes()
+	{
+		m_aSeatTypes.Clear();
+		if (!IsAttachmentGroup())
+			return;
+
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (!e)
+				continue;
+
+			foreach (string t : e.MountTypes())
+			{
+				if (!m_aSeatTypes.Contains(t))
+					m_aSeatTypes.Insert(t);
+			}
+		}
+	}
 }

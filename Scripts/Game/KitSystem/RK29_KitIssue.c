@@ -61,21 +61,22 @@ class RK29_KitIssue
 	//! prefab, not a slot-type string, because one string cannot carry both a group's seat and its
 	//! optics identity - the SMAW's MBS sits in RHS's AttachmentMBS, which descends from no optics
 	//! class, so a group declaring "AttachmentOptics" could never empty it.
-	//!
-	//! outPreviewOptic is for the client preview alone - the primary's optics group and nothing
-	//! else. Empty means irons.
-	static void Apply(notnull RK29_KitStruct kit, notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup,
+	static void Apply(notnull RK29_KitStruct kit, notnull RK29_KitOffer offer,
 		notnull map<int, ref array<ref RK29_LoadedPick>> outLoadedMags,
-		out array<ref RK29_AttachmentOrder> outAttachmentOrders, out ResourceName outPreviewOptic)
+		notnull array<ref RK29_AttachmentOrder> outAttachmentOrders)
 	{
-		outAttachmentOrders = {};
-		outPreviewOptic = ResourceName.Empty;
+		array<ref RK29_ResolvedGroup> groups = offer.m_aGroups;
+		array<ref RK29_ChoicePick> picks = offer.m_aPicks;
+		RK29_KitSetup setup = offer.m_Context.m_Setup;
 
 		map<string, ResourceName> weaponPrefabs = new map<string, ResourceName>();
 		map<string, int> weaponSlots = new map<string, int>();
 
 		ClaimWeaponSlots(kit, groups, picks, setup, weaponPrefabs, weaponSlots);
+
+		RK29_Specialty specialty = offer.m_Context.m_SideKit.m_Specialty;
+		if (specialty)
+			RK29_KitCompose.AddTraits(specialty, kit);
 
 		foreach (RK29_ResolvedGroup g : groups)
 		{
@@ -101,15 +102,8 @@ class RK29_KitIssue
 				continue;
 			}
 
-			if (g.IsSpecialtyGroup())
-			{
-				RK29_EntrySpecialty taken = RK29_EntrySpecialty.Cast(RK29_GroupAnswer.ExclusiveAnswer(g, picks).m_Def);
-				RK29_KitCompose.AddTraits(taken.m_Kit.m_Specialty, kit);
-				continue;
-			}
-
-			// a gear set or variant pick issues nothing: the set's own item groups do
-			if (g.IsGearSetGroup())
+			// a pick that only decides which other groups are here issues nothing itself
+			if (g.IsGearSetGroup() || g.IsSpecialtyGroup())
 				continue;
 
 			if (g.IsAttachmentGroup())
@@ -120,34 +114,14 @@ class RK29_KitIssue
 				// nothing - otherwise the tier listed last silently unseats the one before it.
 				RK29_AttachmentOrder order = RK29_AttachmentOrders.AttachmentOrderFor(kit, g, picks, setup, ownerPrefab, weaponSlots);
 				if (order)
-				{
 					outAttachmentOrders.Insert(order);
-
-					// a named answer wins: each optics tier over one seat emits an order, and a
-					// tier answering None says nothing about what another tier mounted. Mirrors the
-					// apply pass, which runs every clear before any mount
-					if (g.m_bIsOpticsPoint && order.m_iOwnerSlot == 0
-						&& order.m_sPrefab != ResourceName.Empty)
-						outPreviewOptic = order.m_sPrefab;
-				}
 				continue;
 			}
 			ApplyItemGroup(kit, g, groups, picks, setup, ownerPrefab, weaponSlots, outLoadedMags);
 		}
 
-		string side = kit.m_sFactionKey;
-		string role;
-		RK29_SideKit sideKit = setup.FindKit(kit.m_sKitName);
-		if (sideKit)
-		{
-			side = sideKit.m_sSideFactionKey;
-			role = RK29_KitTags.RoleOf(sideKit);
-		}
-		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitTags.CollectOff(setup, side, role, withheld);
-		RK29_AttachmentOrders.ClearBarredFittedParts(kit, groups, setup, weaponSlots, withheld, outAttachmentOrders);
-		if (!withheld.IsEmpty())
-			ClearWithheldGarmentParts(kit, setup, side, withheld);
+		RK29_AttachmentOrders.ClearBarredFittedParts(kit, offer, weaponSlots, outAttachmentOrders);
+		ClearWithheldGarmentParts(kit, offer.m_Context);
 		RK29_ChamberOrders.ClearUnfedMuzzles(groups, weaponPrefabs, weaponSlots, setup, outLoadedMags);
 
 		// Nothing is deducted from the kit's cargo for a mounted attachment: no kit authors an
@@ -214,9 +188,11 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ClearWithheldGarmentParts(notnull RK29_KitStruct kit, notnull RK29_KitSetup setup,
-		string factionKey, notnull RK29_TagsOff withheld)
+	protected static void ClearWithheldGarmentParts(notnull RK29_KitStruct kit, notnull RK29_OfferContext ctx)
 	{
+		if (ctx.m_TagsOff.IsEmpty())
+			return;
+
 		foreach (string wornSlot, ResourceName garment : kit.m_mClothing)
 		{
 			array<string> slots = RK29_GarmentFacts.EnabledClothSlotsOf(garment);
@@ -226,7 +202,7 @@ class RK29_KitIssue
 				if (kit.m_mGarmentAttachments.Contains(key))
 					continue;
 				ResourceName part = RK29_GarmentFacts.GarmentSlotPart(garment, slotName);
-				if (RK29_GroupResolver.IsGarmentPartWithheld(setup, slotName, part, factionKey, withheld))
+				if (RK29_GroupResolver.IsGarmentPartWithheld(ctx, slotName, part))
 					kit.m_mGarmentAttachments.Set(key, ResourceName.Empty);
 			}
 		}
@@ -338,7 +314,7 @@ class RK29_KitIssue
 			int capacity = RK29_LoadOrder.CapacityOf(ownerPrefab);
 			if (capacity > 0 && RK29_LoadOrder.ReadRuns(g, picks, runs))
 			{
-				RK29_ChamberOrders.AddSequenceOrder(kit, ctx, runs, capacity, loader, loaderSlot, underbarrel, outLoadedMags);
+				RK29_ChamberOrders.AddSequenceOrder(ctx, runs, capacity, loader, loaderSlot, underbarrel, outLoadedMags);
 			}
 			else if (loader.PlanLoad(ctx) && counts.IsIndexValid(ctx.m_iEntry))
 			{
@@ -346,7 +322,7 @@ class RK29_KitIssue
 				counts[ctx.m_iEntry] = counts[ctx.m_iEntry] - rounds;
 
 				// the round the loader's Seat reads its type off; empty when it cannot resolve
-				ResourceName round = RK29_ChamberOrders.LoadedRoundOf(kit, ctx, ctx.m_iEntry);
+				ResourceName round = RK29_ChamberOrders.LoadedRoundOf(ctx, ctx.m_iEntry);
 				RK29_ChamberOrders.AddLoaderOrder(outLoadedMags, loaderSlot, loader, rounds, underbarrel, round);
 			}
 		}

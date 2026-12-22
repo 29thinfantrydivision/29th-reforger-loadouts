@@ -422,11 +422,11 @@ class RK29_LintAmmo
 		notnull RK29_SideKit sideKit, notnull array<string> loads, notnull array<string> outAskedLoads,
 		notnull array<string> outChecked, notnull array<string> outHandedOut, notnull array<string> said)
 	{
-		RK29_KitComposition comp = sideKit.Composition();
-		if (!comp)
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+		if (!ctx.m_Kit)
 			return;
 
-		string load = RK29_KitOffer.LoadOf(comp);
+		string load = ctx.Load();
 		if (!loads.Contains(load))
 		{
 			RK29_LintReport.Complain(string.Format("kit '%1' has the ammunition load '%2', which no row of"
@@ -440,7 +440,7 @@ class RK29_LintAmmo
 		RK29_KitTags.CollectOffIn(setup, null, sideKit.m_sSideFactionKey, role, withheld);
 
 		array<ref RK29_ResolvedGroup> own = {};
-		RK29_LintKit.CollectOwnGroups(setup, sideKit, comp, own);
+		RK29_OfferBuilder.CollectOwnGroups(ctx, own);
 		map<string, int> slotOf = new map<string, int>();
 		foreach (int slot, RK29_ResolvedGroup g : own)
 		{

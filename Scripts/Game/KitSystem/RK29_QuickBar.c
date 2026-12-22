@@ -154,10 +154,9 @@ class RK29_QuickBar
 		RK29_ChoicePicks.ParsePicks(picksWire, picks);
 
 		RK29_KitStruct edited;
-		ResourceName optic;
 		array<ref RK29_AttachmentOrder> orders;
 		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		if (!mgr.RK29_ResolvePreviewKit(kitName, picks, edited, optic, orders, loadedMags) || !edited)
+		if (!mgr.RK29_ResolvePreviewKit(kitName, picks, edited, orders, loadedMags) || !edited)
 			return false;
 
 		map<string, int> carried = new map<string, int>();

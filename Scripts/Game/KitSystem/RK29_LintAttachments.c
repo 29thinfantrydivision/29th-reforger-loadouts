@@ -179,13 +179,12 @@ class RK29_LintAttachments
 			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSlotGuns)
 				continue;
-			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
 			{
 				array<RK29_WeaponDef> guns = {};
-				RK29_LintKit.CollectSlotDefs(setup, subs, slot, guns);
+				RK29_LintKit.CollectSlotDefs(ctx, slot, guns);
 				foreach (RK29_WeaponDef wdef : guns)
 				{
 					array<string> named = {};
@@ -193,7 +192,7 @@ class RK29_LintAttachments
 					AddKinds(wdef.m_sId, named, outKinds);
 					foreach (string gid : named)
 					{
-						string useId = RK29_LintKit.SubstitutedOnGun(setup, subs, wdef, gid);
+						string useId = RK29_LintKit.SubstitutedOnGun(ctx, wdef, gid);
 						if (useId == "")
 							continue;
 						AddAttachmentReach(setup, useId, wdef, outReach);

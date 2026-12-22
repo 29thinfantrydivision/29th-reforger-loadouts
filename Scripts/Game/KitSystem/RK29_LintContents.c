@@ -4,7 +4,7 @@
 class RK29_LintContents
 {
 	//------------------------------------------------------------------------------------------------
-	//! Runs every kit's m_aContents as BuildOffer does and names what had no effect. A change may
+	//! Runs every kit's m_aContents as RK29_OfferBuilder.Build does and names what had no effect. A change may
 	//! miss on one kit and hit on the next - one override serves every side - so it is an error only
 	//! where it never hits.
 	static void VerifyContents(notnull RK29_KitSetup setup)
@@ -13,7 +13,6 @@ class RK29_LintContents
 		array<string> warned = {};
 		array<string> hits = {};
 		array<string> misses = {};
-		RK29_TagsOff withheld = new RK29_TagsOff();
 		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
 			if (!sideKit)
@@ -22,16 +21,13 @@ class RK29_LintContents
 			if (!comp)
 				continue;
 
-			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 			array<ref RK29_ResolvedGroup> groups = {};
-			RK29_OfferBuilder.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, groups);
+			RK29_OfferBuilder.CollectNamedGroups(ctx, groups);
 
 			array<RK29_OverrideContents> pulledChanges = {};
 			array<string> pulledSteps = {};
-			foreach (RK29_Override step : overrides)
+			foreach (RK29_Override step : ctx.m_aOverrides)
 			{
 				if (!step.m_aContents)
 					continue;
@@ -42,8 +38,7 @@ class RK29_LintContents
 						|| ComplainIfContentsTargetWrong(setup, change, step.m_sId, said))
 						continue;
 
-					RK29_ContentsResult result = RK29_OverrideVerbs.ApplyContentsChange(change, setup,
-						withheld, sideKit.m_sSideFactionKey, groups);
+					RK29_ContentsResult result = RK29_OverrideVerbs.ApplyContentsChange(ctx, change, groups);
 					if (result.m_Group)
 					{
 						TallyContents(sideKit, change, step.m_sId, result, hits, misses, said);
@@ -54,12 +49,11 @@ class RK29_LintContents
 				}
 			}
 
-			VerifyPulledContents(setup, sideKit, pulledChanges, pulledSteps, groups, subs, hits, misses, said,
-				warned);
+			VerifyPulledContents(ctx, pulledChanges, pulledSteps, groups, hits, misses, said, warned);
 			foreach (RK29_ResolvedGroup own : groups)
 				WarnIfStartless(sideKit, own, warned);
 			RK29_LintClothes.ComplainIfWornListEmpty(sideKit, groups, said);
-			RK29_LintClothes.ComplainIfWornListTaggedAway(setup, sideKit, comp, overrides, subs, groups, said);
+			RK29_LintClothes.ComplainIfWornListTaggedAway(ctx, groups, said);
 		}
 
 		foreach (string miss : misses)
@@ -75,13 +69,11 @@ class RK29_LintContents
 
 	//------------------------------------------------------------------------------------------------
 	//! The changes that named none of the kit's own lists, tried on what its guns and gear sets bring.
-	protected static void VerifyPulledContents(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
+	protected static void VerifyPulledContents(notnull RK29_OfferContext ctx,
 		notnull array<RK29_OverrideContents> changes, notnull array<string> stepIds,
-		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<RK29_OverrideSubstitute> subs,
-		notnull array<string> hits, notnull array<string> misses, notnull array<string> said,
-		notnull array<string> warned)
+		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<string> hits,
+		notnull array<string> misses, notnull array<string> said, notnull array<string> warned)
 	{
-		RK29_TagsOff withheld = new RK29_TagsOff();
 		map<string, ref array<ref RK29_ResolvedGroup>> listsOf
 			= new map<string, ref array<ref RK29_ResolvedGroup>>();
 		foreach (int i, RK29_OverrideContents change : changes)
@@ -92,8 +84,7 @@ class RK29_LintContents
 			if (!lists)
 			{
 				lists = {};
-				RK29_OfferReach.CollectPulledLists(groupId, kitLevel, setup, withheld, subs,
-					sideKit.m_sSideFactionKey, lists);
+				RK29_OfferReach.CollectPulledLists(ctx, groupId, kitLevel, lists);
 				listsOf.Set(groupId, lists);
 			}
 
@@ -108,11 +99,10 @@ class RK29_LintContents
 				string startedOn = g.NamedStart();
 				array<ref RK29_ResolvedGroup> alone = {};
 				alone.Insert(g);
-				RK29_ContentsResult result = RK29_OverrideVerbs.ApplyContentsChange(change, setup, withheld,
-					sideKit.m_sSideFactionKey, alone);
-				TallyContents(sideKit, change, stepIds[i], result, hits, misses, said);
+				RK29_ContentsResult result = RK29_OverrideVerbs.ApplyContentsChange(ctx, change, alone);
+				TallyContents(ctx.m_SideKit, change, stepIds[i], result, hits, misses, said);
 				if (!keepsOwnPart && startedOn != "" && g.NamedStart() == "")
-					WarnIfStartless(sideKit, g, warned);
+					WarnIfStartless(ctx.m_SideKit, g, warned);
 			}
 			if (reached)
 				continue;
@@ -124,7 +114,7 @@ class RK29_LintContents
 				nothing.m_Group.m_bShed = true;
 				nothing.m_Group.m_bAllowEmpty = true;
 			}
-			TallyContents(sideKit, change, stepIds[i], nothing, hits, misses, said);
+			TallyContents(ctx.m_SideKit, change, stepIds[i], nothing, hits, misses, said);
 		}
 	}
 

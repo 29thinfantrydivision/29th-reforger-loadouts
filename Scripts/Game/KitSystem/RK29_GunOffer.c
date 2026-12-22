@@ -6,10 +6,8 @@ class RK29_GunOffer
 	//------------------------------------------------------------------------------------------------
 	//! The groups each chosen weapon brings: its ammunition, then its slot's attachments. The bound is
 	//! snapshotted before the walk - what this pass appends must not itself be walked.
-	static void PullWeaponOwnedGroups(notnull RK29_SideKit sideKit, string load,
-		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
-		notnull array<RK29_OverrideSubstitute> subs, array<ref RK29_ChoicePick> picks,
-		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
+	static void PullWeaponOwnedGroups(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		array<ref RK29_ResolvedGroup> kitLevel = {};
 		foreach (RK29_ResolvedGroup snap : outGroups)
@@ -26,37 +24,35 @@ class RK29_GunOffer
 			if (!weaponEntry)
 				continue;
 
-			RK29_WeaponDef def = setup.FindWeaponDef(weaponEntry.m_sWeapon);
+			RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(weaponEntry.m_sWeapon);
 			if (!def)
 				continue;
 
-			OfferWeaponAmmo(sideKit, def, load, setup, withheld, factionKey, outGroups);
-			OfferWeaponReferencedGroups(sideKit, def, g.m_aAttachmentKinds, overrides, setup, withheld,
-				subs, factionKey, outGroups);
+			OfferWeaponAmmo(ctx, def, outGroups);
+			OfferWeaponReferencedGroups(ctx, def, g.m_aAttachmentKinds, outGroups);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void OfferWeaponAmmo(notnull RK29_SideKit sideKit, notnull RK29_WeaponDef def,
-		string load, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
+	static void OfferWeaponAmmo(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, sideKit, def, rows);
+		RK29_AmmoOffer.RowsOf(ctx.m_Setup, ctx.m_SideKit, def, rows);
 		foreach (string row : rows)
 		{
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, sideKit, def, row, load);
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(ctx.m_Setup, ctx.m_SideKit, def, row, ctx.Load());
 			if (!offer)
 				continue;
 
-			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(offer.m_Group, def.m_sId, factionKey, setup, withheld);
+			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(ctx, offer.m_Group, def.m_sId);
 			if (g.IsWhollyShed())
 				continue;
 
 			if (RK29_KitOffer.FindGroup(outGroups, g.m_sId))
 			{
 				RK29_Log.Once(string.Format("[RK29] config WARNING - ammunition '%1' offered twice (%2),"
-					+ " keeping the first - '%3' gets none of its own", g.m_sId, sideKit.m_sKitName,
+					+ " keeping the first - '%3' gets none of its own", g.m_sId, ctx.m_SideKit.m_sKitName,
 					def.m_sId), LogLevel.WARNING);
 				continue;
 			}
@@ -70,16 +66,13 @@ class RK29_GunOffer
 	//------------------------------------------------------------------------------------------------
 	//! The attachment lists of the kit slot a gun was picked in, screened against what this gun can
 	//! mount.
-	static void OfferWeaponReferencedGroups(notnull RK29_SideKit sideKit,
-		notnull RK29_WeaponDef def, array<string> slotKinds, notnull array<RK29_Override> overrides,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
-		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> outGroups)
+	static void OfferWeaponReferencedGroups(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
+		array<string> slotKinds, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		if (!slotKinds)
 			return;
 
-		RK29_GunNames gunNames = setup.GunNames(def.m_sId);
+		RK29_GunNames gunNames = ctx.m_Setup.GunNames(def.m_sId);
 		foreach (string gid : slotKinds)
 		{
 			if (gid == "")
@@ -88,16 +81,16 @@ class RK29_GunOffer
 			// substitution before the duplicate check: the offer knows a group by the id it ends up
 			// with, so two guns naming one id stop colliding once a substitution moves one
 			string useId;
-			if (!RK29_KitOverrides.SubstitutedGroupId(subs, gunNames, gid, useId))
+			if (!ctx.ListInstead(gunNames, gid, useId))
 				continue;
 
 			if (RK29_KitOffer.FindGroup(outGroups, useId))
 			{
 				RK29_Log.Once(string.Format("[RK29] config WARNING - group '%1' offered twice (%2),"
-					+ " keeping the first", useId, sideKit.m_sKitName), LogLevel.WARNING);
+					+ " keeping the first", useId, ctx.m_SideKit.m_sKitName), LogLevel.WARNING);
 				continue;
 			}
-			RK29_ChoiceGroup gdef = setup.FindChoiceGroup(useId);
+			RK29_ChoiceGroup gdef = ctx.m_Setup.FindChoiceGroup(useId);
 			if (!gdef)
 			{
 				RK29_Log.Once(string.Format("[RK29] config ERROR - choice group '%1' referenced by"
@@ -107,18 +100,16 @@ class RK29_GunOffer
 			}
 			if (!gdef.m_bEnabled)
 				continue;
-			RK29_ResolvedGroup weaponGroup = RK29_GroupResolver.ResolveGroup(gdef, def.m_sId, factionKey, setup,
-				withheld);
+			RK29_ResolvedGroup weaponGroup = RK29_GroupResolver.ResolveGroup(ctx, gdef, def.m_sId);
 			if (weaponGroup.IsWhollyShed())
 				continue;
 
 			// before the prune, so the part a gun comes with is put back whatever a kit takes out
-			RK29_OverrideVerbs.ApplyContentsTo(weaponGroup, overrides, setup, withheld, factionKey);
+			RK29_OverrideVerbs.ApplyContentsTo(ctx, weaponGroup);
 
 			// what makes broad group refs safe to author: an M60 given the rifle optics group
 			// simply shows no optic section
-			if (!PruneUnmountable(weaponGroup,
-				setup.WeaponPrefab(def.m_sId), setup, withheld))
+			if (!PruneUnmountable(ctx, weaponGroup, ctx.m_Setup.WeaponPrefab(def.m_sId)))
 				continue;
 
 			outGroups.Insert(weaponGroup);
@@ -129,27 +120,25 @@ class RK29_GunOffer
 	//! Drops the entries of an attachment group the given weapon cannot mount or an attachment rule keeps
 	//! off it. Returns FALSE when the group is left with no entry - the caller then skips it
 	//! entirely.
-	static bool PruneUnmountable(notnull RK29_ResolvedGroup group,
-		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
+	static bool PruneUnmountable(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
+		ResourceName weaponPrefab)
 	{
 		if (weaponPrefab == ResourceName.Empty || !group.IsAttachmentGroup())
 			return true;
 
-		RK29_FitRuleIndex fitRules = setup.FitRules();
+		RK29_FitRuleIndex fitRules = ctx.m_Setup.FitRules();
 		for (int i = group.m_aEntries.Count() - 1; i >= 0; i--)
 		{
 			RK29_ResolvedEntry entry = group.m_aEntries[i];
 			if (!entry)
 				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(entry.m_Def);
-			if (!att)
+			if (!RK29_EntryAttachment.Cast(entry.m_Def))
 				continue;
 
-			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
-			if (adef && adef.m_sPrefab != ResourceName.Empty
-				&& !RK29_GunFacts.WeaponRejectsAttachment(weaponPrefab, adef.m_sPrefab))
+			ResourceName mount = entry.Mount();
+			if (mount != ResourceName.Empty && !RK29_GunFacts.WeaponRejectsAttachment(weaponPrefab, mount))
 			{
-				string fitRule = fitRules.RefusingRule(adef, group.m_OwnerNames);
+				string fitRule = fitRules.RefusingRule(entry.m_Attachment, group.m_OwnerNames);
 				if (fitRule == "")
 					continue;
 				if (group.m_aDefaultList.Contains(entry.m_sId))
@@ -165,8 +154,8 @@ class RK29_GunOffer
 		}
 
 		// the seat this group speaks for is the seat its survivors fill
-		RK29_GroupResolver.DeriveSeatTypes(group, setup);
-		OfferStandardPart(group, weaponPrefab, setup, withheld);
+		group.DeriveSeatTypes();
+		OfferStandardPart(ctx, group, weaponPrefab);
 
 		return !group.m_aEntries.IsEmpty();
 	}
@@ -189,13 +178,13 @@ class RK29_GunOffer
 	//! A seat the gun comes with filled starts on that part and has no None: None would strip it,
 	//! and a muzzle without its flash hider is not something anyone means to pick. Not when a tag
 	//! or an attachment rule keeps that part off the gun.
-	protected static void OfferStandardPart(notnull RK29_ResolvedGroup group,
-		ResourceName weaponPrefab, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
+	protected static void OfferStandardPart(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
+		ResourceName weaponPrefab)
 	{
 		ResourceName part = RK29_GunFacts.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
 		if (part == ResourceName.Empty
-			|| RK29_GroupResolver.IsPartWithheld(setup, group, part, withheld)
-			|| RK29_GroupResolver.IsPartRefused(setup, group.m_sOwnerWeapon, part))
+			|| RK29_GroupResolver.IsPartWithheld(ctx, group, part)
+			|| RK29_GroupResolver.IsPartRefused(ctx.m_Setup, group.m_sOwnerWeapon, part))
 			return;
 
 		group.m_bAllowEmpty = false;
@@ -214,10 +203,10 @@ class RK29_GunOffer
 		{
 			RK29_EntryAttachment made = new RK29_EntryAttachment();
 			made.m_sId = RK29_ResolvedGroup.STANDARD_ENTRY;
-			made.m_sAttachment = setup.StandardPartId(part);
-			standard = RK29_ResolvedEntry.Make(made, setup, "");
+			made.m_sAttachment = ctx.m_Setup.StandardPartId(part);
+			standard = RK29_ResolvedEntry.Make(made, ctx.m_Setup, "");
 			group.m_aEntries.InsertAt(standard, 0);
-			RK29_GroupResolver.DeriveSeatTypes(group, setup);
+			group.DeriveSeatTypes();
 		}
 
 		group.StartOnStandard(standard);

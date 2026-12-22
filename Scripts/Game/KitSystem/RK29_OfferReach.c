@@ -7,19 +7,10 @@ class RK29_OfferReach
 	static void CollectReachableGroupIds(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
 		notnull array<string> outIds)
 	{
-		string factionKey = sideKit.m_sSideFactionKey;
-		RK29_KitComposition comp = sideKit.Composition();
-
-		RK29_TagsOff withheld = new RK29_TagsOff();
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 
 		array<ref RK29_ResolvedGroup> kitLevel = {};
-		RK29_OfferBuilder.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, kitLevel);
-		RK29_OverrideVerbs.ApplyContents(overrides, setup, withheld, factionKey, kitLevel);
-		RK29_OverrideVerbs.ApplyOverrides(overrides, kitLevel);
+		RK29_OfferBuilder.CollectOwnGroups(ctx, kitLevel);
 		RK29_KitOffer.CollectIds(kitLevel, 0, outIds);
 
 		foreach (RK29_ResolvedGroup g : kitLevel)
@@ -27,16 +18,14 @@ class RK29_OfferReach
 			if (!g)
 				continue;
 			if (g.IsWeaponGroup())
-				CollectGunReach(sideKit, g, RK29_KitOffer.LoadOf(comp), overrides, setup, withheld, subs, factionKey, outIds);
+				CollectGunReach(ctx, g, outIds);
 			else if (g.IsGearSetPick())
-				CollectGearSetReach(overrides, g, setup, withheld, factionKey, outIds);
+				CollectGearSetReach(ctx, g, outIds);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectGunReach(notnull RK29_SideKit sideKit, notnull RK29_ResolvedGroup g,
-		string load, notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, notnull array<RK29_OverrideSubstitute> subs, string factionKey,
+	protected static void CollectGunReach(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g,
 		notnull array<string> outIds)
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
@@ -46,22 +35,20 @@ class RK29_OfferReach
 			RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
 			if (!gun)
 				continue;
-			RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
+			RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(gun.m_sWeapon);
 			if (!def)
 				continue;
 
 			array<ref RK29_ResolvedGroup> pulled = {};
-			RK29_GunOffer.OfferWeaponAmmo(sideKit, def, load, setup, withheld, factionKey, pulled);
-			RK29_GunOffer.OfferWeaponReferencedGroups(sideKit, def, g.m_aAttachmentKinds, overrides, setup, withheld,
-				subs, factionKey, pulled);
+			RK29_GunOffer.OfferWeaponAmmo(ctx, def, pulled);
+			RK29_GunOffer.OfferWeaponReferencedGroups(ctx, def, g.m_aAttachmentKinds, pulled);
 			RK29_KitOffer.CollectIds(pulled, 0, outIds);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectGearSetReach(notnull array<RK29_Override> overrides,
-		notnull RK29_ResolvedGroup host, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
-		string factionKey, notnull array<string> outIds)
+	protected static void CollectGearSetReach(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host,
+		notnull array<string> outIds)
 	{
 		foreach (RK29_ResolvedEntry setEntry : host.m_aEntries)
 		{
@@ -69,8 +56,7 @@ class RK29_OfferReach
 				continue;
 
 			array<ref RK29_ResolvedGroup> pulled = {};
-			PullOneGearSet(overrides, host, setEntry.m_sId, "", "", setup, withheld, factionKey,
-				pulled, outIds);
+			PullOneGearSet(ctx, host, setEntry.m_sId, "", "", pulled, outIds);
 
 			RK29_ResolvedGroup variants = RK29_KitOffer.FindGroup(pulled, RK29_EntryGearSet.VariantIdOf(setEntry.m_sId));
 			if (!variants)
@@ -80,17 +66,15 @@ class RK29_OfferReach
 				if (!variant)
 					continue;
 				array<ref RK29_ResolvedGroup> pulledVariant = {};
-				PullOneGearSet(overrides, host, setEntry.m_sId, variants.m_sId, variant.m_sId,
-					setup, withheld, factionKey, pulledVariant, outIds);
+				PullOneGearSet(ctx, host, setEntry.m_sId, variants.m_sId, variant.m_sId, pulledVariant, outIds);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void PullOneGearSet(notnull array<RK29_Override> overrides,
-		notnull RK29_ResolvedGroup host, string setId, string variantGroupId, string variantId,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> pulled, notnull array<string> outIds)
+	protected static void PullOneGearSet(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host,
+		string setId, string variantGroupId, string variantId, notnull array<ref RK29_ResolvedGroup> pulled,
+		notnull array<string> outIds)
 	{
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_ChoicePicks.AddPick(picks, host.m_sId, setId, 1);
@@ -98,19 +82,17 @@ class RK29_OfferReach
 			RK29_ChoicePicks.AddPick(picks, variantGroupId, variantId, 1);
 
 		pulled.Insert(host);
-		RK29_GearSetOffer.PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, pulled);
+		RK29_GearSetOffer.PullGearSetOwnedGroups(ctx, picks, pulled);
 		RK29_KitOffer.CollectIds(pulled, 1, outIds);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! For RK29_KitLint: the lists of that id that the guns and gear sets of a kit bring, each as far as
 	//! its gun can take it, before any m_aContents.
-	static void CollectPulledLists(string listId, notnull array<ref RK29_ResolvedGroup> kitLevel,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
-		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> outGroups)
+	static void CollectPulledLists(notnull RK29_OfferContext ctx, string listId,
+		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		RK29_ChoiceGroup def = setup.FindChoiceGroup(listId);
+		RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(listId);
 		foreach (RK29_ResolvedGroup host : kitLevel)
 		{
 			if (!host || (!host.IsWeaponGroup() && !host.IsGearSetPick()))
@@ -121,23 +103,23 @@ class RK29_OfferReach
 					continue;
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
 				if (gearSet && gearSet.m_aVariants && RK29_EntryGearSet.VariantIdOf(e.m_sId) == listId)
-					outGroups.Insert(RK29_GearSetOffer.VariantPickOf(setup, withheld, host, e.m_sId, gearSet, factionKey));
+					outGroups.Insert(RK29_GearSetOffer.VariantPickOf(ctx, host, e.m_sId, gearSet));
 
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
 				if (!gun || !RK29_AttachmentGroup.Cast(def) || !def.m_bEnabled
-					|| !SlotBringsList(host, subs, setup.GunNames(gun.m_sWeapon), listId))
+					|| !SlotBringsList(ctx, host, ctx.m_Setup.GunNames(gun.m_sWeapon), listId))
 					continue;
-				RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, gun.m_sWeapon, factionKey, setup, withheld);
+				RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(ctx, def, gun.m_sWeapon);
 				if (g.IsWhollyShed()
-					|| RK29_GunOffer.PruneUnmountable(g, setup.WeaponPrefab(gun.m_sWeapon), setup, withheld))
+					|| RK29_GunOffer.PruneUnmountable(ctx, g, ctx.m_Setup.WeaponPrefab(gun.m_sWeapon)))
 					outGroups.Insert(g);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool SlotBringsList(notnull RK29_ResolvedGroup slot,
-		notnull array<RK29_OverrideSubstitute> subs, RK29_GunNames gun, string listId)
+	protected static bool SlotBringsList(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup slot,
+		RK29_GunNames gun, string listId)
 	{
 		if (!slot.m_aAttachmentKinds)
 			return false;
@@ -145,7 +127,7 @@ class RK29_OfferReach
 		foreach (string kind : slot.m_aAttachmentKinds)
 		{
 			string useId;
-			if (RK29_KitOverrides.SubstitutedGroupId(subs, gun, kind, useId) && useId == listId)
+			if (ctx.ListInstead(gun, kind, useId) && useId == listId)
 				return true;
 		}
 		return false;

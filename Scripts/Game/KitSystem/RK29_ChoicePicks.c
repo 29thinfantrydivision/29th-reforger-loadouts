@@ -156,4 +156,14 @@ class RK29_ChoicePicks
 		pick.m_iCount = count;
 		outFull.Insert(pick);
 	}
+
+	//------------------------------------------------------------------------------------------------
+	static void Copy(notnull array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ChoicePick> outPicks)
+	{
+		foreach (RK29_ChoicePick pick : picks)
+		{
+			if (pick)
+				AddPick(outPicks, pick.m_sGroup, pick.m_sEntry, pick.m_iCount);
+		}
+	}
 }

@@ -19,7 +19,7 @@ class RK29_AttachmentOrders
 
 		ResourceName probe = prefab;
 		if (probe == ResourceName.Empty)
-			probe = SeatProbeOf(g, setup);
+			probe = SeatProbeOf(g);
 		if (probe == ResourceName.Empty)
 			return null;
 
@@ -47,11 +47,10 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void ClearBarredFittedParts(notnull RK29_KitStruct kit,
-		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_KitSetup setup,
-		notnull map<string, int> weaponSlots, notnull RK29_TagsOff withheld,
-		notnull array<ref RK29_AttachmentOrder> outOrders)
+	static void ClearBarredFittedParts(notnull RK29_KitStruct kit, notnull RK29_KitOffer offer,
+		notnull map<string, int> weaponSlots, notnull array<ref RK29_AttachmentOrder> outOrders)
 	{
+		RK29_OfferContext ctx = offer.m_Context;
 		foreach (int slot, ResourceName weaponPrefab : kit.m_mWeapons)
 		{
 			string weaponId;
@@ -67,8 +66,8 @@ class RK29_AttachmentOrders
 
 			foreach (int at, ResourceName part : parts)
 			{
-				if (!RK29_GroupResolver.IsPartRefused(setup, weaponId, part) && (withheld.IsEmpty()
-					|| !RK29_GroupResolver.IsFittedPartWithheld(setup, groups, weaponId, slot, weaponPrefab, at, part, withheld)))
+				if (!RK29_GroupResolver.IsPartRefused(ctx.m_Setup, weaponId, part) && (ctx.m_TagsOff.IsEmpty()
+					|| !RK29_GroupResolver.IsFittedPartWithheld(ctx, offer.m_aGroups, weaponId, slot, weaponPrefab, at, part)))
 					continue;
 
 				RK29_AttachmentOrder order = new RK29_AttachmentOrder();
@@ -100,8 +99,8 @@ class RK29_AttachmentOrders
 		if (!att)
 			return ResourceName.Empty;
 
-		RK29_AttachmentDef def = setup.FindAttachmentDef(att.m_sAttachment);
-		if (!def || def.m_sPrefab == ResourceName.Empty)
+		ResourceName mount = chosen.Mount();
+		if (mount == ResourceName.Empty)
 		{
 			Print(string.Format("[RK29] config ERROR - attachment '%1' has no catalog prefab"
 				+ " (%2)", att.m_sAttachment, kit.m_sKitName), LogLevel.ERROR);
@@ -114,14 +113,14 @@ class RK29_AttachmentOrders
 
 		// WeaponRejectsAttachment answers all three refusals: no seat, obstructed, prerequisite
 		// missing
-		if (RK29_GunFacts.WeaponRejectsAttachment(gun, def.m_sPrefab))
+		if (RK29_GunFacts.WeaponRejectsAttachment(gun, mount))
 		{
 			Print(string.Format("[RK29] attachment '%1' dropped - %2 cannot mount it (%3)",
 				att.m_sAttachment, RK29_ItemNames.Get(gun), kit.m_sKitName), LogLevel.WARNING);
 			return ResourceName.Empty;
 		}
 
-		return def.m_sPrefab;
+		return mount;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -132,19 +131,12 @@ class RK29_AttachmentOrders
 	//! A prefab and not a declared slot-type string, because a string can be left empty, misspelt or
 	//! pointed at the wrong family (smaw_optics did exactly that). Empty when the group offers no
 	//! resolvable attachment, which callers read as "no seat to speak of".
-	protected static ResourceName SeatProbeOf(notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
+	protected static ResourceName SeatProbeOf(notnull RK29_ResolvedGroup g)
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
-			if (!e)
-				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e.m_Def);
-			if (!att)
-				continue;
-
-			RK29_AttachmentDef def = setup.FindAttachmentDef(att.m_sAttachment);
-			if (def && def.m_sPrefab != ResourceName.Empty)
-				return def.m_sPrefab;
+			if (e && e.Mount() != ResourceName.Empty)
+				return e.Mount();
 		}
 		return ResourceName.Empty;
 	}

@@ -4,30 +4,28 @@
 class RK29_LintKit
 {
 	//------------------------------------------------------------------------------------------------
-	static void CollectSlotDefs(notnull RK29_KitSetup setup,
-		notnull array<RK29_OverrideSubstitute> subs, notnull RK29_SlotGuns slot,
+	static void CollectSlotDefs(notnull RK29_OfferContext ctx, notnull RK29_SlotGuns slot,
 		notnull array<RK29_WeaponDef> outGuns)
 	{
 		string slotId;
-		if (!RK29_KitOverrides.SubstitutedGroupId(subs, null, slot.m_sId, slotId))
+		if (!ctx.ListInstead(null, slot.m_sId, slotId))
 			return;
 
 		array<string> gunIds = {};
 		RK29_LintContext.CollectWeaponIds(slot, gunIds);
 		foreach (string gunId : gunIds)
 		{
-			RK29_WeaponDef wdef = setup.FindWeaponDef(gunId);
+			RK29_WeaponDef wdef = ctx.m_Setup.FindWeaponDef(gunId);
 			if (wdef && !outGuns.Contains(wdef))
 				outGuns.Insert(wdef);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string SubstitutedOnGun(notnull RK29_KitSetup setup,
-		notnull array<RK29_OverrideSubstitute> subs, notnull RK29_WeaponDef wdef, string groupId)
+	static string SubstitutedOnGun(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef wdef, string groupId)
 	{
 		string useId;
-		if (!RK29_KitOverrides.SubstitutedGroupId(subs, setup.GunNames(wdef.m_sId), groupId, useId))
+		if (!ctx.ListInstead(ctx.m_Setup.GunNames(wdef.m_sId), groupId, useId))
 			return "";
 		return useId;
 	}
@@ -42,10 +40,9 @@ class RK29_LintKit
 		if (!comp)
 			return;
 
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 		array<RK29_ChoiceGroup> groups = {};
-		CollectKitGroups(setup, comp, subs, groups);
+		CollectKitGroups(ctx, groups);
 		foreach (RK29_ChoiceGroup def : groups)
 		{
 			if (!RK29_GearSetGroup.Cast(def) || !def.m_aEntries)
@@ -58,10 +55,8 @@ class RK29_LintKit
 			}
 		}
 
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
 		array<RK29_ChoiceEntryBase> added = {};
-		CollectAddedEntries(setup, overrides, added);
+		CollectAddedEntries(setup, ctx.m_aOverrides, added);
 		foreach (RK29_ChoiceEntryBase addedEntry : added)
 		{
 			RK29_EntryGearSet addedSet = RK29_EntryGearSet.Cast(addedEntry);
@@ -110,31 +105,30 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void CollectKitGroups(notnull RK29_KitSetup setup, notnull RK29_KitComposition comp,
-		notnull array<RK29_OverrideSubstitute> subs, notnull array<RK29_ChoiceGroup> outGroups)
+	static void CollectKitGroups(notnull RK29_OfferContext ctx, notnull array<RK29_ChoiceGroup> outGroups)
 	{
 		array<RK29_ChoiceGroup> slots = {};
-		comp.CollectSlots(slots);
+		ctx.m_Kit.CollectSlots(slots);
 		foreach (RK29_ChoiceGroup slot : slots)
 		{
 			string slotUseId;
-			if (!RK29_KitOverrides.SubstitutedGroupId(subs, null, slot.m_sId, slotUseId))
+			if (!ctx.ListInstead(null, slot.m_sId, slotUseId))
 				continue;
 			RK29_ChoiceGroup slotDef = slot;
 			if (slotUseId != slot.m_sId)
-				slotDef = setup.FindChoiceGroup(slotUseId);
+				slotDef = ctx.m_Setup.FindChoiceGroup(slotUseId);
 			if (slotDef)
 				outGroups.Insert(slotDef);
 		}
 
 		array<string> names = {};
-		comp.CollectListNames(names);
+		ctx.m_Kit.CollectListNames(names);
 		foreach (string listId : names)
 		{
 			string useId;
-			if (!RK29_KitOverrides.SubstitutedGroupId(subs, null, listId, useId))
+			if (!ctx.ListInstead(null, listId, useId))
 				continue;
-			RK29_ChoiceGroup def = setup.FindChoiceGroup(useId);
+			RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(useId);
 			if (def)
 				outGroups.Insert(def);
 		}
@@ -173,8 +167,7 @@ class RK29_LintKit
 	//! Whether a target names something this kit can offer under some pick: in its own lists, in what
 	//! any gun it fields brings, or in what any gear set it holds brings. True where content this
 	//! session does not run leaves the answer open.
-	static bool KitReaches(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
-		notnull array<ref RK29_ResolvedGroup> own, notnull array<RK29_OverrideSubstitute> subs,
+	static bool KitReaches(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> own,
 		string path)
 	{
 		string weaponId, groupId, entryId;
@@ -185,7 +178,7 @@ class RK29_LintKit
 			RK29_ResolvedGroup g = RK29_OfferPath.FindGroupOwnedBy(own, "", groupId);
 			if (g)
 				return OwnGroupHolds(g, groupId, entryId);
-			if (IsListUnloaded(setup, sideKit, groupId))
+			if (IsListUnloaded(ctx.m_Setup, ctx.m_SideKit, groupId))
 				return true;
 		}
 
@@ -198,15 +191,14 @@ class RK29_LintKit
 			foreach (RK29_ResolvedEntry e : picks.m_aEntries)
 			{
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-				if (gun && RK29_OfferPath.TargetsWeapon(weaponId, setup.GunNames(gun.m_sWeapon))
-					&& GunReaches(setup, sideKit, subs, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId,
-					entryId))
+				if (gun && RK29_OfferPath.TargetsWeapon(weaponId, ctx.m_Setup.GunNames(gun.m_sWeapon))
+					&& GunReaches(ctx, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId, entryId))
 					return true;
 
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
-				if (gearSet && weaponId == "" && GearSetReaches(setup, gearSet, groupId, entryId)
+				if (gearSet && weaponId == "" && GearSetReaches(ctx.m_Setup, gearSet, groupId, entryId)
 					&& (groupId != RK29_EntryGearSet.VariantIdOf(gearSet.m_sId)
-					|| !IsTakenOut(setup, sideKit, null, groupId, entryId)))
+					|| !IsTakenOut(ctx, null, groupId, entryId)))
 					return true;
 			}
 		}
@@ -249,23 +241,22 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool GunReaches(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
-		notnull array<RK29_OverrideSubstitute> subs, string gunId, array<string> slotKinds,
+	protected static bool GunReaches(notnull RK29_OfferContext ctx, string gunId, array<string> slotKinds,
 		string groupId, string entryId)
 	{
-		RK29_WeaponDef def = setup.FindWeaponDef(gunId);
+		RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(gunId);
 		if (!def)
 			return false;
 
-		string load = RK29_KitOffer.LoadOf(sideKit.Composition());
+		string load = ctx.Load();
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, sideKit, def, rows);
+		RK29_AmmoOffer.RowsOf(ctx.m_Setup, ctx.m_SideKit, def, rows);
 		foreach (string row : rows)
 		{
 			if (RK29_AmmoRow.GroupIdOf(row) != groupId)
 				continue;
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, sideKit, def, row, load);
-			if (offer && RK29_LintContext.DefinitionHolds(offer.m_Group, groupId, entryId, sideKit.m_sSideFactionKey))
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(ctx.m_Setup, ctx.m_SideKit, def, row, load);
+			if (offer && RK29_LintContext.DefinitionHolds(offer.m_Group, groupId, entryId, ctx.m_SideKit.m_sSideFactionKey))
 				return true;
 		}
 
@@ -274,11 +265,11 @@ class RK29_LintKit
 		foreach (string refId : offered)
 		{
 			string useId;
-			if (!RK29_KitOverrides.SubstitutedGroupId(subs, setup.GunNames(gunId), refId, useId))
+			if (!ctx.ListInstead(ctx.m_Setup.GunNames(gunId), refId, useId))
 				continue;
-			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
-			if (g && g.m_bEnabled && RK29_LintContext.DefinitionHolds(g, groupId, entryId, sideKit.m_sSideFactionKey))
-				return !IsTakenOut(setup, sideKit, setup.GunNames(gunId), groupId, entryId);
+			RK29_ChoiceGroup g = ctx.m_Setup.FindChoiceGroup(useId);
+			if (g && g.m_bEnabled && RK29_LintContext.DefinitionHolds(g, groupId, entryId, ctx.m_SideKit.m_sSideFactionKey))
+				return !IsTakenOut(ctx, ctx.m_Setup.GunNames(gunId), groupId, entryId);
 		}
 		return false;
 	}
@@ -286,16 +277,13 @@ class RK29_LintKit
 	//------------------------------------------------------------------------------------------------
 	//! Whether the kit's m_aContents take that entry out of a list a gun or a gear set brings. Nothing
 	//! can be added to those, so the order of the changes does not matter.
-	protected static bool IsTakenOut(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
-		RK29_GunNames gun, string groupId, string entryId)
+	protected static bool IsTakenOut(notnull RK29_OfferContext ctx, RK29_GunNames gun, string groupId,
+		string entryId)
 	{
 		if (entryId == "")
 			return false;
 
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, sideKit.Composition(), setup,
-			overrides);
-		foreach (RK29_Override step : overrides)
+		foreach (RK29_Override step : ctx.m_aOverrides)
 		{
 			if (!step.m_aContents)
 				continue;
@@ -366,19 +354,6 @@ class RK29_LintKit
 				}
 			}
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static void CollectOwnGroups(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
-		notnull RK29_KitComposition comp, notnull array<ref RK29_ResolvedGroup> outGroups)
-	{
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
-		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_OfferBuilder.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, outGroups);
-		RK29_OverrideVerbs.ApplyContents(overrides, setup, withheld, sideKit.m_sSideFactionKey, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -454,9 +429,8 @@ class RK29_LintKit
 			}
 		}
 
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-		foreach (RK29_Override step : overrides)
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
+		foreach (RK29_Override step : ctx.m_aOverrides)
 		{
 			if (!step.m_aAddGroups)
 				continue;

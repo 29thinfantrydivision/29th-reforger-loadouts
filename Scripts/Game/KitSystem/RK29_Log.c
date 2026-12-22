@@ -18,7 +18,7 @@ class RK29_Log
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Printed once a session: BuildOffer runs on every pick the menu takes. The message is the key,
+	//! Printed once a session: RK29_OfferBuilder.Build runs on every pick the menu takes. The message is the key,
 	//! so include whatever distinguishes one instance of a fault from another.
 	static void Once(string message, LogLevel level)
 	{

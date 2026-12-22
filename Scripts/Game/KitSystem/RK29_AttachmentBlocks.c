@@ -32,14 +32,8 @@ class RK29_AttachmentBlocks
 			RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, picks);
 			if (!chosen)
 				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(chosen.m_Def);
-			if (!att)
-				continue;
-			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
-			if (!adef || adef.m_sPrefab == ResourceName.Empty)
-				continue;
 
-			foreach (string t : RK29_GunFacts.AttachTypesOf(adef.m_sPrefab))
+			foreach (string t : chosen.MountTypes())
 			{
 				if (!mounted.Contains(t))
 					mounted.Insert(t);
@@ -58,16 +52,8 @@ class RK29_AttachmentBlocks
 		{
 			if (!e || (only && e != only))
 				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e.m_Def);
-			if (!att)
-				continue;
-			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
-			if (!adef || adef.m_sPrefab == ResourceName.Empty)
-				continue;
-			if (!RK29_GunFacts.AttachTypesOf(adef.m_sPrefab).Contains(type))
-				continue;
-
-			return e.m_sId;
+			if (e.MountTypes().Contains(type))
+				return e.m_sId;
 		}
 		return "";
 	}
@@ -158,7 +144,7 @@ class RK29_AttachmentBlocks
 				array<string> mounted = EffectiveMountedTypes(groups, picks, setup, owner, weapon, g);
 				BlockIllegalEntries(g, mounted, groups, picks, setup, owner);
 
-				RK29_GroupResolver.DeriveSeatTypes(g, setup);
+				g.DeriveSeatTypes();
 			}
 		}
 	}
@@ -174,16 +160,12 @@ class RK29_AttachmentBlocks
 		{
 			if (!entry)
 				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(entry.m_Def);
-			if (!att)
-				continue;
-			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
-			if (!adef || adef.m_sPrefab == ResourceName.Empty)
+			if (entry.Mount() == ResourceName.Empty)
 				continue;
 
 			bool missing;
 			string type;
-			if (!RK29_GunFacts.AttachmentIllegalGiven(mounted, adef.m_sPrefab, missing, type))
+			if (!RK29_GunFacts.AttachmentIllegalGiven(mounted, entry.Mount(), missing, type))
 				continue;
 
 			entry.m_bBlocked = true;

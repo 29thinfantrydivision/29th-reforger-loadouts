@@ -8,11 +8,9 @@ class RK29_OverrideVerbs
 	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
-	static void ApplyContents(notnull array<RK29_Override> overrides,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> groups)
+	static void ApplyContents(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
 	{
-		foreach (RK29_Override step : overrides)
+		foreach (RK29_Override step : ctx.m_aOverrides)
 		{
 			if (!step.m_aContents)
 				continue;
@@ -20,27 +18,24 @@ class RK29_OverrideVerbs
 			foreach (RK29_OverrideContents change : step.m_aContents)
 			{
 				if (change)
-					ApplyContentsChange(change, setup, withheld, factionKey, groups);
+					ApplyContentsChange(ctx, change, groups);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! For a list a gun or a gear set brings, which is not in the offer yet when the kit's own are done.
-	static void ApplyContentsTo(notnull RK29_ResolvedGroup g,
-		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, string factionKey)
+	static void ApplyContentsTo(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g)
 	{
 		array<ref RK29_ResolvedGroup> alone = {};
 		alone.Insert(g);
-		ApplyContents(overrides, setup, withheld, factionKey, alone);
+		ApplyContents(ctx, alone);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! What went wrong is returned for RK29_KitLint, never printed here.
-	static RK29_ContentsResult ApplyContentsChange(notnull RK29_OverrideContents change,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
-		notnull array<ref RK29_ResolvedGroup> groups)
+	static RK29_ContentsResult ApplyContentsChange(notnull RK29_OfferContext ctx,
+		notnull RK29_OverrideContents change, notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		RK29_ContentsResult result = new RK29_ContentsResult();
 		string weaponId, groupId, entryId;
@@ -102,7 +97,7 @@ class RK29_OverrideVerbs
 			return result;
 
 		foreach (string what : change.m_aAdd)
-			AddToGroup(what, setup, withheld, factionKey, g, result);
+			AddToGroup(ctx, what, g, result);
 		g.PutDonorsLast();
 		return result;
 	}
@@ -128,8 +123,7 @@ class RK29_OverrideVerbs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void AddToGroup(string what, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, string factionKey, notnull RK29_ResolvedGroup g,
+	protected static void AddToGroup(notnull RK29_OfferContext ctx, string what, notnull RK29_ResolvedGroup g,
 		notnull RK29_ContentsResult result)
 	{
 		if (what == RK29_EntryNone.ID)
@@ -146,7 +140,7 @@ class RK29_OverrideVerbs
 
 		string weaponId, listId, entryId;
 		RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
-		RK29_ChoiceGroup from = setup.FindChoiceGroup(listId);
+		RK29_ChoiceGroup from = ctx.m_Setup.FindChoiceGroup(listId);
 		if (weaponId != "" || !from)
 		{
 			result.m_aFaults.Insert("'" + what + "' names no catalog list");
@@ -170,21 +164,21 @@ class RK29_OverrideVerbs
 				if (!e || RK29_EntryNone.Cast(e) || (entryId != "" && e.Id() != entryId))
 					continue;
 				matched++;
-				if (!e.ServesFaction(factionKey) || !e.m_bEnabled)
+				if (!e.ServesFaction(ctx.m_sFactionKey) || !e.m_bEnabled)
 					continue;
 				if (g.FindEntry(e.Id()))
 				{
 					duplicates++;
 					continue;
 				}
-				if (RK29_GroupResolver.IsEntryLeftOut(e, g, factionKey, setup, withheld))
+				if (RK29_GroupResolver.IsEntryLeftOut(ctx, e, g))
 				{
 					g.m_bShed = true;
 					result.m_bShed = true;
 					continue;
 				}
 
-				RK29_ResolvedEntry copy = RK29_ResolvedEntry.Make(e, setup, factionKey);
+				RK29_ResolvedEntry copy = RK29_ResolvedEntry.Make(e, ctx.m_Setup, ctx.m_sFactionKey);
 				copy.m_bDefault = false;
 				copy.m_sFromGroup = from.m_sId;
 				g.m_aEntries.Insert(copy);
@@ -205,10 +199,9 @@ class RK29_OverrideVerbs
 	//------------------------------------------------------------------------------------------------
 	//! Doctrine in list order: adjusts assign rather than merge, so the last statement wins - which
 	//! is the one nearest the kit.
-	static void ApplyOverrides(notnull array<RK29_Override> overrides,
-		notnull array<ref RK29_ResolvedGroup> groups)
+	static void ApplyOverrides(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
 	{
-		foreach (RK29_Override p : overrides)
+		foreach (RK29_Override p : ctx.m_aOverrides)
 		{
 			ApplyOverride(p, groups);
 		}

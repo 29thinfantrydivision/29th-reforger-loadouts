@@ -92,8 +92,7 @@ class RK29_StashedLoadoutUIInfo
 		if (RK29_LocalStash.Kit() == kit.m_sKitName)
 			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), picks);
 		RK29_KitStruct edited;
-		ResourceName unusedOptic;
-		if (!mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks, edited, unusedOptic, outOrders,
+		if (!mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks, edited, outOrders,
 			outLoadedMags) || !edited)
 			edited = kit;
 

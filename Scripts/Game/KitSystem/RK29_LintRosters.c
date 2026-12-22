@@ -258,11 +258,10 @@ class RK29_LintRosters
 			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSlotGuns)
 				continue;
-			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+			RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
 			{
-				ComplainIfSlotSightsCompete(setup, sideKit, subs, slot, said);
+				ComplainIfSlotSightsCompete(ctx, slot, said);
 			}
 			WarnIfInheritedDropped(sideKit.m_sComposition, comp, warned);
 		}
@@ -275,12 +274,11 @@ class RK29_LintRosters
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfSlotSightsCompete(notnull RK29_KitSetup setup,
-		notnull RK29_SideKit sideKit, notnull array<RK29_OverrideSubstitute> subs,
-		notnull RK29_SlotGuns slot, notnull array<string> said)
+	protected static void ComplainIfSlotSightsCompete(notnull RK29_OfferContext ctx, notnull RK29_SlotGuns slot,
+		notnull array<string> said)
 	{
 		array<RK29_WeaponDef> guns = {};
-		RK29_LintKit.CollectSlotDefs(setup, subs, slot, guns);
+		RK29_LintKit.CollectSlotDefs(ctx, slot, guns);
 		foreach (RK29_WeaponDef wdef : guns)
 		{
 			array<string> named = {};
@@ -288,8 +286,8 @@ class RK29_LintRosters
 			array<string> sights = {};
 			foreach (string gid : named)
 			{
-				string useId = RK29_LintKit.SubstitutedOnGun(setup, subs, wdef, gid);
-				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(useId));
+				string useId = RK29_LintKit.SubstitutedOnGun(ctx, wdef, gid);
+				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(ctx.m_Setup.FindChoiceGroup(useId));
 				if (att && att.m_bEnabled && att.m_bIsOpticsPoint && !sights.Contains(useId))
 					sights.Insert(useId);
 			}
@@ -297,7 +295,7 @@ class RK29_LintRosters
 				RK29_LintReport.Complain(string.Format("kit '%1' weapon slot '%2' offers two sight lists, '%3' and"
 					+ " '%4', on one gun - both want its one optic seat; offer one, and swap it for"
 					+ " the other with an override's substitution where a kit needs the other",
-					sideKit.m_sKitName, slot.m_sId, sights[0], sights[1]), said);
+					ctx.m_SideKit.m_sKitName, slot.m_sId, sights[0], sights[1]), said);
 		}
 	}
 
@@ -481,12 +479,11 @@ class RK29_LintRosters
 				RK29_LintReport.Complain(string.Format("kit '%1' has a trait row left on NONE", sideKit.m_sKitName), said);
 
 			array<RK29_ChoiceGroup> lists = {};
-			array<RK29_OverrideSubstitute> asWritten = {};
-			RK29_LintKit.CollectKitGroups(setup, comp, asWritten, lists);
+			RK29_OfferContext asWritten = RK29_OfferContext.EveryTagOn(sideKit, setup);
+			asWritten.m_aSubstitutes.Clear();
+			RK29_LintKit.CollectKitGroups(asWritten, lists);
 
-			array<RK29_Override> overrides = {};
-			RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-			foreach (RK29_Override step : overrides)
+			foreach (RK29_Override step : asWritten.m_aOverrides)
 			{
 				if (!step.m_aAddGroups)
 					continue;
@@ -556,7 +553,7 @@ class RK29_LintRosters
 		notnull RK29_SideKit sideKit, notnull array<string> outIds)
 	{
 		array<RK29_Override> side = {};
-		RK29_KitOverrides.CollectSteps(sideKit.m_aSideOverrides, setup, side);
+		RK29_OfferContext.CollectSteps(sideKit.m_aSideOverrides, setup, side);
 		foreach (RK29_Override step : side)
 		{
 			if (step.m_sId != "" && !outIds.Contains(step.m_sId))

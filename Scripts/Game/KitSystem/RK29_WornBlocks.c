@@ -11,9 +11,8 @@ class RK29_WornBlocks
 	//! the garment refuses cannot satisfy one. The culprit named is the garment answer itself - the
 	//! row the player can go and change; no answer at all (None, or no group dressing the slot)
 	//! leaves the entry empty and the menu says what is needed instead.
-	static void EnforceGarmentSlots(notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string factionKey,
-		notnull RK29_TagsOff withheld)
+	static void EnforceGarmentSlots(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups,
+		array<ref RK29_ChoicePick> picks)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
 		{
@@ -38,8 +37,8 @@ class RK29_WornBlocks
 			if (offered)
 			{
 				ResourceName part = RK29_GarmentFacts.GarmentSlotPart(garment, g.m_sSlotOnGarment);
-				if (!RK29_GroupResolver.IsGarmentPartWithheld(setup, g.m_sSlotOnGarment, part, factionKey, withheld))
-					OfferGarmentPart(g, part, setup, factionKey);
+				if (!RK29_GroupResolver.IsGarmentPartWithheld(ctx, g.m_sSlotOnGarment, part))
+					OfferGarmentPart(ctx, g, part);
 				continue;
 			}
 
@@ -58,7 +57,7 @@ class RK29_WornBlocks
 
 	//------------------------------------------------------------------------------------------------
 	static void EnforceWornAreas(notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string factionKey)
+		array<ref RK29_ChoicePick> picks)
 	{
 		array<RK29_ResolvedGroup> worn = {};
 		foreach (RK29_ResolvedGroup candidate : groups)
@@ -76,7 +75,7 @@ class RK29_WornBlocks
 				if (!offered || offered.m_bBlocked)
 					continue;
 				array<string> bars = RK29_GarmentFacts.BarredAreasOf(offered.m_sPrefab);
-				RK29_ResolvedGroup emptied = WornGroupEmptiedBy(worn, host, bars, factionKey, setup);
+				RK29_ResolvedGroup emptied = WornGroupEmptiedBy(worn, host, bars);
 				if (emptied)
 					offered.BlockWorn(emptied, null);
 			}
@@ -85,7 +84,7 @@ class RK29_WornBlocks
 		array<RK29_ResolvedGroup> order = {};
 		foreach (RK29_ResolvedGroup barring : worn)
 		{
-			if (HoldsBarringGarment(barring, factionKey, setup))
+			if (HoldsBarringGarment(barring))
 				order.Insert(barring);
 		}
 		foreach (RK29_ResolvedGroup plain : worn)
@@ -101,7 +100,7 @@ class RK29_WornBlocks
 			RK29_ResolvedEntry answer = RK29_GroupAnswer.ExclusiveAnswer(g, picks);
 			while (answer)
 			{
-				int clash = SettledClash(answer, settled, factionKey, setup);
+				int clash = SettledClash(answer, settled);
 				if (clash < 0)
 					break;
 				answer.BlockWorn(settledGroups[clash], settled[clash]);
@@ -132,8 +131,7 @@ class RK29_WornBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool HoldsBarringGarment(notnull RK29_ResolvedGroup g, string factionKey,
-		notnull RK29_KitSetup setup)
+	protected static bool HoldsBarringGarment(notnull RK29_ResolvedGroup g)
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
@@ -145,7 +143,7 @@ class RK29_WornBlocks
 
 	//------------------------------------------------------------------------------------------------
 	protected static int SettledClash(notnull RK29_ResolvedEntry answer,
-		notnull array<RK29_ResolvedEntry> settled, string factionKey, notnull RK29_KitSetup setup)
+		notnull array<RK29_ResolvedEntry> settled)
 	{
 		ResourceName prefab = answer.m_sPrefab;
 		foreach (int i, RK29_ResolvedEntry worn : settled)
@@ -158,8 +156,7 @@ class RK29_WornBlocks
 
 	//------------------------------------------------------------------------------------------------
 	static RK29_ResolvedGroup WornGroupEmptiedBy(notnull array<RK29_ResolvedGroup> worn,
-		RK29_ResolvedGroup host, notnull array<string> barred, string factionKey,
-		notnull RK29_KitSetup setup)
+		RK29_ResolvedGroup host, notnull array<string> barred)
 	{
 		if (barred.IsEmpty())
 			return null;
@@ -190,8 +187,8 @@ class RK29_WornBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void OfferGarmentPart(notnull RK29_ResolvedGroup group, ResourceName part,
-		notnull RK29_KitSetup setup, string factionKey)
+	protected static void OfferGarmentPart(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
+		ResourceName part)
 	{
 		if (part == ResourceName.Empty)
 			return;
@@ -203,9 +200,7 @@ class RK29_WornBlocks
 		{
 			if (!e)
 				continue;
-			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
-			if (item && RK29_Prefabs.SamePrefab(
-				item.PrefabFor(setup, factionKey), part))
+			if (RK29_EntryItem.Cast(e.m_Def) && RK29_Prefabs.SamePrefab(e.m_sPrefab, part))
 				standard = e;
 		}
 
@@ -215,7 +210,7 @@ class RK29_WornBlocks
 			made.m_sId = RK29_ResolvedGroup.STANDARD_ENTRY;
 			made.m_bEnabled = true;
 			made.m_sPrefab = part;
-			standard = RK29_ResolvedEntry.Make(made, setup, factionKey);
+			standard = RK29_ResolvedEntry.Make(made, ctx.m_Setup, ctx.m_sFactionKey);
 			group.m_aEntries.InsertAt(standard, 0);
 		}
 

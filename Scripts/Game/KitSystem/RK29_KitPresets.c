@@ -552,8 +552,7 @@ class RK29_KitPresetStorage
 		array<ref RK29_ChoicePick> old = {};
 		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, old);
 
-		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_OfferBuilder.BuildOffer(sideKit, setup, old, offer);
+		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, old).m_aGroups;
 
 		array<ref RK29_ChoicePick> full = {};
 		RK29_SavedPicks.ExpandPicks(offer, old, full);

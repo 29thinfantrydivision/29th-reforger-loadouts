@@ -10,7 +10,7 @@ class RK29_SavedPicks
 	//------------------------------------------------------------------------------------------------
 	//! The full answer these picks give: one explicit pick per group of the offer, each exactly what
 	//! the issue path reads for that group, so a moved default can never reach a kit saved from it.
-	//! offer must be the one BuildOffer made from these same picks. Groups not in the offer (the other
+	//! offer must be the one RK29_OfferBuilder.Build made from these same picks. Groups not in the offer (the other
 	//! rifle's ammo the menu keeps inert) are not emitted.
 	//!
 	//! Explicit == absent rests on the three presence-sensitive reads and nothing else:
@@ -147,8 +147,7 @@ class RK29_SavedPicks
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_ChoicePicks.ParsePicks(wire, picks);
 
-		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_OfferBuilder.BuildOffer(sideKit, setup, picks, offer);
+		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, picks).m_aGroups;
 
 		array<ref RK29_ChoicePick> full = {};
 		ExpandPicks(offer, picks, full);
@@ -212,8 +211,7 @@ class RK29_SavedPicks
 		array<ref RK29_ChoicePick> saved = {};
 		RK29_ChoicePicks.ParsePicks(savedWire, saved);
 
-		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_OfferBuilder.BuildOffer(sideKit, setup, saved, offer);
+		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, saved).m_aGroups;
 
 		array<ref RK29_ChoicePick> expanded = {};
 		ExpandPicks(offer, saved, expanded);

@@ -12,7 +12,7 @@ class RK29_MagnifiedTally
 	//! Pure but for the tags - sideKit and setup are loaded config, the picks are the caller's, and
 	//! nothing body-side is read - which is what lets both callers cache the answer.
 	//!
-	//! The one runtime state BuildOffer reads is the kit tags, and a tag switch empties both caches
+	//! The one runtime state RK29_OfferBuilder.Build reads is the kit tags, and a tag switch empties both caches
 	//! (ForgetOffers, RK29_KitManager.OnTagsChanged). DO NOT make it read anything else at runtime -
 	//! a live entity, a game mode setting: nothing else clears them, and a cache that lies is caught
 	//! only by the verification sweep, and by nothing once it is off.
@@ -31,8 +31,7 @@ class RK29_MagnifiedTally
 		if (!sideKit || !setup)
 			return 0;
 
-		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_OfferBuilder.BuildOffer(sideKit, setup, picks, offer);
+		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, picks).m_aGroups;
 		if (offer.IsEmpty())
 			return 0;
 

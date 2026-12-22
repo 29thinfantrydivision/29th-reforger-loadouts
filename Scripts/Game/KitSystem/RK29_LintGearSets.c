@@ -163,10 +163,9 @@ class RK29_LintGearSets
 		if (!comp)
 			return;
 
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
+		RK29_OfferContext ctx = RK29_OfferContext.EveryTagOn(sideKit, setup);
 		array<RK29_ChoiceGroup> groups = {};
-		RK29_LintKit.CollectKitGroups(setup, comp, subs, groups);
+		RK29_LintKit.CollectKitGroups(ctx, groups);
 		map<string, string> owners = new map<string, string>();
 		foreach (RK29_ChoiceGroup kitDef : groups)
 		{

@@ -825,13 +825,10 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return;
 
-		RK29_OfferBuilder.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
+		m_aOffer = RK29_OfferBuilder.Build(sideKit, setup, m_aPicks).m_aGroups;
 		// a pick the offer ruled out is gone or bounded now, and the offer was built with it as it was
 		if (DropBlockedPicks())
-		{
-			m_aOffer.Clear();
-			RK29_OfferBuilder.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
-		}
+			m_aOffer = RK29_OfferBuilder.Build(sideKit, setup, m_aPicks).m_aGroups;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -929,7 +926,7 @@ class RK29_LoadoutMenu
 	//! The one preview resolve of a rebuild, at the head of the three flows that move the offer
 	//! (Open, AfterPickChanged, a kit switch): the mannequin and the weight row otherwise ask for
 	//! byte-identical answers in the same frame. False is handed on as null - the mannequin takes the
-	//! body away, the weight row stamps nothing. The preview optic is a second view of `orders`.
+	//! body away, the weight row stamps nothing.
 	protected bool ResolvePreview(out RK29_KitStruct edited,
 		out array<ref RK29_AttachmentOrder> orders,
 		out map<int, ref array<ref RK29_LoadedPick>> loadedMags)
@@ -943,8 +940,7 @@ class RK29_LoadoutMenu
 		if (!sideKit || !mgr)
 			return false;
 
-		ResourceName unusedOptic;
-		return mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, unusedOptic, orders,
+		return mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, orders,
 			loadedMags);
 	}
 
@@ -1230,8 +1226,7 @@ class RK29_LoadoutMenu
 		map<int, ref array<ref RK29_LoadedPick>> loadedMags = resolvedMags;
 		if (!edited)
 		{
-			ResourceName unusedOptic;
-			if (!mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, unusedOptic, orders,
+			if (!mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, orders,
 				loadedMags))
 			{
 				Print(string.Format("[RK29] loadout menu: mannequin skipped - '%1' did not"

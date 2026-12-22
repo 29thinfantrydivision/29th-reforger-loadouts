@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Builds what a kit offers for a set of picks. BuildKitOffer lists every pass, in the order they must run.
+//! Builds what a kit offers for a set of picks. BuildFor lists every pass, in the order they must run.
 //------------------------------------------------------------------------------------------------
 class RK29_OfferBuilder
 {
@@ -63,21 +63,19 @@ class RK29_OfferBuilder
 	//!
 	//! Defaults are not a pass - DefaultEntry walks m_aEntries when asked, so an entry the owning
 	//! weapon refuses is gone before anything can resolve to it.
-	static void BuildOffer(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
+	static RK29_KitOffer Build(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
+		array<ref RK29_ChoicePick> picks)
 	{
 		array<RK29_SideKit> played = sideKit.AsPlayed();
 		if (played[0] == sideKit)
-		{
-			BuildKitOffer(sideKit, setup, picks, outGroups);
-			return;
-		}
+			return BuildFor(sideKit, setup, picks);
 
 		RK29_ResolvedGroup specialties = SpecialtyPickOf(played, setup);
 		RK29_EntrySpecialty chosen = RK29_EntrySpecialty.Cast(RK29_GroupAnswer.ExclusiveAnswer(specialties, picks).m_Def);
-		BuildKitOffer(chosen.m_Kit, setup, picks, outGroups);
+		RK29_KitOffer offer = BuildFor(chosen.m_Kit, setup, picks);
 		// last, so that no override or exclusion above can touch the pick they were built from
-		outGroups.InsertAt(specialties, 0);
+		offer.m_aGroups.InsertAt(specialties, 0);
+		return offer;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -103,60 +101,54 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void BuildKitOffer(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
+	protected static RK29_KitOffer BuildFor(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
+		array<ref RK29_ChoicePick> picks)
 	{
-		string factionKey = sideKit.m_sSideFactionKey;
+		RK29_KitOffer offer = new RK29_KitOffer(RK29_OfferContext.Of(sideKit, setup), picks);
+		RK29_OfferContext ctx = offer.m_Context;
+		array<ref RK29_ResolvedGroup> groups = offer.m_aGroups;
 
-		RK29_KitComposition comp = sideKit.Composition();
-
-		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitTags.CollectOff(setup, factionKey, RK29_KitTags.RoleOf(sideKit), withheld);
-
-		// gathered once for the whole build. An exclusion naming nothing the kit offers is complained
-		// about at boot, not here, where the answer depends on which weapon was picked
-		array<RK29_Override> overrides = {};
-		RK29_KitOverrides.CollectOverrides(sideKit, comp, setup, overrides);
-		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitOverrides.CollectSubstitutions(sideKit, comp, setup, subs);
-
-		CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, outGroups);
-		RK29_OverrideVerbs.ApplyContents(overrides, setup, withheld, factionKey, outGroups);
-
-		RK29_OverrideVerbs.ApplyOverrides(overrides, outGroups);
+		CollectOwnGroups(ctx, groups);
 
 		// an exclusion that rules a WEAPON out: the pull below must not see it - see the header
-		RK29_ExclusionBlocks.EnforceExclusions(outGroups, picks, comp, true);
+		RK29_ExclusionBlocks.EnforceExclusions(groups, picks, ctx.m_Kit, true);
 
-		RK29_GunOffer.PullWeaponOwnedGroups(sideKit, RK29_KitOffer.LoadOf(comp), overrides, setup, withheld, subs, picks, factionKey,
-			outGroups);
-		RK29_GearSetOffer.PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, outGroups);
+		RK29_GunOffer.PullWeaponOwnedGroups(ctx, picks, groups);
+		RK29_GearSetOffer.PullGearSetOwnedGroups(ctx, picks, groups);
 
-		FinalisePasses(comp, overrides, setup, picks, factionKey, withheld, outGroups);
-		RK29_GunOffer.ComplainOfLostFitStarts(outGroups);
+		FinalisePasses(ctx, picks, groups);
+		RK29_GunOffer.ComplainOfLostFitStarts(groups);
+		return offer;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void CollectKitOwnGroups(notnull RK29_SideKit sideKit, RK29_KitComposition comp,
-		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
+	//! The kit's own lists with its overrides applied, before any gun or gear set brings more.
+	static void CollectOwnGroups(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		CollectKitLevelGroups(sideKit, comp, setup, withheld, subs, sideKit.m_sSideFactionKey, outGroups);
-		CollectOverrideAdds(sideKit, overrides, setup, withheld, subs, sideKit.m_sSideFactionKey, outGroups);
+		CollectNamedGroups(ctx, outGroups);
+		RK29_OverrideVerbs.ApplyContents(ctx, outGroups);
+		RK29_OverrideVerbs.ApplyOverrides(ctx, outGroups);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void CollectNamedGroups(notnull RK29_OfferContext ctx,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
+	{
+		CollectKitLevelGroups(ctx, outGroups);
+		CollectOverrideAdds(ctx, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! A duplicate id keeps its first appearance: Apply walks the array, so a second copy would be
 	//! issued twice while every by-id reader saw only the first.
-	protected static void TryInsertGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
-		notnull RK29_ChoiceGroup def, string factionKey, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld)
+	protected static void TryInsertGroup(notnull RK29_OfferContext ctx,
+		notnull array<ref RK29_ResolvedGroup> outGroups, notnull RK29_ChoiceGroup def)
 	{
 		if (RK29_KitOffer.FindGroup(outGroups, def.m_sId))
 			return;
 
-		RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, "", factionKey, setup, withheld);
+		RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(ctx, def, "");
 		if (g.IsWhollyShed())
 			return;
 
@@ -166,16 +158,14 @@ class RK29_OfferBuilder
 	//------------------------------------------------------------------------------------------------
 	//! What the composition states: its weapon and clothing slots, then the lists it names. Every id,
 	//! a slot's included, goes through substitution.
-	protected static void CollectKitLevelGroups(notnull RK29_SideKit sideKit, RK29_KitComposition comp,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
-		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
+	protected static void CollectKitLevelGroups(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		if (!comp)
+		if (!ctx.m_Kit)
 			return;
 
 		array<RK29_ChoiceGroup> slots = {};
-		comp.CollectSlots(slots);
+		ctx.m_Kit.CollectSlots(slots);
 		foreach (RK29_ChoiceGroup slot : slots)
 		{
 			// parked before anything is asked of it: a shelved slot owes no id
@@ -184,35 +174,34 @@ class RK29_OfferBuilder
 			if (slot.m_sId == "")
 			{
 				RK29_Log.Once(string.Format("[RK29] config ERROR - slot without an id in %1's"
-					+ " composition - skipped, it cannot be addressed", sideKit.m_sKitName), LogLevel.ERROR);
+					+ " composition - skipped, it cannot be addressed", ctx.m_SideKit.m_sKitName), LogLevel.ERROR);
 				continue;
 			}
 
 			string slotUseId;
-			if (!RK29_KitOverrides.SubstitutedGroupId(subs, null, slot.m_sId, slotUseId))
+			if (!ctx.ListInstead(null, slot.m_sId, slotUseId))
 				continue;
 			if (slotUseId == slot.m_sId)
-				TryInsertGroup(outGroups, slot, factionKey, setup, withheld);
+				TryInsertGroup(ctx, outGroups, slot);
 			else
-				InsertCatalogGroup(outGroups, slotUseId, sideKit.m_sKitName, factionKey, setup, withheld);
+				InsertCatalogGroup(ctx, outGroups, slotUseId, ctx.m_SideKit.m_sKitName);
 		}
 
 		array<string> names = {};
-		comp.CollectListNames(names);
+		ctx.m_Kit.CollectListNames(names);
 		foreach (string listId : names)
 		{
 			string useId;
-			if (RK29_KitOverrides.SubstitutedGroupId(subs, null, listId, useId))
-				InsertCatalogGroup(outGroups, useId, sideKit.m_sKitName, factionKey, setup, withheld);
+			if (ctx.ListInstead(null, listId, useId))
+				InsertCatalogGroup(ctx, outGroups, useId, ctx.m_SideKit.m_sKitName);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void InsertCatalogGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
-		string groupId, string namedBy, string factionKey, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld)
+	protected static void InsertCatalogGroup(notnull RK29_OfferContext ctx,
+		notnull array<ref RK29_ResolvedGroup> outGroups, string groupId, string namedBy)
 	{
-		RK29_ChoiceGroup def = setup.FindChoiceGroup(groupId);
+		RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(groupId);
 		if (!def)
 		{
 			RK29_Log.Once(string.Format("[RK29] config ERROR - list '%1' named by %2 is not in any"
@@ -220,48 +209,44 @@ class RK29_OfferBuilder
 			return;
 		}
 		if (def.m_bEnabled)
-			TryInsertGroup(outGroups, def, factionKey, setup, withheld);
+			TryInsertGroup(ctx, outGroups, def);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! What the kit's overrides bring in, last of the kit-level groups, so an override-added
 	//! group never out-ranks one the composition listed itself.
-	protected static void CollectOverrideAdds(notnull RK29_SideKit sideKit,
-		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld, notnull array<RK29_OverrideSubstitute> subs,
-		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
+	protected static void CollectOverrideAdds(notnull RK29_OfferContext ctx,
+		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		foreach (RK29_Override step : overrides)
+		foreach (RK29_Override step : ctx.m_aOverrides)
 		{
 			if (!step.m_aAddGroups)
 				continue;
 			foreach (string addId : step.m_aAddGroups)
 			{
 				string useAddId;
-				if (RK29_KitOverrides.SubstitutedGroupId(subs, null, addId, useAddId))
-					InsertCatalogGroup(outGroups, useAddId, sideKit.m_sKitName + " override " + step.m_sId,
-						factionKey, setup, withheld);
+				if (ctx.ListInstead(null, addId, useAddId))
+					InsertCatalogGroup(ctx, outGroups, useAddId,
+						ctx.m_SideKit.m_sKitName + " override " + step.m_sId);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The passes over a whole offer, in this order and no other. BuildOffer's header states the
+	//! The passes over a whole offer, in this order and no other. Build's header states the
 	//! order and why ApplyOverrides repeats here.
-	protected static void FinalisePasses(RK29_KitComposition comp,
-		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks, string factionKey, notnull RK29_TagsOff withheld,
+	protected static void FinalisePasses(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		RK29_OverrideVerbs.ApplyOverrides(overrides, outGroups);
+		RK29_OverrideVerbs.ApplyOverrides(ctx, outGroups);
 		SettleShedFloors(outGroups);
-		RK29_AttachmentBlocks.EnforceAttachmentLegality(outGroups, picks, setup);
-		RK29_WornBlocks.EnforceWornAreas(outGroups, picks, setup, factionKey);
-		RK29_WornBlocks.EnforceGarmentSlots(outGroups, picks, setup, factionKey, withheld);
-		RK29_GearRuleBlocks.EnforceGearRules(outGroups, picks, setup);
-		RK29_ExclusionBlocks.EnforceExclusions(outGroups, picks, comp, false);
-		RK29_WornBlocks.EnforceWornAreas(outGroups, picks, setup, factionKey);
-		RK29_LoadedChamber.OfferLoadedSelectors(outGroups, setup);
+		RK29_AttachmentBlocks.EnforceAttachmentLegality(outGroups, picks, ctx.m_Setup);
+		RK29_WornBlocks.EnforceWornAreas(outGroups, picks);
+		RK29_WornBlocks.EnforceGarmentSlots(ctx, outGroups, picks);
+		RK29_GearRuleBlocks.EnforceGearRules(outGroups, picks, ctx.m_Setup);
+		RK29_ExclusionBlocks.EnforceExclusions(outGroups, picks, ctx.m_Kit, false);
+		RK29_WornBlocks.EnforceWornAreas(outGroups, picks);
+		RK29_LoadedChamber.OfferLoadedSelectors(outGroups, ctx.m_Setup);
 		DropEmptyGroups(outGroups);
 		SortOfferByPlace(outGroups);
 	}

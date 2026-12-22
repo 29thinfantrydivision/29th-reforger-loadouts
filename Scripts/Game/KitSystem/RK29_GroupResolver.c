@@ -23,45 +23,43 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this row carry a tag in `withheld`, the tags off for the kit being built (empty for a
-	//! startup check, which reads every list whole)? `g` is the list it is copied into - whether a
+	//! Does this row carry a tag that is off for the kit being built? `g` is the list it is copied into - whether a
 	//! sight counts as magnified is the list's to say.
-	protected static bool IsEntryWithheld(notnull RK29_ChoiceEntryBase e, notnull RK29_ResolvedGroup g,
-		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
+	protected static bool IsEntryWithheld(notnull RK29_OfferContext ctx, notnull RK29_ChoiceEntryBase e,
+		notnull RK29_ResolvedGroup g)
 	{
-		if (withheld.IsEmpty())
+		if (ctx.m_TagsOff.IsEmpty())
 			return false;
 
 		array<string> tags = {};
-		RK29_KitTags.TagsOf(setup, g, e, tags);
-		return withheld.Withholds(tags);
+		RK29_KitTags.TagsOf(ctx.m_Setup, g, e, tags);
+		return ctx.m_TagsOff.Withholds(tags);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Unloaded or withheld: either way the row is left out, and the list remembers it shed one.
-	static bool IsEntryLeftOut(notnull RK29_ChoiceEntryBase e, notnull RK29_ResolvedGroup g,
-		string factionKey, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
+	static bool IsEntryLeftOut(notnull RK29_OfferContext ctx, notnull RK29_ChoiceEntryBase e,
+		notnull RK29_ResolvedGroup g)
 	{
-		return IsEntryUnloaded(e, factionKey, setup)
-			|| IsEntryWithheld(e, g, setup, withheld);
+		return IsEntryUnloaded(e, ctx.m_sFactionKey, ctx.m_Setup)
+			|| IsEntryWithheld(ctx, e, g);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The part a gun comes with is gear like any other: a withheld one is not put back as the
 	//! list's standard row.
-	static bool IsPartWithheld(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
-		ResourceName part, notnull RK29_TagsOff withheld)
+	static bool IsPartWithheld(notnull RK29_OfferContext ctx, RK29_ResolvedGroup g, ResourceName part)
 	{
-		if (withheld.IsEmpty())
+		if (ctx.m_TagsOff.IsEmpty())
 			return false;
 
-		RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
+		RK29_AttachmentDef def = ctx.m_Setup.FindAttachmentByPrefab(part);
 		if (!def)
 			return false;
 
 		array<string> tags = {};
 		RK29_KitTags.AttachmentTagsOf(def, g, tags);
-		return withheld.Withholds(tags);
+		return ctx.m_TagsOff.Withholds(tags);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -76,21 +74,20 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool OffersNone(notnull RK29_ResolvedGroup g, notnull RK29_EntryNone noneEntry,
-		string factionKey)
+	protected static bool OffersNone(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g,
+		notnull RK29_EntryNone noneEntry)
 	{
-		return g.CanOfferNone() && noneEntry.ServesFaction(factionKey) && noneEntry.m_bEnabled;
+		return g.CanOfferNone() && noneEntry.ServesFaction(ctx.m_sFactionKey) && noneEntry.m_bEnabled;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsGarmentPartWithheld(notnull RK29_KitSetup setup, string slotOnGarment,
-		ResourceName part, string factionKey, notnull RK29_TagsOff withheld)
+	static bool IsGarmentPartWithheld(notnull RK29_OfferContext ctx, string slotOnGarment, ResourceName part)
 	{
-		if (part == ResourceName.Empty || withheld.IsEmpty())
+		if (part == ResourceName.Empty || ctx.m_TagsOff.IsEmpty())
 			return false;
 
 		bool listed = false;
-		foreach (RK29_ChoiceGroup def : setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup def : ctx.m_Setup.m_aChoiceGroups)
 		{
 			RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(def);
 			if (!on || on.m_sSlot != slotOnGarment || !on.m_aEntries)
@@ -101,14 +98,14 @@ class RK29_GroupResolver
 				RK29_EntryItem item = RK29_EntryItem.Cast(e);
 				if (!item)
 					continue;
-				ResourceName prefab = item.PrefabFor(setup, factionKey);
+				ResourceName prefab = item.PrefabFor(ctx.m_Setup, ctx.m_sFactionKey);
 				if (!RK29_Prefabs.SamePrefab(prefab, part))
 					continue;
 
 				listed = true;
 				array<string> tags = {};
-				RK29_KitTags.TagsOf(setup, null, item, tags);
-				if (!withheld.Withholds(tags))
+				RK29_KitTags.TagsOf(ctx.m_Setup, null, item, tags);
+				if (!ctx.m_TagsOff.Withholds(tags))
 					return false;
 			}
 		}
@@ -121,11 +118,10 @@ class RK29_GroupResolver
 	//! one copy rule for a group's own rows and a gear set's variants; first wins, and
 	//! the twin is usually not a typo - bare-brace arrays in a child conf merge with the parent's, so
 	//! restating an entry to "override" it appends a second copy.
-	static RK29_ResolvedEntry ResolveEntryFor(notnull RK29_ResolvedGroup g,
-		RK29_ChoiceEntryBase e, string factionKey, notnull RK29_KitSetup setup,
-		notnull RK29_TagsOff withheld)
+	static RK29_ResolvedEntry ResolveEntryFor(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g,
+		RK29_ChoiceEntryBase e)
 	{
-		if (!e || !e.ServesFaction(factionKey) || !e.m_bEnabled)
+		if (!e || !e.ServesFaction(ctx.m_sFactionKey) || !e.m_bEnabled)
 			return null;
 
 		string ownId = e.Id();
@@ -133,21 +129,21 @@ class RK29_GroupResolver
 			return null;
 
 		// after the twin test: a twin was never going to be offered, so it sheds nothing
-		if (IsEntryLeftOut(e, g, factionKey, setup, withheld))
+		if (IsEntryLeftOut(ctx, e, g))
 		{
 			g.m_bShed = true;
 			return null;
 		}
 
-		return RK29_ResolvedEntry.Make(e, setup, factionKey);
+		return RK29_ResolvedEntry.Make(e, ctx.m_Setup, ctx.m_sFactionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Catalog group -> runtime view: entries copied, so the numbers become adjustable. Wrong-faction,
 	//! parked and unloaded entries never make the copy, so nothing downstream can know they were
 	//! authored.
-	static RK29_ResolvedGroup ResolveGroup(notnull RK29_ChoiceGroup def, string ownerWeapon,
-		string factionKey, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld)
+	static RK29_ResolvedGroup ResolveGroup(notnull RK29_OfferContext ctx, notnull RK29_ChoiceGroup def,
+		string ownerWeapon)
 	{
 		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
 		g.m_sId = def.m_sId;
@@ -155,8 +151,8 @@ class RK29_GroupResolver
 		if (g.m_sDisplayName == "")
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
-		g.m_OwnerNames = setup.GunNames(ownerWeapon);
-		g.m_iPlace = setup.PlaceOf(def.m_sId);
+		g.m_OwnerNames = ctx.m_Setup.GunNames(ownerWeapon);
+		g.m_iPlace = ctx.m_Setup.PlaceOf(def.m_sId);
 		g.m_eSort = def.m_eSort;
 
 		def.FillShape(g);
@@ -170,12 +166,12 @@ class RK29_GroupResolver
 				RK29_EntryNone noneEntry = RK29_EntryNone.Cast(e);
 				if (noneEntry)
 				{
-					if (OffersNone(g, noneEntry, factionKey))
+					if (OffersNone(ctx, g, noneEntry))
 						g.m_bAllowEmpty = true;
 					continue;
 				}
 
-				RK29_ResolvedEntry copy = ResolveEntryFor(g, e, factionKey, setup, withheld);
+				RK29_ResolvedEntry copy = ResolveEntryFor(ctx, g, e);
 				if (copy)
 					g.m_aEntries.Insert(copy);
 			}
@@ -184,60 +180,23 @@ class RK29_GroupResolver
 		g.PutDonorsLast();
 
 		// last: the seat is read off the entries
-		DeriveSeatTypes(g, setup);
-		DeriveGroupLoadedSeat(g, setup, factionKey);
+		g.DeriveSeatTypes();
+		DeriveGroupLoadedSeat(ctx, g);
 
 		return g;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A group's derived seat - the union of the mount types its entries' prefabs declare. Called at
-	//! the three points the entry list is settled: end of ResolveGroup, end
-	//! of PruneUnmountable (a group speaks for the seat its survivors fill), and after
-	//! BlockIllegalEntries. Never per query.
-	//!
-	//! Non-attachment groups keep an empty list, which is what lets SharesSeatWith be asked of any
-	//! pair of groups.
-	static void DeriveSeatTypes(notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
-	{
-		g.m_aSeatTypes.Clear();
-		if (!g.IsAttachmentGroup())
-			return;
-
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (!e)
-				continue;
-			RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e.m_Def);
-			if (!att)
-				continue;
-
-			RK29_AttachmentDef def = setup.FindAttachmentDef(att.m_sAttachment);
-			if (!def || def.m_sPrefab == ResourceName.Empty)
-				continue;
-
-			// the cached array, read and never written - see AttachTypesOf
-			array<string> types = RK29_GunFacts.AttachTypesOf(def.m_sPrefab);
-			foreach (string t : types)
-			{
-				if (!g.m_aSeatTypes.Contains(t))
-					g.m_aSeatTypes.Insert(t);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Does this group seat a round, and in which muzzle - asked of the weapon and the rounds rather
 	//! than authored. A group chambers if any of its rounds does. Only a weapon-owned group can
 	//! chamber anything; a kit-level group stays at NONE.
-	protected static void DeriveGroupLoadedSeat(notnull RK29_ResolvedGroup g,
-		notnull RK29_KitSetup setup, string factionKey)
+	protected static void DeriveGroupLoadedSeat(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g)
 	{
 		g.m_eLoadedSeat = RK29_ELoadedSeat.NONE;
 		if (g.m_sOwnerWeapon == "" || g.m_eGroupType != RK29_EGroupType.ITEM)
 			return;
 
-		ResourceName weapon = setup.WeaponPrefab(g.m_sOwnerWeapon);
+		ResourceName weapon = ctx.m_Setup.WeaponPrefab(g.m_sOwnerWeapon);
 		if (weapon == ResourceName.Empty)
 			return;
 
@@ -245,12 +204,10 @@ class RK29_GroupResolver
 		{
 			if (!e)
 				continue;
-			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
-			if (!item)
+			if (!RK29_EntryItem.Cast(e.m_Def))
 				continue;
 
-			ResourceName round = item.PrefabFor(setup, factionKey);
-			RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(weapon, round);
+			RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(weapon, e.m_sPrefab);
 			if (seat != RK29_ELoadedSeat.NONE)
 			{
 				g.m_eLoadedSeat = seat;
@@ -260,9 +217,9 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsFittedPartWithheld(notnull RK29_KitSetup setup,
+	static bool IsFittedPartWithheld(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> groups, string weaponId, int slot, ResourceName weaponPrefab,
-		int at, ResourceName part, notnull RK29_TagsOff withheld)
+		int at, ResourceName part)
 	{
 		bool covered = false;
 		foreach (RK29_ResolvedGroup g : groups)
@@ -276,9 +233,9 @@ class RK29_GroupResolver
 				continue;
 
 			covered = true;
-			if (!IsPartWithheld(setup, g, part, withheld))
+			if (!IsPartWithheld(ctx, g, part))
 				return false;
 		}
-		return covered || IsPartWithheld(setup, null, part, withheld);
+		return covered || IsPartWithheld(ctx, null, part);
 	}
 }
