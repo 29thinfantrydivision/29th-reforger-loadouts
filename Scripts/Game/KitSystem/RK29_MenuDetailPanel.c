@@ -18,9 +18,6 @@ class RK29_MenuDetailPanel
 	static const int COUNT_EDIT_MAX_CHARS = 3;
 	protected static const float BLOCKED_DIM = 0.35;
 
-	//! An exclusion's note spells out a list of at most this many.
-	protected static const int NAMED_IN_NOTE = 3;
-
 	//! Puts badge guns after every RK29_EGunType.
 	protected static const int BADGE_GUNS = 100;
 
@@ -212,7 +209,7 @@ class RK29_MenuDetailPanel
 		if (OpensAsGarmentPanel(g))
 		{
 			string title;
-			if (RK29_MenuRowKit.SelectableRowCount(g) < 2
+			if (g.RowCount() < 2
 				&& !RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), g.m_sWornSlot))
 				title = g.m_sDisplayName;
 
@@ -296,7 +293,7 @@ class RK29_MenuDetailPanel
 	//! StampOwnedChoice and share the one-open rule: unfolding either folds the other.
 	protected void BuildWeaponPanel(notnull RK29_ResolvedGroup g)
 	{
-		if (m_bHostListOpen && RK29_MenuRowKit.SelectableRowCount(g) > 1)
+		if (m_bHostListOpen && g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
 			BuildExclusiveDetail(g);
@@ -306,10 +303,10 @@ class RK29_MenuDetailPanel
 		// the same caption folded: the tile under it is the button that opens the list. A single-option
 		// group gets neither - the header would promise a choice that does not exist, and the tile was a
 		// button that did nothing. The panel then opens straight onto what the gun owns.
-		if (RK29_MenuRowKit.SelectableRowCount(g) > 1)
+		if (g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
-			StampFoldTile(g, m_Menu.WeaponLabelOf(g), m_Menu.ResolvedWeaponPrefabOf(g),
+			StampFoldTile(g, RK29_MenuWords.GunNameOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())), RK29_MenuWords.PictureOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())),
 				RK29_EMenuRowKind.HOST_FOLD, false, false);
 		}
 
@@ -331,7 +328,7 @@ class RK29_MenuDetailPanel
 			return false;
 
 		return RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), g.m_sWornSlot)
-			|| RK29_MenuRowKit.FoldsVersions(g);
+			|| g.FoldsVersions();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -346,7 +343,7 @@ class RK29_MenuDetailPanel
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
 
-		if (m_bHostListOpen && RK29_MenuRowKit.SelectableRowCount(g) > 1)
+		if (m_bHostListOpen && g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
 			BuildExclusiveDetail(g);
@@ -355,10 +352,10 @@ class RK29_MenuDetailPanel
 
 		// a slot offering one garment gets neither caption nor tile, exactly as a gun with one answer
 		// does: the panel then opens straight onto what seats on it, which is the only question left
-		if (RK29_MenuRowKit.SelectableRowCount(g) > 1)
+		if (g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
-			StampFoldTile(g, m_Menu.ExclusiveTileSummary(g), m_Menu.ExclusiveTilePreview(g),
+			StampFoldTile(g, m_Menu.ExclusiveTileSummary(g), RK29_MenuWords.PictureOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())),
 				RK29_EMenuRowKind.HOST_FOLD, false, false);
 		}
 
@@ -375,7 +372,7 @@ class RK29_MenuDetailPanel
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
 
-		if (m_bHostListOpen && RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (m_bHostListOpen && g.AnswerCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
 			BuildExclusiveDetail(g);
@@ -383,10 +380,10 @@ class RK29_MenuDetailPanel
 		}
 
 		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
-		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (g.AnswerCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
-			StampFoldTile(g, m_Menu.EntryLabelIn(g, chosen), m_Menu.ExclusiveTilePreview(g),
+			StampFoldTile(g, RK29_MenuWords.NameOf(chosen), RK29_MenuWords.PictureOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())),
 				RK29_EMenuRowKind.HOST_FOLD, false, false);
 		}
 
@@ -419,7 +416,7 @@ class RK29_MenuDetailPanel
 
 			// unlike a gun's single-answer seat, shown: here it is something the set issues, and
 			// the panel is the one place that lists what that is
-			if (RK29_MenuRowKit.SelectableCount(setGroup) > 0)
+			if (setGroup.AnswerCount() > 0)
 				StampOwnedChoice(setGroup);
 		}
 	}
@@ -440,7 +437,7 @@ class RK29_MenuDetailPanel
 			if (!g || !g.IsGarmentAttachmentGroup() || g.m_sGarmentSlot != garmentSlot)
 				continue;
 
-			if (RK29_MenuRowKit.SelectableCount(g) < 2 && !RK29_MenuRowKit.BlockedByHost(g))
+			if (g.AnswerCount() < 2 && !g.IsRefusedByHost())
 				continue;
 
 			StampOwnedChoice(g);
@@ -464,13 +461,13 @@ class RK29_MenuDetailPanel
 
 		// the answer the label names, whichever caller wrote the label - except a seat the garment
 		// refuses, whose label names no answer at all
-		if (!RK29_MenuRowKit.BlockedByHost(g))
+		if (!g.IsRefusedByHost())
 			RK29_MenuRowKit.ShowEntryMarks(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()),
 				m_Menu.HoverTip(), m_aDetailTipHandlers);
 
 		RK29_MenuRowKit.FillPreview(row, prefab);
 		RK29_MenuRowKit.FillGearSetIcon(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()));
-		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableRowCount(g) - 1);
+		RK29_MenuRowKit.ShowMoreHint(row, g.RowCount() - 1);
 
 		if (magnifiedBadge)
 			RK29_MenuRowKit.ShowMagnifiedBadge(row, "RowMagIcon");
@@ -508,8 +505,8 @@ class RK29_MenuDetailPanel
 				continue;
 
 			// an attachment another pick rules out stays in sight, greyed with its reason
-			bool ruledOut = g.IsAttachmentGroup() && RK29_MenuRowKit.HasBlockedEntry(g);
-			if (RK29_MenuRowKit.SelectableCount(g) < 2 && !ruledOut)
+			bool ruledOut = g.IsAttachmentGroup() && g.HasBlockedEntry();
+			if (g.AnswerCount() < 2 && !ruledOut)
 				continue;
 
 			if (g.IsAttachmentGroup())
@@ -551,7 +548,7 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 
 		// A seat the worn garment cannot take stays folded and says so on the tile. "None" would be a
@@ -560,10 +557,10 @@ class RK29_MenuDetailPanel
 		// panel's height on an answer the tile above already contains. The list is still one click
 		// away for anyone who wants to see what the other helmet buys.
 		string label = m_Menu.ExclusiveTileSummary(g);
-		if (RK29_MenuRowKit.BlockedByHost(g))
-			label = RK29_MenuRowKit.HostIncompatibleOf(m_Menu.Offer(), g);
+		if (g.IsRefusedByHost())
+			label = RK29_MenuWords.HostIncompatibleOf(m_Menu.Offer(), g);
 
-		StampFoldTile(g, label, m_Menu.EntryPreviewPrefab(chosen, g),
+		StampFoldTile(g, label, RK29_MenuWords.PictureOf(chosen),
 			RK29_EMenuRowKind.ATTACHMENT_FOLD,
 			setup && chosen && g.IsMagnified(chosen),
 			chosen != null && g.m_bIsOpticsPoint);
@@ -579,7 +576,7 @@ class RK29_MenuDetailPanel
 			return;
 
 		array<RK29_ResolvedEntry> versions = {};
-		RK29_MenuRowKit.VersionsOf(g, chosen, versions);
+		RK29_Versions.VersionsIn(g, chosen, versions);
 		if (versions.Count() < 2)
 			return;
 
@@ -601,7 +598,7 @@ class RK29_MenuDetailPanel
 		int index = PushDetailRow(g.m_sId, "");
 		m_aDetailRows[index].m_bVersions = true;
 
-		RK29_MenuRowKit.FillPreview(row, m_Menu.EntryPreviewPrefab(chosen, g));
+		RK29_MenuRowKit.FillPreview(row, chosen.Picture());
 		RK29_MenuRowKit.ShowMoreHint(row, versions.Count() - 1);
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.ATTACHMENT_FOLD, index,
 			m_aDetailHandlers);
@@ -614,7 +611,7 @@ class RK29_MenuDetailPanel
 		if (name != "")
 			return name;
 
-		return m_Menu.EntryLabelIn(g, e);
+		return e.Label();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -626,7 +623,7 @@ class RK29_MenuDetailPanel
 
 		array<RK29_ResolvedEntry> rows = {};
 		CollectRows(g, rows);
-		RK29_MenuRowKit.CollapseVersions(rows, current);
+		RK29_Versions.Collapse(rows, current);
 		foreach (RK29_ResolvedEntry e : rows)
 			StampEntryRow(g, e, current);
 	}
@@ -644,14 +641,14 @@ class RK29_MenuDetailPanel
 			if (!e)
 				continue;
 
-			bool donorOnly = RK29_MenuRowKit.IsDonorOnly(e);
+			bool donorOnly = e.IsDonorOnly();
 			float rank = SortRankOf(g, e);
 			string name;
 			if (byName)
-				name = m_Menu.EntryLabelIn(g, e);
+				name = e.Label();
 
 			int at = outRows.Count();
-			while (at > 0 && RK29_MenuRowKit.IsDonorOnly(outRows[at - 1]) == donorOnly
+			while (at > 0 && outRows[at - 1].IsDonorOnly() == donorOnly
 				&& (rank < ranks[at - 1] || (byName && rank == ranks[at - 1]
 				&& name.Compare(names[at - 1], false) < 0)))
 				at--;
@@ -666,13 +663,13 @@ class RK29_MenuDetailPanel
 	protected float SortRankOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
 		if (g.m_eSort == RK29_ESort.STORAGE)
-			return RK29_GarmentFacts.StorageSizeOf(m_Menu.EntryPreviewPrefab(e, g));
+			return RK29_GarmentFacts.StorageSizeOf(e.Picture());
 
 		if (g.m_eSort == RK29_ESort.ZOOM)
 		{
 			float minZoom;
 			float maxZoom;
-			RK29_ZoomRange.ReadZoomRange(m_Menu.EntryPreviewPrefab(e, g), minZoom, maxZoom);
+			RK29_ZoomRange.ReadZoomRange(e.Picture(), minZoom, maxZoom);
 			return maxZoom;
 		}
 
@@ -680,7 +677,7 @@ class RK29_MenuDetailPanel
 			return 0;
 
 		RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!gun || !setup)
 			return 0;
 
@@ -701,13 +698,13 @@ class RK29_MenuDetailPanel
 	//! list is deliberately not split into 1x and magnified halves, which would order by inference.
 	protected void BuildOpticDetail(notnull RK29_ResolvedGroup g)
 	{
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		RK29_ResolvedEntry current = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
 		StampNoneRow(g, current);
 
 		array<RK29_ResolvedEntry> rows = {};
 		CollectRows(g, rows);
-		RK29_MenuRowKit.CollapseVersions(rows, current);
+		RK29_Versions.Collapse(rows, current);
 		foreach (RK29_ResolvedEntry e : rows)
 		{
 			Widget row = StampEntryRow(g, e, current);
@@ -746,23 +743,6 @@ class RK29_MenuDetailPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected string GroupLabel(string groupId)
-	{
-		RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_Menu.Offer(), groupId);
-		if (!g)
-			return "";
-		return SectionLabel(g);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected string SectionLabel(notnull RK29_ResolvedGroup g)
-	{
-		if (g.m_sDisplayName != "")
-			return g.m_sDisplayName;
-		return g.m_sId;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The white glyph on a choice that will take something away, and what it says on hover: the fact
 	//! the greyed row states after the click, said before it on the row that causes it. Two hosts,
 	//! one name: tile rows carry RowWarnIcon as a corner overlay, stepper rows carry it inside
@@ -772,7 +752,7 @@ class RK29_MenuDetailPanel
 		if (!excludes)
 			return;
 
-		string note = ExclusionNoteOf(excludes);
+		string note = RK29_MenuWords.ExclusionNoteOf(m_Menu.Offer(), excludes);
 		if (note == "")
 			return;
 
@@ -792,154 +772,13 @@ class RK29_MenuDetailPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected string ExclusionNoteOf(notnull array<ref RK29_Exclusion> excludes)
-	{
-		array<string> notes = {};
-		foreach (RK29_Exclusion exclusion : excludes)
-		{
-			array<RK29_ResolvedGroup> targets = {};
-			RK29_ExclusionBlocks.CollectExclusionTargets(exclusion, m_Menu.Offer(), targets);
-			array<string> effects = {};
-			foreach (RK29_ResolvedGroup target : targets)
-			{
-				string effect = EffectOn(exclusion, target);
-				if (effect != "")
-					effects.Insert(effect);
-			}
-			if (effects.IsEmpty())
-				continue;
-
-			string note = SCR_StringHelper.Join(" ", effects);
-			if (exclusion.m_iMoreThan > 0)
-			{
-				string weaponId, groupId, entryId;
-				RK29_OfferPath.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
-				string counted = exclusion.m_iMoreThan.ToString();
-				RK29_ResolvedGroup source = RK29_OfferPath.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
-				if (source && entryId == "")
-					counted += " from " + SectionLabel(source);
-				note = "Taking more than " + counted + ": " + note;
-			}
-			notes.Insert(note);
-		}
-		return SCR_StringHelper.Join("\n", notes);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What the exclusion does to one section, by what goes or by what stays, whichever is the
-	//! shorter list. Empty where it changes nothing on this side.
-	protected string EffectOn(notnull RK29_Exclusion exclusion, notnull RK29_ResolvedGroup target)
-	{
-		array<string> gone = {};
-		array<string> left = {};
-		foreach (RK29_ResolvedEntry e : target.m_aEntries)
-		{
-			if (!e)
-				continue;
-			array<string> list = left;
-			if (RK29_ExclusionBlocks.IsRuledOut(exclusion, m_Menu.Offer(), target, e))
-				list = gone;
-			string label = m_Menu.EntryLabelIn(target, e);
-			if (!list.Contains(label))
-				list.Insert(label);
-		}
-
-		string section = SectionLabel(target);
-		bool noneGoes = target.m_bAllowEmpty
-			&& RK29_ExclusionBlocks.IsRuledOut(exclusion, m_Menu.Offer(), target, null);
-		if (gone.IsEmpty())
-		{
-			if (noneGoes)
-				return section + " cannot be None.";
-			return "";
-		}
-		if (left.IsEmpty())
-			return "Blocks " + section + ".";
-
-		if (gone.Count() <= NAMED_IN_NOTE && gone.Count() <= left.Count())
-		{
-			string blocks = "Blocks " + SCR_StringHelper.Join(", ", gone) + ".";
-			if (noneGoes)
-				blocks += " " + section + " cannot be None.";
-			return blocks;
-		}
-
-		if (target.m_bAllowEmpty && !noneGoes)
-			left.Insert("None");
-		if (left.Count() <= NAMED_IN_NOTE)
-			return "Limits " + section + " to " + SCR_StringHelper.Join(", ", left) + ".";
-		return "Blocks some of " + section + ".";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Why a greyed row is greyed, in terms of a row the player can go and change. The log's
-	//! "AttachmentSuppressorMark3" names nothing they have seen or can click; what they need is the
-	//! other pick and the section holding it, spelled the way the menu spells them.
-	protected string BlockedTipOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
-	{
-		string what;
-		if (e.m_sBlockedGroup != "")
-		{
-			RK29_ResolvedGroup src = RK29_KitOffer.FindGroup(m_Menu.Offer(), e.m_sBlockedGroup);
-			if (src)
-			{
-				RK29_ResolvedEntry culprit = src.FindEntry(e.m_sBlockedEntry);
-				if (culprit)
-					what = m_Menu.EntryLabelIn(src, culprit) + " (" + src.m_sDisplayName + ")";
-			}
-		}
-
-		// a garment attachment the picked garment cannot seat: what it needs is a host that can take it,
-		// and the host's section is the row to change. Before the generic forms, whose "Needs
-		// <culprit>" would name the very helmet that refuses it. The same sentence the tile column's
-		// row carries, from RK29_MenuRowKit.HostNeedOf, so the two cannot drift.
-		if (g.IsGarmentAttachmentGroup() && e.m_bBlockedMissing)
-			return RK29_MenuRowKit.HostNeedOf(m_Menu.Offer(), g);
-
-		if (g.IsClothingGroup() && !e.m_bByRule && e.m_sBlockedGroup != "")
-		{
-			if (e.m_sBlockedEntry == "")
-				return "Leaves no room for " + GroupLabel(e.m_sBlockedGroup) + ", which this kit must wear.";
-			if (what != "")
-				return "Cannot be worn with " + what + ".";
-		}
-
-		if (e.m_bByRule)
-		{
-			string section = GroupLabel(e.m_sBlockedGroup);
-			if (section == "")
-				return "Ruled out by another choice.";
-			if (e.m_sBlockedEntry == RK29_EntryNone.ID)
-				return "Cannot be taken while " + section + " is None.";
-			if (e.m_iBlockedMoreThan > 0 && what == "")
-				return string.Format("Cannot be taken with more than %1 from %2.", e.m_iBlockedMoreThan, section);
-			if (e.m_iBlockedMoreThan > 0)
-				return string.Format("Cannot be taken with more than %1x %2.", e.m_iBlockedMoreThan, what);
-			if (what == "")
-				what = section;
-			return "Cannot be taken with " + what + ".";
-		}
-
-		if (e.m_bBlockedMissing)
-		{
-			if (what != "")
-				return "Needs " + what + ".";
-			return "Needs something this weapon is not carrying.";
-		}
-
-		if (what != "")
-			return "Cannot be fitted alongside " + what + ".";
-		return "The weapon itself leaves no room for this.";
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! One answer of an EXCLUSIVE group, as the same compact tile the weapon column uses. Returns the
 	//! stamped row for a caller with something to say on it - the optics sections' magnified badge.
 	protected Widget StampEntryRow(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		RK29_ResolvedEntry current, string label = "")
 	{
 		if (label == "")
-			label = m_Menu.EntryLabelIn(g, e);
+			label = e.Label();
 
 		Widget row = RK29_MenuRowKit.StampTile(m_wColDetail, label);
 		if (!row)
@@ -951,11 +790,11 @@ class RK29_MenuDetailPanel
 		// which family a scope belongs to, and a 6x fixed and a 3-12x variable badge identically. Read
 		// off the prefab, so it is right for glass nobody has written a line of config about.
 		if (g.m_bIsOpticsPoint)
-			RK29_MenuRowKit.ShowZoomText(row, m_Menu.EntryPreviewPrefab(e, g));
+			RK29_MenuRowKit.ShowZoomText(row, e.Picture());
 
 		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", current && current.m_sId == e.m_sId);
 
-		RK29_MenuRowKit.FillPreview(row, m_Menu.EntryPreviewPrefab(e, g));
+		RK29_MenuRowKit.FillPreview(row, e.Picture());
 		RK29_MenuRowKit.FillGearSetIcon(row, e);
 
 		// before the blocked return: a greyed row still wears its marks
@@ -971,7 +810,7 @@ class RK29_MenuDetailPanel
 			RK29_MenuRowKit.MuteRowButtons(row);
 			Widget blockedButton = row.FindAnyWidget("RowButton");
 			if (blockedButton)
-				m_Menu.HoverTip().AttachHoverTip(blockedButton, BlockedTipOf(g, e), m_aDetailTipHandlers);
+				m_Menu.HoverTip().AttachHoverTip(blockedButton, RK29_MenuWords.BlockedTipOf(m_Menu.Offer(), g, e), m_aDetailTipHandlers);
 			return row;
 		}
 
@@ -993,7 +832,7 @@ class RK29_MenuDetailPanel
 	{
 		// worked out once for the whole group rather than per row: the spend is the sum over every entry,
 		// and the selector over these same entries is what the rows' LOADED toggles pick into
-		int spend = GroupSpend(g);
+		int spend = RK29_GroupAnswer.SpendOf(g, m_Menu.Picks());
 
 		array<ref RK29_LoadRun> runs = {};
 		int capacity = LoadOrderCapacityOf(g);
@@ -1014,7 +853,7 @@ class RK29_MenuDetailPanel
 			RK29_CountRowBounds bounds = new RK29_CountRowBounds();
 			bounds.m_iCurrent = RK29_GroupAnswer.PickedCount(g, e, m_Menu.Picks());
 			bounds.m_iSpend = spend;
-			bounds.m_bPinned = RK29_MenuRowKit.IsPinnedEntry(e);
+			bounds.m_bPinned = e.IsPinned();
 			bounds.m_bBlocked = e.m_bBlocked;
 			bounds.m_bLoaded = loadedId != "" && e.m_sId == loadedId;
 			bounds.m_LoadedGroup = loadedGroup;
@@ -1035,7 +874,7 @@ class RK29_MenuDetailPanel
 		if (!g.m_bOffersLoadOrder)
 			return 0;
 
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return 0;
 
@@ -1097,7 +936,7 @@ class RK29_MenuDetailPanel
 		int index = PushDetailRow(g.m_sId, each.m_sEntry, run);
 
 		RK29_WidgetUtil.SetText(row, "RunIndex", (run + 1).ToString());
-		RK29_WidgetUtil.SetText(row, "RowName", m_Menu.EntryLabelIn(g, e));
+		RK29_WidgetUtil.SetText(row, "RowName", e.Label());
 		StampCountRowPicture(row, g, e);
 		RK29_MenuRowKit.ShowMoreHint(row, RunShellChoices(g) - 1);
 		m_Menu.AttachHandler(row, "RunShell", RK29_EMenuRowKind.ATTACHMENT_FOLD, index,
@@ -1149,7 +988,7 @@ class RK29_MenuDetailPanel
 			if (!row)
 				continue;
 
-			RK29_WidgetUtil.SetText(row, "RowName", m_Menu.EntryLabelIn(g, e));
+			RK29_WidgetUtil.SetText(row, "RowName", e.Label());
 			int index = PushDetailRow(g.m_sId, e.m_sId, run);
 			m_Menu.SetPlateToggled(row, "RowButton", "RowBg", e.m_sId == current);
 			m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.DETAIL_ENTRY, index,
@@ -1228,7 +1067,7 @@ class RK29_MenuDetailPanel
 			if (missing <= 0 || !g.m_aEntries.IsIndexValid(i) || !g.m_aEntries[i])
 				continue;
 
-			outLines.Insert(RK29_LoadOrder.ShortfallLine(m_Menu.EntryLabelIn(g, g.m_aEntries[i]), missing));
+			outLines.Insert(RK29_LoadOrder.ShortfallLine(g.m_aEntries[i].Label(), missing));
 		}
 	}
 
@@ -1275,7 +1114,7 @@ class RK29_MenuDetailPanel
 
 		int index = PushDetailRow(g.m_sId, e.m_sId);
 
-		RK29_WidgetUtil.SetText(row, "RowName", m_Menu.EntryLabelIn(g, e));
+		RK29_WidgetUtil.SetText(row, "RowName", e.Label());
 		StampCountRowPicture(row, g, e);
 
 		// before the blocked return: a greyed row still wears its marks
@@ -1290,7 +1129,7 @@ class RK29_MenuDetailPanel
 			StampCountCell(row, 0, true, index);
 			RK29_MenuRowKit.StripStepperColumns(row);
 			RK29_MenuRowKit.MuteRowButtons(row);
-			m_Menu.HoverTip().AttachHoverTip(row, BlockedTipOf(g, e), m_aDetailTipHandlers);
+			m_Menu.HoverTip().AttachHoverTip(row, RK29_MenuWords.BlockedTipOf(m_Menu.Offer(), g, e), m_aDetailTipHandlers);
 			return;
 		}
 
@@ -1305,7 +1144,7 @@ class RK29_MenuDetailPanel
 		{
 			Widget countBox = row.FindAnyWidget("RowCountSize");
 			if (countBox)
-				m_Menu.HoverTip().AttachHoverTip(countBox, RK29_MenuRowKit.CostTipOf(e),
+				m_Menu.HoverTip().AttachHoverTip(countBox, RK29_MenuWords.CostTipOf(e),
 					m_aDetailTipHandlers, true);
 		}
 
@@ -1332,8 +1171,8 @@ class RK29_MenuDetailPanel
 	protected void StampCountRowPicture(notnull Widget row, notnull RK29_ResolvedGroup g,
 		notnull RK29_ResolvedEntry e)
 	{
-		ResourceName itemPrefab = m_Menu.ItemEntryPrefab(e);
-		int ammoFlags = RK29_MenuRowKit.AmmoTypeFlagsOf(itemPrefab);
+		ResourceName itemPrefab = e.Picture();
+		int ammoFlags = RK29_AmmoGlyphs.FlagsOf(itemPrefab);
 		if (ammoFlags == 0)
 		{
 			RK29_MenuRowKit.StampItemPreview(row, itemPrefab);
@@ -1342,7 +1181,7 @@ class RK29_MenuDetailPanel
 
 		// the empty prefab hides the render's column whole rather than leaving 40px open for nothing
 		RK29_MenuRowKit.StampItemPreview(row, ResourceName.Empty);
-		RK29_MenuRowKit.StampTraitIcons(row, ammoFlags);
+		RK29_AmmoGlyphs.Stamp(row, ammoFlags);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1362,7 +1201,7 @@ class RK29_MenuDetailPanel
 		// the tips go into the same store as the handlers, so a detail rebuild frees both together
 		Widget minus = row.FindAnyWidget("BtnMinus");
 		if (minus)
-			m_Menu.HoverTip().AttachHoverTip(minus, RK29_MenuRowKit.MinusTipOf(e), m_aDetailTipHandlers);
+			m_Menu.HoverTip().AttachHoverTip(minus, RK29_MenuWords.MinusTipOf(e), m_aDetailTipHandlers);
 
 		Widget plus = row.FindAnyWidget("BtnPlus");
 		if (!plus)
@@ -1373,7 +1212,7 @@ class RK29_MenuDetailPanel
 			&& RK29_MenuRowKit.BudgetBlocksAdd(g, e, bounds.m_iSpend))
 			m_Menu.HoverTip().AttachHoverTip(plus, TIP_EXCEEDS_ALLOWED, m_aDetailTipHandlers, true);
 		else
-			m_Menu.HoverTip().AttachHoverTip(plus, RK29_MenuRowKit.PlusTipOf(e), m_aDetailTipHandlers);
+			m_Menu.HoverTip().AttachHoverTip(plus, RK29_MenuWords.PlusTipOf(e), m_aDetailTipHandlers);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1524,16 +1363,9 @@ class RK29_MenuDetailPanel
 			}
 		}
 
-		if (RK29_MenuRowKit.SelectableCount(loadedGroup) > 1)
+		if (loadedGroup.AnswerCount() > 1)
 			m_Menu.AttachHandler(row, "BtnLoaded", RK29_EMenuRowKind.LOADED_TOGGLE, index,
 				m_aDetailHandlers);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every entry's count against its own cost - what the resolver checks a BUDGETED group with.
-	protected int GroupSpend(notnull RK29_ResolvedGroup g)
-	{
-		return RK29_MenuRowKit.GroupSpendOf(g, m_Menu.Picks());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1564,7 +1396,7 @@ class RK29_MenuDetailPanel
 		if (g.m_eKind != RK29_EChoiceKind.BUDGETED || g.m_iBudget <= 0 || e.m_iCost <= 0)
 			return RK29_ResolvedEntry.COUNT_HARD_CEILING;
 
-		int headroom = (g.m_iBudget - GroupSpend(g)) / e.m_iCost;
+		int headroom = (g.m_iBudget - RK29_GroupAnswer.SpendOf(g, m_Menu.Picks())) / e.m_iCost;
 		if (headroom < 0)
 			headroom = 0;
 
@@ -1587,7 +1419,7 @@ class RK29_MenuDetailPanel
 
 		outFlags = RK29_EHeaderFlags.SUPPLY;
 		outSupply = new RK29_HeaderSupply();
-		outSupply.m_iSpend = GroupSpend(g);
+		outSupply.m_iSpend = RK29_GroupAnswer.SpendOf(g, m_Menu.Picks());
 		outSupply.m_iMin = g.m_iBudgetMin;
 		outSupply.m_iMax = g.m_iBudget;
 		return g.m_sDisplayName;

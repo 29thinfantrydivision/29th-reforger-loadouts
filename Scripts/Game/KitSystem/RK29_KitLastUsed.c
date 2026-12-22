@@ -178,10 +178,7 @@ class RK29_KitLastUsedStore
 		if (!RK29_KitPresetStorage.CanLoad(preset))
 			return "";
 
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		RK29_KitSetup setup;
-		if (mgr)
-			setup = mgr.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		RK29_SideKit sideKit;
 		if (setup)
 			sideKit = setup.m_Kits.Find(kitName);

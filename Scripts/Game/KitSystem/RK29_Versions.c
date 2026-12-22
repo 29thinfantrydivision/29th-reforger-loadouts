@@ -194,4 +194,54 @@ class RK29_Versions
 
 		return main.m_sVersionHeading;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The versions `g` offers of the gear `chosen` is one of, `chosen` itself included even blocked.
+	static void VersionsIn(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry chosen,
+		notnull array<RK29_ResolvedEntry> outVersions)
+	{
+		string family = FamilyOf(chosen);
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && (!e.m_bBlocked || e == chosen) && FamilyOf(e) == family)
+				outVersions.Insert(e);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Leaves one row a family, at the place of its first: the one picked, else the main one, else
+	//! any that is not blocked.
+	static void Collapse(notnull array<RK29_ResolvedEntry> rows, RK29_ResolvedEntry current)
+	{
+		map<string, int> placed = new map<string, int>();
+		array<RK29_ResolvedEntry> kept = {};
+		foreach (RK29_ResolvedEntry e : rows)
+		{
+			string family = FamilyOf(e);
+			int at;
+			if (!placed.Find(family, at))
+			{
+				placed.Insert(family, kept.Count());
+				kept.Insert(e);
+				continue;
+			}
+
+			if (RowRank(e, current) > RowRank(kept[at], current))
+				kept[at] = e;
+		}
+
+		rows.Copy(kept);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int RowRank(notnull RK29_ResolvedEntry e, RK29_ResolvedEntry current)
+	{
+		if (e == current)
+			return 3;
+		if (e.m_bBlocked)
+			return 0;
+		if (IsMain(e))
+			return 2;
+		return 1;
+	}
 }

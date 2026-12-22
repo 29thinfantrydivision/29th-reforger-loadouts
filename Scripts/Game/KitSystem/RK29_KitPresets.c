@@ -164,7 +164,7 @@ class RK29_KitPresetStorage
 				return preset.m_sName;
 		}
 
-		RK29_KitSetup setup = SetupOrNull();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return "";
 
@@ -405,16 +405,6 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static RK29_KitSetup SetupOrNull()
-	{
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return null;
-
-		return mgr.Setup();
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! False while nothing could be loaded yet - only an import needs the setup, so that is the one
 	//! case that waits; every caller answers "no presets" meanwhile rather than guessing.
 	protected bool EnsureLoaded()
@@ -429,7 +419,7 @@ class RK29_KitPresetStorage
 			return true;
 		}
 
-		RK29_KitSetup setup = SetupOrNull();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return false;
 

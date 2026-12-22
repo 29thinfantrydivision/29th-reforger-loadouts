@@ -182,7 +182,7 @@ class RK29_MenuTileColumn
 
 				// the padlock rides the caption - "PRIMARY [lock]" - and not the tile under it: what is locked
 				// is the whole slot, which the caption names, while the tile is busy naming the gun
-				RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.SlotCaptionOf(slot),
+				RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuWords.SlotCaptionOf(slot),
 					RK29_MenuRowKit.LockFlag(WeaponTileLocked(g)));
 				StampWeaponTile(g, slot);
 				continue;
@@ -253,7 +253,7 @@ class RK29_MenuTileColumn
 				break;
 			}
 		}
-		bool locked = !g || RK29_MenuRowKit.GroupFullyPinned(g);
+		bool locked = !g || g.IsFixed();
 
 		RK29_MenuRowKit.StampHeader(m_wColTiles, "FACE PAINT", RK29_MenuRowKit.LockFlag(locked));
 
@@ -275,7 +275,7 @@ class RK29_MenuTileColumn
 		m_aTileGroup.Insert(g.m_sId);
 
 		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", m_Menu.Detail().OpenGroup() == g.m_sId);
-		RK29_MenuRowKit.ShowMoreHint(row, RK29_MenuRowKit.SelectableCount(g) - 1);
+		RK29_MenuRowKit.ShowMoreHint(row, g.AnswerCount() - 1);
 
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
 	}
@@ -294,7 +294,7 @@ class RK29_MenuTileColumn
 		// no group means nothing to open, one answer means nothing to change - to a player both are the
 		// same fact, so both wear the padlock
 		RK29_MenuRowKit.StampHeader(m_wColTiles, caption,
-			RK29_MenuRowKit.LockFlag(!opens && (!g || RK29_MenuRowKit.GroupFullyPinned(g))));
+			RK29_MenuRowKit.LockFlag(!opens && (!g || g.IsFixed())));
 
 		ResourceName garment;
 		if (m_Menu.PreviewKit())
@@ -343,16 +343,16 @@ class RK29_MenuTileColumn
 		// them is a section of the panel this opens, not another answer to which garment to wear.
 		if (g)
 		{
-			int more = RK29_MenuRowKit.SelectableRowCount(g) - 1;
+			int more = g.RowCount() - 1;
 			if (more == 0)
-				more = RK29_MenuRowKit.SelectableCount(g) - 1;
+				more = g.AnswerCount() - 1;
 
 			RK29_MenuRowKit.ShowMoreHint(row, more);
 		}
 
 		// and a padlocked slot does not open at all: six of these slots have no group and have never been
 		// clickable, so a seventh wearing the same lock and still opening makes the lock mean nothing
-		if (!opens && RK29_MenuRowKit.GroupFullyPinned(opener))
+		if (!opens && opener.IsFixed())
 			return;
 
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
@@ -392,7 +392,7 @@ class RK29_MenuTileColumn
 	//! its caption and its place in the column rather than dropping to the bottom as an unnamed "WEAPON".
 	protected map<string, int> WeaponGroupSlots()
 	{
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return new map<string, int>();
 
@@ -455,7 +455,7 @@ class RK29_MenuTileColumn
 	//! (SCR_InventoryMenuUI:751-753, SCR_InventorySlotUI:358). No mannequin falls back to the prefab.
 	protected void StampWeaponTile(notnull RK29_ResolvedGroup g, int slot)
 	{
-		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, m_Menu.WeaponLabelOf(g));
+		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, RK29_MenuWords.GunNameOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())));
 		if (!row)
 			return;
 
@@ -469,7 +469,7 @@ class RK29_MenuTileColumn
 		if (onBody)
 			RK29_MenuRowKit.FillPreviewEntity(row, onBody);
 		else
-			RK29_MenuRowKit.FillPreview(row, m_Menu.ResolvedWeaponPrefabOf(g));
+			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())));
 
 		// the glass lives two panels deeper; on the tile it is the one thing worth saying about a gun
 		// without opening it. Right end of the row line, opposite the spare count over the render.
@@ -501,8 +501,11 @@ class RK29_MenuTileColumn
 		RK29_EBadge badge = RK29_EBadge.NONE;
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
-			bool entryDonorOnly = RK29_MenuRowKit.IsDonorOnly(e);
-			RK29_EBadge entryBadge = RK29_MenuRowKit.BadgeOf(e);
+			if (!e)
+				continue;
+
+			bool entryDonorOnly = e.IsDonorOnly();
+			RK29_EBadge entryBadge = e.Badge();
 			if (!entryDonorOnly && entryBadge == RK29_EBadge.NONE)
 				continue;
 
@@ -612,18 +615,6 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The group's own name, shouted the way the weapon slot captions are. A group that authored no
-	//! display name is captioned by its id - a blank caption leaves whatever is under it unexplained.
-	protected string SmallTileCaptionOf(notnull RK29_ResolvedGroup g)
-	{
-		string caption = g.m_sDisplayName;
-		if (caption == "")
-			caption = g.m_sId;
-
-		return RK29_MenuRowKit.Upper(caption);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Everything that is not a weapon: a caption naming the group (a label; only the row is a
 	//! button), and under it one row carrying what the group gives the kit. An exclusive group reads
 	//! as the one item it holds, pictured and named; a counted group reads as one chip per item.
@@ -644,7 +635,7 @@ class RK29_MenuTileColumn
 		// which answers "why can't I change any of this" before the tile is opened. It still opens,
 		// unlike a padlocked garment slot: behind the click are rows naming items this tile only
 		// summarises.
-		RK29_MenuRowKit.StampHeader(m_wColTiles, SmallTileCaptionOf(g),
+		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
 			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
 
 		// One answer gets the row that can picture it. An exclusive group holds a single item and so
@@ -659,7 +650,7 @@ class RK29_MenuTileColumn
 				return;
 
 			// an unpicked group hands the same empty a bare garment slot does
-			RK29_MenuRowKit.FillPreview(row, m_Menu.ExclusiveTilePreview(g));
+			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks())));
 			RK29_MenuRowKit.FillGearSetIcon(row, RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks()));
 		}
 		else
@@ -728,7 +719,7 @@ class RK29_MenuTileColumn
 	//! nothing to put in.
 	protected void StampEmptyGroupRow(notnull RK29_ResolvedGroup g)
 	{
-		RK29_MenuRowKit.StampHeader(m_wColTiles, SmallTileCaptionOf(g),
+		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
 			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
 
 		Widget row = RK29_MenuRowKit.StampSlimRow(m_wColTiles, AvailableNoteOf(g));
@@ -748,7 +739,7 @@ class RK29_MenuTileColumn
 	//! available" reads as a count that failed rather than as a group offering nothing.
 	protected string AvailableNoteOf(notnull RK29_ResolvedGroup g)
 	{
-		int available = RK29_MenuRowKit.AvailableCount(g);
+		int available = g.TakeableCount();
 		if (available < 1)
 			return "None";
 
@@ -769,7 +760,7 @@ class RK29_MenuTileColumn
 	{
 		// no padlock on this caption in any state, the blocked one included: what a lock says is "there
 		// is nothing you can do here", and the fix is one pick away on the other tab
-		RK29_MenuRowKit.StampHeader(m_wColTiles, SmallTileCaptionOf(g));
+		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()));
 
 		// Something worn is worth exactly the space anything else the kit carries gets: the full tile,
 		// with its picture and its name under the marquee that scrolls it when it overruns. Shrinking
@@ -780,15 +771,15 @@ class RK29_MenuTileColumn
 		// picture night vision the body will not be wearing. A pick naming a blocked entry survives in
 		// the pick set on purpose, ready for the helmet that can take it again.
 		RK29_ResolvedEntry worn;
-		if (!RK29_MenuRowKit.BlockedByHost(g))
+		if (!g.IsRefusedByHost())
 			worn = RK29_GroupAnswer.ExclusiveAnswer(g, m_Menu.Picks());
 
 		Widget row;
 		if (worn)
 		{
-			row = RK29_MenuRowKit.StampTile(m_wColTiles, m_Menu.EntryLabelIn(g, worn));
+			row = RK29_MenuRowKit.StampTile(m_wColTiles, worn.Label());
 			if (row)
-				RK29_MenuRowKit.FillPreview(row, m_Menu.EntryPreviewPrefab(worn, g));
+				RK29_MenuRowKit.FillPreview(row, worn.Picture());
 
 			if (row)
 				RK29_MenuRowKit.ShowEntryMarks(row, worn, m_Menu.HoverTip(), m_aTileTipHandlers);
@@ -818,8 +809,8 @@ class RK29_MenuTileColumn
 	//! here; a seat holding something is a tile and names what it holds.
 	protected string GarmentLinkNoteOf(notnull RK29_ResolvedGroup g)
 	{
-		if (RK29_MenuRowKit.BlockedByHost(g))
-			return RK29_MenuRowKit.HostNeedOf(m_Menu.Offer(), g);
+		if (g.IsRefusedByHost())
+			return RK29_MenuWords.HostNeedOf(m_Menu.Offer(), g);
 
 		return AvailableNoteOf(g);
 	}
@@ -832,7 +823,7 @@ class RK29_MenuTileColumn
 	//! A group resolving to no weapon is locked outright: parade's M21 would open an empty panel.
 	protected bool WeaponTileLocked(notnull RK29_ResolvedGroup g)
 	{
-		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (g.AnswerCount() > 1)
 			return false;
 
 		string weaponId = m_Menu.ResolvedWeaponIdOf(g);
@@ -841,29 +832,11 @@ class RK29_MenuTileColumn
 
 		foreach (RK29_ResolvedGroup held : m_Menu.Offer())
 		{
-			if (held && held.m_sOwnerWeapon == weaponId && HeldGroupEditable(held))
+			if (held && held.m_sOwnerWeapon == weaponId && held.IsEditable())
 				return false;
 		}
 
 		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether a group a weapon or gear set owns offers the player any change: an EXCLUSIVE one with
-	//! two answers, a counted one with an unpinned item entry - the same rows the detail pane stamps
-	//! and GroupFullyPinned reads.
-	protected bool HeldGroupEditable(notnull RK29_ResolvedGroup held)
-	{
-		if (held.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			return RK29_MenuRowKit.SelectableCount(held) > 1;
-
-		foreach (RK29_ResolvedEntry e : held.m_aEntries)
-		{
-			if (e && RK29_EntryItem.Cast(e.m_Def) && !RK29_MenuRowKit.IsPinnedEntry(e))
-				return true;
-		}
-
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -874,7 +847,7 @@ class RK29_MenuTileColumn
 		if (g.IsGearSetPick())
 			return GearSetTileLocked(g);
 
-		return RK29_MenuRowKit.GroupFullyPinned(g);
+		return g.IsFixed();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -882,7 +855,7 @@ class RK29_MenuTileColumn
 	//! choice and every row pinned. WeaponTileLocked's mirror, keyed by the picked set's id.
 	protected bool GearSetTileLocked(notnull RK29_ResolvedGroup g)
 	{
-		if (RK29_MenuRowKit.SelectableCount(g) > 1)
+		if (g.AnswerCount() > 1)
 			return false;
 
 		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_Menu.Picks());
@@ -891,7 +864,7 @@ class RK29_MenuTileColumn
 
 		foreach (RK29_ResolvedGroup held : m_Menu.Offer())
 		{
-			if (held && held.m_sOwnerGearSet == chosen.m_sId && HeldGroupEditable(held))
+			if (held && held.m_sOwnerGearSet == chosen.m_sId && held.IsEditable())
 				return false;
 		}
 
@@ -932,7 +905,7 @@ class RK29_MenuTileColumn
 			if (chipCount)
 				chipCount.SetText(count.ToString() + "x");
 
-			RK29_MenuRowKit.StampChipPreview(chip, m_Menu.ItemEntryPrefab(e));
+			RK29_MenuRowKit.StampChipPreview(chip, e.Picture());
 		}
 	}
 
@@ -943,7 +916,7 @@ class RK29_MenuTileColumn
 	//! weapon, because a kit can carry two scoped guns.
 	protected bool WeaponWearsMagnified(notnull RK29_ResolvedGroup g)
 	{
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return false;
 
@@ -1059,7 +1032,7 @@ class RK29_MenuTileColumn
 			// unfolded only where there is something to choose. A seat the worn garment cannot take
 			// states that on its folded tile and the garment above it is the row to change - unfolding
 			// would land the player on greyed rows instead of on the tile that explains them.
-			if (!RK29_MenuRowKit.BlockedByHost(g))
+			if (!g.IsRefusedByHost())
 				m_Menu.Detail().SetOpenAttachmentGroup(g.m_sId);
 		}
 		else

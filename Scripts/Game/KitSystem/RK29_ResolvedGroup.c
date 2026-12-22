@@ -388,4 +388,135 @@ class RK29_ResolvedGroup
 			}
 		}
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The name on its caption.
+	string Label()
+	{
+		if (m_sDisplayName != "")
+			return m_sDisplayName;
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! How many answers there are to give, None included. A blocked row is not one of them.
+	int AnswerCount()
+	{
+		int count = 0;
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && !e.m_bBlocked)
+				count++;
+		}
+
+		if (NoneAllowed())
+			count++;
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! AnswerCount with the versions of one piece of gear counted once, as the menu lists them.
+	int RowCount()
+	{
+		array<string> families = {};
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (!e || e.m_bBlocked)
+				continue;
+
+			string family = RK29_Versions.FamilyOf(e);
+			if (!families.Contains(family))
+				families.Insert(family);
+		}
+
+		int count = families.Count();
+		if (NoneAllowed())
+			count++;
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool FoldsVersions()
+	{
+		return RowCount() < AnswerCount();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! How many things could be taken from it. Never None: an empty group is already answering that.
+	int TakeableCount()
+	{
+		int count = 0;
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && !e.m_bBlocked && RK29_EntryItem.Cast(e.m_Def) && e.Ceiling() > 0)
+				count++;
+		}
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether it issues something and none of it can be changed.
+	bool IsFixed()
+	{
+		if (m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+			return AnswerCount() < 2;
+
+		bool issues = false;
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (!e || !RK29_EntryItem.Cast(e.m_Def))
+				continue;
+
+			issues = true;
+			if (!e.IsPinned())
+				return false;
+		}
+		return issues;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether any row of it can still be moved. Not the opposite of IsFixed: a counted group that
+	//! issues nothing is neither.
+	bool IsEditable()
+	{
+		if (m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+			return AnswerCount() > 1;
+
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && RK29_EntryItem.Cast(e.m_Def) && !e.IsPinned())
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasBlockedEntry()
+	{
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && e.m_bBlocked)
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether the garment it seats on cannot take it. A gun's seat never answers true: what cannot
+	//! mount on a gun leaves the offer.
+	bool IsRefusedByHost()
+	{
+		return RefusedEntry() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_ResolvedEntry RefusedEntry()
+	{
+		foreach (RK29_ResolvedEntry e : m_aEntries)
+		{
+			if (e && e.m_bBlockedMissing)
+				return e;
+		}
+		return null;
+	}
 }

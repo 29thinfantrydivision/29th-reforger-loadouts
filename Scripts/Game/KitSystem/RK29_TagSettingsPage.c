@@ -57,7 +57,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	//------------------------------------------------------------------------------------------------
 	override bool IsAvailable()
 	{
-		return Holder() != null && Setup() != null;
+		return Holder() != null && RK29_KitManager.CurrentSetup() != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -75,7 +75,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	//------------------------------------------------------------------------------------------------
 	override void DeclareSettings(notnull array<ref GM29_ModSetting> rows)
 	{
-		RK29_KitSetup setup = Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		SCR_GameModeEditor gm = Holder();
 		if (!setup || !gm)
 			return;
@@ -582,7 +582,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			return;
 		}
 
-		RK29_KitSetup setup = Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (key != KEY_SWITCH || !gm || !setup)
 			return;
 
@@ -608,7 +608,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		if (key != KEY_SWITCH)
 			return picked;
 
-		RK29_KitSetup setup = Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		SCR_GameModeEditor gm = Holder();
 		if (!setup || !gm)
 			return PICK_NONE;
@@ -654,7 +654,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	//------------------------------------------------------------------------------------------------
 	protected static string DescribeHeld(string held)
 	{
-		RK29_KitSetup setup = Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		array<string> ops = {};
 		HeldOps(held, ops);
 		array<string> lines = {};
@@ -1009,15 +1009,6 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		string first = text.Substring(0, 1);
 		first.ToUpper();
 		return first + text.Substring(1, text.Length() - 1);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static RK29_KitSetup Setup()
-	{
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return null;
-		return mgr.Setup();
 	}
 
 	//------------------------------------------------------------------------------------------------

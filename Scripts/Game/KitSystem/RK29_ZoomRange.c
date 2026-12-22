@@ -130,4 +130,27 @@ class RK29_ZoomRange
 	{
 		s_mZoomCache.Clear();
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "4x", "2.7x", "3x-9x". The tolerance keeps ends that round to the same tenth from reading as a range.
+	static string TextOf(ResourceName optic)
+	{
+		float minZoom;
+		float maxZoom;
+		ReadZoomRange(optic, minZoom, maxZoom);
+
+		string text = NumberText(minZoom) + "x";
+		if (maxZoom - minZoom > 0.05)
+			text += "-" + NumberText(maxZoom) + "x";
+		return text;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string NumberText(float zoom)
+	{
+		string text = zoom.ToString(-1, 1);
+		if (text.EndsWith(".0"))
+			text = text.Substring(0, text.Length() - 2);
+		return text;
+	}
 }

@@ -119,7 +119,6 @@ class RK29_MenuRowKit
 	static const ResourceName ROW_LAYOUT = "{AB29C0FFEEB20035}UI/KitSystem/RK29_Row.layout";
 	protected static const ResourceName TILE_ROW_LAYOUT = "{AB29C0FFEEB21600}UI/KitSystem/RK29_TileRow.layout";
 	protected static const ResourceName HEADER_LAYOUT = "{AB29C0FFEEB21700}UI/KitSystem/RK29_Header.layout";
-	protected static const ResourceName TRAIT_ICON_LAYOUT = "{AB29C0FFEEB21C00}UI/KitSystem/RK29_TraitIcon.layout";
 
 	//! "claimed no body slot at all" - above every real slot index, so such a group sorts last.
 	protected static const int NO_SLOT = 9999;
@@ -152,38 +151,6 @@ class RK29_MenuRowKit
 
 	protected static const string TIP_DONOR_ONLY = "Donor Only";
 
-	//! Vanilla's own ammo-type glyphs, off the imageset its inventory slots read
-	//! (UI/layouts/Menus/Inventory/InventoryAmmoType.layout stamps these very quads).
-	protected static const ResourceName AMMO_IMAGESET
-		= "{A37CF52DBA874559}UI/Imagesets/WeaponInfo/WeaponInfo_Ammo.imageset";
-	protected static const float TRAIT_ICON_SIZE = 20.0;
-
-	//! Exactly the number of branches AmmoTypeQuad answers for - the two have to move together.
-	protected static const int AMMO_TYPE_BITS = 13;
-
-	//! MEDIC and SAPPER are the icons EditableEntityCore.conf puts on the labels those traits grant.
-	protected static const ResourceName TRAIT_MEDIC_ICON
-		= "{00AEC968FDD1DBD0}UI/Textures/Editor/ContentBrowser/ContentBrowser_Character_Medic.edds";
-	protected static const ResourceName TRAIT_SAPPER_ICON
-		= "{A707BB4A14979472}UI/Textures/Editor/ContentBrowser/ContentBrowser_Trait_Explosive.edds";
-
-	//! Vanilla authors no label icon for TRAIT_VEHICLE_CREW; nearest honest picture off the same
-	//! sheet.
-	protected static const ResourceName TRAIT_VEHICLE_CREW_ICON
-		= "{48C179C2D6F9A236}UI/Textures/Editor/ContentBrowser/ContentBrowser_Trait_Management_Vehicle.edds";
-
-	//! Cached: otherwise a prefab load per count row per detail rebuild. Cleared by ForgetCaches.
-	static ref map<ResourceName, int> s_mAmmoFlagsCache = new map<ResourceName, int>();
-
-	//------------------------------------------------------------------------------------------------
-	//! Every cache this class holds, at the one boundary that can have invalidated them: a config
-	//! edit between sessions could have moved a prefab's authored flags. Called by
-	//! RK29_LoadoutMenu.ForgetSession and nothing else.
-	static void ForgetCaches()
-	{
-		s_mAmmoFlagsCache.Clear();
-	}
-
 	//------------------------------------------------------------------------------------------------
 	//! Row.layout reserves fixed-width columns for the magnified tally and the value even while their
 	//! contents are hidden, which starves the name and clips long kit names. No stamped row uses
@@ -197,18 +164,6 @@ class RK29_MenuRowKit
 		Widget valueCol = row.FindAnyWidget("RowValueCol");
 		if (valueCol)
 			valueCol.SetVisible(false);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The setup the whole kit system reads, or null while the manager
-	//! is not booted far enough to have one.
-	static RK29_KitSetup Setup()
-	{
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return null;
-
-		return mgr.Setup();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -233,23 +188,6 @@ class RK29_MenuRowKit
 			return NO_SLOT;
 
 		return slot;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The body slot the kit will actually dress with this weapon; the grenade slot and the
-	//! unplaceable fall through to WEAPON. Numbering off the display order instead was the whole bug,
-	//! and no group may override this with an authored caption of its own. 0/1/2 mean what
-	//! RK29_WeaponClaims made them mean.
-	static string SlotCaptionOf(int slot)
-	{
-		if (slot == 0)
-			return "PRIMARY";
-		if (slot == 1)
-			return "SECONDARY";
-		if (slot == 2)
-			return "SIDEARM";
-
-		return "WEAPON";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -376,30 +314,6 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a dress could not place, folded to one line per item - "2x Bandage" - in drop order.
-	//! Shared by the weight row's tip and the refusal under the Apply button, so the two cannot come
-	//! to different readings of the same overflow.
-	static void DroppedLines(array<ResourceName> dropped, notnull array<string> outLines)
-	{
-		outLines.Clear();
-		if (!dropped)
-			return;
-
-		array<string> order = {};
-		map<string, int> counts = new map<string, int>();
-		foreach (ResourceName prefab : dropped)
-		{
-			string label = RK29_ItemNames.Get(prefab);
-			if (!counts.Contains(label))
-				order.Insert(label);
-			counts.Set(label, counts.Get(label) + 1);
-		}
-
-		foreach (string label : order)
-			outLines.Insert(string.Format("%1x %2", counts.Get(label), label));
-	}
-
-	//------------------------------------------------------------------------------------------------
 	static RK29_EHeaderFlags LockFlag(bool locked)
 	{
 		if (locked)
@@ -417,32 +331,6 @@ class RK29_MenuRowKit
 		string shouted = text;
 		shouted.ToUpper();
 		return shouted;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether a counted group offers no adjustable count at all: every entry it actually issues is
-	//! pinned, so opening it can only state numbers. Counted over the item entries only - exactly the
-	//! rows BuildCountedDetail stamps. A counted group that issues nothing is not pinned either. The
-	//! answer becomes a padlock on the group's caption - see RK29_MenuTileColumn.StampSmallTile.
-	static bool GroupFullyPinned(notnull RK29_ResolvedGroup g)
-	{
-		// EXCLUSIVE is a choice by construction - but only where there is something to choose between:
-		// the marksman rig has one entry per side, so every sniper who opens it sees a single fixed row
-		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			return SelectableCount(g) < 2;
-
-		bool issued = false;
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (!e || !RK29_EntryItem.Cast(e.m_Def))
-				continue;
-
-			issued = true;
-			if (!IsPinnedEntry(e))
-				return false;
-		}
-
-		return issued;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -562,231 +450,9 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many answers an EXCLUSIVE group actually offers, counting the None row where the group
-	//! allows one. Fewer than two means there is nothing to decide.
-	static int SelectableCount(notnull RK29_ResolvedGroup g)
-	{
-		int count = 0;
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			// a row another pick has ruled out cannot be chosen, so it is not one of the answers this group
-			// offers: it must not pad a "+2 more", and a group on its last live answer must padlock
-			if (e && !e.m_bBlocked)
-				count++;
-		}
-
-		// a withheld None is not one of the answers either: the tile must not promise it, and a
-		// group left on its last real answer padlocks like any other
-		if (g.NoneAllowed())
-			count++;
-
-		return count;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static int SelectableRowCount(notnull RK29_ResolvedGroup g)
-	{
-		RK29_KitSetup setup = Setup();
-		array<string> families = {};
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (!e || e.m_bBlocked)
-				continue;
-
-			string family = RK29_Versions.FamilyOf(e);
-			if (!families.Contains(family))
-				families.Insert(family);
-		}
-
-		int count = families.Count();
-		if (g.NoneAllowed())
-			count++;
-
-		return count;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool FoldsVersions(notnull RK29_ResolvedGroup g)
-	{
-		return SelectableRowCount(g) < SelectableCount(g);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	static string VersionFoldId(string groupId)
 	{
 		return groupId + VERSION_FOLD_SUFFIX;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static void VersionsOf(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry chosen,
-		notnull array<RK29_ResolvedEntry> outVersions)
-	{
-		RK29_KitSetup setup = Setup();
-		string family = RK29_Versions.FamilyOf(chosen);
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (!e || (e.m_bBlocked && e != chosen))
-				continue;
-
-			if (RK29_Versions.FamilyOf(e) == family)
-				outVersions.Insert(e);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static int VersionRowRank(RK29_KitSetup setup, notnull RK29_ResolvedEntry e,
-		RK29_ResolvedEntry current)
-	{
-		if (e == current)
-			return 3;
-
-		if (e.m_bBlocked)
-			return 0;
-
-		if (RK29_Versions.IsMain(e))
-			return 2;
-
-		return 1;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static void CollapseVersions(notnull array<RK29_ResolvedEntry> rows, RK29_ResolvedEntry current)
-	{
-		RK29_KitSetup setup = Setup();
-		map<string, int> placed = new map<string, int>();
-		array<RK29_ResolvedEntry> kept = {};
-		foreach (RK29_ResolvedEntry e : rows)
-		{
-			string family = RK29_Versions.FamilyOf(e);
-			int at;
-			if (!placed.Find(family, at))
-			{
-				placed.Insert(family, kept.Count());
-				kept.Insert(e);
-				continue;
-			}
-
-			if (VersionRowRank(setup, e, current) > VersionRowRank(setup, kept[at], current))
-				kept[at] = e;
-		}
-
-		rows.Copy(kept);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool HasBlockedEntry(notnull RK29_ResolvedGroup g)
-	{
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (e && e.m_bBlocked)
-				return true;
-		}
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! How many things a group would actually let the player add. Never the None row, which is what
-	//! separates this from SelectableCount: an empty group is already answering None, so counting it
-	//! advertises the state the row is in - the night vision group would offer "5 available" over
-	//! four goggles. An entry an override has closed at zero is not on offer either, whatever the
-	//! group's kind. Item entries only, the same rows a detail pane stamps.
-	static int AvailableCount(notnull RK29_ResolvedGroup g)
-	{
-		int count = 0;
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (!e || e.m_bBlocked || !RK29_EntryItem.Cast(e.m_Def))
-				continue;
-
-			if (e.Ceiling() < 1)
-				continue;
-
-			count++;
-		}
-
-		return count;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether this group is empty only because the garment it seats on cannot take it - every row
-	//! blocked by EnforceGarmentSlots rather than by anything the group itself decides.
-	//!
-	//! Asked wherever SelectableCount would otherwise read such a group as "nothing to decide" and
-	//! take its section away: it counts 0 rows plus 1 for the None it allows, which is under the
-	//! usual two. A weapon seat never reaches this - PruneUnmountable removes what cannot mount,
-	//! where a garment slot blocks it and keeps the reason - so the same suppression test that is
-	//! right for a gun would hide night vision from exactly the panel where the helmet is chosen.
-	static bool BlockedByHost(notnull RK29_ResolvedGroup g)
-	{
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (e && e.m_bBlockedMissing)
-				return true;
-		}
-
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Why a host-blocked garment attachment cannot be taken, in the words the player is shown both
-	//! on its tile-column row and on every greyed row of its section. One sentence from one place so
-	//! the two cannot drift.
-	//!
-	//! It names the host's section and never a garment: "Needs a compatible Helmet" stays true when
-	//! a second helmet with the slot is added, where naming the one that works today would not. The
-	//! slot on the garment is deliberately not said - m_sSlotOnGarment is a source name ("NVG",
-	//! "BackVelcro") with no player-facing spelling, and sending someone to look for a "BackVelcro
-	//! slot" in a menu that never uses the word is worse than saying nothing.
-	static string HostNeedOf(array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g)
-	{
-		// no full stop: it reads as a state beside its caption first and as a sentence second, and the
-		// tile-column row is where it is read most
-		return "Needs a compatible " + HostLabelOf(offer, g);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The same fact told from inside the garment's own panel, where the tile above is already the
-	//! host being talked about: what the seat holds is not a choice the player declined but a thing
-	//! this garment cannot carry. Stands where a folded seat would otherwise read "None", which says
-	//! the opposite - that night vision was offered and turned down.
-	static string HostIncompatibleOf(array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g)
-	{
-		return "Not compatible with current " + HostLabelOf(offer, g);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The host's own section name - "Helmet" - as both sentences above spell it, and as authored:
-	//! the display name is the author's capitalisation and is not shouted or flattened here.
-	protected static string HostLabelOf(array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g)
-	{
-		string hostId;
-		foreach (RK29_ResolvedEntry e : g.m_aEntries)
-		{
-			if (e && e.m_bBlockedMissing)
-			{
-				hostId = e.m_sBlockedGroup;
-				break;
-			}
-		}
-
-		string hostLabel;
-		if (offer && hostId != "")
-		{
-			RK29_ResolvedGroup host = RK29_KitOffer.FindGroup(offer, hostId);
-			if (host)
-			{
-				hostLabel = host.m_sDisplayName;
-				if (hostLabel == "")
-					hostLabel = host.m_sId;
-			}
-		}
-
-		// the loadout slot itself, for a kit whose host slot is block clothing and so has no group
-		// to name. The words are worse ("a compatible Hat") but they are still true
-		if (hostLabel == "")
-			hostLabel = g.m_sGarmentSlot;
-
-		return hostLabel;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -817,7 +483,7 @@ class RK29_MenuRowKit
 			if (!g || !g.IsGarmentAttachmentGroup() || g.m_sGarmentSlot != garmentSlot)
 				continue;
 
-			if (SelectableCount(g) > 1 || BlockedByHost(g))
+			if (g.AnswerCount() > 1 || g.IsRefusedByHost())
 				return g;
 		}
 
@@ -887,15 +553,8 @@ class RK29_MenuRowKit
 		if (!corner)
 			return;
 
-		corner.SetText(ZoomTextOf(optic));
+		corner.SetText(RK29_ZoomRange.TextOf(optic));
 		corner.SetVisible(true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether an entry is authored Donor Only. Null is the None answer, which nobody has to pay for.
-	static bool IsDonorOnly(RK29_ResolvedEntry e)
-	{
-		return e && e.m_Def && e.m_Def.m_bDonorOnly;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -917,19 +576,6 @@ class RK29_MenuRowKit
 
 		bar.ClearFlags(WidgetFlags.IGNORE_CURSOR);
 		tip.AttachHoverTip(bar, TIP_DONOR_ONLY, store);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The badge an entry is marked with. Null is the None answer, which asks for nothing.
-	static RK29_EBadge BadgeOf(RK29_ResolvedEntry e)
-	{
-		if (!e || !e.m_Def)
-			return RK29_EBadge.NONE;
-
-		RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-		if (!gun)
-			return RK29_EBadge.NONE;
-		return gun.m_eBadge;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -959,18 +605,13 @@ class RK29_MenuRowKit
 	static void ShowEntryMarks(notnull Widget row, RK29_ResolvedEntry e, notnull RK29_HoverTip tip,
 		notnull array<ref RK29_HoverTipHandler> store)
 	{
-		if (IsDonorOnly(e))
+		if (!e)
+			return;
+
+		if (e.IsDonorOnly())
 			ShowDonorBar(row, tip, store);
 
-		ShowBadge(row, BadgeOf(e), tip, store);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether override has closed an entry's bounds onto a single legal count - such a row is stated
-	//! rather than asked. A negative or absent maximum is no bound at all and never pins.
-	static bool IsPinnedEntry(notnull RK29_ResolvedEntry e)
-	{
-		return e.m_iMin == e.m_iMax && e.m_iMax > 0;
+		ShowBadge(row, e.Badge(), tip, store);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -998,47 +639,6 @@ class RK29_MenuRowKit
 		// the quad is authored on the widget; only the trait icons need LoadImageFromSet, because which
 		// quad they draw differs per row
 		RK29_WidgetUtil.RevealPair(row, "LockBox", "LockIcon", true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What the minus stepper cannot step past: the authored floor, on every row alike, the seated
-	//! one included - a zeroed row loses the LOADED mark to a stocked one unless it was marked empty
-	//! on purpose. Named on the
-	//! button that greys at it rather than on the row, which answered the cursor everywhere but where
-	//! it reached.
-	static string MinusTipOf(notnull RK29_ResolvedEntry e)
-	{
-		return "Min: " + e.Floor().ToString();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What the plus stepper cannot step past: the entry's own cap, and nothing else. The budget is
-	//! Not repeated here - the section caption already states it - and a plus the budget rather than
-	//! the cap stopped says TIP_EXCEEDS_ALLOWED instead. Every stepper has a bound to name: an entry
-	//! that authors no m_iMax still resolves to one through RK29_ResolvedEntry.Ceiling.
-	static string PlusTipOf(notnull RK29_ResolvedEntry e)
-	{
-		return "Max: " + e.Ceiling().ToString();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What one of this entry costs the budget its group spends against, hung on the count itself:
-	//! the caption states the section total and the plus states the cap, so neither says this. The
-	//! unit is the supplies glyph the tip panel draws after the words, revealed off the flag only
-	//! this tip's attachment sets. Pinned rows carry it too - a fixed row still spends supplies.
-	static string CostTipOf(notnull RK29_ResolvedEntry e)
-	{
-		return "Cost: " + e.m_iCost.ToString();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The same sum against any pick set, which is what lets a saved preset be weighed against the
-	//! budget it would land in without first being loaded - see PresetStaleCount. The counts come
-	//! from RK29_GroupAnswer.PickedCount either way, so this is never a second opinion about clamping.
-	//! Delegates to RK29_GroupAnswer.SpendOf, so it is the same sum the server spends against.
-	static int GroupSpendOf(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks)
-	{
-		return RK29_GroupAnswer.SpendOf(g, picks);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1143,296 +743,5 @@ class RK29_MenuRowKit
 	static void StampItemPreview(notnull Widget row, ResourceName prefab)
 	{
 		FillPreviewSlot(row, "RowItemPreviewSize", "RowItemPreview", prefab);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The enum names are the config's vocabulary and read as shouting. The fallback is for a member
-	//! added to RK29_ETrait and not yet given a phrasing here.
-	static string TraitNameOf(RK29_ETrait trait)
-	{
-		switch (trait)
-		{
-			case RK29_ETrait.MEDIC:			return "Combat Medic";
-			case RK29_ETrait.SAPPER:		return "Sapper";
-			case RK29_ETrait.VEHICLE_CREW:	return "Vehicle Crew";
-		}
-
-		return RK29_Traits.NameOf(trait);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What a trait does, read off the vanilla user actions that ask for the label
-	//! RK29_Traits.LabelOf grants:
-	//! - MEDIC (ROLE_MEDIC): SCR_InspectCasualtyUserAction:137,
-	//!   SCR_LoadCasualtySupportStationUserAction:86, SCR_HealSupportStationAction:153; the dressing
-	//!   and tourniquet multipliers are SCR_ConsumableEffectBase:141.
-	//! - SAPPER (ROLE_SAPPER): SCR_CampaignBuildingBuildUserAction:74,
-	//!   SCR_DeployMultiPartInventoryItemAction:384, SCR_RepairAtSupportStationAction:248.
-	//! - VEHICLE_CREW (TRAIT_VEHICLE_CREW): repair:248, refuel:225, resupply:100,
-	//!   SCR_ResourceContainerVehicleUnloadAction:178 - the same four TRAIT_HELI_CREW is read in.
-	static string TraitDescOf(RK29_ETrait trait)
-	{
-		switch (trait)
-		{
-			case RK29_ETrait.MEDIC:
-				return "Field dressing 1.5x faster, tourniquets 1.2x. Inspects, loads and heals"
-					+ " casualties at medical stations 2x faster.";
-
-			case RK29_ETrait.SAPPER:
-				return "Builds and fortifies 2x faster. Repairs vehicles 2x faster.";
-
-			case RK29_ETrait.VEHICLE_CREW:
-				return "Repairs, refuels, rearms and unloads supplies 2x faster at vehicles.";
-		}
-
-		return "";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Empty for a trait with no picture - the row renders text-only. See the TRAIT_*_ICON constants.
-	static ResourceName TraitIconOf(RK29_ETrait trait)
-	{
-		switch (trait)
-		{
-			case RK29_ETrait.MEDIC:			return TRAIT_MEDIC_ICON;
-			case RK29_ETrait.SAPPER:		return TRAIT_SAPPER_ICON;
-			case RK29_ETrait.VEHICLE_CREW:	return TRAIT_VEHICLE_CREW_ICON;
-		}
-
-		return ResourceName.Empty;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! "" for a row with no problem to report - AttachHoverTip takes an empty string as "attach
-	//! nothing", so a healthy preset answers the cursor with silence. changedSections is
-	//! ChangedSectionsOf's answer. An outdated kit's tip is authored line by line and attached with
-	//! keepLines, so every fixed line here stays inside RK29_HoverTip.TIP_CHARS_PER_LINE by hand.
-	static string PresetTipOf(bool loadable, string changedSections)
-	{
-		if (!loadable)
-			return "Saved by an older build in a picks format this one cannot read. It can only be"
-				+ " deleted.";
-
-		if (changedSections == "")
-			return "";
-
-		return "Changed since you saved this:\n" + changedSections
-			+ "\n\nLoad it to see the kit as it is\nnow; save again to clear this.";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! One line per changed SECTION, not per item - a removed entry has no name left to give. Labels
-	//! are deduplicated; groups the offer no longer has fold into one count line.
-	static string ChangedSectionsOf(notnull array<ref RK29_ResolvedGroup> changed, int gone,
-		RK29_KitSetup setup)
-	{
-		array<string> lines = {};
-		foreach (RK29_ResolvedGroup g : changed)
-		{
-			string label = SectionLabelOf(g, setup);
-			if (!lines.Contains(label))
-				lines.Insert(label);
-		}
-
-		if (gone == 1)
-			lines.Insert("1 option no longer in this kit");
-		else if (gone > 1)
-			lines.Insert(gone.ToString() + " options no longer in this kit");
-
-		string text;
-		foreach (int i, string line : lines)
-		{
-			if (i > 0)
-				text += "\n";
-			text += line;
-		}
-		return text;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The group's own caption, with the owning gun's name in front for weapon-owned groups:
-	//! "Magazines" and "Optic" repeat across every gun a kit can carry.
-	protected static string SectionLabelOf(notnull RK29_ResolvedGroup g, RK29_KitSetup setup)
-	{
-		string label = g.m_sDisplayName;
-		if (label == "")
-			label = g.m_sId;
-
-		// "Equipment" alone does not say which emplacement changed
-		if (g.m_sOwnerGearSet != "")
-			return g.m_sOwnerGearSetLabel + " " + label;
-
-		if (g.m_sOwnerWeapon == "" || !setup)
-			return label;
-
-		string gun = RK29_ItemNames.Get(setup.WeaponPrefab(g.m_sOwnerWeapon));
-		if (gun == "")
-			return label;
-
-		return gun + " " + label;
-	}
-
-	//============================================================================================
-	// Ammo trait icons
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	//! The ammo-type glyphs vanilla's inventory puts on a magazine - AP, tracer, subsonic - on the
-	//! count row for the same magazine. On such a row these are the only picture, so the item render
-	//! is hidden rather than a second box put beside them. Takes flags the caller already resolved:
-	//! it has to ask AmmoTypeFlagsOf anyway, and asking twice would load the prefab twice.
-	//! TraitIcons is authored on RK29_CountRow.layout and RK29_RunRow.layout only.
-	static void StampTraitIcons(notnull Widget row, int flags)
-	{
-		Widget box = row.FindAnyWidget("TraitIcons");
-		if (!box)
-			return;
-
-		RK29_WidgetUtil.ClearChildren(box);
-
-		if (flags == 0)
-			return;
-
-		for (int bit = 0; bit < AMMO_TYPE_BITS; bit++)
-		{
-			int flag = 1 << bit;
-			if (!(flags & flag))
-				continue;
-
-			string quad = AmmoTypeQuad(flag);
-			if (quad == "")
-				continue;
-
-			// stamped from a layout rather than run up with CreateWidget: a bare procedural ImageWidget
-			// carries none of the authored texture state and draws a corner of the sheet on a black field
-			ImageWidget icon = ImageWidget.Cast(
-				GetGame().GetWorkspace().CreateWidgets(TRAIT_ICON_LAYOUT, box));
-			if (!icon)
-				continue;
-
-			// SCR_VisualisedBallisticConfig.ShowAmmoType switches this very imageset's quads with exactly
-			// this pair of calls, in this order
-			icon.LoadImageFromSet(0, AMMO_IMAGESET, quad);
-			icon.SetSize(TRAIT_ICON_SIZE, TRAIT_ICON_SIZE);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! EAmmoType flags off a magazine prefab's own magazine component UIInfo. Container reads are
-	//! merged, so a magazine inheriting its flags answers with them; a family that authors none is
-	//! not a miss but plain ball, the attribute's default. 0 for anything that is not a magazine at
-	//! all. Cached - see s_mAmmoFlagsCache.
-	static int AmmoTypeFlagsOf(ResourceName prefab)
-	{
-		if (prefab == ResourceName.Empty)
-			return 0;
-
-		int cached;
-		if (s_mAmmoFlagsCache.Find(prefab, cached))
-			return cached;
-
-		int flags = ReadAmmoTypeFlags(prefab);
-		s_mAmmoFlagsCache.Set(prefab, flags);
-		return flags;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static int ReadAmmoTypeFlags(ResourceName prefab)
-	{
-		Resource res = Resource.Load(prefab);
-		if (!res.IsValid())
-			return 0;
-
-		IEntitySource src = res.GetResource().ToEntitySource();
-		if (!src)
-			return 0;
-
-		// A magazine component without UIInfo does not end the search: another one may carry it.
-		bool sawMagazine;
-		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
-		{
-			IEntityComponentSource comp = src.GetComponent(i);
-			if (!comp || !RK29_MagazineFacts.IsMagazineClass(comp.GetClassName()))
-				continue;
-
-			sawMagazine = true;
-			BaseContainer info = comp.GetObject("UIInfo");
-			if (!info)
-				continue;
-
-			int flags;
-			if (!info.Get("m_eAmmoTypeFlags", flags))
-				return EAmmoType.FMJ;
-
-			return flags;
-		}
-
-		if (sawMagazine)
-			return EAmmoType.FMJ;
-
-		return 0;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A table and not a string built from the enum name: the imageset's casing is inconsistent
-	//! (acronyms upper, words lower) and ILLUMINATION is served by "ammotype-flare_1" rather than the
-	//! "ammotype-flare" beside it. AMMO_TYPE_BITS is how many branches this has.
-	protected static string AmmoTypeQuad(int flag)
-	{
-		if (flag == EAmmoType.FMJ)
-			return "ammotype-fmj";
-		if (flag == EAmmoType.TRACER)
-			return "ammotype-tracer";
-		if (flag == EAmmoType.AP)
-			return "ammotype-AP";
-		if (flag == EAmmoType.HE)
-			return "ammotype-HE";
-		if (flag == EAmmoType.HEAT)
-			return "ammotype-HEAT";
-		if (flag == EAmmoType.FRAG)
-			return "ammotype-frag";
-		if (flag == EAmmoType.SMOKE)
-			return "ammotype-smoke";
-		if (flag == EAmmoType.INCENDIARY)
-			return "ammotype-incendiary";
-		if (flag == EAmmoType.SNIPER)
-			return "ammotype-sniper";
-		if (flag == EAmmoType.ILLUMINATION)
-			return "ammotype-flare_1";
-		if (flag == EAmmoType.TRAINING)
-			return "ammotype-training";
-		if (flag == EAmmoType.SUBSONIC)
-			return "ammotype-subsonic";
-		if (flag == EAmmoType.HEDP)
-			return "ammotype-HEDP";
-
-		return "";
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What an optic's glass does, as the row reads it: "4x", "2.7x", "3x-9x". One decimal, and a
-	//! whole number written as one. A range only where there is one - the tolerance keeps a variable
-	//! scope whose ends round to the same tenth from reading "6x-6x". A red dot reads "1x" like
-	//! anything else, in the same words the row above used, which is what makes the column scannable.
-	protected static string ZoomTextOf(ResourceName optic)
-	{
-		float minZoom;
-		float maxZoom;
-		RK29_ZoomRange.ReadZoomRange(optic, minZoom, maxZoom);
-
-		string text = ZoomNumber(minZoom) + "x";
-		if (maxZoom - minZoom > 0.05)
-			text += "-" + ZoomNumber(maxZoom) + "x";
-
-		return text;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static string ZoomNumber(float zoom)
-	{
-		string text = zoom.ToString(-1, 1);
-		if (text.EndsWith(".0"))
-			text = text.Substring(0, text.Length() - 2);
-
-		return text;
 	}
 }

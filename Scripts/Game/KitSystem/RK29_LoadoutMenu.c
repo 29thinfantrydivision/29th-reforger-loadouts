@@ -253,7 +253,7 @@ class RK29_LoadoutMenu
 		s_fNextNotifyTime = 0;
 		if (s_mSavedPicks)
 			s_mSavedPicks.Clear();
-		RK29_MenuRowKit.ForgetCaches();
+		RK29_AmmoGlyphs.ClearCaches();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -691,7 +691,7 @@ class RK29_LoadoutMenu
 	//! What CurrentWire reads while this kit stands at its authored defaults - the Standard row.
 	string StandardWire(RK29_SideKit sideKit)
 	{
-		return RK29_SavedPicks.StandardWire(sideKit, RK29_MenuRowKit.Setup());
+		return RK29_SavedPicks.StandardWire(sideKit, RK29_KitManager.CurrentSetup());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -783,7 +783,7 @@ class RK29_LoadoutMenu
 		if (!sideKit)
 			return;
 
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		if (!setup)
 			return;
 
@@ -862,7 +862,7 @@ class RK29_LoadoutMenu
 		{
 			if (!budgeted || budgeted.m_eKind != RK29_EChoiceKind.BUDGETED || budgeted.m_iBudget <= 0)
 				continue;
-			if (RK29_MenuRowKit.GroupSpendOf(budgeted, m_aPicks) <= budgeted.m_iBudget)
+			if (RK29_GroupAnswer.SpendOf(budgeted, m_aPicks) <= budgeted.m_iBudget)
 				continue;
 			if (DropPicksOf(budgeted.m_sId))
 				changed = true;
@@ -1167,32 +1167,6 @@ class RK29_LoadoutMenu
 			"mannequin '" + sideKit.m_sKitName + "'");
 	}
 
-	//============================================================================================
-	// Labels
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	ResourceName ResolvedWeaponPrefabOf(notnull RK29_ResolvedGroup g)
-	{
-		return WeaponPrefabOf(RK29_GroupAnswer.PickedEntry(g, m_aPicks));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Names the gun, not the group: "AKM", never "Rifle: AKM" - the caption above says which slot.
-	string WeaponLabelOf(notnull RK29_ResolvedGroup g)
-	{
-		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
-
-		ResourceName prefab = WeaponPrefabOf(chosen);
-		if (prefab != ResourceName.Empty)
-		{
-			string itemName = RK29_ItemNames.Get(prefab);
-			if (itemName != "")
-				return itemName;
-		}
-
-		return EntryLabel(chosen);
-	}
-
 	//------------------------------------------------------------------------------------------------
 	string ResolvedWeaponIdOf(notnull RK29_ResolvedGroup g)
 	{
@@ -1208,139 +1182,12 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What one entry of an EXCLUSIVE list is pictured by: a weapon's prefab, an attachment catalog
-	//! definition's, or - for an item - whatever ItemEntryPrefab answers. The item case is easy to
-	//! miss: a counted item group draws chips that fetch their own renders, but a vest list is
-	//! exclusive and items, so its rows came up blank. EntryLabel reads this too.
-	ResourceName EntryPreviewPrefab(RK29_ResolvedEntry e, RK29_ResolvedGroup g = null)
-	{
-		if (!e)
-			return ResourceName.Empty;
-
-		ResourceName weapon = WeaponPrefabOf(e);
-		if (weapon != ResourceName.Empty)
-			return weapon;
-
-		if (e.m_Attachment)
-			return e.m_Attachment.m_sPrefab;
-
-		// a gear set issues nothing of itself; it is pictured by the prefab it borrows the look of
-		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
-		if (gearSet)
-			return gearSet.m_sIconPrefab;
-
-		return ItemEntryPrefab(e);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected ResourceName WeaponPrefabOf(RK29_ResolvedEntry e)
-	{
-		if (!e)
-			return ResourceName.Empty;
-
-		RK29_EntryWeapon w = RK29_EntryWeapon.Cast(e.m_Def);
-		if (!w)
-			return ResourceName.Empty;
-
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
-		if (!setup)
-			return ResourceName.Empty;
-
-		return setup.WeaponPrefab(w.m_sWeapon);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The row's authored label, else its definition's, else the resolved item's own in-game name,
-	//! else the entry id.
-	protected string EntryLabel(RK29_ResolvedEntry e)
-	{
-		if (!e)
-			return "None";
-
-		if (e.m_Def && e.m_Def.m_sDisplayName != "")
-			return e.m_Def.m_sDisplayName;
-
-		string defined = DefinitionLabel(e);
-		if (defined != "")
-			return defined;
-
-		ResourceName prefab = EntryPreviewPrefab(e);
-		if (prefab != ResourceName.Empty)
-		{
-			string itemName = RK29_ItemNames.Get(prefab);
-			if (itemName != "")
-				return itemName;
-		}
-
-		return e.m_sId;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected string DefinitionLabel(notnull RK29_ResolvedEntry e)
-	{
-		RK29_GearDef def = e.m_Gear;
-		if (!def)
-			return "";
-
-		return def.AuthoredName();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	string EntryLabelIn(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry e)
-	{
-		if (e && RK29_EntryItem.Cast(e.m_Def))
-			return ItemEntryLabel(g, e);
-
-		return EntryLabel(e);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! An item row names the item, not the entry: "7.62x39mm 30rnd Magazine", never "ball" - the
-	//! entry id is a word in the group's own vocabulary. A definition's authored label still wins; the
-	//! row's authored label, then the id, are the fallbacks.
-	protected string ItemEntryLabel(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
-	{
-		string defined = DefinitionLabel(e);
-		if (defined != "")
-			return defined;
-
-		ResourceName prefab = ItemEntryPrefab(e);
-		if (prefab != ResourceName.Empty)
-		{
-			string itemName = RK29_ItemNames.Get(prefab);
-			if (itemName != "")
-				return itemName;
-		}
-
-		if (e.m_Def && e.m_Def.m_sDisplayName != "")
-			return e.m_Def.m_sDisplayName;
-
-		return e.m_sId;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! What one item entry will become, resolved the way the apply pass resolves it. Empty for an
-	//! entry this faction does not field, and for one that is not an item.
-	ResourceName ItemEntryPrefab(notnull RK29_ResolvedEntry e)
-	{
-		RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
-		if (!item)
-			return ResourceName.Empty;
-
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
-		if (!setup)
-			return ResourceName.Empty;
-
-		return item.PrefabFor(setup, m_sFactionKey);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! A set's variant group, but only where it is a choice: one variant would promise a decision
 	//! that does not exist.
 	RK29_ResolvedGroup VariantChoiceOf(string setId)
 	{
 		RK29_ResolvedGroup variants = RK29_KitOffer.FindGroup(m_aOffer, RK29_EntryGearSet.VariantIdOf(setId));
-		if (variants && RK29_MenuRowKit.SelectableCount(variants) > 1)
+		if (variants && variants.AnswerCount() > 1)
 			return variants;
 		return null;
 	}
@@ -1355,7 +1202,7 @@ class RK29_LoadoutMenu
 		if (!chosen)
 			return "None";
 
-		string label = EntryLabelIn(g, chosen);
+		string label = chosen.Label();
 
 		// a gear set's tile also says which half of it this player carries - "BGM-71 TOW - Assistant".
 		// Asked of the top-level pick only, and only where a variant list exists to answer it. ASCII
@@ -1367,24 +1214,11 @@ class RK29_LoadoutMenu
 			{
 				RK29_ResolvedEntry variant = RK29_GroupAnswer.PickedEntry(variants, m_aPicks);
 				if (variant)
-					label += " - " + EntryLabelIn(variants, variant);
+					label += " - " + variant.Label();
 			}
 		}
 
 		return label;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The picture for the answer ExclusiveTileSummary names, so the tile can show the thing as well
-	//! as call it. Empty for a group holding no pick, which is the same empty a bare garment slot
-	//! hands FillPreview.
-	ResourceName ExclusiveTilePreview(notnull RK29_ResolvedGroup g)
-	{
-		RK29_ResolvedEntry chosen = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
-		if (!chosen)
-			return ResourceName.Empty;
-
-		return EntryPreviewPrefab(chosen, g);
 	}
 
 	//============================================================================================
@@ -1629,7 +1463,7 @@ class RK29_LoadoutMenu
 			if (!g || named.Contains(g.m_sId))
 				continue;
 
-			int spend = RK29_MenuRowKit.GroupSpendOf(g, m_aPicks);
+			int spend = RK29_GroupAnswer.SpendOf(g, m_aPicks);
 			if (!g.UnderMin(spend))
 				continue;
 
@@ -1659,7 +1493,7 @@ class RK29_LoadoutMenu
 		// the dress the preview just ran is what answers this: anything it could not place is gear the
 		// player would spawn without, which is exactly what the weight row goes red about
 		array<string> dropped = {};
-		RK29_MenuRowKit.DroppedLines(m_Mannequin.Dropped(), dropped);
+		RK29_MenuWords.DroppedLines(m_Mannequin.Dropped(), dropped);
 		foreach (string line : dropped)
 			outReasons.Insert("Does not fit: " + line);
 

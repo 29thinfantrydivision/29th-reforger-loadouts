@@ -139,6 +139,65 @@ class RK29_ResolvedEntry
 	{
 		return RK29_GunFacts.AttachTypesOf(Mount());
 	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsDonorOnly()
+	{
+		return m_Def && m_Def.m_bDonorOnly;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_EBadge Badge()
+	{
+		RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(m_Def);
+		if (!gun)
+			return RK29_EBadge.NONE;
+		return gun.m_eBadge;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One legal count only, so it is stated rather than asked.
+	bool IsPinned()
+	{
+		return m_iMin == m_iMax && m_iMax > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What it is pictured by. A gear set issues nothing itself and borrows a look.
+	ResourceName Picture()
+	{
+		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(m_Def);
+		if (gearSet)
+			return gearSet.m_sIconPrefab;
+		return m_sPrefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The name players read. An item is named by what it issues before the row's own words, which
+	//! for ammunition say only "ball"; everything else puts the row's words first.
+	string Label()
+	{
+		bool isItem = RK29_EntryItem.Cast(m_Def) != null;
+		string written;
+		if (m_Def)
+			written = m_Def.m_sDisplayName;
+		if (written != "" && !isItem)
+			return written;
+
+		if (m_Gear && m_Gear.AuthoredName() != "")
+			return m_Gear.AuthoredName();
+
+		if (Picture() != ResourceName.Empty)
+		{
+			string itemName = RK29_ItemNames.Get(Picture());
+			if (itemName != "")
+				return itemName;
+		}
+
+		if (written != "")
+			return written;
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------

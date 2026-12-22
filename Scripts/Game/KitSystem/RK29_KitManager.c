@@ -35,6 +35,14 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The setup for whoever may ask before Boot: null then.
+	static RK29_KitSetup CurrentSetup()
+	{
+		if (!s_Instance)
+			return null;
+		return s_Instance.m_Setup;
+	}
+	//------------------------------------------------------------------------------------------------
 	RK29_KitRegistry Kits()
 	{
 		return m_Kits;

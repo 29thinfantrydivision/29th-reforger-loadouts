@@ -183,7 +183,7 @@ class RK29_MenuInfoBand
 	protected static string OverflowTipOf(notnull array<ResourceName> dropped)
 	{
 		array<string> lines = {};
-		RK29_MenuRowKit.DroppedLines(dropped, lines);
+		RK29_MenuWords.DroppedLines(dropped, lines);
 
 		string text = "Does not fit:";
 		foreach (string line : lines)
@@ -222,20 +222,20 @@ class RK29_MenuInfoBand
 		if (!row)
 			return;
 
-		RK29_WidgetUtil.SetText(row, "RowName", RK29_MenuRowKit.TraitNameOf(trait));
+		RK29_WidgetUtil.SetText(row, "RowName", RK29_Traits.TitleOf(trait));
 
 		// a trait this menu has no words for yet still gets a tip naming itself - a hover answered with
 		// nothing reads as text that failed to load
-		string description = RK29_MenuRowKit.TraitDescOf(trait);
+		string description = RK29_Traits.DescriptionOf(trait);
 		if (description == "")
-			description = RK29_MenuRowKit.TraitNameOf(trait);
+			description = RK29_Traits.TitleOf(trait);
 
 		Widget button = row.FindAnyWidget("RowButton");
 		if (!button)
 			button = row;
 		m_Menu.HoverTip().AttachHoverTip(button, description, m_aInfoTipHandlers);
 
-		ResourceName texture = RK29_MenuRowKit.TraitIconOf(trait);
+		ResourceName texture = RK29_Traits.IconOf(trait);
 		if (texture == ResourceName.Empty)
 			return;
 
@@ -384,7 +384,7 @@ class RK29_MenuInfoBand
 
 		Widget button = row.FindAnyWidget("RowButton");
 		if (button)
-			m_Menu.HoverTip().AttachHoverTip(button, RK29_MenuRowKit.PresetTipOf(loadable, sections),
+			m_Menu.HoverTip().AttachHoverTip(button, RK29_MenuWords.PresetTipOf(loadable, sections),
 				m_aInfoTipHandlers, false, stale > 0);
 
 		// the loading click is attached whatever the state: an old-format row answers it with a log line
@@ -508,7 +508,7 @@ class RK29_MenuInfoBand
 			return known;
 		}
 
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
 		array<ref RK29_ResolvedGroup> changed = {};
 		int gone;
 		int counted = RK29_SavedPicks.ChangedCount(sideKit, setup, preset.m_sPicks, changed, gone);
@@ -516,7 +516,7 @@ class RK29_MenuInfoBand
 			return 0;
 
 		if (counted > 0)
-			outSections = RK29_MenuRowKit.ChangedSectionsOf(changed, gone, setup);
+			outSections = RK29_MenuWords.ChangedSectionsOf(changed, gone, setup);
 
 		m_mPresetStaleCache.Set(cacheKey, counted);
 		m_mPresetStaleTips.Set(cacheKey, outSections);
@@ -810,7 +810,7 @@ class RK29_MenuInfoBand
 		if (!missing.IsEmpty())
 		{
 			array<string> lines = {};
-			RK29_MenuRowKit.DroppedLines(missing, lines);
+			RK29_MenuWords.DroppedLines(missing, lines);
 			lines.InsertAt("Not in " + name + ":", 0);
 			RefuseQuickBar(lines);
 			return;
@@ -861,7 +861,7 @@ class RK29_MenuInfoBand
 			+ " - its new picks no longer carry qs=%3", name, sideKit.m_sKitName, value));
 
 		array<string> lines = {};
-		RK29_MenuRowKit.DroppedLines(missing, lines);
+		RK29_MenuWords.DroppedLines(missing, lines);
 		lines.InsertAt("No longer in " + name + ":", 0);
 		m_Menu.ShowRefusal(QUICKBAR_REMOVED_TITLE, lines);
 	}
