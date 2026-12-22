@@ -34,7 +34,6 @@ class RK29_LoadoutMenu
 	//! The heading over a refused Apply; the lines under it name what to fix, at most this many
 	//! before the rest are counted off - see TrimReasons.
 	protected static const string APPLY_ERROR_TITLE = "Can't apply kit";
-	protected static const int APPLY_ERROR_MAX_LINES = 8;
 	protected static const int NOTIFY_HOLD_SECONDS = 3;
 	protected static const int WATCH_MS = 500;
 
@@ -678,86 +677,12 @@ class RK29_LoadoutMenu
 		RefreshAll(false);
 
 		array<string> reasons = {};
-		if (!ApplyBlockers(reasons))
+		if (!RK29_ApplyCheck.Reasons(m_Edit, m_Mannequin.Dropped(), reasons))
 			return false;
 
-		ShowApplyError(reasons);
+		ShowRefusal(APPLY_ERROR_TITLE, reasons);
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.ACTION_FAILED);
 		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every reason this kit cannot be issued, one line each, in the order a player would fix them:
-	//! the pools that are short first - they are answered in the picker - then what the body could
-	//! not carry. One item per line either way; a comma-joined list of six magazines is unreadable.
-	protected bool ApplyBlockers(notnull array<string> outReasons)
-	{
-		// by id: a kit carrying two grenade launchers offers their grenades twice, and picks are keyed
-		// by group id, so both copies are the same shortfall said once
-		array<string> named = {};
-		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
-		{
-			if (!g || named.Contains(g.m_sId))
-				continue;
-
-			int spend = m_Edit.SpendOf(g);
-			if (!g.UnderMin(spend))
-				continue;
-
-			named.Insert(g.m_sId);
-			outReasons.Insert(string.Format("%1: needs at least %2 supplies, has %3", g.m_sDisplayName,
-				g.m_iBudgetMin, spend));
-		}
-
-		array<string> ordered = {};
-		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
-		{
-			if (!g || !g.m_bOffersLoadOrder || ordered.Contains(g.m_sId))
-				continue;
-
-			ordered.Insert(g.m_sId);
-			array<string> shortLines = {};
-			m_Detail.LoadOrderShortfallLines(g, shortLines);
-			foreach (string shortLine : shortLines)
-				outReasons.Insert("Load order: " + shortLine);
-		}
-
-		// over the wire's caps the server refuses the whole list and issues every default in silence.
-		// The list's length is the offer's, not the player's doing, so this is a config fault to report
-		if (!RK29_ChoicePicks.WireFits(m_Edit.Wire()))
-			outReasons.Insert("This kit is too large to send - please report it to the mod team");
-
-		// the dress the preview just ran is what answers this: anything it could not place is gear the
-		// player would spawn without, which is exactly what the weight row goes red about
-		array<string> dropped = {};
-		RK29_MenuWords.DroppedLines(m_Mannequin.Dropped(), dropped);
-		foreach (string line : dropped)
-			outReasons.Insert("Does not fit: " + line);
-
-		TrimReasons(outReasons);
-		return !outReasons.IsEmpty();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The band grows with its lines and stands over the columns, so a kit that drops a dozen items
-	//! would bury the picker it is telling the player to go back to. The tail is counted instead;
-	//! the weight row's own tip still names every one of them.
-	protected void TrimReasons(notnull array<string> reasons)
-	{
-		if (reasons.Count() <= APPLY_ERROR_MAX_LINES)
-			return;
-
-		int hidden = reasons.Count() - APPLY_ERROR_MAX_LINES;
-		while (reasons.Count() > APPLY_ERROR_MAX_LINES)
-			reasons.RemoveOrdered(reasons.Count() - 1);
-
-		reasons.Insert(string.Format("...and %1 more", hidden));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void ShowApplyError(notnull array<string> reasons)
-	{
-		ShowRefusal(APPLY_ERROR_TITLE, reasons);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -795,7 +720,7 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sends the picks and changes nothing locally - the menu stays open for another edit and apply.
+	//! Sends the picks and changes nothing locally: the server answers with the kit.
 	protected void Confirm()
 	{
 		RK29_Kit kit = m_Edit.Kit();

@@ -33,6 +33,9 @@ class RK29_MenuRowRef
 //------------------------------------------------------------------------------------------------
 class RK29_MenuPanel
 {
+	protected static const string TIP_DONOR_ONLY = "Donor Only";
+	protected static const float BLOCKED_DIM = 0.35;
+
 	//! Not refs: the menu owns the panels and the kit.
 	protected RK29_LoadoutMenu m_Menu;
 	protected RK29_KitEdit m_Edit;
@@ -43,7 +46,7 @@ class RK29_MenuPanel
 	protected ref array<ref RK29_HoverTipHandler> m_aTips = {};
 
 	//------------------------------------------------------------------------------------------------
-	protected void Bind(notnull RK29_LoadoutMenu menu)
+	void Bind(notnull RK29_LoadoutMenu menu)
 	{
 		m_Menu = menu;
 		m_Edit = menu.Edit();
@@ -51,7 +54,7 @@ class RK29_MenuPanel
 
 	//------------------------------------------------------------------------------------------------
 	//! With the widgets of the rows, never without them.
-	protected void ForgetRows()
+	void ForgetRows()
 	{
 		m_aHandlers.Clear();
 		m_aEditHandlers.Clear();
@@ -134,6 +137,100 @@ class RK29_MenuPanel
 			plate.SetVisible(lit);
 	}
 
+	//! Every per-entry mark on the row standing for one entry: the donor bar and the badge.
+	protected void ShowEntryMarks(notnull Widget row, RK29_ResolvedEntry e)
+	{
+		if (!e)
+			return;
+
+		if (e.IsDonorOnly())
+			ShowDonorBar(row);
+
+		ShowBadge(row, e.Badge());
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The green bar at a row's right end, and the words it answers the cursor with. All three row
+	//! layouts author RowDonorBox hidden inside the right-hand padding of their line, so the bar
+	//! takes no width from anything. The tip hangs on the image: it is opaque, which is what lets it
+	//! raise an enter once it stops ignoring the cursor - the same move ShowExclusionWarning makes.
+	//! The color is set here rather than trusted to the layout's authored one.
+	protected void ShowDonorBar(notnull Widget row)
+	{
+		Widget box = row.FindAnyWidget("RowDonorBox");
+		ImageWidget bar = ImageWidget.Cast(row.FindAnyWidget("RowDonorBar"));
+		if (!box || !bar)
+			return;
+
+		bar.SetColor(UIColors.CONFIRM);
+		box.SetVisible(true);
+
+		bar.ClearFlags(WidgetFlags.IGNORE_CURSOR);
+		Tip(bar, TIP_DONOR_ONLY);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A badge's icon at the end of a row's line, just left of the donor bar, named by its tip. All
+	//! three row layouts author RowBadge hidden as the line's last cell, so it takes width from the
+	//! filling name only while shown. The texture is loaded here; the layout authors none.
+	protected void ShowBadge(notnull Widget row, RK29_EBadge badge)
+	{
+		ResourceName icon = RK29_Badges.IconOf(badge);
+		if (icon == ResourceName.Empty)
+			return;
+
+		ImageWidget image = ImageWidget.Cast(row.FindAnyWidget("RowBadge"));
+		if (!image)
+			return;
+
+		image.LoadImageTexture(0, icon);
+		image.SetVisible(true);
+
+		image.ClearFlags(WidgetFlags.IGNORE_CURSOR);
+		Tip(image, RK29_Badges.NameOf(badge));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The white glyph on a choice that will take something away, and what it says on hover: the fact
+	//! the greyed row states after the click, said before it on the row that causes it. Two hosts,
+	//! one name: tile rows carry RowWarnIcon as a corner overlay, stepper rows carry it inside
+	//! RowWarnCol so it takes a column rather than landing on a plus button.
+	protected void ShowExclusionWarning(notnull Widget row, array<ref RK29_Exclusion> excludes)
+	{
+		if (!excludes)
+			return;
+
+		string note = RK29_MenuWords.ExclusionNoteOf(m_Edit.Groups(), excludes);
+		if (note == "")
+			return;
+
+		Widget host = row.FindAnyWidget("RowWarnCol");
+		if (!host)
+			host = row.FindAnyWidget("RowWarnIcon");
+		if (!host)
+			return;
+
+		host.SetVisible(true);
+
+		// Image and size-layout widgets ignore the cursor unless a layout says otherwise (vanilla authors
+		// "Ignore Cursor" 0 onto every such widget it wants hovered), so the glyph never raised an enter
+		// and the tip stayed shut. Every other tip owner here is a button or holds a text child.
+		host.ClearFlags(WidgetFlags.IGNORE_CURSOR);
+		Tip(host, note);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! On screen to be read, not used: taken off the list, nothing would connect it to the pick that ruled it
+	//! out.
+	protected void StampBlocked(notnull Widget row, Widget target, notnull RK29_ResolvedGroup g,
+		notnull RK29_ResolvedEntry e)
+	{
+		row.SetOpacity(BLOCKED_DIM);
+		RK29_MenuRowKit.MuteRowButtons(row);
+		Tip(target, RK29_MenuWords.BlockedTipOf(m_Edit.Groups(), g, e));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! On the panel, not on the handler: a click can rebuild the column, which frees the handler.
 	protected void OnButtonClicked(SCR_ModularButtonComponent comp)

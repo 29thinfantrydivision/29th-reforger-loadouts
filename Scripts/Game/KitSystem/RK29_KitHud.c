@@ -1,6 +1,15 @@
 //------------------------------------------------------------------------------------------------
 //! Preround team HUD: own-team kit counts + magnified tally. Client-side view only.
 //------------------------------------------------------------------------------------------------
+//! One row of the table: every kit of the side that shows this label, under the first one's icon.
+class RK29_HudLine
+{
+	RK29_Kit m_Kit;
+	int m_iAlive;
+	int m_iMagnified;
+}
+
+//------------------------------------------------------------------------------------------------
 class RK29_KitHud
 {
 	protected static const ResourceName HUD_LAYOUT = "{AB29C0FFEEB20033}UI/KitSystem/RK29_KitHud.layout";
@@ -298,25 +307,16 @@ class RK29_KitHud
 		int totalAlive = 0;
 		int totalMag = 0;
 
-		array<string> labels = {};
-		map<string, RK29_Kit> kitOfLabel = new map<string, RK29_Kit>();
-		map<string, int> aliveByLabel = new map<string, int>();
-		map<string, int> magByLabel = new map<string, int>();
+		array<ref RK29_HudLine> lines = {};
 		foreach (RK29_Kit kit : mgr.Kits().OfSide(factionKey))
 		{
-			string kitLabel = kit.Label();
-			if (!labels.Contains(kitLabel))
-			{
-				labels.Insert(kitLabel);
-				kitOfLabel.Set(kitLabel, kit);
-			}
-
+			RK29_HudLine line = LineOf(lines, kit);
 			int kitAlive = gm.RK29_GetAliveCount(kit.m_iIndex);
 			int kitMag = gm.RK29_GetMagnifiedCount(kit.m_iIndex);
+			line.m_iAlive += kitAlive;
+			line.m_iMagnified += kitMag;
 			totalAlive += kitAlive;
 			totalMag += kitMag;
-			aliveByLabel.Set(kitLabel, aliveByLabel.Get(kitLabel) + kitAlive);
-			magByLabel.Set(kitLabel, magByLabel.Get(kitLabel) + kitMag);
 		}
 
 		if (m_wHeaderRow)
@@ -326,19 +326,18 @@ class RK29_KitHud
 				headMagIcon.SetVisible(totalMag > 0);
 		}
 
-		foreach (string label : labels)
+		foreach (RK29_HudLine line : lines)
 		{
-			int alive = aliveByLabel.Get(label);
-			if (alive == 0)
+			if (line.m_iAlive == 0)
 				continue;
 
-			Widget row = StampRow(ws, m_wRows, label, alive, magByLabel.Get(label));
+			Widget row = StampRow(ws, m_wRows, line.m_Kit.Label(), line.m_iAlive, line.m_iMagnified);
 			if (!row)
 				continue;
 
 			ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowIcon"));
 			if (icon)
-				RK29_KitHud.SetKitIcon(kitOfLabel.Get(label), icon);
+				RK29_KitHud.SetKitIcon(line.m_Kit, icon);
 		}
 
 		StampFooterRow(ws, totalAlive, totalMag);
@@ -346,6 +345,20 @@ class RK29_KitHud
 		m_sPaintedFactionKey = factionKey;
 	}
 
+	//------------------------------------------------------------------------------------------------
+	protected static RK29_HudLine LineOf(notnull array<ref RK29_HudLine> lines, notnull RK29_Kit kit)
+	{
+		foreach (RK29_HudLine line : lines)
+		{
+			if (line.m_Kit.Label() == kit.Label())
+				return line;
+		}
+
+		RK29_HudLine added = new RK29_HudLine();
+		added.m_Kit = kit;
+		lines.Insert(added);
+		return added;
+	}
 	//------------------------------------------------------------------------------------------------
 	//! A zero in the optics column is hidden - same judgement on the totals line as on a kit one.
 	protected Widget StampRow(WorkspaceWidget ws, Widget parent, string label, int alive,

@@ -107,7 +107,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 				// the padlock rides the caption - "PRIMARY [lock]" - and not the tile under it: what is locked
 				// is the whole slot, which the caption names, while the tile is busy naming the gun
 				RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuWords.SlotCaptionOf(slot),
-					RK29_MenuRowKit.LockFlag(WeaponTileLocked(g)));
+					RK29_MenuRowKit.LockFlag(TileLocked(g)));
 				StampWeaponTile(g, slot);
 				continue;
 			}
@@ -319,9 +319,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The offer split two ways: kit-level weapon groups and the kit-level rest, offer order kept
-	//! inside each. A group a weapon owns falls into neither and is skipped - the weapon panel reads
-	//! those off the offer itself, keyed by the weapon its open group resolves to.
 	//! Where one tile sits in the column: a weapon group by the body slot it claimed, inside
 	//! WEAPON_BAND; everything else by its place in m_aSectionOrder. Deliberately NOT written back
 	//! onto m_iPlace - the detail column reads that for its own sections, and a group means one
@@ -405,8 +402,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
-			RK29_MenuRowKit.ShowEntryMarks(row, m_Edit.Answer(g),
-				m_Menu.HoverTip(), m_aTips);
+			ShowEntryMarks(row, m_Edit.Answer(g));
 			return;
 		}
 
@@ -433,9 +429,9 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		}
 
 		if (donorOnly)
-			RK29_MenuRowKit.ShowDonorBar(row, m_Menu.HoverTip(), m_aTips);
+			ShowDonorBar(row);
 
-		RK29_MenuRowKit.ShowBadge(row, badge, m_Menu.HoverTip(), m_aTips);
+		ShowBadge(row, badge);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -549,7 +545,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		// unlike a padlocked garment slot: behind the click are rows naming items this tile only
 		// summarises.
 		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
-			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
+			RK29_MenuRowKit.LockFlag(TileLocked(g)));
 
 		// One answer gets the row that can picture it. An exclusive group holds a single item and so
 		// reads exactly like a garment slot; StampWornTile takes TILE_ROW_LAYOUT for the same reason,
@@ -630,7 +626,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	protected void StampEmptyGroupRow(notnull RK29_ResolvedGroup g)
 	{
 		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
-			RK29_MenuRowKit.LockFlag(SmallTileLocked(g)));
+			RK29_MenuRowKit.LockFlag(TileLocked(g)));
 
 		Widget row = RK29_MenuRowKit.StampSlimRow(m_wColTiles, AvailableNoteOf(g));
 		if (!row)
@@ -689,7 +685,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 				RK29_MenuRowKit.FillPreview(row, worn.Picture());
 
 			if (row)
-				RK29_MenuRowKit.ShowEntryMarks(row, worn, m_Menu.HoverTip(), m_aTips);
+				ShowEntryMarks(row, worn);
 
 			// no "+N more": no tile in this column carries one - the weapons do not - and it is the
 			// worn tiles on the Appearance tab that do. A tile that reads like the ones beside it is
@@ -719,62 +715,42 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		return AvailableNoteOf(g);
 	}
 
-	//------------------------------------------------------------------------------------------------
-	//! GroupFullyPinned's question asked of a weapon slot: is anything behind this tile changeable?
-	//! Locked means the group offers fewer than two answers and every group the gun owns is
-	//! uneditable - an EXCLUSIVE one (optic seat, bayonet, and the synthesized loaded-magazine
-	//! selector, deliberately not skipped) below two answers, a counted one with every entry pinned.
-	//! A group resolving to no weapon is locked outright: parade's M21 would open an empty panel.
-	protected bool WeaponTileLocked(notnull RK29_ResolvedGroup g)
+	//! The padlock on a tile's caption: nothing behind the tile can be changed. A gun and a gear set open a
+	//! panel of what they bring, so that has to be fixed as well. A slot answering with no gun is locked.
+	protected bool TileLocked(notnull RK29_ResolvedGroup g)
 	{
+		bool isWeapon = g.IsWeaponGroup();
+		if (!isWeapon && !g.IsGearSetPick())
+			return g.IsFixed();
+
 		if (g.AnswerCount() > 1)
 			return false;
 
-		string weaponId = m_Edit.GunOf(g);
-		if (weaponId == "")
-			return true;
-
-		foreach (RK29_ResolvedGroup held : m_Edit.Groups())
-		{
-			if (held && held.m_sOwnerWeapon == weaponId && held.IsEditable())
-				return false;
-		}
-
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The caption padlock of a non-weapon tile. A gear set's panel holds more than its own list - the
-	//! variant and the groups it brings - so it reads the way WeaponTileLocked does, not GroupFullyPinned.
-	protected bool SmallTileLocked(notnull RK29_ResolvedGroup g)
-	{
-		if (g.IsGearSetPick())
-			return GearSetTileLocked(g);
-
-		return g.IsFixed();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Locked only when nothing behind the tile moves: one set to pick, and under it no variant
-	//! choice and every row pinned. WeaponTileLocked's mirror, keyed by the picked set's id.
-	protected bool GearSetTileLocked(notnull RK29_ResolvedGroup g)
-	{
-		if (g.AnswerCount() > 1)
-			return false;
-
+		string host;
 		RK29_ResolvedEntry chosen = m_Edit.Answer(g);
-		if (!chosen)
+		if (isWeapon)
+			host = m_Edit.GunOf(g);
+		else if (chosen)
+			host = chosen.m_sId;
+		if (host == "")
 			return true;
 
 		foreach (RK29_ResolvedGroup held : m_Edit.Groups())
 		{
-			if (held && held.m_sOwnerGearSet == chosen.m_sId && held.IsEditable())
+			if (!held)
+				continue;
+
+			string owner = held.m_sOwnerGearSet;
+			if (isWeapon)
+				owner = held.m_sOwnerWeapon;
+			if (owner == host && held.IsEditable())
 				return false;
 		}
 
 		return true;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! One "4x [render]" chip per item a counted group is issuing, in offer order; an entry the picks
 	//! hold at zero is not shown. The chip's preview is layout-authored like every ItemPreviewWidget

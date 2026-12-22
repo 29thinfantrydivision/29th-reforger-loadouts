@@ -52,29 +52,6 @@ enum RK29_EHeaderFlags
 }
 
 //------------------------------------------------------------------------------------------------
-//! What one count row is bound by, worked out once by the caller and carried into the stamp: a
-//! greying and the tip explaining it must not disagree, and the group-wide half is per-group
-//! work.
-class RK29_CountRowBounds
-{
-	int m_iCurrent;
-
-	//! what the whole group has spent - what a BUDGETED plus is measured against
-	int m_iSpend;
-
-	//! override has closed this entry onto a single legal count - the row is stated, not asked
-	bool m_bPinned;
-
-	//! another of the kit's own picks has ruled this entry out
-	bool m_bBlocked;
-
-	bool m_bLoaded;
-
-	//! the synthesized loaded-magazine selector standing over the group, or null for plain spares
-	RK29_ResolvedGroup m_LoadedGroup;
-}
-
-//------------------------------------------------------------------------------------------------
 //! The three numbers a budgeted caption carries: what the picks spend, between the bounds it is
 //! allowed to sit between. The spend keeps the supplies glyph beside it - the unit is what marks
 //! which of the three is the live number - and the bounds are annotations on it.
@@ -120,16 +97,11 @@ class RK29_MenuRowKit
 	//! AllowHeightOverride, so it is told this instead.
 	protected static const float SLIM_ROW_HEIGHT = 28.0;
 
-	//! A stepper on its bound is greyed rather than removed: it stays clickable and OnCountStep's
-	//! clamp no-ops, so this is affordance only.
-	static const float STEP_DIM = 0.25;
 	static const float STEP_LIT = 1.0;
 
-	//! Three dims, three meanings: STEP_DIM "not right now", LOADED_DIM "not seated" on a LOADED
-	//! mark that is not the chambered row, BLOCKED_DIM "not with that" on a ruled-out attachment.
+	//! LOADED_DIM is "not seated" on a LOADED
+	//! mark that is not the chambered row.
 	static const float LOADED_DIM = 0.5;
-
-	protected static const string TIP_DONOR_ONLY = "Donor Only";
 
 	//------------------------------------------------------------------------------------------------
 	//! Row.layout reserves fixed-width columns for the magnified tally and the value even while their
@@ -535,147 +507,6 @@ class RK29_MenuRowKit
 
 		corner.SetText(RK29_ZoomRange.TextOf(optic));
 		corner.SetVisible(true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The green bar at a row's right end, and the words it answers the cursor with. All three row
-	//! layouts author RowDonorBox hidden inside the right-hand padding of their line, so the bar
-	//! takes no width from anything. The tip hangs on the image: it is opaque, which is what lets it
-	//! raise an enter once it stops ignoring the cursor - the same move ShowExclusionWarning makes.
-	//! The color is set here rather than trusted to the layout's authored one.
-	static void ShowDonorBar(notnull Widget row, notnull RK29_HoverTip tip,
-		notnull array<ref RK29_HoverTipHandler> store)
-	{
-		Widget box = row.FindAnyWidget("RowDonorBox");
-		ImageWidget bar = ImageWidget.Cast(row.FindAnyWidget("RowDonorBar"));
-		if (!box || !bar)
-			return;
-
-		bar.SetColor(UIColors.CONFIRM);
-		box.SetVisible(true);
-
-		bar.ClearFlags(WidgetFlags.IGNORE_CURSOR);
-		tip.AttachHoverTip(bar, TIP_DONOR_ONLY, store);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A badge's icon at the end of a row's line, just left of the donor bar, named by its tip. All
-	//! three row layouts author RowBadge hidden as the line's last cell, so it takes width from the
-	//! filling name only while shown. The texture is loaded here; the layout authors none.
-	static void ShowBadge(notnull Widget row, RK29_EBadge badge, notnull RK29_HoverTip tip,
-		notnull array<ref RK29_HoverTipHandler> store)
-	{
-		ResourceName icon = RK29_Badges.IconOf(badge);
-		if (icon == ResourceName.Empty)
-			return;
-
-		ImageWidget image = ImageWidget.Cast(row.FindAnyWidget("RowBadge"));
-		if (!image)
-			return;
-
-		image.LoadImageTexture(0, icon);
-		image.SetVisible(true);
-
-		image.ClearFlags(WidgetFlags.IGNORE_CURSOR);
-		tip.AttachHoverTip(image, RK29_Badges.NameOf(badge), store);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every per-entry mark on the row standing for one entry: the donor bar and the badge.
-	static void ShowEntryMarks(notnull Widget row, RK29_ResolvedEntry e, notnull RK29_HoverTip tip,
-		notnull array<ref RK29_HoverTipHandler> store)
-	{
-		if (!e)
-			return;
-
-		if (e.IsDonorOnly())
-			ShowDonorBar(row, tip, store);
-
-		ShowBadge(row, e.Badge(), tip, store);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Takes a pinned row's two stepper columns away whole - the SizeLayout wrappers, not the buttons
-	//! inside them: hiding only the button leaves 60px of reserved nothing with the count in the
-	//! hole. Count rows only - BtnMinusSize and BtnPlusSize are RK29_CountRow.layout's alone.
-	static void StripStepperColumns(notnull Widget row)
-	{
-		Widget minusCol = row.FindAnyWidget("BtnMinusSize");
-		if (minusCol)
-			minusCol.SetVisible(false);
-
-		Widget plusCol = row.FindAnyWidget("BtnPlusSize");
-		if (plusCol)
-			plusCol.SetVisible(false);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The padlock on one count row, standing in the width StripStepperColumns just took back.
-	//! Per-row on purpose: one entry of a group can be fixed while the one under it is still stepped.
-	//! The top-level locks are a different mark in a different place - StampHeader's LOCK flag on the
-	//! caption. Only CountRow authors the pair.
-	static void ShowPinnedLock(notnull Widget row)
-	{
-		// the quad is authored on the widget; only the trait icons need LoadImageFromSet, because which
-		// quad they draw differs per row
-		RK29_WidgetUtil.RevealPair(row, "LockBox", "LockIcon", true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Under its own cap, and - on a BUDGETED group - still inside the budget with this cost added.
-	static bool CanAddOne(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
-		int current, int spend)
-	{
-		if (current >= e.Ceiling())
-			return false;
-
-		return !BudgetBlocksAdd(g, e, spend);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether the supplies, rather than the row's own cap, are what stops one more. Split out of
-	//! CanAddOne so the greying and the tip explaining it read the same test: one test for both
-	//! reasons says "Max: 3" where the budget bound, sending the player after a cap that is not in
-	//! their way.
-	static bool BudgetBlocksAdd(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
-		int spend)
-	{
-		return g.OverBudget(spend + e.m_iCost);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whether a string is a plain run of digits. string.ToInt() cannot be asked this on its own: it
-	//! reads "abc", "" and "0" as the same zero, so a mistyped row would silently empty itself. A
-	//! leading sign is not accepted either - there is no negative count to express.
-	static bool IsWholeNumber(string text)
-	{
-		int length = text.Length();
-		if (length < 1)
-			return false;
-
-		for (int i = 0; i < length; i++)
-		{
-			if (!text.IsDigitAt(i))
-				return false;
-		}
-
-		return true;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Affordance only: the button keeps its handler either way and the clamp in OnCountStep no-ops.
-	//! Greyed means "you are standing on a bound"; which bound is named by that button's own hover
-	//! tip. BtnMinus and BtnPlus are authored on RK29_CountRow.layout and RK29_RunRow.layout only.
-	static void DimStepper(notnull Widget row, string buttonName, bool enabled)
-	{
-		Widget button = row.FindAnyWidget(buttonName);
-		if (!button)
-			return;
-
-		if (enabled)
-			button.SetOpacity(STEP_LIT);
-		else
-			button.SetOpacity(STEP_DIM);
 	}
 
 	//------------------------------------------------------------------------------------------------
