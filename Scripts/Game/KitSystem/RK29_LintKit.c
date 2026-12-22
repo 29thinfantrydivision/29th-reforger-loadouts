@@ -81,7 +81,7 @@ class RK29_LintKit
 		foreach (RK29_EntryGearSet gearSet : sets)
 		{
 			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty()
-				&& RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId) == groupId)
+				&& RK29_EntryGearSet.VariantIdOf(gearSet.m_sId) == groupId)
 				return true;
 		}
 		return false;
@@ -102,7 +102,7 @@ class RK29_LintKit
 			foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
 			{
 				if (authored && authored.RefId() == ""
-					&& RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored) == groupId)
+					&& RK29_EntryGearSet.GroupIdOf(gearSet.m_sId, authored) == groupId)
 					return authored;
 			}
 		}
@@ -205,7 +205,7 @@ class RK29_LintKit
 
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
 				if (gearSet && weaponId == "" && GearSetReaches(setup, gearSet, groupId, entryId)
-					&& (groupId != RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId)
+					&& (groupId != RK29_EntryGearSet.VariantIdOf(gearSet.m_sId)
 					|| !IsTakenOut(setup, sideKit, null, groupId, entryId)))
 					return true;
 			}
@@ -227,7 +227,7 @@ class RK29_LintKit
 		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 		{
 			if (!e || !e.m_bEnabled || RK29_EntryNone.Cast(e)
-				|| !RK29_KitResolve.EntryServesFaction(e, factionKey))
+				|| !e.ServesFaction(factionKey))
 				continue;
 			if (!RK29_GroupResolver.IsEntryUnloaded(e, factionKey, setup))
 				return false;
@@ -241,7 +241,7 @@ class RK29_LintKit
 	{
 		if (entryId == "" || g.m_bShed)
 			return true;
-		if (entryId == RK29_KitResolve.NONE_ENTRY)
+		if (entryId == RK29_EntryNone.ID)
 			return g.m_bAllowEmpty;
 
 		RK29_ResolvedEntry e = g.FindEntry(entryId);
@@ -257,7 +257,7 @@ class RK29_LintKit
 		if (!def)
 			return false;
 
-		string load = RK29_KitResolve.LoadOf(sideKit.Composition());
+		string load = RK29_KitOffer.LoadOf(sideKit.Composition());
 		array<string> rows = {};
 		RK29_AmmoOffer.RowsOf(setup, sideKit, def, rows);
 		foreach (string row : rows)
@@ -317,12 +317,12 @@ class RK29_LintKit
 		notnull RK29_EntryGearSet gearSet, string groupId, string entryId)
 	{
 		array<string> ids = {};
-		RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids);
+		gearSet.CollectGroupIds(ids);
 		if (!ids.Contains(groupId))
 			return false;
 		if (entryId == "")
 			return true;
-		if (groupId != RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId))
+		if (groupId != RK29_EntryGearSet.VariantIdOf(gearSet.m_sId))
 			return RK29_LintGearSets.SetGroupHasRow(setup, gearSet, groupId, entryId, true);
 		if (!gearSet.m_aVariants)
 			return false;
@@ -360,7 +360,7 @@ class RK29_LintKit
 
 					foreach (RK29_ChoiceEntryBase e : from.m_aEntries)
 					{
-						if (e && (entryId == "" || RK29_KitResolve.EntryIdOf(e) == entryId))
+						if (e && (entryId == "" || e.Id() == entryId))
 							outEntries.Insert(e);
 					}
 				}

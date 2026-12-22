@@ -301,8 +301,8 @@ class RK29_LintContents
 
 			bool hit = g && (g.m_bShed || g.FindEntry(startId) != null);
 			// where a gun comes with a part, "none" is that part
-			if (g && startId == RK29_KitResolve.NONE_ENTRY)
-				hit = g.m_bAllowEmpty || (g.IsAttachmentGroup() && RK29_KitResolve.HasFlaggedDefault(g));
+			if (g && startId == RK29_EntryNone.ID)
+				hit = g.m_bAllowEmpty || (g.IsAttachmentGroup() && g.HasFlaggedDefault());
 			RK29_LintReport.TallyChange(place + " on '" + startId + "'" + NO_KIT_HAS_IT, hit, hits, misses);
 		}
 	}
@@ -324,7 +324,7 @@ class RK29_LintContents
 		if (answers < 2)
 			return;
 
-		string startId = RK29_KitResolve.NONE_ENTRY;
+		string startId = RK29_EntryNone.ID;
 		RK29_ResolvedEntry start = g.DefaultEntry();
 		if (start)
 			startId = start.m_sId;

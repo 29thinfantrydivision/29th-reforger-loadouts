@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 //! Reads a kit's identity off its body prefab - the UIInfo the roster falls back on when the
-//! composition sets none. Nothing else: gear is config-owned (RK29_KitCompose, RK29_KitResolve).
+//! composition sets none. Nothing else: gear is config-owned (RK29_KitCompose, RK29_KitIssue).
 //! Entity sources present the fully merged view - inherited components enumerate and their values
 //! resolve - so one pass over the prefab layer sees everything; never walk the ancestry here.
 //------------------------------------------------------------------------------------------------

@@ -115,8 +115,8 @@ class RK29_ChoicePicks
 				pick.m_iCount = asked;
 				if (pick.m_iCount < 0)
 					pick.m_iCount = 0;
-				if (pick.m_iCount > RK29_KitResolve.COUNT_HARD_CEILING)
-					pick.m_iCount = RK29_KitResolve.COUNT_HARD_CEILING;
+				if (pick.m_iCount > RK29_ResolvedEntry.COUNT_HARD_CEILING)
+					pick.m_iCount = RK29_ResolvedEntry.COUNT_HARD_CEILING;
 				if (asked != pick.m_iCount)
 					clamped++;
 			}

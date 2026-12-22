@@ -15,15 +15,6 @@ class RK29_OfferCache
 	static ref map<string, int> s_mStandardMagnified = new map<string, int>();
 
 	//------------------------------------------------------------------------------------------------
-	//! The complaint ledger and the cached offers. Called at every world start beside
-	//! RK29_KitCompose.ClearCaches, so a config fixed between sessions is read afresh.
-	static void ClearSessionState()
-	{
-		RK29_KitResolve.s_aComplained.Clear();
-		ForgetOffers();
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Every cached answer an offer build gave. A tag switch calls this: it changes what each kit
 	//! offers.
 	static void ForgetOffers()

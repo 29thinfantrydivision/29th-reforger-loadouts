@@ -60,7 +60,7 @@ class RK29_WeaponClaims
 			if (!weaponEntry)
 				continue;
 
-			ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, weaponEntry.m_sWeapon);
+			ResourceName prefab = setup.WeaponPrefab(weaponEntry.m_sWeapon);
 			if (prefab == ResourceName.Empty)
 				continue;
 
@@ -107,7 +107,7 @@ class RK29_WeaponClaims
 			if (!weaponEntry)
 				continue;
 
-			ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, weaponEntry.m_sWeapon);
+			ResourceName prefab = setup.WeaponPrefab(weaponEntry.m_sWeapon);
 			if (prefab == ResourceName.Empty)
 				continue;
 
@@ -132,8 +132,8 @@ class RK29_WeaponClaims
 		string slotType = SlotTypeOf(weapon);
 		if (slotType == "grenade" || slotType == "throwable")
 		{
-			// the message carries the weapon, so ComplainOnce's ledger keys per weapon
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - weapon definition '%1' is a throwable;"
+			// the message carries the weapon, so RK29_Log.Once's ledger keys per weapon
+			RK29_Log.Once(string.Format("[RK29] config ERROR - weapon definition '%1' is a throwable;"
 				+ " grenades are item groups, not weapon entries - it is not equipped",
 				weapon), LogLevel.ERROR);
 			return -1;

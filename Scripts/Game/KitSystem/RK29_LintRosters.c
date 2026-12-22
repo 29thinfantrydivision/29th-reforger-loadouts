@@ -166,7 +166,7 @@ class RK29_LintRosters
 
 		foreach (string id : guns)
 		{
-			if (id == RK29_KitResolve.NONE_ENTRY && noneAllowed)
+			if (id == RK29_EntryNone.ID && noneAllowed)
 				continue;
 			if (!setup.FindWeaponDef(id))
 				RK29_LintReport.Complain(string.Format("%1 names gun '%2', which is not in RK29_Weapons.conf", place, id),
@@ -187,7 +187,7 @@ class RK29_LintRosters
 		{
 			foreach (string type : slot.m_aTypes)
 			{
-				if (type == RK29_KitResolve.NONE_ENTRY)
+				if (type == RK29_EntryNone.ID)
 					continue;
 				if (!types.Contains(type))
 					RK29_LintReport.Complain(string.Format("%1 takes gun type '%2', which no roster has", place, type), said);
@@ -234,7 +234,7 @@ class RK29_LintRosters
 
 		foreach (string type : slot.m_aTypes)
 		{
-			if (type == RK29_KitResolve.NONE_ENTRY)
+			if (type == RK29_EntryNone.ID)
 				continue;
 			if (taken.Contains(type))
 				RK29_LintReport.Complain(string.Format("kit '%1' clothing slot '%2' takes clothes type '%3', which the kit"

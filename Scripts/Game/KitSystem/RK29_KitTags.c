@@ -773,7 +773,7 @@ class RK29_KitTags
 		{
 			if (value == RK29_EGunType.NONE)
 				continue;
-			string typeTag = RK29_KitResolve.GunTypeId(value);
+			string typeTag = RK29_KitTags.GunTypeId(value);
 			if (!outTags.Contains(typeTag))
 				outTags.Insert(typeTag);
 		}
@@ -867,7 +867,7 @@ class RK29_KitTags
 	static void GunTagsOf(notnull RK29_WeaponDef def, notnull array<string> outTags)
 	{
 		if (def.m_eType != RK29_EGunType.NONE)
-			outTags.Insert(RK29_KitResolve.GunTypeId(def.m_eType));
+			outTags.Insert(RK29_KitTags.GunTypeId(def.m_eType));
 		AddAll(def.m_aTags, outTags);
 	}
 
@@ -909,5 +909,16 @@ class RK29_KitTags
 			if (tag != "" && !outTags.Contains(tag))
 				outTags.Insert(tag);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string GunTypeId(RK29_EGunType type)
+	{
+		if (type == RK29_EGunType.NONE)
+			return "";
+
+		string id = typename.EnumToString(RK29_EGunType, type);
+		id.ToLower();
+		return id;
 	}
 }

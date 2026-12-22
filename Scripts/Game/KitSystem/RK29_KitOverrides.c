@@ -70,7 +70,7 @@ class RK29_KitOverrides
 			if (shared)
 				outOverrides.Insert(shared);
 			else
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] a kit or side names override '%1', which is in no"
+				RK29_Log.Once(string.Format("[RK29] a kit or side names override '%1', which is in no"
 					+ " override catalog", byName.m_sOverride), LogLevel.ERROR);
 		}
 	}

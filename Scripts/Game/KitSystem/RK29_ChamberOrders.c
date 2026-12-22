@@ -94,7 +94,7 @@ class RK29_ChamberOrders
 			if (weaponPrefabs.Find(weaponId, prefab) && RK29_GunFacts.PresentsNoWell(prefab))
 				continue;
 
-			RK29_WeaponLoader loader = RK29_KitResolve.LoaderOf(setup, weaponId);
+			RK29_WeaponLoader loader = setup.LoaderOf(weaponId);
 			if (loader && loader.TakesOver(RK29_ELoadedSeat.OWN_MUZZLE))
 			{
 				if (!HasLoaderOrder(outLoadedMags, slot, false))
@@ -133,7 +133,7 @@ class RK29_ChamberOrders
 			return;
 
 		// a loader's chamber is ordered by ApplyCountedItemGroup, which hands it this mark
-		RK29_WeaponLoader loader = RK29_KitResolve.LoaderOf(setup, g.m_sOwnerWeapon);
+		RK29_WeaponLoader loader = setup.LoaderOf(g.m_sOwnerWeapon);
 		if (loader && loader.TakesOver(g.m_eLoadedSeat))
 			return;
 
@@ -153,7 +153,7 @@ class RK29_ChamberOrders
 		// pick still has to name the muzzle it empties, and with no round to ask the seat fell to
 		// none, sending a zero-count grenade pick at the rifle's own well instead of the launcher.
 		// The group's own seat is the fallback for an entry naming no round at all.
-		ResourceName round = RK29_KitResolve.ResolveItemPrefabFor(item, kit.m_sFactionKey, setup);
+		ResourceName round = item.PrefabFor(setup, kit.m_sFactionKey);
 		RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(ownerPrefab, round);
 		if (seat == RK29_ELoadedSeat.NONE)
 			seat = g.m_eLoadedSeat;
@@ -166,9 +166,8 @@ class RK29_ChamberOrders
 			// keeps whatever its prefab spawned with
 			if (prefab == ResourceName.Empty)
 			{
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] loaded magazine '%1' did not resolve for"
-					+ " '%2' (%3)", chosen.m_sId, g.m_sOwnerWeapon, kit.m_sKitName),
-					LogLevel.WARNING);
+				RK29_Log.Once(string.Format("[RK29] loaded magazine '%1' did not resolve for"
+					+ " '%2' (%3)", chosen.m_sId, g.m_sOwnerWeapon, kit.m_sKitName), LogLevel.WARNING);
 				return;
 			}
 		}
@@ -230,6 +229,6 @@ class RK29_ChamberOrders
 		if (!loadedItem)
 			return ResourceName.Empty;
 
-		return RK29_KitResolve.ResolveItemPrefabFor(loadedItem, kit.m_sFactionKey, ctx.m_Setup);
+		return loadedItem.PrefabFor(ctx.m_Setup, kit.m_sFactionKey);
 	}
 }

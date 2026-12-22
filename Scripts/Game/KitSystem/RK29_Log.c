@@ -8,10 +8,30 @@ class RK29_Log
 	//! set from RK29_KitSetup at manager init
 	static bool s_bVerbose;
 
+	protected static ref array<string> s_aOnce = {};
+
 	//------------------------------------------------------------------------------------------------
 	static void Trace(string msg)
 	{
 		if (s_bVerbose)
 			Print(msg, LogLevel.NORMAL);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Printed once a session: BuildOffer runs on every pick the menu takes. The message is the key,
+	//! so include whatever distinguishes one instance of a fault from another.
+	static void Once(string message, LogLevel level)
+	{
+		if (s_aOnce.Contains(message))
+			return;
+
+		s_aOnce.Insert(message);
+		Print(message, level);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void ForgetOnce()
+	{
+		s_aOnce.Clear();
 	}
 }

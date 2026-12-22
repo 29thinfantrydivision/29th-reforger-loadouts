@@ -50,12 +50,12 @@ class RK29_GunOffer
 				continue;
 
 			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(offer.m_Group, def.m_sId, factionKey, setup, withheld);
-			if (RK29_KitResolve.IsWhollyShed(g))
+			if (g.IsWhollyShed())
 				continue;
 
-			if (RK29_KitResolve.FindGroup(outGroups, g.m_sId))
+			if (RK29_KitOffer.FindGroup(outGroups, g.m_sId))
 			{
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] config WARNING - ammunition '%1' offered twice (%2),"
+				RK29_Log.Once(string.Format("[RK29] config WARNING - ammunition '%1' offered twice (%2),"
 					+ " keeping the first - '%3' gets none of its own", g.m_sId, sideKit.m_sKitName,
 					def.m_sId), LogLevel.WARNING);
 				continue;
@@ -91,25 +91,25 @@ class RK29_GunOffer
 			if (!RK29_KitOverrides.SubstitutedGroupId(subs, gunNames, gid, useId))
 				continue;
 
-			if (RK29_KitResolve.FindGroup(outGroups, useId))
+			if (RK29_KitOffer.FindGroup(outGroups, useId))
 			{
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] config WARNING - group '%1' offered twice (%2),"
+				RK29_Log.Once(string.Format("[RK29] config WARNING - group '%1' offered twice (%2),"
 					+ " keeping the first", useId, sideKit.m_sKitName), LogLevel.WARNING);
 				continue;
 			}
 			RK29_ChoiceGroup gdef = setup.FindChoiceGroup(useId);
 			if (!gdef)
 			{
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - choice group '%1' referenced by"
+				RK29_Log.Once(string.Format("[RK29] config ERROR - choice group '%1' referenced by"
 					+ " weapon '%2' is not in any catalog",
 					useId, def.m_sId), LogLevel.ERROR);
 				continue;
 			}
-			if (RK29_KitResolve.IsParked(gdef))
+			if (!gdef.m_bEnabled)
 				continue;
 			RK29_ResolvedGroup weaponGroup = RK29_GroupResolver.ResolveGroup(gdef, def.m_sId, factionKey, setup,
 				withheld);
-			if (RK29_KitResolve.IsWhollyShed(weaponGroup))
+			if (weaponGroup.IsWhollyShed())
 				continue;
 
 			// before the prune, so the part a gun comes with is put back whatever a kit takes out
@@ -118,7 +118,7 @@ class RK29_GunOffer
 			// what makes broad group refs safe to author: an M60 given the rifle optics group
 			// simply shows no optic section
 			if (!PruneUnmountable(weaponGroup,
-				RK29_KitResolve.WeaponPrefabOfId(setup, def.m_sId), setup, withheld))
+				setup.WeaponPrefab(def.m_sId), setup, withheld))
 				continue;
 
 			outGroups.Insert(weaponGroup);
@@ -176,10 +176,10 @@ class RK29_GunOffer
 	{
 		foreach (RK29_ResolvedGroup g : groups)
 		{
-			if (!g || g.m_sFitRefusedStart == "" || RK29_KitResolve.HasFlaggedDefault(g) || g.NamedStart() != "")
+			if (!g || g.m_sFitRefusedStart == "" || g.HasFlaggedDefault() || g.NamedStart() != "")
 				continue;
 
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - attachment rule '%1' takes start '%2' off gun"
+			RK29_Log.Once(string.Format("[RK29] config ERROR - attachment rule '%1' takes start '%2' off gun"
 				+ " '%3', and list '%4' has no other start that fits it - name one in its m_aDefaultList",
 				g.m_sFitRule, g.m_sFitRefusedStart, g.m_sOwnerWeapon, g.m_sId), LogLevel.ERROR);
 		}
@@ -205,7 +205,7 @@ class RK29_GunOffer
 		{
 			if (!e)
 				continue;
-			RK29_AttachmentDef def = RK29_KitResolve.AttachmentDefOf(setup, e);
+			RK29_AttachmentDef def = e.m_Attachment;
 			if (def && RK29_Prefabs.SamePrefab(def.m_sPrefab, part))
 				standard = e;
 		}
@@ -213,13 +213,13 @@ class RK29_GunOffer
 		if (!standard)
 		{
 			RK29_EntryAttachment made = new RK29_EntryAttachment();
-			made.m_sId = RK29_KitResolve.STANDARD_ENTRY;
+			made.m_sId = RK29_ResolvedGroup.STANDARD_ENTRY;
 			made.m_sAttachment = setup.StandardPartId(part);
-			standard = RK29_KitResolve.ResolveEntry(made);
+			standard = RK29_ResolvedEntry.Make(made, setup, "");
 			group.m_aEntries.InsertAt(standard, 0);
 			RK29_GroupResolver.DeriveSeatTypes(group, setup);
 		}
 
-		RK29_KitResolve.StartOnStandard(group, standard);
+		group.StartOnStandard(standard);
 	}
 }

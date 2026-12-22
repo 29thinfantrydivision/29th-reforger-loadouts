@@ -120,7 +120,7 @@ class RK29_LintNames
 		{
 			if (!e)
 				continue;
-			string place = string.Format("%1 list '%2' row '%3'", where, g.m_sId, RK29_KitResolve.EntryIdOf(e));
+			string place = string.Format("%1 list '%2' row '%3'", where, g.m_sId, e.Id());
 			ComplainIfUnknownTags(setup, e.m_aTags, place, carried, said);
 
 			RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e);
@@ -196,7 +196,7 @@ class RK29_LintNames
 		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 		{
 			if (e)
-				RK29_LintReport.ComplainIfReserved("entry id", RK29_KitResolve.EntryIdOf(e), ";:|",
+				RK29_LintReport.ComplainIfReserved("entry id", e.Id(), ";:|",
 					where + " '" + g.m_sId + "'", said);
 		}
 	}

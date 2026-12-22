@@ -20,14 +20,14 @@ class RK29_OfferReach
 		RK29_OfferBuilder.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, kitLevel);
 		RK29_OverrideVerbs.ApplyContents(overrides, setup, withheld, factionKey, kitLevel);
 		RK29_OverrideVerbs.ApplyOverrides(overrides, kitLevel);
-		RK29_KitResolve.AppendGroupIds(kitLevel, 0, outIds);
+		RK29_KitOffer.CollectIds(kitLevel, 0, outIds);
 
 		foreach (RK29_ResolvedGroup g : kitLevel)
 		{
 			if (!g)
 				continue;
 			if (g.IsWeaponGroup())
-				CollectGunReach(sideKit, g, RK29_KitResolve.LoadOf(comp), overrides, setup, withheld, subs, factionKey, outIds);
+				CollectGunReach(sideKit, g, RK29_KitOffer.LoadOf(comp), overrides, setup, withheld, subs, factionKey, outIds);
 			else if (g.IsGearSetPick())
 				CollectGearSetReach(overrides, g, setup, withheld, factionKey, outIds);
 		}
@@ -54,7 +54,7 @@ class RK29_OfferReach
 			RK29_GunOffer.OfferWeaponAmmo(sideKit, def, load, setup, withheld, factionKey, pulled);
 			RK29_GunOffer.OfferWeaponReferencedGroups(sideKit, def, g.m_aAttachmentKinds, overrides, setup, withheld,
 				subs, factionKey, pulled);
-			RK29_KitResolve.AppendGroupIds(pulled, 0, outIds);
+			RK29_KitOffer.CollectIds(pulled, 0, outIds);
 		}
 	}
 
@@ -72,7 +72,7 @@ class RK29_OfferReach
 			PullOneGearSet(overrides, host, setEntry.m_sId, "", "", setup, withheld, factionKey,
 				pulled, outIds);
 
-			RK29_ResolvedGroup variants = RK29_KitResolve.FindGroup(pulled, RK29_KitResolve.GearSetVariantIdOf(setEntry.m_sId));
+			RK29_ResolvedGroup variants = RK29_KitOffer.FindGroup(pulled, RK29_EntryGearSet.VariantIdOf(setEntry.m_sId));
 			if (!variants)
 				continue;
 			foreach (RK29_ResolvedEntry variant : variants.m_aEntries)
@@ -99,7 +99,7 @@ class RK29_OfferReach
 
 		pulled.Insert(host);
 		RK29_GearSetOffer.PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, pulled);
-		RK29_KitResolve.AppendGroupIds(pulled, 1, outIds);
+		RK29_KitOffer.CollectIds(pulled, 1, outIds);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -120,16 +120,16 @@ class RK29_OfferReach
 				if (!e)
 					continue;
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
-				if (gearSet && gearSet.m_aVariants && RK29_KitResolve.GearSetVariantIdOf(e.m_sId) == listId)
+				if (gearSet && gearSet.m_aVariants && RK29_EntryGearSet.VariantIdOf(e.m_sId) == listId)
 					outGroups.Insert(RK29_GearSetOffer.VariantPickOf(setup, withheld, host, e.m_sId, gearSet, factionKey));
 
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-				if (!gun || !RK29_AttachmentGroup.Cast(def) || RK29_KitResolve.IsParked(def)
+				if (!gun || !RK29_AttachmentGroup.Cast(def) || !def.m_bEnabled
 					|| !SlotBringsList(host, subs, setup.GunNames(gun.m_sWeapon), listId))
 					continue;
 				RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, gun.m_sWeapon, factionKey, setup, withheld);
-				if (RK29_KitResolve.IsWhollyShed(g)
-					|| RK29_GunOffer.PruneUnmountable(g, RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sWeapon), setup, withheld))
+				if (g.IsWhollyShed()
+					|| RK29_GunOffer.PruneUnmountable(g, setup.WeaponPrefab(gun.m_sWeapon), setup, withheld))
 					outGroups.Insert(g);
 			}
 		}

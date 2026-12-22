@@ -89,7 +89,7 @@ class RK29_OfferBuilder
 		g.m_sDisplayName = "Specialty";
 		g.m_eGroupType = RK29_EGroupType.SPECIALTY;
 		g.m_eKind = RK29_EChoiceKind.EXCLUSIVE;
-		g.m_iPlace = RK29_KitResolve.PlaceOf(setup, SPECIALTY_GROUP);
+		g.m_iPlace = setup.PlaceOf(SPECIALTY_GROUP);
 		foreach (RK29_SideKit sideKit : played)
 		{
 			RK29_EntrySpecialty made = new RK29_EntrySpecialty();
@@ -97,7 +97,7 @@ class RK29_OfferBuilder
 			made.m_sDisplayName = sideKit.m_Specialty.m_sDisplayName;
 			made.m_bEnabled = true;
 			made.m_Kit = sideKit;
-			g.m_aEntries.Insert(RK29_KitResolve.ResolveEntry(made));
+			g.m_aEntries.Insert(RK29_ResolvedEntry.Make(made, setup, sideKit.m_sSideFactionKey));
 		}
 		return g;
 	}
@@ -128,7 +128,7 @@ class RK29_OfferBuilder
 		// an exclusion that rules a WEAPON out: the pull below must not see it - see the header
 		RK29_ExclusionBlocks.EnforceExclusions(outGroups, picks, comp, true);
 
-		RK29_GunOffer.PullWeaponOwnedGroups(sideKit, RK29_KitResolve.LoadOf(comp), overrides, setup, withheld, subs, picks, factionKey,
+		RK29_GunOffer.PullWeaponOwnedGroups(sideKit, RK29_KitOffer.LoadOf(comp), overrides, setup, withheld, subs, picks, factionKey,
 			outGroups);
 		RK29_GearSetOffer.PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, outGroups);
 
@@ -153,11 +153,11 @@ class RK29_OfferBuilder
 		notnull RK29_ChoiceGroup def, string factionKey, notnull RK29_KitSetup setup,
 		notnull RK29_TagsOff withheld)
 	{
-		if (RK29_KitResolve.FindGroup(outGroups, def.m_sId))
+		if (RK29_KitOffer.FindGroup(outGroups, def.m_sId))
 			return;
 
 		RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, "", factionKey, setup, withheld);
-		if (RK29_KitResolve.IsWhollyShed(g))
+		if (g.IsWhollyShed())
 			return;
 
 		outGroups.Insert(g);
@@ -179,13 +179,12 @@ class RK29_OfferBuilder
 		foreach (RK29_ChoiceGroup slot : slots)
 		{
 			// parked before anything is asked of it: a shelved slot owes no id
-			if (RK29_KitResolve.IsParked(slot))
+			if (!slot.m_bEnabled)
 				continue;
 			if (slot.m_sId == "")
 			{
-				RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - slot without an id in %1's"
-					+ " composition - skipped, it cannot be addressed", sideKit.m_sKitName),
-					LogLevel.ERROR);
+				RK29_Log.Once(string.Format("[RK29] config ERROR - slot without an id in %1's"
+					+ " composition - skipped, it cannot be addressed", sideKit.m_sKitName), LogLevel.ERROR);
 				continue;
 			}
 
@@ -216,11 +215,11 @@ class RK29_OfferBuilder
 		RK29_ChoiceGroup def = setup.FindChoiceGroup(groupId);
 		if (!def)
 		{
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - list '%1' named by %2 is not in any"
+			RK29_Log.Once(string.Format("[RK29] config ERROR - list '%1' named by %2 is not in any"
 				+ " catalog", groupId, namedBy), LogLevel.ERROR);
 			return;
 		}
-		if (!RK29_KitResolve.IsParked(def))
+		if (def.m_bEnabled)
 			TryInsertGroup(outGroups, def, factionKey, setup, withheld);
 	}
 

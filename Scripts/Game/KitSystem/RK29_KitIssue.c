@@ -21,7 +21,7 @@ class RK29_KitIssue
 
 		RK29_EntryGarment garment = RK29_EntryGarment.Cast(item);
 		if (garment)
-			row.m_sPrefab = RK29_KitResolve.GarmentPrefabOf(setup, garment);
+			row.m_sPrefab = garment.PrefabFor(setup, "");
 		row.m_iCount = count;
 
 		RK29_EntryEquipment worn = RK29_EntryEquipment.Cast(entry.m_Def);
@@ -178,7 +178,7 @@ class RK29_KitIssue
 			if (!weaponEntry)
 				continue;
 
-			ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, weaponEntry.m_sWeapon);
+			ResourceName prefab = setup.WeaponPrefab(weaponEntry.m_sWeapon);
 			if (prefab == ResourceName.Empty)
 				continue;
 
@@ -294,7 +294,7 @@ class RK29_KitIssue
 		// by every pool on this chamber; the loop below deducts only when the seated row is ours,
 		// so one round leaves one pool. A chamber the gun's loader takes over gives up the loader's
 		// rounds below instead, so nothing comes off here; the mark is only remembered for it
-		RK29_WeaponLoader loader = RK29_KitResolve.LoaderOf(setup, g.m_sOwnerWeapon);
+		RK29_WeaponLoader loader = setup.LoaderOf(g.m_sOwnerWeapon);
 		bool loaderOwned = loader && loader.TakesOver(g.m_eLoadedSeat);
 		int seatedIdx = -1;
 		RK29_ResolvedGroup loadedGroup = RK29_LoadedChamber.LoadedSiblingOf(groups, g);

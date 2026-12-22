@@ -117,7 +117,7 @@ class RK29_SavedPicks
 	//! (GARMENT_ATTACHMENT arrived with NVG).
 	protected static void ComplainUnpinnable(notnull RK29_ResolvedGroup g)
 	{
-		RK29_KitResolve.ComplainOnce(string.Format("[RK29] saved kits cannot pin group '%1' (type %2, kind %3) - add"
+		RK29_Log.Once(string.Format("[RK29] saved kits cannot pin group '%1' (type %2, kind %3) - add"
 			+ " its branch to RK29_SavedPicks.ExpandPicks", g.m_sId,
 			typename.EnumToString(RK29_EGroupType, g.m_eGroupType),
 			typename.EnumToString(RK29_EChoiceKind, g.m_eKind)), LogLevel.ERROR);
@@ -247,7 +247,7 @@ class RK29_SavedPicks
 
 		foreach (string groupId : involved)
 		{
-			RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(offer, groupId);
+			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(offer, groupId);
 			if (g)
 				outChanged.Insert(g);
 			else
@@ -272,7 +272,7 @@ class RK29_SavedPicks
 			if (!pick || pick.m_iCount == 0)
 				continue;
 
-			RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(offer, pick.m_sGroup);
+			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(offer, pick.m_sGroup);
 			if (pick.m_sEntry == "" && g && !g.IsAttachmentGroup())
 				continue;
 

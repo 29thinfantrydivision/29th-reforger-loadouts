@@ -6,7 +6,7 @@
 class RK29_KitLint
 {
 	//------------------------------------------------------------------------------------------------
-	//! Compositions and prefab reads come through the caches RK29_KitCompose and RK29_KitResolve
+	//! Compositions and prefab reads come through the caches the *Facts classes and the offer
 	//! keep, so this costs loads the first offer build would pay anyway.
 	static void Run(notnull RK29_KitSetup setup)
 	{

@@ -61,7 +61,7 @@ class RK29_MagnifiedTally
 			if (!chosen)
 				continue;
 
-			if (RK29_KitResolve.IsMagnifiedEntry(setup, g, chosen))
+			if (g.IsMagnified(chosen))
 				magnifiedSlots.Insert(slot);
 		}
 

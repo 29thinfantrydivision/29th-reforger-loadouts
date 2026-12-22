@@ -223,15 +223,15 @@ class RK29_LintLists
 	protected static void VerifySectionOrder(notnull RK29_KitSetup setup,
 		notnull array<string> listIds, notnull array<string> said)
 	{
-		if (!setup.m_aSectionOrder || !setup.m_aSectionOrder.Contains(RK29_KitResolve.GUN_SECTIONS))
+		if (!setup.m_aSectionOrder || !setup.m_aSectionOrder.Contains(RK29_KitSetup.GUN_SECTIONS))
 		{
 			RK29_LintReport.Complain("m_aSectionOrder in RK29_KitSetup.conf does not name '"
-				+ RK29_KitResolve.GUN_SECTIONS + "', so nothing can sit above the guns", said);
+				+ RK29_KitSetup.GUN_SECTIONS + "', so nothing can sit above the guns", said);
 			return;
 		}
 
-		if (setup.FindChoiceGroup(RK29_KitResolve.GUN_SECTIONS))
-			RK29_LintReport.Complain("a list has the id '" + RK29_KitResolve.GUN_SECTIONS
+		if (setup.FindChoiceGroup(RK29_KitSetup.GUN_SECTIONS))
+			RK29_LintReport.Complain("a list has the id '" + RK29_KitSetup.GUN_SECTIONS
 				+ "', which m_aSectionOrder uses for the gun tiles", said);
 
 		array<string> seen = {};
@@ -241,7 +241,7 @@ class RK29_LintLists
 				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "' twice", said);
 			seen.Insert(id);
 
-			if (id != RK29_KitResolve.GUN_SECTIONS && !listIds.Contains(id))
+			if (id != RK29_KitSetup.GUN_SECTIONS && !listIds.Contains(id))
 				RK29_LintReport.Complain("m_aSectionOrder names '" + id + "', which is not a list anywhere", said);
 		}
 	}
@@ -281,7 +281,7 @@ class RK29_LintLists
 			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 			{
 				if (e)
-					ComplainIfRowStartWrong(e, place + " row '" + RK29_KitResolve.EntryIdOf(e) + "'", said);
+					ComplainIfRowStartWrong(e, place + " row '" + e.Id() + "'", said);
 			}
 		}
 		if (!names)
@@ -352,7 +352,7 @@ class RK29_LintLists
 
 				RK29_LintReport.Complain(string.Format("%1 group '%2' entry '%3' names"
 					+ " faction '%4', which no roster declares - it will be offered to nobody",
-					where, g.m_sId, RK29_KitResolve.EntryIdOf(e), key), said);
+					where, g.m_sId, e.Id(), key), said);
 			}
 		}
 	}
@@ -443,7 +443,7 @@ class RK29_LintLists
 			RK29_ChoiceEntryBase a = g.m_aEntries[i];
 			if (!a || !a.m_bEnabled)
 				continue;
-			string aid = RK29_KitResolve.EntryIdOf(a);
+			string aid = a.Id();
 			if (aid == "")
 				continue;
 
@@ -452,9 +452,9 @@ class RK29_LintLists
 				RK29_ChoiceEntryBase b = g.m_aEntries[j];
 				if (!b || !b.m_bEnabled)
 					continue;
-				if (RK29_KitResolve.EntryIdOf(b) != aid)
+				if (b.Id() != aid)
 					continue;
-				if (!RK29_KitResolve.FactionsOverlap(a, b))
+				if (!a.SharesFaction(b))
 					continue;
 
 				RK29_LintReport.Warn(string.Format("%1 group '%2' states entry '%3'"
@@ -616,7 +616,7 @@ class RK29_LintLists
 				continue;
 			RK29_LintReport.Complain(string.Format("%1 group '%2' entry '%3' has a max of 0 - clear"
 				+ " its m_bEnabled, or take it out with an override's m_aContents", where, g.m_sId,
-				RK29_KitResolve.EntryIdOf(item)), said);
+				item.Id()), said);
 		}
 	}
 
@@ -713,7 +713,7 @@ class RK29_LintLists
 				continue;
 
 			string rowWhere = string.Format("%1 group '%2' row '%3'", where, g.m_sId,
-				RK29_KitResolve.EntryIdOf(row));
+				row.Id());
 			if (row.m_sPrefab != ResourceName.Empty)
 			{
 				if (row.m_sType != "")

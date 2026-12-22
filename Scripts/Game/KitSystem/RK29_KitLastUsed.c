@@ -196,7 +196,7 @@ class RK29_KitLastUsedStore
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, picks);
 		outStatus = RK29_ELastUsedStatus.SHORT_POOL;
-		if (RK29_KitResolve.FirstUnderMinGroup(sideKit, setup, picks) != "")
+		if (RK29_KitOffer.FirstUnderMinGroup(sideKit, setup, picks) != "")
 			return "";
 
 		outStatus = RK29_ELastUsedStatus.SEEDED;

@@ -104,7 +104,7 @@ class RK29_GroupAnswer
 		if (count < entry.m_iMin)
 			count = entry.m_iMin;
 
-		int ceiling = RK29_KitResolve.CeilingOf(entry);
+		int ceiling = entry.Ceiling();
 		if (count > ceiling)
 			count = ceiling;
 
@@ -162,7 +162,7 @@ class RK29_GroupAnswer
 		}
 
 		int spend = SpendOf(g, picks);
-		if (!RK29_KitResolve.OverBudget(g, spend))
+		if (!g.OverBudget(spend))
 			return;
 
 		outOverspend = spend;

@@ -96,12 +96,57 @@ class RK29_ChoiceEntryBase
 	bool m_bEnabled;
 
 	// Anyone may still take the entry: nothing reads this but the menu and
-	// RK29_KitResolve.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
+	// RK29_ResolvedGroup.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
 
 	[Attribute(desc: "Tags this row has on top of its gun's, sight's or item's, names from RK29_Tags.conf - for what only the row says, such as a round the row names by prefab. A script can take tagged gear away from a side and a role. A donor row has donor already", category: "29th")]
 	ref array<string> m_aTags;
+
+	//------------------------------------------------------------------------------------------------
+	//! What overrides, picks and the wire call this row.
+	string Id()
+	{
+		if (m_sId != "")
+			return m_sId;
+		return PayloadId();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string PayloadId()
+	{
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the row issues, empty where that cannot be told. Silent: the pass that reads an unknown id
+	//! complains about it.
+	ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	{
+		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An empty list is everybody, not nobody.
+	bool ServesFaction(string factionKey)
+	{
+		return !m_aFactionKeys || m_aFactionKeys.IsEmpty() || m_aFactionKeys.Contains(factionKey);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether both rows could reach the same kit, which tells a real duplicate from a pair for two sides.
+	bool SharesFaction(notnull RK29_ChoiceEntryBase other)
+	{
+		if (!m_aFactionKeys || m_aFactionKeys.IsEmpty() || !other.m_aFactionKeys || other.m_aFactionKeys.IsEmpty())
+			return true;
+
+		foreach (string key : m_aFactionKeys)
+		{
+			if (other.m_aFactionKeys.Contains(key))
+				return true;
+		}
+		return false;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -131,6 +176,26 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 
 	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf. Only for a row that names a prefab itself: an alias brings its own type", category: "29th")]
 	string m_sType;
+
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadId()
+	{
+		if (m_sAlias != "")
+			return m_sAlias;
+		if (m_sPrefab != ResourceName.Empty)
+			return FilePath.StripPath(m_sPrefab);
+		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	{
+		if (m_sPrefab != ResourceName.Empty)
+			return m_sPrefab;
+		if (m_sAlias == "")
+			return ResourceName.Empty;
+		return setup.ResolveAlias(m_sAlias, factionKey);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -150,6 +215,16 @@ class RK29_NoneEntryTitle : RK29_ChoiceEntryTitle
 [BaseContainerProps(), RK29_NoneEntryTitle()]
 class RK29_EntryNone : RK29_ChoiceEntryBase
 {
+	//! The None answer in paths and picks: "<group>/none". No offered row carries it - None is not a row
+	//! there, so a block against it sets RK29_ResolvedGroup.m_bNoneBlocked. Not to be confused with
+	//! "optics_none", which is a group.
+	static const string ID = "none";
+
+	//------------------------------------------------------------------------------------------------
+	override string Id()
+	{
+		return ID;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -157,6 +232,21 @@ class RK29_EntryWeapon : RK29_ChoiceEntryBase
 {
 	string m_sWeapon;
 	RK29_EBadge m_eBadge;
+
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadId()
+	{
+		return m_sWeapon;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	{
+		RK29_WeaponDef def = setup.FindWeaponDef(m_sWeapon);
+		if (!def)
+			return ResourceName.Empty;
+		return def.m_sPrefab;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -165,6 +255,21 @@ class RK29_EntryAttachment : RK29_ChoiceEntryBase
 {
 	[Attribute(desc: "Attachment id from the attachment catalog", category: "29th")]
 	string m_sAttachment;
+
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadId()
+	{
+		return m_sAttachment;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	{
+		RK29_AttachmentDef def = setup.FindAttachmentDef(m_sAttachment);
+		if (!def)
+			return ResourceName.Empty;
+		return def.m_sPrefab;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -248,6 +353,19 @@ class RK29_ChoiceGroup
 	{
 		return "";
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Copies onto an offered group what only this class of list knows: its type, and what comes with it.
+	void FillShape(notnull RK29_ResolvedGroup g)
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether rows of this catalog list may be added to that group.
+	bool Fits(notnull RK29_ResolvedGroup g)
+	{
+		return false;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -268,6 +386,21 @@ class RK29_EntryGarment : RK29_EntryItem
 {
 	[Attribute(desc: "Garment id from the garment catalog, RK29_Garments.conf. Leave the alias and prefab fields empty: the garment states its prefab", category: "29th")]
 	string m_sGarment;
+
+	//------------------------------------------------------------------------------------------------
+	override protected string PayloadId()
+	{
+		return m_sGarment;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	{
+		RK29_GarmentDef def = setup.FindGarmentDef(m_sGarment);
+		if (!def)
+			return ResourceName.Empty;
+		return def.m_sPrefab;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -283,6 +416,23 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "BUDGETED: how much of the pool must be spent for the kit to be issued. 0 (the default) = no floor. The picker still lets a player drop below it while they trade rows around - Apply Kit is what refuses, naming the group. A minimum over the budget is clamped to it, and the authored defaults must reach it or every fresh kit would be refused", category: "29th")]
 	int m_iBudgetMin;
+
+	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		g.m_eGroupType = RK29_EGroupType.ITEM;
+		g.m_eKind = m_eKind;
+		g.m_iBudget = m_iBudget;
+		g.m_iBudgetMin = m_iBudgetMin;
+		g.ClampBudgetMin();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Fits(notnull RK29_ResolvedGroup g)
+	{
+		return !g.IsWeaponGroup() && !g.IsClothingGroup() && !g.IsGearSetGroup() && !g.IsFacePaintGroup()
+			&& !g.IsGarmentAttachmentGroup();
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -311,6 +461,24 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 	ref array<string> m_aTypes;
 
 	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		super.FillShape(g);
+		g.m_eGroupType = RK29_EGroupType.GARMENT_ATTACHMENT;
+		g.m_sGarmentSlot = m_sGarmentSlot;
+		g.m_sSlotOnGarment = m_sSlot;
+		g.m_bSignpostInLoadout = m_bSignpostInLoadout;
+		if (m_aTypes)
+			g.m_aIncludedGroups.Copy(m_aTypes);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Fits(notnull RK29_ResolvedGroup g)
+	{
+		return g.IsGarmentAttachmentGroup() && m_sGarmentSlot == g.m_sGarmentSlot && m_sSlot == g.m_sSlotOnGarment;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void AddFromSide(string factionKey, notnull array<ref RK29_SideClothes> clothes)
 	{
 		if (!m_aTypes)
@@ -335,7 +503,7 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 
 		foreach (string id : garments)
 		{
-			if (id == "" || id == RK29_KitResolve.NONE_ENTRY)
+			if (id == "" || id == RK29_EntryNone.ID)
 				continue;
 			RK29_SlotGarment made = RK29_SlotGarment.Make(id, donorOnly, type);
 			made.m_aFactionKeys = {factionKey};
@@ -366,6 +534,14 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one kit's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
+
+	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		g.m_eGroupType = RK29_EGroupType.ATTACHMENT;
+		g.m_bIsOpticsPoint = m_bIsOpticsPoint;
+		g.m_bMagnifiedExempt = m_bMagnifiedExempt;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	void AddForSides(notnull array<string> factionKeys, notnull array<string> attachments)
@@ -463,6 +639,57 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;
+
+	//! The variant pick a set makes is called after the set; its own lists carry the ids their author
+	//! wrote, and only an unnamed one falls back to "<set>_items".
+	protected static const string VARIANT_SUFFIX = "_variant";
+	protected static const string ITEMS_SUFFIX = "_items";
+
+	//------------------------------------------------------------------------------------------------
+	static string VariantIdOf(string setId)
+	{
+		return setId + VARIANT_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The id one element of a set's group list is offered under: the catalog id a reference names,
+	//! else the authored id, else the fallback.
+	static string GroupIdOf(string setId, notnull RK29_ItemGroup authored)
+	{
+		string refId = authored.RefId();
+		if (refId != "")
+			return refId;
+		if (authored.m_sId != "")
+			return authored.m_sId;
+		return setId + ITEMS_SUFFIX;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Appends the ids of every group the set brings, read off the definition rather than the offer:
+	//! a group the picked variant took away is not offered, and its pick must still go.
+	//! Without the variant id it names only what a variant governs, which is what a variant switch
+	//! clears.
+	void CollectGroupIds(notnull array<string> outIds,
+		bool withVariant = true)
+	{
+		if (m_sId == "")
+			return;
+
+		if (withVariant)
+			outIds.Insert(VariantIdOf(m_sId));
+
+		if (!m_aGroups)
+			return;
+
+		foreach (RK29_ItemGroup authored : m_aGroups)
+		{
+			if (!authored)
+				continue;
+			string id = GroupIdOf(m_sId, authored);
+			if (!outIds.Contains(id))
+				outIds.Insert(id);
+		}
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -470,12 +697,34 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GearSetGroup : RK29_ChoiceGroup
 {
+	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		g.m_eGroupType = RK29_EGroupType.GEAR_SET;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Fits(notnull RK29_ResolvedGroup g)
+	{
+		return g.IsGearSetGroup();
+	}
 }
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_FacePaintGroup : RK29_ChoiceGroup
 {
+	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		g.m_eGroupType = RK29_EGroupType.FACE_PAINT;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool Fits(notnull RK29_ResolvedGroup g)
+	{
+		return g.IsFacePaintGroup();
+	}
 }
 
 //------------------------------------------------------------------------------------------------

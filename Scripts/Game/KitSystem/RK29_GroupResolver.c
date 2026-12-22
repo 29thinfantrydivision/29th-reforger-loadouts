@@ -16,7 +16,7 @@ class RK29_GroupResolver
 	static bool IsEntryUnloaded(notnull RK29_ChoiceEntryBase e, string factionKey,
 		notnull RK29_KitSetup setup)
 	{
-		ResourceName prefab = RK29_KitResolve.EntryPrefabOf(e, factionKey, setup);
+		ResourceName prefab = e.PrefabFor(setup, factionKey);
 		if (prefab == ResourceName.Empty)
 			return false;
 		return !RK29_Prefabs.PrefabReadable(prefab);
@@ -79,7 +79,7 @@ class RK29_GroupResolver
 	protected static bool OffersNone(notnull RK29_ResolvedGroup g, notnull RK29_EntryNone noneEntry,
 		string factionKey)
 	{
-		return RK29_KitResolve.CanOfferNone(g) && RK29_KitResolve.EntryServesFaction(noneEntry, factionKey) && !RK29_KitResolve.IsEntryParked(noneEntry);
+		return g.CanOfferNone() && noneEntry.ServesFaction(factionKey) && noneEntry.m_bEnabled;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -101,7 +101,7 @@ class RK29_GroupResolver
 				RK29_EntryItem item = RK29_EntryItem.Cast(e);
 				if (!item)
 					continue;
-				ResourceName prefab = RK29_KitResolve.ResolveItemPrefabFor(item, factionKey, setup);
+				ResourceName prefab = item.PrefabFor(setup, factionKey);
 				if (!RK29_Prefabs.SamePrefab(prefab, part))
 					continue;
 
@@ -125,10 +125,10 @@ class RK29_GroupResolver
 		RK29_ChoiceEntryBase e, string factionKey, notnull RK29_KitSetup setup,
 		notnull RK29_TagsOff withheld)
 	{
-		if (!e || !RK29_KitResolve.EntryServesFaction(e, factionKey) || RK29_KitResolve.IsEntryParked(e))
+		if (!e || !e.ServesFaction(factionKey) || !e.m_bEnabled)
 			return null;
 
-		string ownId = RK29_KitResolve.EntryIdOf(e);
+		string ownId = e.Id();
 		if (ownId != "" && g.FindEntry(ownId))
 			return null;
 
@@ -139,7 +139,7 @@ class RK29_GroupResolver
 			return null;
 		}
 
-		return RK29_KitResolve.ResolveEntry(e);
+		return RK29_ResolvedEntry.Make(e, setup, factionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -156,10 +156,10 @@ class RK29_GroupResolver
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
 		g.m_OwnerNames = setup.GunNames(ownerWeapon);
-		g.m_iPlace = RK29_KitResolve.PlaceOf(setup, def.m_sId);
+		g.m_iPlace = setup.PlaceOf(def.m_sId);
 		g.m_eSort = def.m_eSort;
 
-		RK29_KitResolve.CopyGroupShape(def, g);
+		def.FillShape(g);
 		if (def.m_aDefaultList)
 			g.m_aDefaultList.Copy(def.m_aDefaultList);
 
@@ -181,7 +181,7 @@ class RK29_GroupResolver
 			}
 		}
 
-		RK29_KitResolve.PutDonorsLast(g);
+		g.PutDonorsLast();
 
 		// last: the seat is read off the entries
 		DeriveSeatTypes(g, setup);
@@ -237,7 +237,7 @@ class RK29_GroupResolver
 		if (g.m_sOwnerWeapon == "" || g.m_eGroupType != RK29_EGroupType.ITEM)
 			return;
 
-		ResourceName weapon = RK29_KitResolve.WeaponPrefabOfId(setup, g.m_sOwnerWeapon);
+		ResourceName weapon = setup.WeaponPrefab(g.m_sOwnerWeapon);
 		if (weapon == ResourceName.Empty)
 			return;
 
@@ -249,7 +249,7 @@ class RK29_GroupResolver
 			if (!item)
 				continue;
 
-			ResourceName round = RK29_KitResolve.ResolveItemPrefabFor(item, factionKey, setup);
+			ResourceName round = item.PrefabFor(setup, factionKey);
 			RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(weapon, round);
 			if (seat != RK29_ELoadedSeat.NONE)
 			{

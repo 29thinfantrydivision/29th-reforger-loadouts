@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! One kit: identity from RK29_KitCapture, gear from RK29_KitCompose and RK29_KitResolve.
+//! One kit: identity from RK29_KitCapture, gear from RK29_KitCompose and RK29_KitIssue.
 //------------------------------------------------------------------------------------------------
 
 class RK29_KitItemBatch

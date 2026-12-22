@@ -33,7 +33,7 @@ class RK29_AttachmentOrders
 		{
 			// no weapon in slot 0, so there is no gun for this kit-level statement to speak about;
 			// bound anyway it would aim at whatever the apply pass happens to seat there
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] ownerless attachment group '%1': no primary claimed"
+			RK29_Log.Once(string.Format("[RK29] ownerless attachment group '%1': no primary claimed"
 				+ " slot 0 - dropping (%2)", g.m_sId, kit.m_sKitName), LogLevel.WARNING);
 			return null;
 		}

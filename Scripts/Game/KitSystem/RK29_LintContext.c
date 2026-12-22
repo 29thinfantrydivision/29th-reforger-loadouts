@@ -52,7 +52,7 @@ class RK29_LintContext
 			RK29_EntryNone noneEntry = RK29_EntryNone.Cast(e);
 			if (!noneEntry || !noneEntry.m_bEnabled)
 				continue;
-			if (RK29_KitResolve.EntryServesFaction(noneEntry, factionKey))
+			if (noneEntry.ServesFaction(factionKey))
 				return noneEntry;
 		}
 		return null;
@@ -65,7 +65,7 @@ class RK29_LintContext
 		{
 			foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
 			{
-				if (e && RK29_KitResolve.EntryIdOf(e) == id)
+				if (e && e.Id() == id)
 					return true;
 			}
 		}
@@ -190,7 +190,7 @@ class RK29_LintContext
 			return false;
 		if (entryId == "" || HoldsForSide(def, entryId, factionKey))
 			return true;
-		return entryId == RK29_KitResolve.NONE_ENTRY && FindNoneEntry(def, factionKey) != null;
+		return entryId == RK29_EntryNone.ID && FindNoneEntry(def, factionKey) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -202,8 +202,8 @@ class RK29_LintContext
 		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
 		{
 			if (e && e.m_bEnabled && !RK29_EntryNone.Cast(e)
-				&& RK29_KitResolve.EntryIdOf(e) == entryId
-				&& RK29_KitResolve.EntryServesFaction(e, factionKey))
+				&& e.Id() == entryId
+				&& e.ServesFaction(factionKey))
 				return true;
 		}
 		return false;

@@ -6,7 +6,7 @@ class RK29_SlotFill
 	{
 		foreach (RK29_ChoiceEntryBase e : made.m_aEntries)
 		{
-			if (RK29_KitResolve.EntryIdOf(e) == id)
+			if (e.Id() == id)
 				return true;
 		}
 		return false;
@@ -15,7 +15,7 @@ class RK29_SlotFill
 	//------------------------------------------------------------------------------------------------
 	static void AddNone(notnull RK29_ChoiceGroup made)
 	{
-		if (Holds(made, RK29_KitResolve.NONE_ENTRY))
+		if (Holds(made, RK29_EntryNone.ID))
 			return;
 
 		RK29_EntryNone none = new RK29_EntryNone();
@@ -53,7 +53,7 @@ class RK29_SlotFill
 		foreach (RK29_ChoiceEntryBase e : made.m_aEntries)
 		{
 			if (!e.m_bDonorOnly)
-				made.m_aDefaultList.Insert(RK29_KitResolve.EntryIdOf(e));
+				made.m_aDefaultList.Insert(e.Id());
 		}
 	}
 }

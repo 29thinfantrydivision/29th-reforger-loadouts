@@ -63,7 +63,7 @@ class RK29_LintGearSets
 			ComplainIfGearSetGroupsWrong(setup, gearSet, place, inlineOwners, ownIds, said);
 			ComplainIfVariantsWrong(setup, gearSet, place, ownIds, said);
 
-			string variantId = RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId);
+			string variantId = RK29_EntryGearSet.VariantIdOf(gearSet.m_sId);
 			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty() && setup.FindChoiceGroup(variantId))
 				RK29_LintReport.Warn(string.Format("%1: its variant pick '%2' is also a"
 					+ " catalog group id - rename the set", place, variantId), warned);
@@ -89,7 +89,7 @@ class RK29_LintGearSets
 			if (!authored)
 				continue;
 
-			string id = RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored);
+			string id = RK29_EntryGearSet.GroupIdOf(gearSet.m_sId, authored);
 			if (outIds.Contains(id))
 			{
 				RK29_LintReport.Complain(string.Format("%1 lists group '%2' twice - the second is"
@@ -186,8 +186,8 @@ class RK29_LintGearSets
 				if (!gearSet || !gearSet.m_bEnabled || gearSet.m_sId == "")
 					continue;
 				if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty())
-					listIds.Insert(RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId));
-				RK29_KitResolve.GearSetGroupIdsOf(gearSet, listIds, false);
+					listIds.Insert(RK29_EntryGearSet.VariantIdOf(gearSet.m_sId));
+				gearSet.CollectGroupIds(listIds, false);
 			}
 
 			foreach (string id : listIds)
@@ -206,7 +206,7 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A variant's adjustments are fenced to its set's groups by construction (RK29_KitResolve.
+	//! A variant's adjustments are fenced to its set's groups by construction (RK29_GearSetOffer.
 	//! OfferGearSetGroups), so one aimed anywhere else is silently a no-op at resolve time. Named
 	//! here instead.
 	protected static void ComplainIfVariantsWrong(notnull RK29_KitSetup setup,
@@ -232,7 +232,7 @@ class RK29_LintGearSets
 			bool twice = false;
 			foreach (RK29_GearSetVariant earlier : seen)
 			{
-				if (earlier.m_sId == v.m_sId && RK29_KitResolve.FactionsOverlap(earlier, v))
+				if (earlier.m_sId == v.m_sId && earlier.SharesFaction(v))
 					twice = true;
 			}
 			if (twice)
@@ -263,7 +263,7 @@ class RK29_LintGearSets
 	{
 		foreach (RK29_ItemGroup authored : gearSet.m_aGroups)
 		{
-			if (!authored || RK29_KitResolve.GearSetGroupIdOf(gearSet.m_sId, authored) != groupId)
+			if (!authored || RK29_EntryGearSet.GroupIdOf(gearSet.m_sId, authored) != groupId)
 				continue;
 
 			RK29_ChoiceGroup def = RK29_LintContext.DefinitionOf(setup, authored);
@@ -274,7 +274,7 @@ class RK29_LintGearSets
 			{
 				if (!e || (RK29_EntryNone.Cast(e) && !noneCounts))
 					continue;
-				if (RK29_KitResolve.EntryIdOf(e) == entryId)
+				if (e.Id() == entryId)
 					return true;
 			}
 			return false;
@@ -326,7 +326,7 @@ class RK29_LintGearSets
 			{
 				string weaponId, listId, entryId;
 				RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
-				if (what != RK29_KitResolve.NONE_ENTRY && !setup.FindChoiceGroup(listId))
+				if (what != RK29_EntryNone.ID && !setup.FindChoiceGroup(listId))
 					RK29_LintReport.Complain(string.Format("%1 adds '%2', which names no catalog list", place, what), said);
 			}
 		}

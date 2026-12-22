@@ -858,7 +858,7 @@ class RK29_LoadoutMenu
 			if (!pick)
 				continue;
 
-			RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_aOffer, pick.m_sGroup);
+			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_aOffer, pick.m_sGroup);
 			if (!g)
 				continue;
 
@@ -967,13 +967,13 @@ class RK29_LoadoutMenu
 
 		// the panel itself can have gone away with what moved the offer - a weapon swap takes that
 		// weapon's own groups with it - and then both of its folds go too
-		if (m_Detail.OpenGroup() != "" && !RK29_KitResolve.FindGroup(m_aOffer, m_Detail.OpenGroup()))
+		if (m_Detail.OpenGroup() != "" && !RK29_KitOffer.FindGroup(m_aOffer, m_Detail.OpenGroup()))
 			m_Detail.ClearFold();
 
 		// a weapon pick keeps its own group selected - only the owned set behind it swaps - but a
 		// override can still take the group itself away
 		if (m_Detail.SelectedWeaponGroup() != ""
-			&& !RK29_KitResolve.FindGroup(m_aOffer, m_Detail.SelectedWeaponGroup()))
+			&& !RK29_KitOffer.FindGroup(m_aOffer, m_Detail.SelectedWeaponGroup()))
 			m_Detail.SetSelectedWeaponGroup("");
 
 		RK29_KitStruct preview;
@@ -1004,7 +1004,7 @@ class RK29_LoadoutMenu
 	void SetPick(string groupId, string entryId, int count = 1)
 	{
 		// read before the old pick goes: only a real change of gear set or variant resets anything
-		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_aOffer, groupId);
+		RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_aOffer, groupId);
 		RK29_ResolvedEntry previous = null;
 		if (g && g.IsGearSetGroup())
 			previous = RK29_GroupAnswer.PickedEntry(g, m_aPicks);
@@ -1038,7 +1038,7 @@ class RK29_LoadoutMenu
 		{
 			RK29_EntryGearSet gearSet = RK29_GearSetOffer.GearSetDefIn(m_aOffer, g.m_sOwnerGearSet);
 			if (gearSet)
-				RK29_KitResolve.GearSetGroupIdsOf(gearSet, cleared, false);
+				gearSet.CollectGroupIds(cleared, false);
 		}
 		else
 		{
@@ -1048,7 +1048,7 @@ class RK29_LoadoutMenu
 				if (e)
 					each = RK29_EntryGearSet.Cast(e.m_Def);
 				if (each)
-					RK29_KitResolve.GearSetGroupIdsOf(each, cleared);
+					each.CollectGroupIds(cleared);
 			}
 		}
 
@@ -1327,12 +1327,12 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return ResourceName.Empty;
 
-		return RK29_KitResolve.WeaponPrefabOfId(setup, w.m_sWeapon);
+		return setup.WeaponPrefab(w.m_sWeapon);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The rule is the resolver's - by the payload id, and by the entry's own id for one whose
-	//! payload names nothing; see RK29_KitResolve.AttachmentDefOf for why reading the entry id alone
+	//! payload names nothing; see RK29_ResolvedEntry.Make for why reading the entry id alone
 	//! misses one. All this adds is the setup to ask it against.
 	protected RK29_AttachmentDef AttachmentDefOf(RK29_ResolvedEntry e)
 	{
@@ -1343,7 +1343,7 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return null;
 
-		return RK29_KitResolve.AttachmentDefOf(setup, e);
+		return e.m_Attachment;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1428,7 +1428,7 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return ResourceName.Empty;
 
-		return RK29_KitResolve.ResolveItemPrefabFor(item, m_sFactionKey, setup);
+		return item.PrefabFor(setup, m_sFactionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1436,8 +1436,7 @@ class RK29_LoadoutMenu
 	//! that does not exist.
 	RK29_ResolvedGroup VariantChoiceOf(string setId)
 	{
-		RK29_ResolvedGroup variants = RK29_KitResolve.FindGroup(m_aOffer,
-			RK29_KitResolve.GearSetVariantIdOf(setId));
+		RK29_ResolvedGroup variants = RK29_KitOffer.FindGroup(m_aOffer, RK29_EntryGearSet.VariantIdOf(setId));
 		if (variants && RK29_MenuRowKit.SelectableCount(variants) > 1)
 			return variants;
 		return null;
@@ -1728,7 +1727,7 @@ class RK29_LoadoutMenu
 				continue;
 
 			int spend = RK29_MenuRowKit.GroupSpendOf(g, m_aPicks);
-			if (!RK29_KitResolve.UnderMin(g, spend))
+			if (!g.UnderMin(spend))
 				continue;
 
 			named.Insert(g.m_sId);

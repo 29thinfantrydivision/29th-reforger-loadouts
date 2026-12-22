@@ -87,6 +87,13 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 	ref array<string> m_aAttachments = {};
 
 	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		g.m_eGroupType = RK29_EGroupType.WEAPON;
+		g.m_aAttachmentKinds.Copy(m_aAttachments);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static RK29_SlotGuns Make(notnull RK29_WeaponSlot slot, notnull RK29_SideKit sideKit)
 	{
 		RK29_SlotGuns made = new RK29_SlotGuns();
@@ -103,7 +110,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 		{
 			foreach (string type : slot.m_aTypes)
 			{
-				if (type == RK29_KitResolve.NONE_ENTRY)
+				if (type == RK29_EntryNone.ID)
 				{
 					RK29_SlotFill.AddNone(made);
 					continue;
@@ -146,7 +153,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 		{
 			if (id == "")
 				continue;
-			if (id == RK29_KitResolve.NONE_ENTRY)
+			if (id == RK29_EntryNone.ID)
 			{
 				RK29_SlotFill.AddNone(this);
 				continue;

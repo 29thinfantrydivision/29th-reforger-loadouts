@@ -171,7 +171,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The merged config every RK29_KitResolve static takes as its first argument; null before Init.
+	//! The merged config the whole kit system reads; null before Init.
 	RK29_KitSetup Setup()
 	{
 		return m_Setup;
@@ -261,7 +261,8 @@ class RK29_KitManager
 		// and the boot lint LoadSetup runs would then report on them
 		RK29_KitCompose.ClearCaches();
 		RK29_KitApply.ClearCaches();
-		RK29_OfferCache.ClearSessionState();
+		RK29_Log.ForgetOnce();
+		RK29_OfferCache.ForgetOffers();
 		RK29_ItemNames.ClearCache();
 
 		LoadSetup();
@@ -843,7 +844,7 @@ class RK29_KitManager
 		// otherwise is not one this server issues. Dropped rather than clamped: the player's own menu
 		// has already told them which group is short, and quietly issuing something else would put
 		// gear on the body that nobody chose
-		string shortGroup = RK29_KitResolve.FirstUnderMinGroup(sideKit, m_Setup, sel.m_aPicks);
+		string shortGroup = RK29_KitOffer.FirstUnderMinGroup(sideKit, m_Setup, sel.m_aPicks);
 		if (shortGroup != "")
 		{
 			Print(string.Format("[RK29] kit request refused - '%1' picks leave group '%2' under its"
@@ -2151,7 +2152,7 @@ class RK29_KitManager
 
 	//------------------------------------------------------------------------------------------------
 	//! Whose picks answer for this kit - the stash when it is this kit's, else null, which
-	//! RK29_KitResolve reads as the authored defaults. The one place that is decided, so the memo
+	//! an offer reads as the authored defaults. The one place that is decided, so the memo
 	//! stamps the very thing the count was built from and cannot disagree with it.
 	protected RK29_PlayerSelection PicksOwnerFor(int playerId, string kitName)
 	{

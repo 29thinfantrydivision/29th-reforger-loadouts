@@ -73,7 +73,7 @@ modded class SCR_PlayerController
 	protected float m_RK29_DrawArmedAt;
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit request: the kit name and the picks as RK29_KitResolve's encoded string
+	//! The kit request: the kit name and the picks as RK29_ChoicePicks' encoded string
 	//! ("group=entry:count;..."). A held gadget is put away before asking: a gadget in the hand
 	//! is engine-attached rather than stored, so the server's strip cannot see it and the player
 	//! ends up with two compasses. Straight to the controller, not

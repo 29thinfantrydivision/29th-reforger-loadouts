@@ -200,7 +200,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The setup every RK29_KitResolve static takes as its first argument, or null while the manager
+	//! The setup the whole kit system reads, or null while the manager
 	//! is not booted far enough to have one.
 	static RK29_KitSetup Setup()
 	{
@@ -699,7 +699,7 @@ class RK29_MenuRowKit
 			if (!e || e.m_bBlocked || !RK29_EntryItem.Cast(e.m_Def))
 				continue;
 
-			if (RK29_KitResolve.CeilingOf(e) < 1)
+			if (e.Ceiling() < 1)
 				continue;
 
 			count++;
@@ -773,7 +773,7 @@ class RK29_MenuRowKit
 		string hostLabel;
 		if (offer && hostId != "")
 		{
-			RK29_ResolvedGroup host = RK29_KitResolve.FindGroup(offer, hostId);
+			RK29_ResolvedGroup host = RK29_KitOffer.FindGroup(offer, hostId);
 			if (host)
 			{
 				hostLabel = host.m_sDisplayName;
@@ -1009,17 +1009,17 @@ class RK29_MenuRowKit
 	//! it reached.
 	static string MinusTipOf(notnull RK29_ResolvedEntry e)
 	{
-		return "Min: " + RK29_KitResolve.FloorOf(e).ToString();
+		return "Min: " + e.Floor().ToString();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! What the plus stepper cannot step past: the entry's own cap, and nothing else. The budget is
 	//! Not repeated here - the section caption already states it - and a plus the budget rather than
 	//! the cap stopped says TIP_EXCEEDS_ALLOWED instead. Every stepper has a bound to name: an entry
-	//! that authors no m_iMax still resolves to one through RK29_KitResolve.CeilingOf.
+	//! that authors no m_iMax still resolves to one through RK29_ResolvedEntry.Ceiling.
 	static string PlusTipOf(notnull RK29_ResolvedEntry e)
 	{
-		return "Max: " + RK29_KitResolve.CeilingOf(e).ToString();
+		return "Max: " + e.Ceiling().ToString();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1047,7 +1047,7 @@ class RK29_MenuRowKit
 	static bool CanAddOne(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		int current, int spend)
 	{
-		if (current >= RK29_KitResolve.CeilingOf(e))
+		if (current >= e.Ceiling())
 			return false;
 
 		return !BudgetBlocksAdd(g, e, spend);
@@ -1061,7 +1061,7 @@ class RK29_MenuRowKit
 	static bool BudgetBlocksAdd(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		int spend)
 	{
-		return RK29_KitResolve.OverBudget(g, spend + e.m_iCost);
+		return g.OverBudget(spend + e.m_iCost);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1266,7 +1266,7 @@ class RK29_MenuRowKit
 		if (g.m_sOwnerWeapon == "" || !setup)
 			return label;
 
-		string gun = RK29_ItemNames.Get(RK29_KitResolve.WeaponPrefabOfId(setup, g.m_sOwnerWeapon));
+		string gun = RK29_ItemNames.Get(setup.WeaponPrefab(g.m_sOwnerWeapon));
 		if (gun == "")
 			return label;
 

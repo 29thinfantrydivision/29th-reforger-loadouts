@@ -146,7 +146,7 @@ class RK29_Versions
 			return setup.FindWeaponDef(weapon.m_sWeapon);
 
 		if (RK29_EntryAttachment.Cast(e.m_Def))
-			return RK29_KitResolve.AttachmentDefOf(setup, e);
+			return e.m_Attachment;
 
 		RK29_EntryGarment garment = RK29_EntryGarment.Cast(e.m_Def);
 		if (garment)

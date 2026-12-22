@@ -54,7 +54,7 @@ class RK29_LintAmmo
 			string place = "magazine '" + magazine.m_sId + "'";
 			RK29_LintReport.ComplainIfBadName(magazine.m_sId, place, said);
 			RK29_LintReport.ComplainIfReserved("magazine id", magazine.m_sId, ";:|/", place, said);
-			if (magazine.m_sId == RK29_KitResolve.NONE_ENTRY)
+			if (magazine.m_sId == RK29_EntryNone.ID)
 				RK29_LintReport.Complain(place + " has the name lists use for nothing at all", said);
 			if (seen.Contains(magazine.m_sId))
 				RK29_LintReport.Complain(place + " is written twice", said);
@@ -426,7 +426,7 @@ class RK29_LintAmmo
 		if (!comp)
 			return;
 
-		string load = RK29_KitResolve.LoadOf(comp);
+		string load = RK29_KitOffer.LoadOf(comp);
 		if (!loads.Contains(load))
 		{
 			RK29_LintReport.Complain(string.Format("kit '%1' has the ammunition load '%2', which no row of"
@@ -489,7 +489,7 @@ class RK29_LintAmmo
 		notnull RK29_SideKit sideKit, notnull RK29_WeaponDef gun, string load,
 		notnull RK29_TagsOff withheld, notnull array<string> outHandedOut, notnull array<string> said)
 	{
-		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
+		ResourceName prefab = setup.WeaponPrefab(gun.m_sId);
 		if (!RK29_Prefabs.PrefabReadable(prefab))
 			return;
 

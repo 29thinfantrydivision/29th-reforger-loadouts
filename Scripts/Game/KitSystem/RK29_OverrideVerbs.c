@@ -84,7 +84,7 @@ class RK29_OverrideVerbs
 				if (start)
 					startId = start.m_sId;
 				else if (g.m_bAllowEmpty)
-					startId = RK29_KitResolve.NONE_ENTRY;
+					startId = RK29_EntryNone.ID;
 				g.m_sUnnamedStart = startId;
 			}
 			if (startId != "")
@@ -103,14 +103,14 @@ class RK29_OverrideVerbs
 
 		foreach (string what : change.m_aAdd)
 			AddToGroup(what, setup, withheld, factionKey, g, result);
-		RK29_KitResolve.PutDonorsLast(g);
+		g.PutDonorsLast();
 		return result;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static bool RemoveFromGroup(string entryId, string groupId, notnull RK29_ResolvedGroup g)
 	{
-		if (entryId == RK29_KitResolve.NONE_ENTRY)
+		if (entryId == RK29_EntryNone.ID)
 		{
 			if (g.m_sId != groupId)
 				return false;
@@ -132,15 +132,15 @@ class RK29_OverrideVerbs
 		notnull RK29_TagsOff withheld, string factionKey, notnull RK29_ResolvedGroup g,
 		notnull RK29_ContentsResult result)
 	{
-		if (what == RK29_KitResolve.NONE_ENTRY)
+		if (what == RK29_EntryNone.ID)
 		{
-			if (!RK29_KitResolve.CanOfferNone(g))
+			if (!g.CanOfferNone())
 				result.m_aFaults.Insert("'none' only works in a list where one thing is picked");
 			else if (g.m_bAllowEmpty)
 				result.m_aFaults.Insert("'none' is already in the list");
 			else
 				result.m_iAdded++;
-			g.m_bAllowEmpty = g.m_bAllowEmpty || RK29_KitResolve.CanOfferNone(g);
+			g.m_bAllowEmpty = g.m_bAllowEmpty || g.CanOfferNone();
 			return;
 		}
 
@@ -152,12 +152,12 @@ class RK29_OverrideVerbs
 			result.m_aFaults.Insert("'" + what + "' names no catalog list");
 			return;
 		}
-		if (!RK29_KitResolve.ListFits(g, from))
+		if (!from.Fits(g))
 		{
 			result.m_aFaults.Insert("'" + what + "' is not the kind of thing this list holds");
 			return;
 		}
-		if (RK29_KitResolve.IsParked(from))
+		if (!from.m_bEnabled)
 			return;
 
 		int matched = 0;
@@ -167,12 +167,12 @@ class RK29_OverrideVerbs
 		{
 			foreach (RK29_ChoiceEntryBase e : from.m_aEntries)
 			{
-				if (!e || RK29_EntryNone.Cast(e) || (entryId != "" && RK29_KitResolve.EntryIdOf(e) != entryId))
+				if (!e || RK29_EntryNone.Cast(e) || (entryId != "" && e.Id() != entryId))
 					continue;
 				matched++;
-				if (!RK29_KitResolve.EntryServesFaction(e, factionKey) || RK29_KitResolve.IsEntryParked(e))
+				if (!e.ServesFaction(factionKey) || !e.m_bEnabled)
 					continue;
-				if (g.FindEntry(RK29_KitResolve.EntryIdOf(e)))
+				if (g.FindEntry(e.Id()))
 				{
 					duplicates++;
 					continue;
@@ -184,7 +184,7 @@ class RK29_OverrideVerbs
 					continue;
 				}
 
-				RK29_ResolvedEntry copy = RK29_KitResolve.ResolveEntry(e);
+				RK29_ResolvedEntry copy = RK29_ResolvedEntry.Make(e, setup, factionKey);
 				copy.m_bDefault = false;
 				copy.m_sFromGroup = from.m_sId;
 				g.m_aEntries.Insert(copy);
@@ -244,7 +244,7 @@ class RK29_OverrideVerbs
 			if (adj.m_iBudget >= 0)
 				g.m_iBudget = adj.m_iBudget;
 			// a kit that lowered the budget must not be left with a floor above it
-			RK29_KitResolve.ClampBudgetMin(g);
+			g.ClampBudgetMin();
 			return;
 		}
 

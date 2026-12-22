@@ -173,7 +173,7 @@ class RK29_LintClothes
 
 		foreach (string id : garments)
 		{
-			if (id == RK29_KitResolve.NONE_ENTRY && noneAllowed)
+			if (id == RK29_EntryNone.ID && noneAllowed)
 				continue;
 			if (!setup.FindGarmentDef(id))
 				RK29_LintReport.Complain(string.Format("%1 names garment '%2', which is not in RK29_Garments.conf", place,
@@ -196,7 +196,7 @@ class RK29_LintClothes
 		{
 			foreach (string type : slot.m_aTypes)
 			{
-				if (type == RK29_KitResolve.NONE_ENTRY)
+				if (type == RK29_EntryNone.ID)
 					continue;
 				if (!types.Contains(type))
 					RK29_LintReport.Complain(string.Format("%1 takes clothes type '%2', which no roster has", place, type),
@@ -290,7 +290,7 @@ class RK29_LintClothes
 					continue;
 
 				string place = string.Format("%1 group '%2' row '%3'", where, g.m_sId,
-					RK29_KitResolve.EntryIdOf(item));
+					item.Id());
 				RK29_EntryGarment garment = RK29_EntryGarment.Cast(item);
 				if (!garment)
 				{
@@ -397,7 +397,7 @@ class RK29_LintClothes
 			RK29_ResolvedEntry e = null;
 			foreach (string id : g.m_aDefaultList)
 			{
-				if (id == RK29_KitResolve.NONE_ENTRY)
+				if (id == RK29_EntryNone.ID)
 				{
 					if (g.NoneAllowed())
 						break;

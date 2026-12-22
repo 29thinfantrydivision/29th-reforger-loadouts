@@ -25,7 +25,7 @@ class RK29_AttachmentBlocks
 
 			for (int i = mounted.Count() - 1; i >= 0; i--)
 			{
-				if (RK29_KitResolve.SharesSeatWithType(g, mounted[i]))
+				if (g.TakesMount(mounted[i]))
 					mounted.RemoveOrdered(i);
 			}
 
@@ -145,7 +145,7 @@ class RK29_AttachmentBlocks
 
 		foreach (string owner : owners)
 		{
-			ResourceName weapon = RK29_KitResolve.WeaponPrefabOfId(setup, owner);
+			ResourceName weapon = setup.WeaponPrefab(owner);
 			if (weapon == ResourceName.Empty)
 				continue;
 

@@ -52,9 +52,9 @@ class RK29_GearSetOffer
 	protected static void InsertGearSetGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
 		notnull RK29_ResolvedGroup g)
 	{
-		if (RK29_KitResolve.FindGroup(outGroups, g.m_sId))
+		if (RK29_KitOffer.FindGroup(outGroups, g.m_sId))
 		{
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] config WARNING - gear set group '%1' offered twice,"
+			RK29_Log.Once(string.Format("[RK29] config WARNING - gear set group '%1' offered twice,"
 				+ " keeping the first", g.m_sId), LogLevel.WARNING);
 			return;
 		}
@@ -93,7 +93,7 @@ class RK29_GearSetOffer
 		notnull RK29_EntryGearSet gearSet, string factionKey)
 	{
 		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
-		g.m_sId = RK29_KitResolve.GearSetVariantIdOf(setId);
+		g.m_sId = RK29_EntryGearSet.VariantIdOf(setId);
 		g.m_sDisplayName = gearSet.m_sVariantLabel;
 		if (g.m_sDisplayName == "")
 			g.m_sDisplayName = g.m_sId;
@@ -108,7 +108,7 @@ class RK29_GearSetOffer
 			if (e && e.m_sId != "")
 				g.m_aEntries.Insert(e);
 		}
-		RK29_KitResolve.PutDonorsLast(g);
+		g.PutDonorsLast();
 		return g;
 	}
 
@@ -134,16 +134,16 @@ class RK29_GearSetOffer
 				continue;
 
 			RK29_ItemGroup def = GearSetGroupDefOf(setup, setId, authored);
-			if (!def || RK29_KitResolve.IsParked(def))
+			if (!def || !def.m_bEnabled)
 				continue;
 
 			RK29_ResolvedGroup g = RK29_GroupResolver.ResolveGroup(def, "", factionKey, setup, withheld);
-			if (RK29_KitResolve.IsWhollyShed(g))
+			if (g.IsWhollyShed())
 				continue;
 
 			// the lint names a missing id; the group is still issued, under the fallback the menu's
 			// reset and the lint both derive the same way
-			g.m_sId = RK29_KitResolve.GearSetGroupIdOf(setId, authored);
+			g.m_sId = RK29_EntryGearSet.GroupIdOf(setId, authored);
 			if (g.m_sDisplayName == "")
 				g.m_sDisplayName = g.m_sId;
 
@@ -187,7 +187,7 @@ class RK29_GearSetOffer
 
 		RK29_ItemGroup def = RK29_ItemGroup.Cast(setup.FindChoiceGroup(refId));
 		if (!def)
-			RK29_KitResolve.ComplainOnce(string.Format("[RK29] config ERROR - gear set '%1' names group '%2', which"
+			RK29_Log.Once(string.Format("[RK29] config ERROR - gear set '%1' names group '%2', which"
 				+ " is not an item group in any catalog", setId, refId), LogLevel.ERROR);
 		return def;
 	}

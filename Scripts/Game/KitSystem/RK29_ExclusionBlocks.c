@@ -84,8 +84,8 @@ class RK29_ExclusionBlocks
 			if (RK29_OfferPath.FindGroupOwnedBy(groups, weaponId, groupId) != target)
 				continue;
 			if (!entry)
-				named = named || entryId == RK29_KitResolve.NONE_ENTRY;
-			else if (entryId != RK29_KitResolve.NONE_ENTRY && RK29_OfferPath.TargetReaches(target, entry, groupId, entryId))
+				named = named || entryId == RK29_EntryNone.ID;
+			else if (entryId != RK29_EntryNone.ID && RK29_OfferPath.TargetReaches(target, entry, groupId, entryId))
 				named = true;
 		}
 		return named != exclusion.IsAllowOnly();
@@ -99,7 +99,7 @@ class RK29_ExclusionBlocks
 		string whenWeapon, whenGroup, whenEntry;
 		RK29_OfferPath.SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
 
-		if (whenEntry == RK29_KitResolve.NONE_ENTRY)
+		if (whenEntry == RK29_EntryNone.ID)
 		{
 			// "the group is answering None". Asked of the same function the apply reads, so a
 			// rule and the kit can never disagree about what was answered. A withheld None
@@ -109,7 +109,7 @@ class RK29_ExclusionBlocks
 			return 0;
 		}
 
-		if (RK29_KitResolve.HoldsOneAnswer(source))
+		if (source.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
 			RK29_ResolvedEntry chosen = RK29_GroupAnswer.HeldAnswer(source, picks);
 			if (chosen && !chosen.m_bBlocked && RK29_OfferPath.TargetReaches(source, chosen, whenGroup, whenEntry))
@@ -132,7 +132,7 @@ class RK29_ExclusionBlocks
 	{
 		string whenWeapon, whenGroup, whenEntry;
 		RK29_OfferPath.SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
-		if (whenEntry == RK29_KitResolve.NONE_ENTRY)
+		if (whenEntry == RK29_EntryNone.ID)
 		{
 			if (!source.m_aNoneExcludes)
 				source.m_aNoneExcludes = {};
@@ -158,7 +158,7 @@ class RK29_ExclusionBlocks
 
 		string whenWeapon, whenGroup, whenEntry;
 		RK29_OfferPath.SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
-		if (whenEntry == "" && RK29_KitResolve.HoldsOneAnswer(source))
+		if (whenEntry == "" && source.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
 			RK29_ResolvedEntry chosen = RK29_GroupAnswer.HeldAnswer(source, picks);
 			if (chosen)

@@ -40,7 +40,7 @@ class RK29_AmmoOffer
 		if (gun.IsDisposable())
 			return;
 
-		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
+		ResourceName prefab = setup.WeaponPrefab(gun.m_sId);
 		if (prefab == ResourceName.Empty)
 			return;
 
@@ -84,7 +84,7 @@ class RK29_AmmoOffer
 	//------------------------------------------------------------------------------------------------
 	protected void AddSpare(notnull RK29_KitSetup setup, notnull RK29_WeaponDef gun)
 	{
-		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
+		ResourceName prefab = setup.WeaponPrefab(gun.m_sId);
 		if (prefab == ResourceName.Empty)
 			return;
 

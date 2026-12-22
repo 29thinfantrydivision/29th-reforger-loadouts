@@ -3,9 +3,20 @@
 //! numbers overrides adjust live here as copies.
 class RK29_ResolvedEntry
 {
+	//! No request, however built, turns into an absurd number of entities, whatever the config forgot.
+	static const int COUNT_HARD_CEILING = 100;
+
+	//! A row that states no m_iMax takes twice what it carries, the ratio the config uses itself...
+	protected static const int COUNT_IMPLIED_FACTOR = 2;
+
+	//! ...and never less than this, or an optional extra that starts at zero could not be taken.
+	protected static const int COUNT_IMPLIED_FLOOR = 4;
+
 	string m_sId;
 	bool m_bDefault;
 	ref RK29_ChoiceEntryBase m_Def;
+	ResourceName m_sPrefab;             // what it issues to this side, empty where nothing states it
+	RK29_AttachmentDef m_Attachment;    // the catalog's entry for it, null for anything but an attachment
 	int m_iMin;
 	int m_iDefault;
 	//! -1 = uncapped. Only ITEM entries copy a cap.
@@ -34,12 +45,89 @@ class RK29_ResolvedEntry
 	ref array<ref RK29_Exclusion> m_aExcludes;
 
 	//------------------------------------------------------------------------------------------------
+	static RK29_ResolvedEntry Make(notnull RK29_ChoiceEntryBase def, notnull RK29_KitSetup setup, string factionKey)
+	{
+		RK29_ResolvedEntry e = new RK29_ResolvedEntry();
+		e.m_sId = def.Id();
+		e.m_Def = def;
+		e.m_sPrefab = def.PrefabFor(setup, factionKey);
+
+		RK29_EntryAttachment attachment = RK29_EntryAttachment.Cast(def);
+		if (attachment)
+		{
+			string attachmentId = attachment.m_sAttachment;
+			if (attachmentId == "")
+				attachmentId = e.m_sId;
+			e.m_Attachment = setup.FindAttachmentDef(attachmentId);
+		}
+
+		RK29_SlotGarment worn = RK29_SlotGarment.Cast(def);
+		if (worn)
+			e.m_sFromGroup = worn.m_sFromType;
+
+		RK29_EntryItem item = RK29_EntryItem.Cast(def);
+		if (item)
+		{
+			e.m_iMin = item.m_iMin;
+			e.m_iDefault = item.m_iDefault;
+			e.m_iMax = item.m_iMax;
+			e.m_iCost = Math.MaxInt(item.m_iCost, 1);
+		}
+		return e;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void AddExclusion(notnull RK29_Exclusion exclusion)
 	{
 		if (!m_aExcludes)
 			m_aExcludes = {};
 		if (!m_aExcludes.Contains(exclusion))
 			m_aExcludes.Insert(exclusion);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The count an entry cannot be stepped below - a negative authored minimum means none.
+	int Floor()
+	{
+		if (m_iMin < 0)
+			return 0;
+		return m_iMin;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Three rules in order: an authored m_iMax wins; an entry authoring none gets one implied from
+	//! what it carries; the hard ceiling caps both. the one funnel every count passes through - the
+	//! menu's steppers and the server's resolve both read it, so the two cannot disagree.
+	int Ceiling()
+	{
+		int ceiling = m_iMax;
+		if (ceiling < 0)
+		{
+			int carried = m_iDefault;
+			if (m_iMin > carried)
+				carried = m_iMin;
+
+			ceiling = carried * COUNT_IMPLIED_FACTOR;
+			if (ceiling < COUNT_IMPLIED_FLOOR)
+				ceiling = COUNT_IMPLIED_FLOOR;
+		}
+
+		if (ceiling > COUNT_HARD_CEILING)
+			ceiling = COUNT_HARD_CEILING;
+
+		return ceiling;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void BlockWorn(notnull RK29_ResolvedGroup source, RK29_ResolvedEntry culprit)
+	{
+		m_bBlocked = true;
+		m_bBlockedMissing = false;
+		m_sBlockedGroup = source.m_sId;
+		m_sBlockedEntry = "";
+		if (culprit)
+			m_sBlockedEntry = culprit.m_sId;
+		m_bByRule = false;
 	}
 }
 

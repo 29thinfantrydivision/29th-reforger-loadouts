@@ -319,6 +319,12 @@ class RK29_KitSetup
 	[Attribute(desc: "Choice group ids in the order the menu shows them, top to bottom. \"guns\" stands for the gun tiles: what is named before it sits above them. A group that is not named here sits right under the guns, in the order its kit lists it", category: "29th")]
 	ref array<string> m_aSectionOrder;
 
+	//! The word in m_aSectionOrder that stands for the gun tiles.
+	static const string GUN_SECTIONS = "guns";
+
+	//! Added to the place of what sits above the guns: past RK29_MenuTileColumn.WEAPON_BAND.
+	protected static const int ABOVE_GUNS = -100;
+
 	//============================================================================================
 	// Runtime - merge destinations. RK29_KitManager.LoadSetup appends to these at boot, so
 	// authoring one here is a duplicate sitting ahead of the catalog's, not an override. Hidden
@@ -880,5 +886,47 @@ class RK29_KitSetup
 		}
 
 		return m_mWeaponDefIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	ResourceName WeaponPrefab(string id)
+	{
+		RK29_WeaponDef def = FindWeaponDef(id);
+		if (!def)
+		{
+			// Once, not Print: the menu runs this per weapon group on every pick
+			RK29_Log.Once(string.Format("[RK29] config ERROR - weapon id '%1' is not in the weapon"
+				+ " catalog", id), LogLevel.ERROR);
+			return ResourceName.Empty;
+		}
+		return def.m_sPrefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The gun's own loader, or null for the standard loading steps (and for an ownerless group).
+	RK29_WeaponLoader LoaderOf(string weaponId)
+	{
+		RK29_WeaponDef def = FindWeaponDef(weaponId);
+		if (!def)
+			return null;
+		return def.m_Loader;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Where a group sits among the sections: 0 right under the guns, which is also where a group
+	//! the list does not name goes. Positive sinks, negative is above the guns.
+	int PlaceOf(string groupId)
+	{
+		if (!m_aSectionOrder)
+			return 0;
+
+		int at = m_aSectionOrder.Find(groupId);
+		if (at < 0)
+			return 0;
+
+		int place = at - m_aSectionOrder.Find(GUN_SECTIONS);
+		if (place < 0)
+			place += ABOVE_GUNS;
+		return place;
 	}
 }

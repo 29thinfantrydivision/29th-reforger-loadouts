@@ -563,7 +563,7 @@ class RK29_KitPresetStorage
 			if (!pick)
 				continue;
 
-			RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(offer, pick.m_sGroup);
+			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(offer, pick.m_sGroup);
 			if (!g)
 				continue;
 

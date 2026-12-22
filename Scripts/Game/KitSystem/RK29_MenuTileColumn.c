@@ -941,7 +941,7 @@ class RK29_MenuTileColumn
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether the gun this weapon tile stands for is carrying magnified glass. Asked through
-	//! RK29_KitResolve.IsMagnifiedEntry exactly as the optic rows are, so an exempt point reads
+	//! RK29_ResolvedGroup.IsMagnified exactly as the optic rows are, so an exempt point reads
 	//! unmagnified here too and the tile cannot say one thing while the list says another. Per
 	//! weapon, because a kit can carry two scoped guns.
 	protected bool WeaponWearsMagnified(notnull RK29_ResolvedGroup g)
@@ -965,7 +965,7 @@ class RK29_MenuTileColumn
 
 			// the apply's read: a pick naming a blocked glass seats the default, not that glass
 			RK29_ResolvedEntry seated = RK29_GroupAnswer.ExclusiveAnswer(point, m_Menu.Picks());
-			if (seated && RK29_KitResolve.IsMagnifiedEntry(setup, point, seated))
+			if (seated && point.IsMagnified(seated))
 				return true;
 		}
 
@@ -1014,7 +1014,7 @@ class RK29_MenuTileColumn
 		m_Menu.Detail().ClearInnerFold();
 
 		// clicking a weapon moves the selection to it, which is what the panel speaks for
-		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), groupId);
+		RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_Menu.Offer(), groupId);
 		if (g && g.m_sOwnerWeapon == "" && g.IsWeaponGroup())
 			m_Menu.Detail().SetSelectedWeaponGroup(groupId);
 
@@ -1042,7 +1042,7 @@ class RK29_MenuTileColumn
 		if (groupId == "")
 			return;
 
-		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), groupId);
+		RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(m_Menu.Offer(), groupId);
 		if (!g || !g.IsGarmentAttachmentGroup())
 			return;
 

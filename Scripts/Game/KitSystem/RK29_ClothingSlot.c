@@ -75,6 +75,15 @@ class RK29_SlotClothes : RK29_ItemGroup
 	ref array<string> m_aTypes = {};
 
 	//------------------------------------------------------------------------------------------------
+	override void FillShape(notnull RK29_ResolvedGroup g)
+	{
+		super.FillShape(g);
+		g.m_eGroupType = RK29_EGroupType.CLOTHING;
+		g.m_sWornSlot = m_sId;
+		g.m_aIncludedGroups.Copy(m_aTypes);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static RK29_SlotClothes Make(notnull RK29_ClothingSlot slot, notnull RK29_SideKit sideKit)
 	{
 		RK29_SlotClothes made = new RK29_SlotClothes();
@@ -92,7 +101,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 		{
 			foreach (string type : slot.m_aTypes)
 			{
-				if (type == RK29_KitResolve.NONE_ENTRY)
+				if (type == RK29_EntryNone.ID)
 				{
 					RK29_SlotFill.AddNone(made);
 					continue;
@@ -124,7 +133,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 		{
 			if (id == "")
 				continue;
-			if (id == RK29_KitResolve.NONE_ENTRY)
+			if (id == RK29_EntryNone.ID)
 			{
 				RK29_SlotFill.AddNone(this);
 				continue;

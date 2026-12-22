@@ -91,7 +91,7 @@ class RK29_LintOverrides
 		RK29_LintKit.CollectKitGearSets(setup, sideKit, sets);
 		array<string> ids = {};
 		foreach (RK29_EntryGearSet gearSet : sets)
-			RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids);
+			gearSet.CollectGroupIds(ids);
 		return ids.Contains(groupId);
 	}
 
@@ -108,7 +108,7 @@ class RK29_LintOverrides
 			return;
 
 		bool hitsItself = (whenEntry == "" || aimedEntry == "" || whenEntry == aimedEntry)
-			&& (aimedEntry != RK29_KitResolve.NONE_ENTRY || whenEntry == RK29_KitResolve.NONE_ENTRY);
+			&& (aimedEntry != RK29_EntryNone.ID || whenEntry == RK29_EntryNone.ID);
 		if (hitsItself || exclusion.IsAllowOnly())
 			RK29_LintReport.Complain(string.Format("kit '%1' exclusion on '%2' names '%3', in the very list that"
 				+ " triggers it, so it can undo itself", sideKit.NameAsPlayed(), exclusion.m_sWhen, aimed),
@@ -206,7 +206,7 @@ class RK29_LintOverrides
 	{
 		string weaponId, groupId, entryId;
 		RK29_OfferPath.SplitTarget(path, weaponId, groupId, entryId);
-		if (entryId != RK29_KitResolve.NONE_ENTRY)
+		if (entryId != RK29_EntryNone.ID)
 			return;
 
 		RK29_LintReport.Complain(string.Format("kit '%1' adjusts '%2', but None has no"

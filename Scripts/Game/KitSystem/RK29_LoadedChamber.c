@@ -33,7 +33,7 @@ class RK29_LoadedChamber
 				|| g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 				continue;
 
-			RK29_WeaponLoader loader = RK29_KitResolve.LoaderOf(setup, g.m_sOwnerWeapon);
+			RK29_WeaponLoader loader = setup.LoaderOf(g.m_sOwnerWeapon);
 			bool loaderOwned = loader && loader.TakesOver(g.m_eLoadedSeat);
 			g.m_bOffersLoadOrder = loaderOwned && loader.OffersLoadOrder(g.m_eLoadedSeat);
 			if (loaderOwned && !loader.OffersLoadedPick(g.m_eLoadedSeat))
@@ -48,7 +48,7 @@ class RK29_LoadedChamber
 
 			// null when nothing is left to chamber - the group itself then goes to DropEmptyGroups
 			RK29_ResolvedGroup loaded = SynthesizeLoadedGroup(g);
-			if (!loaded || RK29_KitResolve.FindGroup(groups, loaded.m_sId))
+			if (!loaded || RK29_KitOffer.FindGroup(groups, loaded.m_sId))
 				continue;
 			loaded.m_bNeverEmpty = loaderOwned;
 
@@ -149,6 +149,7 @@ class RK29_LoadedChamber
 			e.m_sId = src.m_sId;
 			e.m_bDefault = src.m_bDefault;
 			e.m_Def = src.m_Def;
+			e.m_sPrefab = src.m_sPrefab;
 			e.m_bBlocked = src.m_bBlocked;
 			e.m_bBlockedMissing = src.m_bBlockedMissing;
 			e.m_sBlockedGroup = src.m_sBlockedGroup;

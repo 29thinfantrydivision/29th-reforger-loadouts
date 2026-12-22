@@ -31,7 +31,7 @@ class RK29_WornBlocks
 				if (worn)
 				{
 					wornId = worn.m_sId;
-					garment = RK29_KitResolve.ResolveItemPrefabFor(RK29_EntryItem.Cast(worn.m_Def), factionKey, setup);
+					garment = worn.m_sPrefab;
 					offered = RK29_GarmentFacts.GarmentOffersSlot(garment, g.m_sSlotOnGarment);
 				}
 			}
@@ -75,10 +75,10 @@ class RK29_WornBlocks
 			{
 				if (!offered || offered.m_bBlocked)
 					continue;
-				array<string> bars = RK29_GarmentFacts.BarredAreasOf(RK29_KitResolve.WornPrefabOf(offered, factionKey, setup));
+				array<string> bars = RK29_GarmentFacts.BarredAreasOf(offered.m_sPrefab);
 				RK29_ResolvedGroup emptied = WornGroupEmptiedBy(worn, host, bars, factionKey, setup);
 				if (emptied)
-					RK29_KitResolve.BlockWorn(offered, emptied, null);
+					offered.BlockWorn(emptied, null);
 			}
 		}
 
@@ -104,7 +104,7 @@ class RK29_WornBlocks
 				int clash = SettledClash(answer, settled, factionKey, setup);
 				if (clash < 0)
 					break;
-				RK29_KitResolve.BlockWorn(answer, settledGroups[clash], settled[clash]);
+				answer.BlockWorn(settledGroups[clash], settled[clash]);
 				answer = RK29_GroupAnswer.ExclusiveAnswer(g, picks);
 			}
 			if (!answer)
@@ -113,7 +113,7 @@ class RK29_WornBlocks
 			settledGroups.Insert(g);
 			settled.Insert(answer);
 
-			array<string> barred = RK29_GarmentFacts.BarredAreasOf(RK29_KitResolve.WornPrefabOf(answer, factionKey, setup));
+			array<string> barred = RK29_GarmentFacts.BarredAreasOf(answer.m_sPrefab);
 			if (barred.IsEmpty())
 				continue;
 
@@ -124,8 +124,8 @@ class RK29_WornBlocks
 				foreach (RK29_ResolvedEntry e : other.m_aEntries)
 				{
 					if (e && !e.m_bBlocked && RK29_GarmentFacts.AreaBarred(barred,
-						RK29_GarmentFacts.WornAreaOf(RK29_KitResolve.WornPrefabOf(e, factionKey, setup))))
-						RK29_KitResolve.BlockWorn(e, g, answer);
+						RK29_GarmentFacts.WornAreaOf(e.m_sPrefab)))
+						e.BlockWorn(g, answer);
 				}
 			}
 		}
@@ -137,7 +137,7 @@ class RK29_WornBlocks
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
-			if (e && !RK29_GarmentFacts.BarredAreasOf(RK29_KitResolve.WornPrefabOf(e, factionKey, setup)).IsEmpty())
+			if (e && !RK29_GarmentFacts.BarredAreasOf(e.m_sPrefab).IsEmpty())
 				return true;
 		}
 		return false;
@@ -147,10 +147,10 @@ class RK29_WornBlocks
 	protected static int SettledClash(notnull RK29_ResolvedEntry answer,
 		notnull array<RK29_ResolvedEntry> settled, string factionKey, notnull RK29_KitSetup setup)
 	{
-		ResourceName prefab = RK29_KitResolve.WornPrefabOf(answer, factionKey, setup);
+		ResourceName prefab = answer.m_sPrefab;
 		foreach (int i, RK29_ResolvedEntry worn : settled)
 		{
-			if (RK29_GarmentFacts.WornClash(prefab, RK29_KitResolve.WornPrefabOf(worn, factionKey, setup)))
+			if (RK29_GarmentFacts.WornClash(prefab, worn.m_sPrefab))
 				return i;
 		}
 		return -1;
@@ -177,7 +177,7 @@ class RK29_WornBlocks
 					continue;
 				open++;
 				if (!RK29_GarmentFacts.AreaBarred(barred,
-					RK29_GarmentFacts.WornAreaOf(RK29_KitResolve.WornPrefabOf(e, factionKey, setup))))
+					RK29_GarmentFacts.WornAreaOf(e.m_sPrefab)))
 				{
 					kept = true;
 					break;
@@ -205,21 +205,21 @@ class RK29_WornBlocks
 				continue;
 			RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
 			if (item && RK29_Prefabs.SamePrefab(
-				RK29_KitResolve.ResolveItemPrefabFor(item, factionKey, setup), part))
+				item.PrefabFor(setup, factionKey), part))
 				standard = e;
 		}
 
 		if (!standard)
 		{
 			RK29_EntryItem made = new RK29_EntryItem();
-			made.m_sId = RK29_KitResolve.STANDARD_ENTRY;
+			made.m_sId = RK29_ResolvedGroup.STANDARD_ENTRY;
 			made.m_bEnabled = true;
 			made.m_sPrefab = part;
-			standard = RK29_KitResolve.ResolveEntry(made);
+			standard = RK29_ResolvedEntry.Make(made, setup, factionKey);
 			group.m_aEntries.InsertAt(standard, 0);
 		}
 
-		RK29_KitResolve.StartOnStandard(group, standard);
+		group.StartOnStandard(standard);
 	}
 
 	//------------------------------------------------------------------------------------------------
