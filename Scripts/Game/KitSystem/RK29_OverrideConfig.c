@@ -138,12 +138,8 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 	//------------------------------------------------------------------------------------------------
 	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
 	{
-		string slot = "";
-		source.Get("m_sSlot", slot);
 		string target = "";
 		source.Get("m_sGroup", target);
-		if (slot != "")
-			target = slot + " slot";
 		if (target == "")
 			target = "(no target)";
 
@@ -170,10 +166,7 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideContentsTitle()]
 class RK29_OverrideContents
 {
-	[Attribute(desc: "The worn slot whose list this changes - Hat, Back, HandWear - whatever that list is called in this kit. Fill this or m_sGroup, never both", category: "29th")]
-	string m_sSlot;
-
-	[Attribute(desc: "Id of the list this changes, where m_sSlot is not used. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
+	[Attribute(desc: "The list this changes, by its id, e.g. medical. A clothing slot goes by its name, e.g. Back. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
 	string m_sGroup;
 
 	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. If the kit started on it, the next entry the list names in m_aDefaultList takes over, unless this says otherwise", category: "29th")]

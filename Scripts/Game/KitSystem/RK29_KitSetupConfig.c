@@ -42,8 +42,8 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "Weapon prefab. A gun that differs by side is one id per gun, and each roster names its own", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
-	string m_sAmmoType;
+	[Attribute(desc: "What kind of item a spare one is, a name from RK29_ItemTypes.conf. Only for a DISPOSABLE_LAUNCHER, whose spares are more of the same launcher: a magazine brings its own type", category: "29th")]
+	string m_sItemType;
 
 	[Attribute(desc: "Colour of magazine this gun prefers, one a magazine has in its m_aColours in RK29_Magazines.conf, e.g. tan to match its furniture. EMPTY = the ordinary magazines", category: "29th")]
 	string m_sMagazineColour;

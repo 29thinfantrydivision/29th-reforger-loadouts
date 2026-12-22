@@ -90,7 +90,7 @@ class RK29_AmmoOffer
 
 		m_Group.m_sDisplayName = SPARE_LIST_NAME;
 		m_sLoaded = gun.m_sId;
-		AddEntry(gun.m_sId, prefab, gun.m_sAmmoType, 1, "", gun.m_aTags);
+		AddEntry(gun.m_sId, prefab, gun.m_sItemType, 1, "", gun.m_aTags);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -112,9 +112,6 @@ class RK29_AmmoOffer
 			}
 			if (m_sExtra == "")
 				m_sExtra = magazines.m_sExtra;
-			string itemType = magazines.m_sItemType;
-			if (itemType == "")
-				itemType = gun.m_sAmmoType;
 
 			foreach (string id : magazines.m_aMagazines)
 			{
@@ -122,7 +119,7 @@ class RK29_AmmoOffer
 				if (!magazine || !magazine.IsOffered() || held.Contains(id))
 					continue;
 				held.Insert(id);
-				AddEntry(id, magazine.PrefabIn(gun.m_sMagazineColour), itemType,
+				AddEntry(id, magazine.PrefabIn(gun.m_sMagazineColour), magazine.m_sType,
 					Math.MaxInt(magazine.m_iCountsAs, 1), magazine.m_sDisplayName, magazine.m_aTags);
 			}
 		}

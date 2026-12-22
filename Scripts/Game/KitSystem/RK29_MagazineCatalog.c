@@ -45,6 +45,9 @@ class RK29_Magazine
 	[Attribute(desc: "Magazine/ammo prefab", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
+	[Attribute(desc: "What kind of item this is, a name from RK29_ItemTypes.conf - it decides where the magazine goes and what gives way when the kit does not fit. Required", category: "29th")]
+	string m_sType;
+
 	[Attribute("1", desc: "How many it counts for against the kit's allowance, e.g. 2 for a 71 round drum", category: "29th")]
 	int m_iCountsAs;
 
@@ -86,9 +89,6 @@ class RK29_MagazineGroup
 
 	[Attribute("Magazines", desc: "What the menu calls a gun's list of these, e.g. Belts, Shells", category: "29th")]
 	string m_sDisplayName;
-
-	[Attribute(desc: "What kind of item these are, a name from RK29_ItemTypes.conf. EMPTY = the gun's m_sAmmoType", category: "29th")]
-	string m_sItemType;
 
 	[Attribute(desc: "Its magazines, ids from m_aMagazines below, in the order the menu shows them. All of them have to fit the same guns", category: "29th")]
 	ref array<string> m_aMagazines;

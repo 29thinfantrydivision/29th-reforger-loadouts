@@ -483,34 +483,23 @@ class RK29_ItemGroupRef : RK29_ItemGroup
 }
 
 //------------------------------------------------------------------------------------------------
-[BaseContainerProps(), RK29_GroupRefTitle()]
-class RK29_GearSetGroupRef : RK29_GearSetGroup
+//! Choice group catalog - Configs/KitSystem/Catalogs/*.conf
+[BaseContainerProps(configRoot: true)]
+class RK29_ChoiceGroupCatalog
 {
-	[Attribute(desc: "Id of a gear set group in a choice catalog", category: "29th")]
-	string m_sRef;
-
-	//------------------------------------------------------------------------------------------------
-	override string RefId()
-	{
-		return m_sRef;
-	}
-}
-
-//------------------------------------------------------------------------------------------------
-//! Groups sorted by kind, so the Workbench "+" menu on each list offers only what belongs there.
-//! Sections are an authoring convenience only - Collect flattens them and nothing downstream can
-//! tell which list a group came from. A section holds references and inline definitions alike.
-[BaseContainerProps()]
-class RK29_ChoiceGroupSet
-{
-	[Attribute(desc: "Item groups - carried items, counted or pick-one", category: "29th")]
+	[Attribute(desc: "Item lists - carried items, counted or pick-one; a kit names them by id in its m_aItems", category: "29th")]
 	ref array<ref RK29_ItemGroup> m_aItems;
 
-	[Attribute(desc: "Gear set groups - a bundle picked whole, then the variant it is carried as", category: "29th")]
+	[Attribute(desc: "Gear set lists - a bundle picked whole, then the variant it is carried as; a kit names them by id in its m_aGearSets", category: "29th")]
 	ref array<ref RK29_GearSetGroup> m_aGearSets;
 
+	[Attribute(desc: "Attachment groups - what mounts on a weapon; a kit's weapon slot names them by id", category: "29th")]
+	ref array<ref RK29_AttachmentGroup> m_aAttachments;
+
+	[Attribute(desc: "Face paint lists - a side's 'face_paint' override adds one to its kits", category: "29th")]
+	ref array<ref RK29_FacePaintGroup> m_aFacePaint;
+
 	//------------------------------------------------------------------------------------------------
-	//! Every group in one list, section order items, gear sets (the catalog appends ammo, attachments).
 	//! Element-wise: array<ref Sub> is not assignable to array<Base>.
 	void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
@@ -530,24 +519,6 @@ class RK29_ChoiceGroupSet
 					outGroups.Insert(g);
 			}
 		}
-	}
-}
-
-//------------------------------------------------------------------------------------------------
-//! Choice group catalog - Configs/KitSystem/Catalogs/*.conf
-[BaseContainerProps(configRoot: true)]
-class RK29_ChoiceGroupCatalog : RK29_ChoiceGroupSet
-{
-	[Attribute(desc: "Attachment groups - what mounts on a weapon; a kit's weapon slot names them by id", category: "29th")]
-	ref array<ref RK29_AttachmentGroup> m_aAttachments;
-
-	[Attribute(desc: "Face paint lists - a side's 'face_paint' override adds one to its kits", category: "29th")]
-	ref array<ref RK29_FacePaintGroup> m_aFacePaint;
-
-	//------------------------------------------------------------------------------------------------
-	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
-	{
-		super.Collect(outGroups);
 		if (m_aAttachments)
 		{
 			foreach (RK29_AttachmentGroup g : m_aAttachments)

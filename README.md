@@ -209,9 +209,25 @@ RK29_SideClothes {              in the roster         RK29_ClothingSlot {     in
 A slot left with nothing on some side, with no `none` to say that is meant, is an error at startup that
 names the kit.
 
+## Item lists
+
+What a kit carries is in `m_aItems`: names of lists in `RK29_Choices.conf`. Gear sets are named the same
+way in `m_aGearSets`. The lists themselves are only ever written in `RK29_Choices.conf`, also one that a
+single role uses. `infantry.conf` names the ones every kit but parade has, and a role adds its own with a `+`:
+
+```
+m_aItems +{
+ "medic_supplies"
+}
+```
+
+Without the `+` the kit loses everything it inherits; the startup check warns and names what was lost.
+To trade one list for another, or to take one away, use an override's `m_aSubstitute`, as
+`us_parade.conf` does with its clips.
+
 When a kit needs a list that is only slightly different, change the list with a named override
-instead of copying it. `m_aContents` on an override names one list by its id (`m_sGroup`), or a
-clothing slot by its name (`m_sSlot "Back"`), then says what to take out and what to put in:
+instead of copying it. `m_aContents` on an override names one list by its id, or a
+clothing slot by its name, in `m_sGroup`, then says what to take out and what to put in:
 
 - `m_aRemove`: entry ids. `none` makes the list one that must be answered.
 - `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
@@ -233,7 +249,7 @@ that says why it is there.
 
 When the game starts it checks all of this and names each mistake in the log as `[RK29] config
 ERROR`: a change or rule that does nothing on any kit that has it, a garment that is in no catalog, a slot with
-nothing in it, a setting on a line where only `m_sRef` is read, an opt-out from something the side does not have.
+nothing in it, an opt-out from something the side does not have.
 Start the game once after every change and look for that text.
 
 The parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
@@ -253,9 +269,8 @@ slot is offered what fits it from them. `infantry.conf` gives the primary slot `
 and `bayonets` and the secondary slot `launcher_optics`; a role adds with `m_aAttachments +{`, as
 the automatic rifleman and the sniper add `bipods`. A slot that names none offers its guns as they
 come (sidearms, the parade rifles). To trade one list for another, a kit's
-override swaps it: the sniper turns `optics` into `sniper_optics`, and the rifleman keeps sights off
-every battle rifle with `battle_rifle:optics` -> "", which the UK rifleman undoes for the L1A1 with
-`l1a1:optics` -> `optics`. The part before the colon is a gun id or a gun type.
+override swaps it: the sniper turns `optics` into `sniper_optics`. To do it for one gun, put its id or
+its gun type in front: `m21:optics` or `battle_rifle:optics`. Swapping for "" takes the list away.
 
 Only what physically fits a gun is offered, so a new sight goes into the roster of each side that has it
 (a sniper or launcher sight into its list in `RK29_Choices.conf`) and needs
@@ -269,9 +284,10 @@ Where an item is packed and what gets left out of a kit that is too full is deci
 **type**, one row in `RK29_ItemTypes.conf`: the containers to try in order, and `m_iKeepRank`. An item
 only ever pushes out something with a higher number, never an equal one, so types that should not cost
 each other their place share a number. The type is named where the item's prefab is: `m_sType` on the
-item in `RK29_Aliases.conf`, `m_sType` on a row that names a prefab itself, and `m_sAmmoType` on a gun
-(`magazines` unless set, so a launcher must say `rockets`). Nothing else sets packing. An item that
-should pack differently from the rest of its type gets another type, or a new row in the table.
+item in `RK29_Aliases.conf`, on a magazine in `RK29_Magazines.conf`, or on a row that names a prefab
+itself. A disposable launcher is its own spare, so the gun says it, in `m_sItemType`. Nothing else sets
+packing. An item that should pack differently from the rest of its type gets another type, or a new row
+in the table.
 
 When something is still left out, a weapon slot the kit's guns left empty takes the largest item
 that is itself a weapon (an AT mine, a spare launcher tube), and what was left out gets one more
@@ -440,8 +456,9 @@ built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are
 `secondary` and `sidearm`. A role or kit changes one by re-opening it under the same GUID, so a kit
 can never hold more guns than the body has slots. Parade does not inherit the file and has its own two.
 
-- `m_aTypes`: which of the side's gun types go in the slot. The rifleman takes `rifles`, `carbines`
-  and `donor_guns`, the pilot `carbines` and `smgs`. A side without guns of a type adds nothing for it.
+- `m_aTypes`: which of the side's gun types go in the slot. `infantry.conf` names none for `primary`, so
+  every role says its own. The rifleman takes `rifles`, `carbines` and `donor_guns`, the pilot `carbines`
+  and `smgs`. A side without guns of a type adds nothing for it.
 - `m_aGuns`, `m_aBadgeGuns`, `m_aDonorGuns`: guns only this kit or role adds, on top of its types. The
   US rifleman adds the M21 and the M1 Garand as badge guns.
 - `m_aDefaultList`: guns to start on, best first. Without it the roster's `m_aDefaultList` decides (USAF on

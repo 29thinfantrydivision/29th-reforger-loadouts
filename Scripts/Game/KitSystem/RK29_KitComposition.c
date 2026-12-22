@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A kit's groups are its four
-//! sections: a weapon or clothing slot takes its side's gear by type, a *Ref element points at a
-//! catalog group by id, anything else is defined inline. A worn slot nothing answers stays empty.
+//! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A weapon or clothing slot takes
+//! its side's gear by type; item lists and gear sets are named by their id in RK29_Choices.conf. A
+//! worn slot nothing answers stays empty.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
@@ -17,13 +17,19 @@ enum RK29_EFacePaint
 //------------------------------------------------------------------------------------------------
 //! Compositions may inherit each other (conf-from-conf).
 [BaseContainerProps(configRoot: true)]
-class RK29_KitComposition : RK29_ChoiceGroupSet
+class RK29_KitComposition
 {
 	[Attribute(desc: "Weapon slots - each says which of its side's guns go in it. Open an inherited slot to change it, so the kit never has more slots than the body", category: "29th")]
 	ref array<ref RK29_WeaponSlot> m_aWeapons;
 
 	[Attribute(desc: "Clothing slots - each says which of its side's clothes go in it. Open an inherited slot to change it: a second one for the same slot is ignored. A worn slot no kit names stays empty", category: "29th")]
 	ref array<ref RK29_ClothingSlot> m_aClothing;
+
+	[Attribute(desc: "Lists of carried items this kit has, by their id in RK29_Choices.conf, e.g. medical. A role or a side's kit adds to the inherited ones with '+'; without it, it replaces them all", category: "29th")]
+	ref array<string> m_aItems;
+
+	[Attribute(desc: "Gear set lists this kit has, by their id in RK29_Choices.conf, e.g. emplacements. Adds to the inherited ones with '+', as m_aItems does", category: "29th")]
+	ref array<string> m_aGearSets;
 
 	[Attribute(desc: "Which role this kit is, e.g. rifleman: what a script taking gear tags away from a role reaches. Stated once on the shared role file; faction kits inherit it", category: "29th")]
 	string m_sRole;
@@ -92,7 +98,7 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
+	void CollectSlots(notnull array<RK29_ChoiceGroup> outGroups)
 	{
 		if (m_aSlotGuns)
 		{
@@ -108,6 +114,14 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 				outGroups.Insert(clothes);
 			}
 		}
-		super.Collect(outGroups);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void CollectListNames(notnull array<string> outNames)
+	{
+		if (m_aItems)
+			outNames.InsertAll(m_aItems);
+		if (m_aGearSets)
+			outNames.InsertAll(m_aGearSets);
 	}
 }

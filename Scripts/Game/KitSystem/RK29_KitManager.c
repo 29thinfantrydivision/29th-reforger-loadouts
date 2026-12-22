@@ -557,7 +557,7 @@ class RK29_KitManager
 			ccat.Collect(groups);
 			foreach (RK29_ChoiceGroup g : groups)
 			{
-				// a *Ref is a kit's way of naming a shared group. In a catalog it would insert an
+				// a *Ref is a gear set's way of naming a shared group. In a catalog it would insert an
 				// empty shell under no id at all, which FindChoiceGroup would then hand out in
 				// place of a real definition
 				string refId = g.RefId();
@@ -565,7 +565,7 @@ class RK29_KitManager
 				{
 					Print(string.Format("[RK29] config ERROR - choice catalog %1 states a"
 						+ " reference to '%2'; a catalog holds DEFINITIONS only, so the entry is"
-						+ " skipped. Move the reference to the kit that wants the group",
+						+ " skipped. Write the id in the m_aItems of the kit that wants the list",
 						choiceSources[ci], refId), LogLevel.ERROR);
 					continue;
 				}

@@ -44,7 +44,7 @@ class RK29_KitLint
 		VerifyGarmentAttachments(setup, lists, homes, inlineWhere);
 		VerifyGarmentRows(setup, lists, homes, inlineWhere);
 		VerifyWireIds(setup, lists, homes, inlineWhere);
-		VerifyGearSets(setup, lists, homes, inlineWhere);
+		VerifyGearSets(setup, lists, homes);
 		VerifyTags(setup, lists, homes, inlineWhere);
 		VerifyFitRules(setup, attachmentReach);
 		VerifyGearRules(setup);
@@ -842,7 +842,7 @@ class RK29_KitLint
 			{
 				ComplainIfSlotSightsCompete(setup, cls, subs, slot, said);
 			}
-			WarnIfSlotKindsDropped(cls.m_sComposition, comp, warned);
+			WarnIfInheritedDropped(cls.m_sComposition, comp, warned);
 		}
 
 		WarnIfAttachmentsOfferedNowhere(setup, reach, warned);
@@ -880,19 +880,47 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void WarnIfSlotKindsDropped(ResourceName composition,
+	protected static void WarnIfInheritedDropped(ResourceName composition,
 		notnull RK29_KitComposition comp, notnull array<string> warned)
 	{
 		array<ref RK29_KitComposition> chain = {};
 		array<ResourceName> files = {};
 		LoadAncestors(composition, chain, files);
-		if (chain.IsEmpty())
-			return;
 
-		WarnIfKindsDropped(comp, composition, chain[0], warned);
-		for (int k = 1, n = chain.Count(); k < n; k++)
+		RK29_KitComposition child = comp;
+		ResourceName file = composition;
+		foreach (int i, RK29_KitComposition parent : chain)
 		{
-			WarnIfKindsDropped(chain[k - 1], files[k - 1], chain[k], warned);
+			WarnIfKindsDropped(child, file, parent, warned);
+			WarnIfListsDropped(child.m_aItems, parent.m_aItems, "m_aItems", file, warned);
+			WarnIfListsDropped(child.m_aGearSets, parent.m_aGearSets, "m_aGearSets", file, warned);
+			child = parent;
+			file = files[i];
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void WarnIfListsDropped(array<string> mine, array<string> inherited, string field,
+		ResourceName file, notnull array<string> warned)
+	{
+		array<string> dropped = {};
+		CollectDropped(mine, inherited, dropped);
+		if (!dropped.IsEmpty())
+			Warn(string.Format("%1 writes %2 with a bare brace, which replaces the lists it inherits and"
+				+ " drops '%3' - put a \"+\" before the brace to add a list, or take one away with an"
+				+ " override's substitution", file, field, SCR_StringHelper.Join("', '", dropped)), warned);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectDropped(array<string> mine, array<string> inherited,
+		notnull array<string> outDropped)
+	{
+		if (!inherited)
+			return;
+		foreach (string id : inherited)
+		{
+			if (id != "" && (!mine || !mine.Contains(id)))
+				outDropped.Insert(id);
 		}
 	}
 
@@ -910,15 +938,11 @@ class RK29_KitLint
 		{
 			RK29_WeaponSlot mine = child.m_aWeapons[i];
 			RK29_WeaponSlot inherited = parent.m_aWeapons[i];
-			if (!mine || !inherited || !inherited.m_aAttachments)
+			if (!mine || !inherited)
 				continue;
 
 			array<string> dropped = {};
-			foreach (string kind : inherited.m_aAttachments)
-			{
-				if (kind != "" && (!mine.m_aAttachments || !mine.m_aAttachments.Contains(kind)))
-					dropped.Insert(kind);
-			}
+			CollectDropped(mine.m_aAttachments, inherited.m_aAttachments, dropped);
 			if (!dropped.IsEmpty())
 				Warn(string.Format("%1 writes the m_aAttachments of weapon slot '%2' with a bare"
 					+ " brace, which replaces the lists it inherits and drops '%3' - put a \"+\""
@@ -1223,13 +1247,12 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every gear set group, catalog and inline: what the resolver would read wrong without a word.
+	//! Every gear set group: what the resolver would read wrong without a word.
 	//! The set's own inline groups get the ordinary group checks (budgets, wire ids, duplicates,
 	//! faction keys, unloaded prefabs) through CollectInlineGroups; this is what only a set can get
 	//! wrong.
 	protected static void VerifyGearSets(notnull RK29_KitSetup setup,
-		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
-		notnull array<string> inlineWhere)
+		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes)
 	{
 		array<string> said = {};
 		array<string> warned = {};
@@ -1237,8 +1260,6 @@ class RK29_KitLint
 		{
 			if (homes[i] == HOME_CATALOG)
 				ComplainIfGearSetGroupWrong(setup, g, "catalog", warned, said);
-			else if (homes[i] == HOME_INLINE)
-				ComplainIfGearSetGroupWrong(setup, g, inlineWhere[i], warned, said);
 		}
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -1385,19 +1406,19 @@ class RK29_KitLint
 		if (!comp)
 			return;
 
+		array<RK29_OverrideSubstitute> subs = {};
+		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
-		comp.Collect(groups);
+		CollectKitGroups(setup, comp, subs, groups);
 		map<string, string> owners = new map<string, string>();
-		foreach (RK29_ChoiceGroup g : groups)
+		foreach (RK29_ChoiceGroup kitDef : groups)
 		{
-			RK29_ChoiceGroup kitDef = DefinitionOf(setup, g);
-			if (kitDef && kitDef.m_bEnabled && !RK29_GearSetGroup.Cast(kitDef))
+			if (kitDef.m_bEnabled && !RK29_GearSetGroup.Cast(kitDef))
 				owners.Set(kitDef.m_sId, "the kit");
 		}
 
-		foreach (RK29_ChoiceGroup h : groups)
+		foreach (RK29_ChoiceGroup listDef : groups)
 		{
-			RK29_ChoiceGroup listDef = DefinitionOf(setup, h);
 			if (!RK29_GearSetGroup.Cast(listDef) || !listDef.m_bEnabled || !listDef.m_aEntries)
 				continue;
 
@@ -1584,8 +1605,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every gear set the kit's composition can offer, through its own gear set groups and the
-	//! catalog groups they reference.
+	//! Every gear set the kit can offer: those in the gear set lists it names, after substitution,
+	//! and those its overrides add.
 	protected static void CollectKitGearSets(notnull RK29_KitSetup setup,
 		notnull RK29_ClassSetup cls, notnull array<RK29_EntryGearSet> outSets)
 	{
@@ -1593,11 +1614,12 @@ class RK29_KitLint
 		if (!comp)
 			return;
 
+		array<RK29_OverrideSubstitute> subs = {};
+		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
-		comp.Collect(groups);
-		foreach (RK29_ChoiceGroup g : groups)
+		CollectKitGroups(setup, comp, subs, groups);
+		foreach (RK29_ChoiceGroup def : groups)
 		{
-			RK29_ChoiceGroup def = DefinitionOf(setup, g);
 			if (!RK29_GearSetGroup.Cast(def) || !def.m_aEntries)
 				continue;
 			foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
@@ -1941,12 +1963,14 @@ class RK29_KitLint
 		if (!comp)
 			return;
 
+		array<RK29_OverrideSubstitute> subs = {};
+		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
-		comp.Collect(groups);
+		CollectKitGroups(setup, comp, subs, groups);
 
 		foreach (RK29_ChoiceGroup g : groups)
 		{
-			RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(DefinitionOf(setup, g));
+			RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(g);
 			if (!on || on.m_sGarmentSlot == "")
 				continue;
 
@@ -1970,7 +1994,38 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The definition behind a composition element: the catalog group a *Ref names, else itself.
+	protected static void CollectKitGroups(notnull RK29_KitSetup setup, notnull RK29_KitComposition comp,
+		notnull array<RK29_OverrideSubstitute> subs, notnull array<RK29_ChoiceGroup> outGroups)
+	{
+		array<RK29_ChoiceGroup> slots = {};
+		comp.CollectSlots(slots);
+		foreach (RK29_ChoiceGroup slot : slots)
+		{
+			string slotUseId;
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, "", slot.m_sId, slotUseId))
+				continue;
+			RK29_ChoiceGroup slotDef = slot;
+			if (slotUseId != slot.m_sId)
+				slotDef = setup.FindChoiceGroup(slotUseId);
+			if (slotDef)
+				outGroups.Insert(slotDef);
+		}
+
+		array<string> names = {};
+		comp.CollectListNames(names);
+		foreach (string listId : names)
+		{
+			string useId;
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, "", listId, useId))
+				continue;
+			RK29_ChoiceGroup def = setup.FindChoiceGroup(useId);
+			if (def)
+				outGroups.Insert(def);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The definition behind an element of a gear set: the catalog group a *Ref names, else itself.
 	protected static RK29_ChoiceGroup DefinitionOf(notnull RK29_KitSetup setup, RK29_ChoiceGroup g)
 	{
 		if (!g)
@@ -2337,7 +2392,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An exclusion's group by id: a catalog group, else one the kit authors inline. Null when neither.
+	//! An exclusion's group by id: a catalog group, else one of the kit's slots. Null when neither.
 	protected static RK29_ChoiceGroup FindExclusionGroup(notnull RK29_KitSetup setup,
 		notnull RK29_KitComposition comp, string groupId)
 	{
@@ -2352,12 +2407,12 @@ class RK29_KitLint
 		if (clothes)
 			return clothes;
 
-		array<RK29_ChoiceGroup> groups = {};
-		comp.Collect(groups);
-		foreach (RK29_ChoiceGroup g : groups)
+		array<RK29_ChoiceGroup> slots = {};
+		comp.CollectSlots(slots);
+		foreach (RK29_ChoiceGroup slot : slots)
 		{
-			if (g && g.RefId() == "" && g.m_sId == groupId)
-				return g;
+			if (slot.m_sId == groupId)
+				return slot;
 		}
 		return null;
 	}
@@ -2451,10 +2506,9 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The authored definition a target names: a catalog group, one the kit declares inline, or one
-	//! a gear set the kit can offer declares inline. All are legal targets. Null when the kit offers
-	//! no such group. A *Ref names a catalog group, which the catalog lookup already answers for, so
-	//! refs are skipped.
+	//! The authored definition a target names: a catalog group, one of the kit's slots, or one a gear
+	//! set the kit can offer declares inline. All are legal targets. Null when the kit offers no such
+	//! group.
 	protected static RK29_ChoiceGroup FindAuthoredGroup(notnull RK29_KitSetup setup,
 		notnull RK29_ClassSetup cls, string groupId)
 	{
@@ -2470,12 +2524,12 @@ class RK29_KitLint
 		if (clothes)
 			return clothes;
 
-		array<RK29_ChoiceGroup> groups = {};
-		comp.Collect(groups);
-		foreach (RK29_ChoiceGroup g : groups)
+		array<RK29_ChoiceGroup> slots = {};
+		comp.CollectSlots(slots);
+		foreach (RK29_ChoiceGroup slot : slots)
 		{
-			if (g && g.RefId() == "" && g.m_sId == groupId)
-				return g;
+			if (slot.m_sId == groupId)
+				return slot;
 		}
 		return FindGearSetInlineGroup(setup, cls, groupId);
 	}
@@ -2627,7 +2681,7 @@ class RK29_KitLint
 		{
 			if (!g)
 				continue;
-			if (homes[i] == HOME_INLINE && inlineWhere[i].IndexOf("gear set") == 0)
+			if (homes[i] == HOME_INLINE)
 				continue;
 			if (g.m_sId != "")
 				listIds.Insert(g.m_sId);
@@ -2903,33 +2957,13 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Every group authored somewhere other than a catalog's top level, with where at the same index
-	//! ("kit 'x' inline", "gear set 'tow'"): what a kit writes inline, and what a gear set writes
-	//! inline - in a catalog's gear set group or a kit's. *Refs are skipped: they carry no entries
-	//! and their targets are swept with the catalogs.
+	//! ("gear set 'tow'"): what a gear set writes inline. *Refs are skipped: they carry no entries and
+	//! their targets are swept with the catalogs.
 	protected static void CollectInlineGroups(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
 	{
 		foreach (RK29_ChoiceGroup catalogGroup : setup.m_aChoiceGroups)
 			CollectGearSetInlineGroups(catalogGroup, outGroups, outWhere);
-
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
-		{
-			if (!cls)
-				continue;
-			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
-			if (!comp)
-				continue;
-			array<RK29_ChoiceGroup> groups = {};
-			comp.Collect(groups);
-			foreach (RK29_ChoiceGroup g : groups)
-			{
-				if (!g || g.RefId() != "" || RK29_SlotGuns.Cast(g) || RK29_SlotClothes.Cast(g))
-					continue;
-				outGroups.Insert(g);
-				outWhere.Insert("kit '" + cls.m_sKitName + "' inline");
-				CollectGearSetInlineGroups(g, outGroups, outWhere);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3157,6 +3191,7 @@ class RK29_KitLint
 				Complain(place + " names no prefab", said);
 			if (magazine.m_iCountsAs < 1)
 				Complain(place + " counts for less than one", said);
+			ComplainIfNoSuchType(setup, magazine.m_sType, place, said);
 			ComplainIfColoursWrong(magazine, place, said);
 			if (!grouped.Contains(magazine.m_sId))
 				Warn(place + " is in no magazine group", said);
@@ -3180,8 +3215,6 @@ class RK29_KitLint
 			if (seen.Contains(magazines.m_sId))
 				Complain(place + " is written twice", said);
 			seen.Insert(magazines.m_sId);
-			if (magazines.m_sItemType != "")
-				ComplainIfNoSuchType(setup, magazines.m_sItemType, place, said);
 			if (magazines.m_sAmmoRow != "" && !setup.FindAmmoRow(magazines.m_sAmmoRow))
 				Complain(string.Format("%1 has the ammunition row '%2', which RK29_AmmoLoads.conf does not"
 					+ " have", place, magazines.m_sAmmoRow), said);
@@ -3871,9 +3904,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sweeps both authoring homes: a group can live in a catalog or inline on a composition. A
-	//! composition's *Ref elements are skipped - the catalog sweep
-	//! above already read the definitions they name.
+	//! Sweeps both authoring homes: a group can live in a catalog or inline in a gear set. A gear
+	//! set's *Ref elements are skipped - the catalog sweep already read the definitions they name.
 	protected static void VerifyDuplicateEntries(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> lists, notnull array<string> homes,
 		notnull array<string> inlineWhere)
@@ -4080,11 +4112,8 @@ class RK29_KitLint
 
 		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
 		{
-			string gun = "weapon '" + def.m_sId + "'";
-			ComplainIfNoSuchType(setup, def.m_sAmmoType, gun, said);
-			if (def.m_sAmmoType == MAGAZINE_TYPE && IsLauncher(def))
-				Complain(string.Format("%1 is a launcher, but its m_sAmmoType is"
-					+ " still '%2'", gun, MAGAZINE_TYPE), said);
+			if (def.IsDisposable())
+				ComplainIfNoSuchType(setup, def.m_sItemType, "weapon '" + def.m_sId + "'", said);
 		}
 
 		foreach (int i, RK29_ChoiceGroup g : lists)
@@ -4095,9 +4124,6 @@ class RK29_KitLint
 			ComplainIfRowsUntyped(setup, g, where, said);
 		}
 	}
-
-	//! RK29_WeaponDef.m_sAmmoType's default.
-	protected static const string MAGAZINE_TYPE = "magazines";
 
 	protected static const string HOME_CATALOG = "catalog";
 	protected static const int FIT_ONE_KIND = 0;
@@ -4149,20 +4175,6 @@ class RK29_KitLint
 				Complain(string.Format("%1 carries item '%2', which has no m_sType",
 					rowWhere, row.m_sAlias), said);
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool IsLauncher(notnull RK29_WeaponDef def)
-	{
-		if (def.m_sPrefab == ResourceName.Empty)
-			return false;
-
-		Resource res = Resource.Load(def.m_sPrefab);
-		if (!res.IsValid())
-			return false;
-		IEntityComponentSource weapon = SCR_BaseContainerTools.FindComponentSource(res, WeaponComponent);
-		EWeaponType kind;
-		return weapon && weapon.Get("WeaponType", kind) && kind == EWeaponType.WT_ROCKETLAUNCHER;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4249,8 +4261,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A kit's own lines: a list or slot named twice is taken once, and a reference is read for its
-	//! m_sRef alone.
+	//! A kit's own lines: a list or slot named twice is taken once.
 	protected static void VerifyKitLines(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
@@ -4268,16 +4279,8 @@ class RK29_KitLint
 					comp.m_UIInfo.GetFactionKey()), said);
 
 			array<RK29_ChoiceGroup> lists = {};
-			array<RK29_ChoiceGroup> lines = {};
-			comp.Collect(lines);
-			foreach (RK29_ChoiceGroup line : lines)
-			{
-				string ignored = IgnoredSetting(line);
-				if (ignored != "")
-					Complain(string.Format("kit '%1' sets %2 on the line that names list '%3' - only the"
-						+ " list's name is read there", cls.m_sKitName, ignored, line.RefId()), said);
-				lists.Insert(DefinitionOf(setup, line));
-			}
+			array<RK29_OverrideSubstitute> asWritten = {};
+			CollectKitGroups(setup, comp, asWritten, lists);
 
 			array<RK29_Override> overrides = {};
 			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
@@ -4307,37 +4310,6 @@ class RK29_KitLint
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the lines naming the kits' lists",
 				said.Count()), LogLevel.ERROR);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The first field set on a *Ref line beside its m_sRef, "" for none.
-	protected static string IgnoredSetting(notnull RK29_ChoiceGroup line)
-	{
-		if (line.RefId() == "")
-			return "";
-		if (line.m_sId != "")
-			return "m_sId";
-		if (line.m_sDisplayName != "")
-			return "m_sDisplayName";
-		if (!line.m_bEnabled)
-			return "m_bEnabled";
-		if (line.m_aEntries && !line.m_aEntries.IsEmpty())
-			return "m_aEntries";
-		if (line.m_aDefaultList && !line.m_aDefaultList.IsEmpty())
-			return "m_aDefaultList";
-		if (line.m_eSort != RK29_ESort.AS_WRITTEN)
-			return "m_eSort";
-
-		RK29_ItemGroup item = RK29_ItemGroup.Cast(line);
-		if (!item)
-			return "";
-		if (item.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
-			return "m_eKind";
-		if (item.m_iBudget != 0)
-			return "m_iBudget";
-		if (item.m_iBudgetMin != 0)
-			return "m_iBudgetMin";
-		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4788,8 +4760,6 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static string ContentsWhere(notnull RK29_OverrideContents change)
 	{
-		if (change.m_sSlot != "")
-			return "the " + change.m_sSlot + " slot's list";
 		return "list '" + change.m_sGroup + "'";
 	}
 
@@ -4800,9 +4770,9 @@ class RK29_KitLint
 		string place = string.Format("override '%1' changes %2", stepId, ContentsWhere(change));
 		if (stepId == "")
 			Complain(place + ": give it a name that says why", said);
-		if ((change.m_sSlot == "") == (change.m_sGroup == ""))
+		if (change.m_sGroup == "")
 		{
-			Complain(place + ": state a slot or a list, one of the two", said);
+			Complain(place + ": name the list in m_sGroup", said);
 			return true;
 		}
 
@@ -5009,9 +4979,9 @@ class RK29_KitLint
 	//! A substitution that names nothing is the dangerous config error here, and silent by
 	//! construction: a step meant to restrict a kit that reaches no group simply does not run,
 	//! and the kit looks exactly like the stock one. So every substitution is measured at boot against
-	//! the group references its kit can ever make - the composition's catalog ids and inline
-	//! groups, plus the attachment lists of the slot offering each resolvable weapon, which is exactly what BuildOffer substitutes at. ERROR: no
-	//! target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
+	//! the group references its kit can ever make - the lists it names and its slots, plus the
+	//! attachment lists of the slot offering each resolvable weapon, which is exactly what BuildOffer
+	//! substitutes at. ERROR: no target, a target naming an entry, or m_sReplaceWith naming a group no catalog holds.
 	//! WARNING: a target reaching nothing; two substitutions reaching one reference (the later
 	//! wins) from one file, where a later file in the inheritance chain refining an earlier one's
 	//! is meant; a side's substitution that one of the kit's own outranks. An empty
@@ -5431,21 +5401,18 @@ class RK29_KitLint
 		array<string> weaponIds = {};
 		map<string, ref array<string>> kindsByGun = new map<string, ref array<string>>();
 
+		array<string> names = {};
+		comp.CollectListNames(names);
+		foreach (string listId : names)
+		{
+			if (!outRefs.Contains(listId))
+				outRefs.Insert(listId);
+		}
+
 		array<RK29_ChoiceGroup> stated = {};
-		comp.Collect(stated);
+		comp.CollectSlots(stated);
 		foreach (RK29_ChoiceGroup g : stated)
 		{
-			if (!g)
-				continue;
-
-			string refId = g.RefId();
-			if (refId != "")
-			{
-				if (!outRefs.Contains(refId))
-					outRefs.Insert(refId);
-				continue;
-			}
-
 			if (g.m_sId == "")
 				continue;
 			if (!outRefs.Contains(g.m_sId))

@@ -468,10 +468,8 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The groups the composition states, in one walk over its four sections, authored
-	//! order: a *Ref element resolves through the catalogs, anything else is the definition
-	//! itself.
-	//! Every id, inline ones included, goes through substitution.
+	//! What the composition states: its weapon and clothing slots, then the lists it names. Every id,
+	//! a slot's included, goes through substitution.
 	protected static void CollectKitLevelGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
 		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
 		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
@@ -480,66 +478,54 @@ class RK29_KitResolve
 		if (!comp)
 			return;
 
-		array<RK29_ChoiceGroup> all = {};
-		comp.Collect(all);
-
-		foreach (RK29_ChoiceGroup g : all)
+		array<RK29_ChoiceGroup> slots = {};
+		comp.CollectSlots(slots);
+		foreach (RK29_ChoiceGroup slot : slots)
 		{
-			if (!g)
+			// parked before anything is asked of it: a shelved slot owes no id
+			if (IsParked(slot))
 				continue;
-
-			string refId = g.RefId();
-			if (refId != "")
+			if (slot.m_sId == "")
 			{
-				string useId;
-				if (!SubstitutedGroupId(subs, "", refId, useId))
-					continue;
-
-				RK29_ChoiceGroup def = setup.FindChoiceGroup(useId);
-				if (!def)
-				{
-					ComplainOnce(string.Format("[RK29] config ERROR - choice group '%1' referenced"
-						+ " by %2 is not in any catalog", useId, cls.m_sKitName), LogLevel.ERROR);
-					continue;
-				}
-				if (IsParked(def))
-					continue;
-				TryInsertGroup(outGroups, def, factionKey, setup, withheld);
+				ComplainOnce(string.Format("[RK29] config ERROR - slot without an id in %1's"
+					+ " composition - skipped, it cannot be addressed", cls.m_sKitName),
+					LogLevel.ERROR);
 				continue;
 			}
 
-			// parked before anything is asked of it: a shelved inline group owes no id
-			if (IsParked(g))
+			string slotUseId;
+			if (!SubstitutedGroupId(subs, "", slot.m_sId, slotUseId))
 				continue;
-			if (g.m_sId == "")
-			{
-				ComplainOnce(string.Format("[RK29] config ERROR - inline choice group without an"
-					+ " id in %1's composition - skipped, it cannot be addressed",
-					cls.m_sKitName), LogLevel.ERROR);
-				continue;
-			}
-
-			string ownUseId;
-			if (!SubstitutedGroupId(subs, "", g.m_sId, ownUseId))
-				continue;
-			if (ownUseId != g.m_sId)
-			{
-				RK29_ChoiceGroup swapped = setup.FindChoiceGroup(ownUseId);
-				if (!swapped)
-				{
-					ComplainOnce(string.Format("[RK29] config ERROR - choice group '%1'"
-						+ " substituted for '%2' in %3 is not in any catalog",
-						ownUseId, g.m_sId, cls.m_sKitName), LogLevel.ERROR);
-					continue;
-				}
-				if (IsParked(swapped))
-					continue;
-				TryInsertGroup(outGroups, swapped, factionKey, setup, withheld);
-				continue;
-			}
-
-			TryInsertGroup(outGroups, g, factionKey, setup, withheld);
+			if (slotUseId == slot.m_sId)
+				TryInsertGroup(outGroups, slot, factionKey, setup, withheld);
+			else
+				InsertCatalogGroup(outGroups, slotUseId, cls.m_sKitName, factionKey, setup, withheld);
 		}
+
+		array<string> names = {};
+		comp.CollectListNames(names);
+		foreach (string listId : names)
+		{
+			string useId;
+			if (SubstitutedGroupId(subs, "", listId, useId))
+				InsertCatalogGroup(outGroups, useId, cls.m_sKitName, factionKey, setup, withheld);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void InsertCatalogGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
+		string groupId, string namedBy, string factionKey, notnull RK29_KitSetup setup,
+		notnull RK29_TagsOff withheld)
+	{
+		RK29_ChoiceGroup def = setup.FindChoiceGroup(groupId);
+		if (!def)
+		{
+			ComplainOnce(string.Format("[RK29] config ERROR - list '%1' named by %2 is not in any"
+				+ " catalog", groupId, namedBy), LogLevel.ERROR);
+			return;
+		}
+		if (!IsParked(def))
+			TryInsertGroup(outGroups, def, factionKey, setup, withheld);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -557,19 +543,9 @@ class RK29_KitResolve
 			foreach (string addId : step.m_aAddGroups)
 			{
 				string useAddId;
-				if (!SubstitutedGroupId(subs, "", addId, useAddId))
-					continue;
-				RK29_ChoiceGroup added = setup.FindChoiceGroup(useAddId);
-				if (!added)
-				{
-					ComplainOnce(string.Format("[RK29] config ERROR - choice group '%1' added by"
-						+ " override '%2' for %3 is not in any catalog", useAddId, step.m_sId,
-						cls.m_sKitName), LogLevel.ERROR);
-					continue;
-				}
-				if (IsParked(added))
-					continue;
-				TryInsertGroup(outGroups, added, factionKey, setup, withheld);
+				if (SubstitutedGroupId(subs, "", addId, useAddId))
+					InsertCatalogGroup(outGroups, useAddId, cls.m_sKitName + " override " + step.m_sId,
+						factionKey, setup, withheld);
 			}
 		}
 	}
@@ -2868,7 +2844,7 @@ class RK29_KitResolve
 		notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		RK29_ContentsResult result = new RK29_ContentsResult();
-		RK29_ResolvedGroup g = ContentsTarget(change, groups);
+		RK29_ResolvedGroup g = FindGroupOwnedBy(groups, "", change.m_sGroup);
 		result.m_Group = g;
 		if (!g)
 			return result;
@@ -2915,38 +2891,12 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static RK29_ResolvedGroup ContentsTarget(notnull RK29_OverrideContents change,
-		notnull array<ref RK29_ResolvedGroup> groups)
-	{
-		if (change.m_sSlot == "")
-		{
-			if (change.m_sGroup == "")
-				return null;
-			return FindGroupOwnedBy(groups, "", change.m_sGroup);
-		}
-
-		foreach (RK29_ResolvedGroup g : groups)
-		{
-			if (g && g.m_sWornSlot == change.m_sSlot)
-				return g;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool ContentsReach(notnull RK29_OverrideContents change,
-		notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
-	{
-		return change.m_sSlot != "" || TargetReaches(g, e, change.m_sGroup, "");
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected static bool RemoveFromGroup(string entryId, notnull RK29_OverrideContents change,
 		notnull RK29_ResolvedGroup g)
 	{
 		if (entryId == NONE_ENTRY)
 		{
-			if (change.m_sSlot == "" && g.m_sId != change.m_sGroup)
+			if (g.m_sId != change.m_sGroup)
 				return false;
 			bool allowed = g.m_bAllowEmpty;
 			g.m_bAllowEmpty = false;
@@ -2954,7 +2904,7 @@ class RK29_KitResolve
 		}
 
 		RK29_ResolvedEntry e = g.FindEntry(entryId);
-		if (!e || !ContentsReach(change, g, e))
+		if (!e || !TargetReaches(g, e, change.m_sGroup, ""))
 			return false;
 
 		g.m_aEntries.RemoveOrdered(g.m_aEntries.Find(e));
