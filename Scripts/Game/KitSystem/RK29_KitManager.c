@@ -42,6 +42,7 @@ class RK29_KitManager
 			return null;
 		return s_Instance.m_Setup;
 	}
+
 	//------------------------------------------------------------------------------------------------
 	RK29_KitRegistry Kits()
 	{

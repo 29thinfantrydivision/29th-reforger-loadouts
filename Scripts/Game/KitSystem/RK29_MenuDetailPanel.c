@@ -46,7 +46,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//------------------------------------------------------------------------------------------------
 	void Init(notnull RK29_LoadoutMenu menu, Widget colDetail, ScrollLayoutWidget detailScroll,
 		TextWidget detailTitle, Widget titleBand)
 	{
@@ -106,12 +105,12 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		ClearInnerFold();
 	}
 
+	//------------------------------------------------------------------------------------------------
 	string OpenAttachmentGroup()
 	{
 		return m_sOpenAttachmentGroup;
 	}
 
-	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! Which section of the open panel is unfolded, set from outside for one case only: the tile
 	//! column's garment link, which opens a garment panel with the section it stands for already

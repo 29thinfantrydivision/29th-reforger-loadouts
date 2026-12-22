@@ -137,6 +137,7 @@ class RK29_MenuPanel
 			plate.SetVisible(lit);
 	}
 
+	//------------------------------------------------------------------------------------------------
 	//! Every per-entry mark on the row standing for one entry: the donor bar and the badge.
 	protected void ShowEntryMarks(notnull Widget row, RK29_ResolvedEntry e)
 	{
@@ -230,7 +231,6 @@ class RK29_MenuPanel
 		Tip(target, RK29_MenuWords.BlockedTipOf(m_Edit.Groups(), g, e));
 	}
 
-	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! On the panel, not on the handler: a click can rebuild the column, which frees the handler.
 	protected void OnButtonClicked(SCR_ModularButtonComponent comp)

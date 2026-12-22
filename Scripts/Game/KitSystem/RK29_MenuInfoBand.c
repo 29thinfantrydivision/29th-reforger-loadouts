@@ -19,6 +19,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		m_SavedKits.Init(menu, menu.Root());
 	}
 
+	//------------------------------------------------------------------------------------------------
 	RK29_MenuSavedKits SavedKits()
 	{
 		return m_SavedKits;
@@ -31,6 +32,14 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		ForgetRows();
 		m_wColInfo = null;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	override void ForgetRows()
+	{
+		super.ForgetRows();
+		m_SavedKits.ForgetRows();
+	}
+
 	//============================================================================================
 	// Kit info
 	//============================================================================================
@@ -44,7 +53,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		if (!m_wColInfo)
 			return;
 
-		m_SavedKits.Forget();
+		m_SavedKits.LetGo();
 		m_Menu.HoverTip().HideHoverTip();
 		RK29_WidgetUtil.ClearChildren(m_wColInfo);
 		ForgetRows();

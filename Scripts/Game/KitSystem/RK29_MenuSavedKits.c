@@ -58,18 +58,23 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 
 		m_RowMenu.Teardown();
 		m_Drag.Teardown();
-		Forget();
+		ForgetRows();
 		m_mStale.Clear();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Before the rows go: the open menu hangs under one, and a drag has faded one.
-	void Forget()
+	void LetGo()
 	{
 		m_bRebuildOwed = false;
 		m_RowMenu.Close();
 		m_Drag.Cancel();
-		ForgetRows();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void ForgetRows()
+	{
+		super.ForgetRows();
 		m_aNames.Clear();
 		m_aAnchors.Clear();
 	}

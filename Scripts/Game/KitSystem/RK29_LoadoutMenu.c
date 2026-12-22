@@ -512,6 +512,7 @@ class RK29_LoadoutMenu
 			s_Instance = null;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	RK29_KitEdit Edit()
 	{
 		return m_Edit;
@@ -610,6 +611,7 @@ class RK29_LoadoutMenu
 	{
 		GetGame().GetCallqueue().CallLater(AfterPickChangedDeferred, 0, false);
 	}
+
 	//------------------------------------------------------------------------------------------------
 	//! Before the tiles, which picture the guns on this body, and the info band, which weighs it. A body
 	//! that could not be dressed is taken away, not left in the last kit.
@@ -648,6 +650,7 @@ class RK29_LoadoutMenu
 		return true;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	protected void AfterPickChangedDeferred()
 	{
 		if (m_bTornDown)
@@ -737,5 +740,4 @@ class RK29_LoadoutMenu
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: applying '%1' picks='%2'",
 			kit.m_sName, wire));
 	}
-
 }

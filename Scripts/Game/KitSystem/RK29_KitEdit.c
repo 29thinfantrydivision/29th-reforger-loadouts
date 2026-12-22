@@ -216,6 +216,7 @@ class RK29_KitEdit
 		return seated.m_sId;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	//! The id of the gun picked, "" for none.
 	string GunOf(notnull RK29_ResolvedGroup g)
 	{
@@ -229,7 +230,6 @@ class RK29_KitEdit
 		return gun.m_sWeapon;
 	}
 
-	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! Null where there is only one variant, and so nothing to choose.
 	RK29_ResolvedGroup VariantChoiceOf(string setId)

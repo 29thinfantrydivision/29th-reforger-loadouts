@@ -703,6 +703,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		return AvailableNoteOf(g);
 	}
 
+	//------------------------------------------------------------------------------------------------
 	//! The padlock on a tile's caption: nothing behind the tile can be changed. A gun and a gear set open a
 	//! panel of what they bring, so that has to be fixed as well. A slot answering with no gun is locked.
 	protected bool TileLocked(notnull RK29_ResolvedGroup g)
@@ -738,7 +739,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		return true;
 	}
 
-	//------------------------------------------------------------------------------------------------
 	//------------------------------------------------------------------------------------------------
 	//! One "4x [render]" chip per item a counted group is issuing, in offer order; an entry the picks
 	//! hold at zero is not shown. The chip's preview is layout-authored like every ItemPreviewWidget

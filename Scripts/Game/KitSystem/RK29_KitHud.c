@@ -359,6 +359,7 @@ class RK29_KitHud
 		lines.Insert(added);
 		return added;
 	}
+
 	//------------------------------------------------------------------------------------------------
 	//! A zero in the optics column is hidden - same judgement on the totals line as on a kit one.
 	protected Widget StampRow(WorkspaceWidget ws, Widget parent, string label, int alive,

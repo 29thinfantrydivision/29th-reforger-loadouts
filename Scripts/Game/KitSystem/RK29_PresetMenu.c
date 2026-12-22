@@ -286,6 +286,7 @@ class RK29_PresetMenu
 		return fresh;
 	}
 
+	//------------------------------------------------------------------------------------------------
 	//! The saved kit the open menu was for, and closes it.
 	string Take()
 	{
@@ -293,6 +294,7 @@ class RK29_PresetMenu
 		Close();
 		return preset;
 	}
+
 	//------------------------------------------------------------------------------------------------
 	//! Positioned in the layer's own space (DPIUnscaled, because FrameSlot works in layout units),
 	//! the same move the hover tip makes. Right-aligned with the anchor and hanging below it, so the
