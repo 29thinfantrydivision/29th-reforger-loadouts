@@ -22,11 +22,8 @@ class RK29_AttachmentPass
 	//! Optic_Infratech1tws, which carries a live RIS1913-Short seat and would need
 	//! mount-before-optic ordering.
 	static void ApplyAttachmentOrders(notnull SCR_InventoryStorageManagerComponent manager,
-		notnull map<int, IEntity> slotEntities, array<ref RK29_AttachmentOrder> orders)
+		notnull map<int, IEntity> slotEntities, notnull array<ref RK29_AttachmentOrder> orders)
 	{
-		if (!orders)
-			return;
-
 		for (int pass = 0; pass < 2; pass++)
 		{
 			foreach (RK29_AttachmentOrder order : orders)

@@ -34,9 +34,7 @@ class RK29_PendingApply
 	int m_iGen;             // apply generation this was queued under; stale = abandon
 	ref RK29_PlayerSelection m_Selection; // committed only when the re-dress runs
 	ref RK29_KitStruct m_Kit;     // unedited, for the line that names the kit in the log
-	ref RK29_KitStruct m_Edited;  // what actually gets applied
-	ref array<ref RK29_AttachmentOrder> m_aOrders; // every attachment decision, bound to its own weapon
-	ref map<int, ref array<ref RK29_LoadedPick>> m_mLoadedMags; // weapon slot -> the rounds it starts loaded with
+	ref RK29_ResolvedKit m_Resolved;  // what actually gets applied
 	int m_iStance;
 	float m_fDynStance;
 	int m_iHeldSlot;        // weapon slot that was drawn, resolved to an RplId after the apply
@@ -844,8 +842,8 @@ class RK29_KitManager
 		// otherwise is not one this server issues. Dropped rather than clamped: the player's own menu
 		// has already told them which group is short, and quietly issuing something else would put
 		// gear on the body that nobody chose
-		RK29_KitOffer asked = RK29_OfferBuilder.Build(sideKit, m_Setup, sel.m_aPicks);
-		string shortGroup = asked.FirstUnderMinGroup();
+		RK29_KitOffer offer = RK29_OfferBuilder.Build(sideKit, m_Setup, sel.m_aPicks);
+		string shortGroup = offer.FirstUnderMinGroup();
 		if (shortGroup != "")
 		{
 			Print(string.Format("[RK29] kit request refused - '%1' picks leave group '%2' under its"
@@ -853,16 +851,10 @@ class RK29_KitManager
 			return;
 		}
 
-		// resolve once: the same resolved kit dresses the body and feeds the client's preview
-		RK29_KitStruct edited;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		array<ref RK29_AttachmentOrder> orders;
-		ResolveSelection(kit, sideKit, sel, edited, loadedMags, orders);
-
 		// a living body commits when its re-dress runs, so an apply cancelled over busy hands, a
 		// death or a respawn during the wait leaves the old kit as the stash too
 		if (alive)
-			QueueLiveApply_S(playerId, character, kit, sel, edited, orders, loadedMags);
+			QueueLiveApply_S(playerId, character, kit, sel, Resolve(kit, offer));
 		else
 			CommitSelection_S(playerId, kit, sel);
 	}
@@ -979,9 +971,7 @@ class RK29_KitManager
 	//! Queue the re-dress of a living body and snapshot what the client needs to be put back as
 	//! found.
 	protected void QueueLiveApply_S(int playerId, notnull SCR_ChimeraCharacter character,
-		notnull RK29_KitStruct kit, notnull RK29_PlayerSelection sel, RK29_KitStruct edited,
-		array<ref RK29_AttachmentOrder> orders,
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags)
+		notnull RK29_KitStruct kit, notnull RK29_PlayerSelection sel, notnull RK29_ResolvedKit resolved)
 	{
 		// remember drawn-weapon slot + stance so the client can restore both after
 		int heldSlot = -1;
@@ -1028,9 +1018,7 @@ class RK29_KitManager
 		pending.m_iGen = BumpApplyGen(playerId);
 		pending.m_Selection = sel;
 		pending.m_Kit = kit;
-		pending.m_Edited = edited;
-		pending.m_aOrders = orders;
-		pending.m_mLoadedMags = loadedMags;
+		pending.m_Resolved = resolved;
 		pending.m_iStance = stance;
 		pending.m_fDynStance = dynStance;
 		pending.m_iHeldSlot = heldSlot;
@@ -1064,21 +1052,14 @@ class RK29_KitManager
 		// the base is what the choice groups lay over; m_mKits keeps a separate copy resolved to
 		// its defaults, so no reader can reach in and edit the shared base
 		m_mKitsBase.Set(kitName, composed);
-		composed = composed.DeepCopy();
 
 		// choice groups at their defaults, so every m_mKits reader sees what a choiceless request
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
-		RK29_KitOffer offer = RK29_OfferBuilder.Build(sideKit, m_Setup, null);
+		RK29_KitOffer offer = OfferFor(kitName, null);
 		if (Replication.IsServer())
 			RK29_LintClothes.VerifyWornStarts(sideKit, m_Setup);
-		if (!offer.m_aGroups.IsEmpty())
-		{
-			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
-			array<ref RK29_AttachmentOrder> defaultOrders = {};
-			RK29_KitIssue.Apply(composed, offer, defaultLoadedMags, defaultOrders);
-		}
-
-		return composed;
+		RK29_ResolvedKit resolved = RK29_KitIssue.Resolve(composed, offer);
+		return resolved.m_Kit;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1176,13 +1157,10 @@ class RK29_KitManager
 		if (!kit)
 			return false;
 
-		RK29_KitStruct edited;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		array<ref RK29_AttachmentOrder> orders;
-		ResolveSelection(kit, m_Setup.FindKit(sel.m_sKitName), sel, edited, loadedMags, orders);
+		RK29_ResolvedKit resolved = Resolve(kit, OfferFor(sel.m_sKitName, sel.m_aPicks));
 
 		array<ResourceName> droppedItems;
-		if (!RK29_KitApply.Apply_S(body, edited, droppedItems, loadedMags, orders, playerId))
+		if (!RK29_KitApply.Apply_S(body, resolved, droppedItems, playerId))
 		{
 			// a body with no inventory to dress: nothing applied, so nothing claimed
 			Print(string.Format("[RK29] spawn apply failed hard for player %1 - body left as"
@@ -1194,7 +1172,7 @@ class RK29_KitManager
 		LogApplied_S(playerId, sel.m_sKitName, "spawn");
 		// nothing stamps the body here - ApplyTraits_S is the one owner of the stamp
 
-		RequestSpawnDraw_S(playerId, body, edited);
+		RequestSpawnDraw_S(playerId, body, resolved.m_Kit);
 
 		m_mSpawnApplied_S.Set(playerId, BumpApplyGen(playerId));
 		return true;
@@ -1331,8 +1309,8 @@ class RK29_KitManager
 		// restore below still runs: the old weapon is intact and goes back into the hand. Place
 		// has already logged the refusal
 		array<ResourceName> droppedItems;
-		bool applied = RK29_KitApply.Apply_S(character, pending.m_Edited, droppedItems,
-			pending.m_mLoadedMags, pending.m_aOrders, pending.m_iPlayerId);
+		bool applied = RK29_KitApply.Apply_S(character, pending.m_Resolved, droppedItems,
+			pending.m_iPlayerId);
 		if (applied)
 		{
 			NotifyDropped_S(pending.m_iPlayerId, droppedItems);
@@ -1356,7 +1334,7 @@ class RK29_KitManager
 
 		RK29_KitStruct dressed;
 		if (applied)
-			dressed = pending.m_Edited;
+			dressed = pending.m_Resolved.m_Kit;
 
 		SCR_PlayerController pc = PlayerControllerOf(pending.m_iPlayerId);
 		if (pc)
@@ -1573,132 +1551,34 @@ class RK29_KitManager
 	// ================================================================= resolution & preview
 
 	//------------------------------------------------------------------------------------------------
-	//! Selection -> edited struct + everything the apply pass has to hang off the guns.
-	//! loadedMags is always a map, empty when nothing was chosen; each weapon slot keys a list,
-	//! because an underbarrel launcher is a second chamber on the same gun. orders is the one
-	//! attachment channel - optics, bayonets and Nones alike - each bound to the weapon slot of
-	//! the gun whose definition owns the group; three parallel outputs could only speak about the
-	//! primary, which is why a SMAW in slot 1 never got its sight.
-	protected void ResolveSelection(RK29_KitStruct kit, RK29_SideKit sideKit, RK29_PlayerSelection sel,
-		out RK29_KitStruct edited,
-		out map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		out array<ref RK29_AttachmentOrder> orders)
+	//! Null for a kit no roster holds.
+	protected RK29_KitOffer OfferFor(string kitName, array<ref RK29_ChoicePick> picks)
 	{
-		orders = {};
-		loadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
+		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		if (!sideKit)
+			return null;
+		return RK29_OfferBuilder.Build(sideKit, m_Setup, picks);
+	}
 
+	//------------------------------------------------------------------------------------------------
+	protected RK29_ResolvedKit Resolve(notnull RK29_KitStruct kit, RK29_KitOffer offer)
+	{
 		RK29_KitStruct base = m_mKitsBase.Get(kit.m_sKitName);
 		if (!base)
 			base = kit;
-
-		// the copy is the point: the group path mutates what it is handed, and the base is shared
-		edited = base.DeepCopy();
-
-		array<ref RK29_ResolvedGroup> offer = {};
-		// the claim Apply just made, asked again: the irons-only guarantee speaks per slot
-		map<string, int> weaponIdSlots = new map<string, int>();
-		if (sideKit)
-		{
-			RK29_KitOffer built = RK29_OfferBuilder.Build(sideKit, m_Setup, sel.m_aPicks);
-			offer = built.m_aGroups;
-			if (!offer.IsEmpty())
-			{
-				RK29_KitIssue.Apply(edited, built, loadedMags, orders);
-
-				map<string, int> groupSlots = new map<string, int>();
-				RK29_WeaponClaims.BuildWeaponSlotMap(offer, sel.m_aPicks, m_Setup,
-					groupSlots, weaponIdSlots);
-			}
-		}
-
-		AddIronsOnlyOrders(offer, weaponIdSlots, orders);
+		return RK29_KitIssue.Resolve(base, offer);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The irons-only guarantee, per weapon slot. A gun whose offer names no optics group for it
-	//! gets an unqualified None on its own slot, stripping whatever sight its prefab spawned
-	//! with, so config stays the whole truth. Coverage is per slot because ownership is: one
-	//! kit-wide "somebody offers optics" bool read a launcher's group as covering the primary.
-	protected void AddIronsOnlyOrders(notnull array<ref RK29_ResolvedGroup> offer,
-		notnull map<string, int> weaponIdSlots, notnull array<ref RK29_AttachmentOrder> orders)
+	//! Client-side preview only - nothing is stored and nothing is sent. It answers on a client with
+	//! no round trip because the kits and the setup are built on every machine at boot. Null for a
+	//! kit this machine does not have.
+	RK29_ResolvedKit RK29_ResolvePreviewKit(string kitName, array<ref RK29_ChoicePick> picks)
 	{
-		array<int> claimedSlots = {};
-		for (int i = 0, n = weaponIdSlots.Count(); i < n; i++)
-		{
-			int claimed = weaponIdSlots.GetElement(i);
-			if (!claimedSlots.Contains(claimed))
-				claimedSlots.Insert(claimed);
-		}
-		// an offer that claimed no slot is a kit whose weapons came from its composition, and the
-		// primary is still the one gun it can have an opinion about
-		if (claimedSlots.IsEmpty())
-			claimedSlots.Insert(0);
-
-		array<int> coveredSlots = {};
-		foreach (RK29_ResolvedGroup opticGroup : offer)
-		{
-			if (!opticGroup || !opticGroup.m_bIsOpticsPoint)
-				continue;
-
-			int coveredSlot;
-			if (!RK29_WeaponClaims.CoveredSlotOf(opticGroup, weaponIdSlots, coveredSlot))
-				continue;
-
-			if (!coveredSlots.Contains(coveredSlot))
-				coveredSlots.Insert(coveredSlot);
-		}
-
-		foreach (int weaponSlot : claimedSlots)
-		{
-			if (coveredSlots.Contains(weaponSlot))
-				continue;
-
-			RK29_AttachmentOrder ironsOnly = new RK29_AttachmentOrder();
-			ironsOnly.m_iOwnerSlot = weaponSlot;
-			orders.Insert(ironsOnly);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Client-side preview only - nothing is stored and nothing is sent; the selection it builds
-	//! never reaches m_mSelections, the stash or the wire. It answers on a client with no round
-	//! trip because m_mKits, m_mKitsBase and m_Setup are built on every machine at boot. The
-	//! orders and loaded magazines come back out because the mannequin is dressed by the real
-	//! apply pass and then weighed.
-	bool RK29_ResolvePreviewKit(string kitName, array<ref RK29_ChoicePick> picks,
-		out RK29_KitStruct edited,
-		out array<ref RK29_AttachmentOrder> orders,
-		out map<int, ref array<ref RK29_LoadedPick>> loadedMags)
-	{
-		edited = null;
-		orders = null;
-		loadedMags = null;
-
-		if (!m_Setup || kitName == "")
-			return false;
-
 		RK29_KitStruct kit = m_mKits.Get(kitName);
-		if (!kit)
-			return false;
-
-		// copied rather than aliased, so the resolver cannot hand the menu's live array on
-		RK29_PlayerSelection sel = new RK29_PlayerSelection();
-		sel.m_sKitName = kitName;
-		if (picks)
-		{
-			foreach (RK29_ChoicePick pick : picks)
-			{
-				if (pick)
-					sel.m_aPicks.Insert(pick);
-			}
-		}
-
-		map<int, ref array<ref RK29_LoadedPick>> resolvedMags;
-		array<ref RK29_AttachmentOrder> resolvedOrders;
-		ResolveSelection(kit, m_Setup.FindKit(kitName), sel, edited, resolvedMags, resolvedOrders);
-		orders = resolvedOrders;
-		loadedMags = resolvedMags;
-		return edited != null;
+		if (!m_Setup || !kit)
+			return null;
+		return Resolve(kit, OfferFor(kitName, picks));
 	}
 
 	//------------------------------------------------------------------------------------------------

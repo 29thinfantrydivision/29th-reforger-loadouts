@@ -25,11 +25,8 @@ modded class SCR_LoadoutPreviewComponent
 		if (!ent)
 			return ent;
 
-		RK29_KitStruct kit;
-		array<ref RK29_AttachmentOrder> orders;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		if (!RK29_StashedLoadoutUIInfo.ResolvePreviewLoadout(loadout, kit, orders, loadedMags)
-			|| !kit)
+		RK29_ResolvedKit resolved = RK29_StashedLoadoutUIInfo.ResolvePreviewLoadout(loadout);
+		if (!resolved)
 		{
 			// not ours: vanilla's body is already presented, so drop the one we were holding
 			RK29_ClearPreviewBody();
@@ -42,7 +39,7 @@ modded class SCR_LoadoutPreviewComponent
 		// Already wearing this. super's else-branch has just put an undressed prefab body in the
 		// widget (SCR_LoadoutPreviewComponent.c:179), so ours still has to be handed back - it is the
 		// spawn and the dress that are skipped, never the handover.
-		string sig = RK29_PreviewSignature(loadout, kit);
+		string sig = RK29_PreviewSignature(loadout, resolved.m_Kit);
 		if (sig == m_sRK29PreviewSig && m_RK29PreviewBody && !m_RK29PreviewBody.IsDeleted())
 		{
 			m_PreviewManager.SetPreviewItem(m_wPreview, m_RK29PreviewBody, attributes, true);
@@ -53,7 +50,7 @@ modded class SCR_LoadoutPreviewComponent
 		if (!body)
 			return ent;
 
-		RK29_MannequinDress.ApplyLoaded(body, kit, loadedMags, orders,
+		RK29_MannequinDress.ApplyLoaded(body, resolved,
 			"deploy preview '" + RK29_StashedLoadoutUIInfo.ResolveName(loadout) + "'");
 
 		// present the new body before dropping the old one, so the render manager is never left

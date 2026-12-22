@@ -239,8 +239,7 @@ class RK29_MenuRowKit
 	//! The body slot the kit will actually dress with this weapon; the grenade slot and the
 	//! unplaceable fall through to WEAPON. Numbering off the display order instead was the whole bug,
 	//! and no group may override this with an authored caption of its own. 0/1/2 mean what
-	//! RK29_WeaponClaims.ClaimSlot made them mean - RK29_WeaponClaims.BuildWeaponSlotMap fills the map
-	//! this index is read out of.
+	//! RK29_WeaponClaims made them mean.
 	static string SlotCaptionOf(int slot)
 	{
 		if (slot == 0)

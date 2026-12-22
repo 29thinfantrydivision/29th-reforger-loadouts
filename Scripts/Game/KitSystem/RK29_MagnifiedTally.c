@@ -31,26 +31,20 @@ class RK29_MagnifiedTally
 		if (!sideKit || !setup)
 			return 0;
 
-		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, picks).m_aGroups;
-		if (offer.IsEmpty())
+		RK29_KitOffer offer = RK29_OfferBuilder.Build(sideKit, setup, picks);
+		if (offer.m_aGroups.IsEmpty())
 			return 0;
 
 		outOffered = true;
 
-		// an optics group names its owner by weapon id and a seat is a body slot, so both go
-		// through one walk
-		map<string, int> groupSlots = new map<string, int>();
-		map<string, int> weaponIdSlots = new map<string, int>();
-		RK29_WeaponClaims.BuildWeaponSlotMap(offer, picks, setup, groupSlots, weaponIdSlots);
-
 		array<int> magnifiedSlots = {};
-		foreach (RK29_ResolvedGroup g : offer)
+		foreach (RK29_ResolvedGroup g : offer.m_aGroups)
 		{
 			if (!g || !g.m_bIsOpticsPoint)
 				continue;
 
 			int slot;
-			if (!RK29_WeaponClaims.CoveredSlotOf(g, weaponIdSlots, slot))
+			if (!offer.Claims().SlotFor(g, slot))
 				continue;
 			if (magnifiedSlots.Contains(slot))
 				continue;

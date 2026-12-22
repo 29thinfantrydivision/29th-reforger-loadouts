@@ -4,39 +4,16 @@
 class RK29_ChamberOrders
 {
 	//------------------------------------------------------------------------------------------------
-	//! One loader order per chamber: a second pool feeding it would load it twice, the last Seat winning.
-	static bool HasLoaderOrder(notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		int slot, bool underbarrel)
-	{
-		array<ref RK29_LoadedPick> forSlot = loadedMags.Get(slot);
-		if (!forSlot)
-			return false;
-		foreach (RK29_LoadedPick pick : forSlot)
-		{
-			if (pick && pick.m_Loader && pick.m_bUnderbarrel == underbarrel)
-				return true;
-		}
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! round = the prefab of the row loaded, for a Seat that reads its type; empty on a zero order.
-	static RK29_LoadedPick AddLoaderOrder(notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		int slot, notnull RK29_WeaponLoader loader, int rounds, bool underbarrel, ResourceName round)
+	static RK29_LoadedPick AddLoaderOrder(notnull RK29_ResolvedKit resolved, int slot,
+		notnull RK29_WeaponLoader loader, int rounds, bool underbarrel, ResourceName round)
 	{
 		RK29_LoadedPick order = new RK29_LoadedPick();
 		order.m_Loader = loader;
 		order.m_iRounds = rounds;
 		order.m_bUnderbarrel = underbarrel;
 		order.m_sPrefab = round;
-
-		array<ref RK29_LoadedPick> forSlot = loadedMags.Get(slot);
-		if (!forSlot)
-		{
-			forSlot = {};
-			loadedMags.Set(slot, forSlot);
-		}
-		forSlot.Insert(order);
+		resolved.Load(slot, order);
 		return order;
 	}
 
@@ -57,12 +34,12 @@ class RK29_ChamberOrders
 	//! taken as well-less, the guarantee holds and the clear runs. Nor is a disposable launcher ever
 	//! cleared: the round its prefab holds is the only one it has. A gun whose loader takes over its
 	//! chamber is emptied by that loader (a zero-round order): a plain clear deletes what it loads into.
-	static void ClearUnfedMuzzles(notnull array<ref RK29_ResolvedGroup> groups,
-		notnull map<string, ResourceName> weaponPrefabs, notnull map<string, int> weaponSlots,
-		notnull RK29_KitSetup setup, notnull map<int, ref array<ref RK29_LoadedPick>> outLoadedMags)
+	static void ClearUnfedMuzzles(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer)
 	{
+		RK29_KitSetup setup = offer.m_Context.m_Setup;
+		map<string, int> weaponSlots = offer.Claims().m_mSlotOfGun;
 		array<int> coveredSlots = {};
-		foreach (RK29_ResolvedGroup g : groups)
+		foreach (RK29_ResolvedGroup g : offer.m_aGroups)
 		{
 			// an ownerless group is a kit-level statement and speaks for no gun's chamber
 			if (!g || g.m_sOwnerWeapon == "")
@@ -90,50 +67,39 @@ class RK29_ChamberOrders
 			if (gun && gun.IsDisposable())
 				continue;
 
-			ResourceName prefab;
-			if (weaponPrefabs.Find(weaponId, prefab) && RK29_GunFacts.PresentsNoWell(prefab))
+			if (RK29_GunFacts.PresentsNoWell(offer.Claims().m_mGuns.Get(slot)))
 				continue;
 
 			RK29_WeaponLoader loader = setup.LoaderOf(weaponId);
 			if (loader && loader.TakesOver(RK29_ELoadedSeat.OWN_MUZZLE))
 			{
-				if (!HasLoaderOrder(outLoadedMags, slot, false))
-					AddLoaderOrder(outLoadedMags, slot, loader, 0, false, ResourceName.Empty);
+				if (!resolved.HasLoaderOrder(slot, false))
+					AddLoaderOrder(resolved, slot, loader, 0, false, ResourceName.Empty);
 				continue;
 			}
 
 			// an empty prefab and the gun's own muzzle: both fields already are that
-			RK29_LoadedPick clear = new RK29_LoadedPick();
-
-			array<ref RK29_LoadedPick> forSlot = outLoadedMags.Get(slot);
-			if (!forSlot)
-			{
-				forSlot = {};
-				outLoadedMags.Set(slot, forSlot);
-			}
-			forSlot.Insert(clear);
+			resolved.Load(slot, new RK29_LoadedPick());
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! The chosen round for one weapon, against that weapon's body slot. Emits nothing into the kit
-	//! - ApplyItemGroup has already taken this round off the ammo group's count.
+	//! - RK29_KitIssue has already taken this round off the ammo group's count.
 	//!
 	//! A chamber whose every row is at zero goes out with an empty prefab, since emitting no pick at
 	//! all means "leave the prefab default" - the one case SeatedLoadedEntry has nowhere to move the
 	//! mark to, and so the only way a kit fields an empty chamber. Appended,
 	//! not assigned: an M203 rifle answers two loaded groups on the same weapon slot.
-	static void ApplyLoadedGroup(notnull RK29_KitStruct kit, notnull RK29_ResolvedGroup g,
-		notnull array<ref RK29_ResolvedGroup> groups, array<ref RK29_ChoicePick> picks,
-		notnull RK29_KitSetup setup, ResourceName ownerPrefab,
-		notnull map<string, int> weaponSlots, notnull map<int, ref array<ref RK29_LoadedPick>> outLoadedMags)
+	static void ApplyLoadedGroup(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer,
+		notnull RK29_ResolvedGroup g)
 	{
 		int slot;
-		if (!weaponSlots.Find(g.m_sOwnerWeapon, slot))
+		if (!offer.Claims().m_mSlotOfGun.Find(g.m_sOwnerWeapon, slot))
 			return;
 
 		// a loader's chamber is ordered by ApplyCountedItemGroup, which hands it this mark
-		RK29_WeaponLoader loader = setup.LoaderOf(g.m_sOwnerWeapon);
+		RK29_WeaponLoader loader = offer.m_Context.m_Setup.LoaderOf(g.m_sOwnerWeapon);
 		if (loader && loader.TakesOver(g.m_eLoadedSeat))
 			return;
 
@@ -141,7 +107,7 @@ class RK29_ChamberOrders
 		// bare answer, so null means the selector has nothing left to chamber. It is also what moves
 		// the mark off a row the kit stopped carrying, so the empty-chamber branch below is reached
 		// only when every row feeding this chamber is at zero
-		RK29_ResolvedEntry chosen = RK29_LoadedChamber.SeatedLoadedEntry(groups, g, picks);
+		RK29_ResolvedEntry chosen = RK29_LoadedChamber.SeatedLoadedEntry(offer.m_aGroups, g, offer.m_aPicks);
 		if (!chosen)
 			return;
 
@@ -153,12 +119,12 @@ class RK29_ChamberOrders
 		// none, sending a zero-count grenade pick at the rifle's own well instead of the launcher.
 		// The group's own seat is the fallback for an entry naming no round at all.
 		ResourceName round = chosen.m_sPrefab;
-		RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(ownerPrefab, round);
+		RK29_ELoadedSeat seat = RK29_MagazineFacts.DeriveLoadedSeat(offer.Claims().m_mGuns.Get(slot), round);
 		if (seat == RK29_ELoadedSeat.NONE)
 			seat = g.m_eLoadedSeat;
 
 		ResourceName prefab = ResourceName.Empty;
-		if (RK29_LoadedChamber.CarriedCountOfLoaded(groups, g, chosen, picks) > 0)
+		if (RK29_LoadedChamber.CarriedCountOfLoaded(offer.m_aGroups, g, chosen, offer.m_aPicks) > 0)
 		{
 			prefab = round;
 			// asked for but unresolvable - a config fault, so nothing is ordered and the weapon
@@ -166,7 +132,7 @@ class RK29_ChamberOrders
 			if (prefab == ResourceName.Empty)
 			{
 				RK29_Log.Once(string.Format("[RK29] loaded magazine '%1' did not resolve for"
-					+ " '%2' (%3)", chosen.m_sId, g.m_sOwnerWeapon, kit.m_sKitName), LogLevel.WARNING);
+					+ " '%2' (%3)", chosen.m_sId, g.m_sOwnerWeapon, resolved.m_Kit.m_sKitName), LogLevel.WARNING);
 				return;
 			}
 		}
@@ -177,26 +143,19 @@ class RK29_ChamberOrders
 				return;
 
 			RK29_Log.Trace(string.Format("[RK29] '%1' is carried zero times - '%2' starts empty (%3)",
-				chosen.m_sId, g.m_sOwnerWeapon, kit.m_sKitName));
+				chosen.m_sId, g.m_sOwnerWeapon, resolved.m_Kit.m_sKitName));
 		}
 
 		RK29_LoadedPick decided = new RK29_LoadedPick();
 		decided.m_sPrefab = prefab;
 		decided.m_bUnderbarrel = seat == RK29_ELoadedSeat.UNDERBARREL;
-
-		array<ref RK29_LoadedPick> forSlot = outLoadedMags.Get(slot);
-		if (!forSlot)
-		{
-			forSlot = {};
-			outLoadedMags.Set(slot, forSlot);
-		}
-		forSlot.Insert(decided);
+		resolved.Load(slot, decided);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void AddSequenceOrder(notnull RK29_LoadContext ctx,
+	static void AddSequenceOrder(notnull RK29_ResolvedKit resolved, notnull RK29_LoadContext ctx,
 		notnull array<ref RK29_LoadRun> runs, int capacity, notnull RK29_WeaponLoader loader, int slot,
-		bool underbarrel, notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
+		bool underbarrel)
 	{
 		array<int> positions = {};
 		RK29_LoadOrder.Plan(ctx, runs, capacity, positions);
@@ -209,7 +168,7 @@ class RK29_ChamberOrders
 			sequence.Insert(LoadedRoundOf(ctx, entry));
 		}
 
-		RK29_LoadedPick order = AddLoaderOrder(loadedMags, slot, loader, sequence.Count(), underbarrel,
+		RK29_LoadedPick order = AddLoaderOrder(resolved, slot, loader, sequence.Count(), underbarrel,
 			sequence[0]);
 		order.m_aSequence = sequence;
 	}

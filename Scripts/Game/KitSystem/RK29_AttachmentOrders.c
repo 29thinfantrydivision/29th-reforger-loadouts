@@ -10,11 +10,10 @@ class RK29_AttachmentOrders
 	//!
 	//! Bound to the owner's weapon slot; a group with no owner means the primary.
 	static RK29_AttachmentOrder AttachmentOrderFor(notnull RK29_KitStruct kit,
-		notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup,
-		ResourceName ownerPrefab, notnull map<string, int> weaponSlots)
+		notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
-		ResourceName prefab = ResolveAttachmentChoice(kit, g, picks, setup, ownerPrefab);
-		if (prefab == ResourceName.Empty && !RK29_ChoicePicks.HasExplicitBarePick(picks, g.m_sId))
+		ResourceName prefab = ResolveAttachmentChoice(kit, offer, g);
+		if (prefab == ResourceName.Empty && !RK29_ChoicePicks.HasExplicitBarePick(offer.m_aPicks, g.m_sId))
 			return null;
 
 		ResourceName probe = prefab;
@@ -23,13 +22,10 @@ class RK29_AttachmentOrders
 		if (probe == ResourceName.Empty)
 			return null;
 
-		int slot = 0;
-		if (g.m_sOwnerWeapon != "")
-		{
-			if (!weaponSlots.Find(g.m_sOwnerWeapon, slot))
-				return null;
-		}
-		else if (!RK29_WeaponClaims.AnyWeaponClaimedSlot(weaponSlots, 0))
+		int slot;
+		if (!offer.Claims().SlotFor(g, slot))
+			return null;
+		if (!offer.Claims().m_mGuns.Contains(slot))
 		{
 			// no weapon in slot 0, so there is no gun for this kit-level statement to speak about;
 			// bound anyway it would aim at whatever the apply pass happens to seat there
@@ -47,11 +43,12 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void ClearBarredFittedParts(notnull RK29_KitStruct kit, notnull RK29_KitOffer offer,
-		notnull map<string, int> weaponSlots, notnull array<ref RK29_AttachmentOrder> outOrders)
+	//! Takes off what a gun's prefab arrives with but a fit rule or a tag keeps from it.
+	static void ClearBarredFittedParts(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer)
 	{
 		RK29_OfferContext ctx = offer.m_Context;
-		foreach (int slot, ResourceName weaponPrefab : kit.m_mWeapons)
+		map<string, int> weaponSlots = offer.Claims().m_mSlotOfGun;
+		foreach (int slot, ResourceName weaponPrefab : resolved.m_Kit.m_mWeapons)
 		{
 			string weaponId;
 			for (int i = 0, n = weaponSlots.Count(); i < n; i++)
@@ -75,7 +72,7 @@ class RK29_AttachmentOrders
 				order.m_iOwnerSlot = slot;
 				order.m_sPrefab = ResourceName.Empty;
 				order.m_sProbe = part;
-				outOrders.Insert(order);
+				resolved.m_aOrders.Insert(order);
 			}
 		}
 	}
@@ -85,13 +82,12 @@ class RK29_AttachmentOrders
 	//! an ownerless group gates against the primary. Empty for a deliberate None, an unresolvable
 	//! pick, and anything the gun refuses alike - the caller cannot tell those apart.
 	protected static ResourceName ResolveAttachmentChoice(notnull RK29_KitStruct kit,
-		notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks,
-		notnull RK29_KitSetup setup, ResourceName ownerPrefab)
+		notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
 		// the menu greys a blocked row rather than removing it, so a stale pick can still name it.
 		// It falls to the default, as ApplyExclusiveItemGroup's does: the menu drops the pick and
 		// previews the default, so answering None here would clear a seat the player saw filled
-		RK29_ResolvedEntry chosen = RK29_GroupAnswer.ExclusiveAnswer(g, picks);
+		RK29_ResolvedEntry chosen = RK29_GroupAnswer.ExclusiveAnswer(g, offer.m_aPicks);
 		if (!chosen)
 			return ResourceName.Empty;
 
@@ -107,9 +103,9 @@ class RK29_AttachmentOrders
 			return ResourceName.Empty;
 		}
 
-		ResourceName gun = ownerPrefab;
-		if (gun == ResourceName.Empty)
-			gun = kit.m_sPrimaryWeapon;
+		ResourceName gun = kit.m_sPrimaryWeapon;
+		if (g.m_sOwnerWeapon != "")
+			gun = offer.m_Context.m_Setup.WeaponPrefab(g.m_sOwnerWeapon);
 
 		// WeaponRejectsAttachment answers all three refusals: no seat, obstructed, prerequisite
 		// missing
@@ -139,5 +135,38 @@ class RK29_AttachmentOrders
 				return e.Mount();
 		}
 		return ResourceName.Empty;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every gun no optics group speaks for loses the sight its prefab arrived with, so the config
+	//! stays the whole truth. An offer with no gun in it is a kit whose guns came from its kit file,
+	//! and the primary is the one it can still speak for.
+	static void AddIronsOnlyOrders(notnull RK29_ResolvedKit resolved, RK29_KitOffer offer)
+	{
+		array<int> bare = {};
+		if (offer)
+		{
+			foreach (string gun, int claimed : offer.Claims().m_mSlotOfGun)
+				bare.Insert(claimed);
+		}
+		if (bare.IsEmpty())
+			bare.Insert(0);
+
+		if (offer)
+		{
+			foreach (RK29_ResolvedGroup g : offer.m_aGroups)
+			{
+				int covered;
+				if (g && g.m_bIsOpticsPoint && offer.Claims().SlotFor(g, covered))
+					bare.RemoveItemOrdered(covered);
+			}
+		}
+
+		foreach (int slot : bare)
+		{
+			RK29_AttachmentOrder ironsOnly = new RK29_AttachmentOrder();
+			ironsOnly.m_iOwnerSlot = slot;
+			resolved.m_aOrders.Insert(ironsOnly);
+		}
 	}
 }

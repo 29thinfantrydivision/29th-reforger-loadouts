@@ -104,6 +104,7 @@ class RK29_OfferContext
 					+ " override catalog", byName.m_sOverride), LogLevel.ERROR);
 		}
 	}
+
 	//------------------------------------------------------------------------------------------------
 	//! The list the kit draws from where it names `groupId`, on gun `owner` if a gun brings it. False
 	//! when a substitution takes the list away. The last one to cover it decides; an entry path is

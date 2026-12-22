@@ -56,7 +56,7 @@ class RK29_KitCompose
 
 	//------------------------------------------------------------------------------------------------
 	//! An ammo list into item batches, and the choice path's only exit - every group's picks arrive
-	//! here through RK29_KitIssue.ApplyItemGroup - so placement is decided once.
+	//! here through RK29_KitIssue - so placement is decided once.
 	//!
 	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
 	//! (a row naming a prefab), else the alias's.

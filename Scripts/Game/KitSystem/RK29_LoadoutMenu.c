@@ -923,28 +923,6 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The one preview resolve of a rebuild, at the head of the three flows that move the offer
-	//! (Open, AfterPickChanged, a kit switch): the mannequin and the weight row otherwise ask for
-	//! byte-identical answers in the same frame. False is handed on as null - the mannequin takes the
-	//! body away, the weight row stamps nothing.
-	protected bool ResolvePreview(out RK29_KitStruct edited,
-		out array<ref RK29_AttachmentOrder> orders,
-		out map<int, ref array<ref RK29_LoadedPick>> loadedMags)
-	{
-		edited = null;
-		orders = null;
-		loadedMags = null;
-
-		RK29_SideKit sideKit = CurrentKit();
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!sideKit || !mgr)
-			return false;
-
-		return mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, orders,
-			loadedMags);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The whole rebuild, in the one order all three flows that move the offer need. The order is
 	//! load-bearing: the tiles picture the body's guns and the weight row weighs the body itself, so
 	//! the body must carry the new kit before either is stamped. one resolve feeds all three, and the
@@ -972,12 +950,7 @@ class RK29_LoadoutMenu
 			&& !RK29_KitOffer.FindGroup(m_aOffer, m_Detail.SelectedWeaponGroup()))
 			m_Detail.SetSelectedWeaponGroup("");
 
-		RK29_KitStruct preview;
-		array<ref RK29_AttachmentOrder> orders;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		ResolvePreview(preview, orders, loadedMags);
-
-		DressMannequin(preview, orders, loadedMags);
+		DressMannequin();
 
 		if (rebuildKitColumn)
 			m_Tiles.BuildKitColumn();
@@ -1206,12 +1179,9 @@ class RK29_LoadoutMenu
 	//! him. The body carries the whole kit, cargo included - DressLoaded runs RK29_KitApply.Place,
 	//! the same pass a live soldier gets - about 14 ms a pick, the price of a right weight row. On
 	//! failure the body is taken away, not left dressed as the last kit.
-	protected void DressMannequin(RK29_KitStruct resolved,
-		array<ref RK29_AttachmentOrder> resolvedOrders,
-		map<int, ref array<ref RK29_LoadedPick>> resolvedMags)
+	protected void DressMannequin()
 	{
-		// kept for the Appearance tab, which needs the resolved clothing rather than the offer
-		m_PreviewKit = resolved;
+		m_PreviewKit = null;
 
 		RK29_SideKit sideKit = CurrentKit();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -1221,24 +1191,21 @@ class RK29_LoadoutMenu
 			return;
 		}
 
-		RK29_KitStruct edited = resolved;
-		array<ref RK29_AttachmentOrder> orders = resolvedOrders;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags = resolvedMags;
-		if (!edited)
+		RK29_ResolvedKit resolved = mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks);
+		if (!resolved)
 		{
-			if (!mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, orders,
-				loadedMags))
-			{
-				Print(string.Format("[RK29] loadout menu: mannequin skipped - '%1' did not"
-					+ " resolve", sideKit.m_sKitName), LogLevel.WARNING);
-				m_Mannequin.ClearMannequin();
-				return;
-			}
+			Print(string.Format("[RK29] loadout menu: mannequin skipped - '%1' did not"
+				+ " resolve", sideKit.m_sKitName), LogLevel.WARNING);
+			m_Mannequin.ClearMannequin();
+			return;
 		}
+
+		// kept for the Appearance tab, which needs the resolved clothing rather than the offer
+		m_PreviewKit = resolved.m_Kit;
 
 		// a dress that could not stand a body up takes the old one away rather than leaving the previous
 		// kit's soldier for the tiles to picture and the weight row to state
-		m_Mannequin.DressLoaded(sideKit.BodyPrefab(), edited, loadedMags, orders,
+		m_Mannequin.DressLoaded(sideKit.BodyPrefab(), resolved,
 			"mannequin '" + sideKit.m_sKitName + "'");
 	}
 

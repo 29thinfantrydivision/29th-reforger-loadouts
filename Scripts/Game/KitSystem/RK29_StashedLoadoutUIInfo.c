@@ -63,41 +63,19 @@ class RK29_StashedLoadoutUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit a Current Kit mannequin should wear, resolved the way the server will, with the
-	//! attachment orders and seated rounds the dress needs. Null picks means the kit at its defaults.
-	//! The picked sight travels in `outOrders`, not separately. False - and no kit - for every row
-	//! that is not a Current Kit one.
-	static bool ResolvePreviewLoadout(SCR_BasePlayerLoadout loadout, out RK29_KitStruct outKit,
-		out array<ref RK29_AttachmentOrder> outOrders,
-		out map<int, ref array<ref RK29_LoadedPick>> outLoadedMags)
+	//! The kit a Current Kit mannequin should wear, resolved the way the server will. Null for every
+	//! row that is not a Current Kit one.
+	static RK29_ResolvedKit ResolvePreviewLoadout(SCR_BasePlayerLoadout loadout)
 	{
-		outKit = null;
-		outOrders = null;
-		outLoadedMags = null;
-
-		if (!RK29_CurrentKitLoadout.Cast(loadout))
-			return false;
-
 		RK29_KitStruct kit = ResolveKit(loadout);
-		if (!kit)
-			return false;
-
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return false;
+		if (!kit || !mgr)
+			return null;
 
-		// the resolver answers with the kit as picked - the weapon option and the sight it carries -
-		// where the catalog copy only knows the kit default
 		array<ref RK29_ChoicePick> picks = {};
 		if (RK29_LocalStash.Kit() == kit.m_sKitName)
 			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), picks);
-		RK29_KitStruct edited;
-		if (!mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks, edited, outOrders,
-			outLoadedMags) || !edited)
-			edited = kit;
-
-		outKit = edited;
-		return true;
+		return mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks);
 	}
 
 	//------------------------------------------------------------------------------------------------

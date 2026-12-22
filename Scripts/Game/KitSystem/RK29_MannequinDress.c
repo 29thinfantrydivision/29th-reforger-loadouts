@@ -9,8 +9,7 @@ class RK29_MannequinDress
 	//------------------------------------------------------------------------------------------------
 	//! The fully loaded dress: the body carries the whole kit, because the menu's weight row asks the
 	//! body (RK29_KitWeight.LiveTotal). Placement is handed whole to RK29_KitApply.Place, so the
-	//! menu's number and the inventory screen's agree by construction. `loadedMags` and `orders` may
-	//! be null; the guns then keep whatever their prefab spawned with.
+	//! menu's number and the inventory screen's agree by construction.
 	//!
 	//! The caller must stand a fresh body up for every dress. SelectPrimary binds the weapon to the
 	//! hand slot in a way the next strip cannot undo - the strip deletes the entity but never tells
@@ -18,16 +17,15 @@ class RK29_MannequinDress
 	//! short with the weight row low by its mass. Emptying the hands with TryEquipRightHandItem,
 	//! dropping SelectPrimary and SetSlotWeapon(slot, null) were all tried and all failed on a body
 	//! nothing controls; the dependency is removed by respawning one level up. Do not try a fourth way.
-	static void ApplyLoaded(notnull IEntity body, notnull RK29_KitStruct kit,
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		array<ref RK29_AttachmentOrder> orders, string subject,
+	static void ApplyLoaded(notnull IEntity body, notnull RK29_ResolvedKit resolved, string subject,
 		out array<ResourceName> outDropped = null)
 	{
+		RK29_KitStruct kit = resolved.m_Kit;
 		array<ResourceName> dropped;
 		outDropped = null;
 		// quiet, and local: the mannequin has no replication, so the inventory manager's requests go
 		// nowhere - the naked mannequin every non-host player saw. See RK29_DressPass.s_bLocal.
-		if (!RK29_KitApply.Place(body, kit, dropped, loadedMags, orders, true, true))
+		if (!RK29_KitApply.Place(body, resolved, dropped, true, true))
 		{
 			Print(string.Format("[RK29] %1: not a soldier - no inventory storage manager on the"
 				+ " body", subject), LogLevel.WARNING);

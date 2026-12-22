@@ -103,7 +103,7 @@ class RK29_LoadedChamber
 
 	//------------------------------------------------------------------------------------------------
 	//! The round the weapon starts with, as an EXCLUSIVE group over the ammo group's entries. no
-	//! counts of its own - the kit's stated total includes the loaded one, so ApplyItemGroup deducts
+	//! counts of its own - the kit's stated total includes the loaded one, so RK29_KitIssue deducts
 	//! the seated magazine from the ammo group. Null when the ammo group offers no items. The mark
 	//! is never stored against a row - SeatedLoadedEntry derives which row wears it - so a pick here
 	//! is a preference, not the answer. Reads the resolved ammo group, so it needs no faction or

@@ -153,14 +153,12 @@ class RK29_QuickBar
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_ChoicePicks.ParsePicks(picksWire, picks);
 
-		RK29_KitStruct edited;
-		array<ref RK29_AttachmentOrder> orders;
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
-		if (!mgr.RK29_ResolvePreviewKit(kitName, picks, edited, orders, loadedMags) || !edited)
+		RK29_ResolvedKit resolved = mgr.RK29_ResolvePreviewKit(kitName, picks);
+		if (!resolved)
 			return false;
 
 		map<string, int> carried = new map<string, int>();
-		CountKit(edited, carried);
+		CountKit(resolved.m_Kit, carried);
 
 		foreach (ResourceName prefab : bar)
 		{

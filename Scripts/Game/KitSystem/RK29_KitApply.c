@@ -74,16 +74,10 @@ class RK29_KitApply
 	//------------------------------------------------------------------------------------------------
 	//! Re-dress character as kit, then run the attachment orders. False only on hard failure.
 	//!
-	//! `loadedMags` (weapon slot index -> picks) is what each gun starts loaded with; null leaves
-	//! every weapon on its prefab-authored magazine. A pick with an empty prefab is the order to
-	//! empty that muzzle - without it the authored magazine stands in for a round the kit does not
-	//! carry. `orders` binds each attachment decision to the weapon slot of its owner; an empty
-	//! prefab there empties the seat the probe names, the only way a None removes anything, since
-	//! seating is additive. Either may be null for a caller with no choice groups behind it.
-	//!
 	//! The placement itself is in Place; what stays here is only true of a real, server-owned,
 	//! player-controlled body.
-	static bool Apply_S(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders, int playerId)
+	static bool Apply_S(notnull IEntity character, notnull RK29_ResolvedKit resolved,
+		out array<ResourceName> droppedItems, int playerId)
 	{
 		droppedItems = {};
 		if (!Replication.IsServer())
@@ -109,7 +103,7 @@ class RK29_KitApply
 				handsCtrl.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate, true);
 		}
 
-		bool placed = Place(character, kit, droppedItems, loadedMags, orders, false, false, playerId);
+		bool placed = Place(character, resolved, droppedItems, false, false, playerId);
 
 		// full rebuild of the perceived-faction outfit scores - the strip can skip per-item remove
 		// hooks and the score map is incremental. Through the mod's helper, never
@@ -124,8 +118,8 @@ class RK29_KitApply
 		if (!placed)
 			return false;
 
-		ApplyTraits_S(character, kit);
-		RK29_FacePaint.Apply(character, kit.m_eFacePaint, false);
+		ApplyTraits_S(character, resolved.m_Kit);
+		RK29_FacePaint.Apply(character, resolved.m_Kit.m_eFacePaint, false);
 		return true;
 	}
 
@@ -158,8 +152,10 @@ class RK29_KitApply
 	//! change. `local` places past the inventory manager, for a body that has no replication - the
 	//! preview again, and only ever the preview; see s_bLocal. False only on hard failure: a body
 	//! with no inventory storage manager, not a soldier.
-	static bool Place(notnull IEntity character, notnull RK29_KitStruct kit, out array<ResourceName> droppedItems, map<int, ref array<ref RK29_LoadedPick>> loadedMags, array<ref RK29_AttachmentOrder> orders, bool quiet = false, bool local = false, int playerId = 0)
+	static bool Place(notnull IEntity character, notnull RK29_ResolvedKit resolved,
+		out array<ResourceName> droppedItems, bool quiet = false, bool local = false, int playerId = 0)
 	{
+		RK29_KitStruct kit = resolved.m_Kit;
 		if (!droppedItems)
 			droppedItems = {};
 
@@ -200,13 +196,12 @@ class RK29_KitApply
 		RK29_WeaponPass.DressWeapons(manager, weaponStorage, character, kit, weaponEntities);
 
 		// before the cargo pass: the loaded magazine is already deducted from DressItems' counts
-		if (loadedMags && !loadedMags.IsEmpty())
-			RK29_LoadedRoundPass.SeatLoadedMags(manager, weaponEntities, loadedMags, playerId);
+		RK29_LoadedRoundPass.SeatLoadedMags(manager, weaponEntities, resolved.m_mLoaded, playerId);
 
 		RK29_CargoPlanner.DressItems(manager, weaponStorage, character, kit, droppedItems);
 
 		// attachments last - the weapons must be fully spawned
-		RK29_AttachmentPass.ApplyAttachmentOrders(manager, weaponEntities, orders);
+		RK29_AttachmentPass.ApplyAttachmentOrders(manager, weaponEntities, resolved.m_aOrders);
 
 		return true;
 	}

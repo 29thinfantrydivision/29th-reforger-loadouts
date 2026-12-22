@@ -204,9 +204,7 @@ class RK29_MannequinView
 	//! failed attempts to clear it). It is weighed rather than only pictured, which is why it takes a
 	//! whole resolved kit; a body that could not be built takes the previous one with it and answers
 	//! false.
-	bool DressLoaded(ResourceName bodyPrefab, notnull RK29_KitStruct kit,
-		map<int, ref array<ref RK29_LoadedPick>> loadedMags,
-		array<ref RK29_AttachmentOrder> orders, string subject)
+	bool DressLoaded(ResourceName bodyPrefab, notnull RK29_ResolvedKit resolved, string subject)
 	{
 		if (!SpawnMannequinBody(bodyPrefab))
 		{
@@ -215,7 +213,7 @@ class RK29_MannequinView
 		}
 
 		array<ResourceName> dropped;
-		RK29_MannequinDress.ApplyLoaded(m_MannequinBody, kit, loadedMags, orders, subject, dropped);
+		RK29_MannequinDress.ApplyLoaded(m_MannequinBody, resolved, subject, dropped);
 		m_aDropped.Clear();
 		if (dropped)
 			m_aDropped.InsertAll(dropped);

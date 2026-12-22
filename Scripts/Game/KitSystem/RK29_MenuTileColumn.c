@@ -171,8 +171,7 @@ class RK29_MenuTileColumn
 			tiles.Insert(g);
 		}
 
-		map<string, int> slots = new map<string, int>();
-		BuildWeaponSlotMap(slots);
+		map<string, int> slots = WeaponGroupSlots();
 		SortTiles(tiles, slots);
 
 		foreach (RK29_ResolvedGroup g : tiles)
@@ -389,19 +388,17 @@ class RK29_MenuTileColumn
 
 	//------------------------------------------------------------------------------------------------
 	//! Which body slot each weapon group's current pick claims; the captions and the column order are
-	//! drawn off this, not off display order. One call to RK29_WeaponClaims.BuildWeaponSlotMap - the
-	//! very claiming Apply does - because a copy of those rules can drift while both still compile.
-	//! An absent group (unresolvable, or no setup yet) is read as the NO_SLOT sink by ClaimedSlotOf.
-	//! Bare answers included: a slot the player emptied keeps its caption and its place in the
-	//! column rather than dropping to the bottom as an unnamed "WEAPON".
-	protected void BuildWeaponSlotMap(notnull map<string, int> outSlots)
+	//! drawn off this, not off display order. Bare answers included: a slot the player emptied keeps
+	//! its caption and its place in the column rather than dropping to the bottom as an unnamed "WEAPON".
+	protected map<string, int> WeaponGroupSlots()
 	{
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
 		if (!setup)
-			return;
+			return new map<string, int>();
 
-		RK29_WeaponClaims.BuildWeaponSlotMap(m_Menu.Offer(), m_Menu.Picks(), setup, outSlots,
-			null, true);
+		RK29_WeaponClaims claims = new RK29_WeaponClaims(m_Menu.Offer(), m_Menu.Picks(), setup);
+		claims.AddBareGroups(m_Menu.Offer(), setup);
+		return claims.m_mSlotOfGroup;
 	}
 
 	//------------------------------------------------------------------------------------------------

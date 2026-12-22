@@ -48,7 +48,7 @@ class RK29_KitStruct
 	//! drops one.
 	ref array<RK29_ETrait> m_aTraits = {};
 
-	//! The face paint group's answer, written by RK29_KitIssue.Apply. NONE washes the face, and is
+	//! The face paint group's answer, written by RK29_KitIssue. NONE washes the face, and is
 	//! what a kit offering no pattern stays at.
 	RK29_EFacePaint m_eFacePaint;
 
@@ -118,7 +118,7 @@ class RK29_KitStruct
 
 //------------------------------------------------------------------------------------------------
 //! How many of one item a kit carries.
-//! Runtime DTO, not config - built only by RK29_KitIssue.ApplyItemGroup for
+//! Runtime DTO, not config - built only by RK29_KitIssue for
 //! RK29_KitCompose.EmitAmmo, so it carries no [Attribute]s.
 class RK29_WeaponAmmo
 {

@@ -160,7 +160,7 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute(desc: "Literal prefab. Wins over everything", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	// A kit-level EXCLUSIVE item group is picked, not counted (ApplyItemGroup dispatches on kind),
+	// A kit-level EXCLUSIVE item group is picked, not counted (RK29_KitIssue dispatches on kind),
 	// so these three are inert there; None on such a group is an RK29_EntryNone.
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): fewest the player may take", category: "29th")]
 	int m_iMin;
@@ -209,7 +209,7 @@ class RK29_NoneEntryTitle : RK29_ChoiceEntryTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! Answering None is a deliberate pick, distinct from not having answered: ApplyItemGroup
+//! Answering None is a deliberate pick, distinct from not having answered: RK29_KitIssue
 //! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
 //! group.
 [BaseContainerProps(), RK29_NoneEntryTitle()]
