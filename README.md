@@ -289,7 +289,9 @@ No kit and no gun lists its magazines. Three files answer it between them:
   well, or by the name in its `m_sMagazineSet` (shotguns, launchers and a few guns whose well would
   bring the wrong ones). A magazine says its type (`ball`, `tracer`, `ap`, ...), and only where it
   matters its size, what it counts for, its sides and a name. A magazine written for a side replaces
-  the one for everybody of the same type and size.
+  the one for everybody of the same type and size. A magazine that also comes in other colours lists
+  them under itself in `m_aColours`; a gun asks for one in `m_sMagazineColour` (`RK29_Weapons.conf`) and
+  gets the ordinary magazine where that colour is missing.
 - `Catalogs/RK29_AmmoLoads.conf` holds the amounts: a row per kind of gun, a cell per load. A cell
   gives the most, the fewest and the start lines. A line names types best first and takes the first
   one the gun has; the magazine in the gun is the first line's. All numbers are allowance points, so

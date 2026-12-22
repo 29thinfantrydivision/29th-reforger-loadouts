@@ -125,9 +125,7 @@ class RK29_AmmoOffer
 		if (prefab == ResourceName.Empty)
 			return;
 		array<string> wells = RK29_KitCompose.WellsOf(prefab);
-		setup.CollectMagazineSets(wells, "", outSets);
-		if (gun.m_sMagazineColour != "")
-			setup.CollectMagazineSets(wells, gun.m_sMagazineColour, outSets);
+		setup.CollectMagazineSets(wells, outSets);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -146,7 +144,7 @@ class RK29_AmmoOffer
 				if (!magazine || !magazine.m_bEnabled || magazine.m_sPrefab == ResourceName.Empty)
 					continue;
 
-				int rank = RankOf(magSet, magazine, factionKey);
+				int rank = RankOf(magazine, factionKey);
 				if (rank == 0)
 					continue;
 
@@ -167,19 +165,13 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static int RankOf(notnull RK29_MagazineSet magSet, notnull RK29_Magazine magazine,
-		string factionKey)
+	protected static int RankOf(notnull RK29_Magazine magazine, string factionKey)
 	{
-		int rank = 1;
-		if (magazine.m_aFactionKeys && !magazine.m_aFactionKeys.IsEmpty())
-		{
-			if (!magazine.m_aFactionKeys.Contains(factionKey))
-				return 0;
-			rank = 3;
-		}
-		if (magSet.m_sColour != "")
-			rank++;
-		return rank;
+		if (!magazine.m_aFactionKeys || magazine.m_aFactionKeys.IsEmpty())
+			return 1;
+		if (magazine.m_aFactionKeys.Contains(factionKey))
+			return 2;
+		return 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -262,7 +254,7 @@ class RK29_AmmoOffer
 			RK29_EntryMagazine e = new RK29_EntryMagazine();
 			e.m_sId = magazine.EntryId();
 			e.m_bEnabled = true;
-			e.m_sPrefab = magazine.m_sPrefab;
+			e.m_sPrefab = magazine.PrefabIn(gun.m_sMagazineColour);
 			e.m_sType = itemType;
 			e.m_sAmmoType = magazine.m_sType;
 			e.m_eSize = magazine.m_eSize;

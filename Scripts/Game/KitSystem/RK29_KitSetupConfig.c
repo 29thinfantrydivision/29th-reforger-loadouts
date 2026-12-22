@@ -59,7 +59,7 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
 	string m_sAmmoType;
 
-	[Attribute(desc: "Colour of the magazine sets this gun prefers, an m_sColour from RK29_Magazines.conf, e.g. coyote to match its furniture. EMPTY = the plain sets only", category: "29th")]
+	[Attribute(desc: "Colour of magazine this gun prefers, one a magazine has in its m_aColours in RK29_Magazines.conf, e.g. tan to match its furniture. EMPTY = the ordinary magazines", category: "29th")]
 	string m_sMagazineColour;
 
 	[Attribute(desc: "Which row of RK29_AmmoLoads.conf says how much ammunition a kit gets with this gun, e.g. rifle. EMPTY = none at all", category: "29th")]
@@ -551,12 +551,12 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void CollectMagazineSets(notnull array<string> wells, string colour,
+	void CollectMagazineSets(notnull array<string> wells,
 		notnull array<RK29_MagazineSet> outSets)
 	{
 		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
 		{
-			if (magSet.m_sId == "" && magSet.m_sColour == colour && wells.Contains(magSet.m_sMagazineWell))
+			if (magSet.m_sId == "" && wells.Contains(magSet.m_sMagazineWell))
 				outSets.Insert(magSet);
 		}
 	}

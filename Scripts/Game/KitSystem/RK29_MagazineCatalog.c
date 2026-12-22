@@ -39,6 +39,17 @@ class RK29_MagazineTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
+[BaseContainerProps(), BaseContainerCustomTitleField("m_sColour")]
+class RK29_MagazineColour
+{
+	[Attribute(desc: "Name of the colour, e.g. tan. A gun whose m_sMagazineColour says the same is handed this one", category: "29th")]
+	string m_sColour;
+
+	[Attribute(desc: "The same magazine in this colour", params: "et", category: "29th")]
+	ResourceName m_sPrefab;
+}
+
+//------------------------------------------------------------------------------------------------
 [BaseContainerProps(), RK29_MagazineTitle()]
 class RK29_Magazine
 {
@@ -60,6 +71,9 @@ class RK29_Magazine
 	[Attribute(desc: "Magazine/ammo prefab", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
+	[Attribute(desc: "The same magazine in other colours, for the guns that ask for one in m_sMagazineColour. A colour missing here leaves such a gun with the magazine above", category: "29th")]
+	ref array<ref RK29_MagazineColour> m_aColours;
+
 	[Attribute(desc: "Only for a set holding two magazines of the same type and size: the name that tells this one apart in saved kits. EMPTY = the type, with large_ before it for a large one", category: "29th")]
 	string m_sId;
 
@@ -75,10 +89,23 @@ class RK29_Magazine
 			return "large_" + m_sType;
 		return m_sType;
 	}
+
+	//------------------------------------------------------------------------------------------------
+	ResourceName PrefabIn(string colour)
+	{
+		if (colour == "" || !m_aColours)
+			return m_sPrefab;
+		foreach (RK29_MagazineColour other : m_aColours)
+		{
+			if (other && other.m_sColour == colour && other.m_sPrefab != ResourceName.Empty)
+				return other.m_sPrefab;
+		}
+		return m_sPrefab;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
-[BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sId", "m_sMagazineWell", "m_sColour"}, "%1 %2 %3")]
+[BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sId", "m_sMagazineWell"}, "%1 %2")]
 class RK29_MagazineSet
 {
 	[Attribute(desc: "Name of this set, for a gun that names it in m_sMagazineSet, e.g. rpg7. EMPTY = found by the magazine well", category: "29th")]
@@ -86,9 +113,6 @@ class RK29_MagazineSet
 
 	[Attribute(desc: "MagazineWell class name, e.g. MagazineWellStanag556: every gun with that well takes this set. EMPTY on a named set", category: "29th")]
 	string m_sMagazineWell;
-
-	[Attribute(desc: "Colour of every magazine in this set, e.g. coyote. EMPTY = the plain set. A gun whose m_sMagazineColour names this colour takes a magazine from here when the set has it, else from the plain set", category: "29th")]
-	string m_sColour;
 
 	[Attribute("Magazines", desc: "What the menu calls a gun's list of these, e.g. Belts, Shells", category: "29th")]
 	string m_sDisplayName;
