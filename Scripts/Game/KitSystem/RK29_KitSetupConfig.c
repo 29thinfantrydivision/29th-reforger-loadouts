@@ -245,7 +245,7 @@ class RK29_SideSetup
 	[Attribute(desc: "This side's guns by type. A kit's weapon slots name the types they take", category: "29th")]
 	ref array<ref RK29_SideGuns> m_aGuns;
 
-	[Attribute(desc: "This side's clothes by type. A kit's clothing slots name the types they take", category: "29th")]
+	[Attribute(desc: "This side's clothes by type, night vision included. A kit's clothing slots name the types they take", category: "29th")]
 	ref array<ref RK29_SideClothes> m_aClothes;
 
 	[Attribute(desc: "Attachments this side has: ids of groups or of a shared list from RK29_Attachments.conf, e.g. rco_scopes or common. Every gun is offered the ones that fit it", category: "29th")]

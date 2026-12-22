@@ -306,6 +306,42 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 	//! group's home whether this is set or not - see RK29_MenuTileColumn.StampGarmentLink.
 	[Attribute("0", desc: "Also name this group in the Loadout tab, as one line that navigates to the garment it seats on. Off = it appears only under that garment, on the Appearance tab. On is for things notable enough to belong beside the weapons - night vision, which a player who never opens Appearance would otherwise never learn exists - and not for every pouch on a rig", category: "29th")]
 	bool m_bSignpostInLoadout;
+
+	[Attribute(desc: "Which of the side's clothes this list offers, by the m_sType names in its roster file, e.g. night_vision. A side without that type gets none. What the list starts on is its own m_aDefaultList", category: "29th")]
+	ref array<string> m_aTypes;
+
+	//------------------------------------------------------------------------------------------------
+	void AddFromSide(string factionKey, notnull array<ref RK29_SideClothes> clothes)
+	{
+		if (!m_aTypes)
+			return;
+
+		if (!m_aEntries)
+			m_aEntries = {};
+		foreach (RK29_SideClothes held : clothes)
+		{
+			if (!held || !m_aTypes.Contains(held.m_sType))
+				continue;
+			AddGarments(factionKey, held.m_aGarments, false, held.m_sType);
+			AddGarments(factionKey, held.m_aDonorGarments, true, held.m_sType);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddGarments(string factionKey, array<string> garments, bool donorOnly, string type)
+	{
+		if (!garments)
+			return;
+
+		foreach (string id : garments)
+		{
+			if (id == "" || id == RK29_KitResolve.NONE_ENTRY)
+				continue;
+			RK29_SlotGarment made = RK29_SlotGarment.Make(id, donorOnly, type);
+			made.m_aFactionKeys = {factionKey};
+			m_aEntries.Insert(made);
+		}
+	}
 }
 
 //------------------------------------------------------------------------------------------------

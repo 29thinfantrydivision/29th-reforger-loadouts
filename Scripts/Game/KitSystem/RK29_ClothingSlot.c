@@ -2,7 +2,7 @@
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sType")]
 class RK29_SideClothes
 {
-	[Attribute(desc: "Name the clothing slots ask for these garments by, e.g. packs. Overrides and exclusions can name it too, for what it brings", category: "29th")]
+	[Attribute(desc: "Name the clothing slots ask for these garments by, e.g. packs, or a list worn on them, e.g. night_vision. Overrides and exclusions can name it too, for what it brings", category: "29th")]
 	string m_sType;
 
 	[Attribute(desc: "Garments anyone may take, ids from RK29_Garments.conf. The first is what a slot starts on, unless m_aDefaultList names another. \"none\" lets the slot be left bare, and starts it bare when it comes first", category: "29th")]
@@ -52,6 +52,19 @@ class RK29_ClothingSlot
 class RK29_SlotGarment : RK29_EntryGarment
 {
 	string m_sFromType;
+
+	//------------------------------------------------------------------------------------------------
+	static RK29_SlotGarment Make(string id, bool donorOnly, string type)
+	{
+		RK29_SlotGarment made = new RK29_SlotGarment();
+		made.m_sGarment = id;
+		made.m_sFromType = type;
+		made.m_bEnabled = true;
+		made.m_bDonorOnly = donorOnly;
+		made.m_iMax = -1;
+		made.m_iCost = 1;
+		return made;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -116,14 +129,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 				RK29_SlotFill.AddNone(this);
 				continue;
 			}
-			RK29_SlotGarment made = new RK29_SlotGarment();
-			made.m_sGarment = id;
-			made.m_sFromType = type;
-			made.m_bEnabled = true;
-			made.m_bDonorOnly = donorOnly;
-			made.m_iMax = -1;
-			made.m_iCost = 1;
-			m_aEntries.Insert(made);
+			m_aEntries.Insert(RK29_SlotGarment.Make(id, donorOnly, type));
 		}
 	}
 }

@@ -649,10 +649,16 @@ class RK29_KitLint
 			if (!gunsTaken.Contains(gunType))
 				Warn(string.Format("no weapon slot takes the roster gun type '%1'", gunType), warned);
 		}
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		{
+			RK29_GarmentAttachmentGroup list = RK29_GarmentAttachmentGroup.Cast(g);
+			if (list && list.m_aTypes)
+				clothesTaken.InsertAll(list.m_aTypes);
+		}
 		foreach (string clothesType : clothesTypes)
 		{
 			if (!clothesTaken.Contains(clothesType))
-				Warn(string.Format("no clothing slot takes the roster clothes type '%1'", clothesType),
+				Warn(string.Format("no clothing slot or list takes the roster clothes type '%1'", clothesType),
 					warned);
 		}
 

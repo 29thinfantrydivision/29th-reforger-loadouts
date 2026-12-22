@@ -137,7 +137,8 @@ The roster also holds the side's guns, by type: `rifles`, `carbines`, `smgs`, `s
 reaches every kit of that side that takes rifles. See **Weapon slots** below.
 
 Under the guns it holds the side's clothes the same way (`m_aClothes`): `packs`, `vests`, `hats`,
-`jackets`, `gloves` and so on. See **Clothing slots** below.
+`jackets`, `gloves` and so on. See **Clothing slots** below. Night vision is one more type, `night_vision`:
+the `nightvision` list in `RK29_Choices.conf` takes it by name in its own `m_aTypes`.
 
 Its sights, bayonets, muzzle parts and bipods are `m_aAttachments`: the names of attachment groups from
 `RK29_Attachments.conf`. Each gun is offered the ones that fit it. See **Attachments** below.
@@ -189,7 +190,8 @@ ION is the newest side and a good one to copy. A side is made of these parts:
    faction's own base character. It gives the side its voice and identity. What it wears does not matter:
    the kit dresses it.
 3. **A kit file per class**, `Kits/<SIDE>/<side>_<role>.conf`, each a child of `Roles/role_<role>.conf`.
-   Most need nothing but a preview picture. A class the side should not have gets no file.
+   Most need nothing but a preview picture. Parade is the exception: its file names the side's parade guns
+   and clothes. A class the side should not have gets no file.
 4. **The roster**, `Rosters/RK29_Roster_<SIDE>.conf`: the faction key, the body, the starting role, the
    side's guns and clothes by type, its attachment and magazine groups, and the list of classes. Start from
    the most similar side's roster. `m_sKitName` has to be new for every class, and can never change later.
@@ -210,11 +212,11 @@ most of these unnecessary, so it is left in two places:
 
 - In `RK29_Aliases.conf` one name stands for a different prefab per side: `compass` is a US, a Soviet or a
   British one. A line that names the side wins; the line without keys is for everyone else.
-- In `RK29_Choices.conf` it is on a row only some sides get, such as night vision. A row without keys is for
+- In `RK29_Choices.conf` it is on a row only some sides get, such as coloured smokes. A row without keys is for
   every side.
 
-Forgetting a side here is not an error: it gets the line without keys, or no row. Look through both files
-once. Then start the game, read the `[RK29] config` lines, and deploy as each class.
+Forgetting a side here is not an error. It gets the line without keys, and where there is none (the map, the
+radio, binoculars, coloured smokes, parade magazines) it goes without. Look through both files once. Then start the game, read the `[RK29] config` lines, and deploy as each class.
 
 ## Clothing slots
 
@@ -266,7 +268,7 @@ m_aItems +{
 
 Without the `+` the kit loses everything it inherits; the startup check warns and names what was lost.
 To trade one list for another, or to take one away, use an override's `m_aSubstitute`, as
-`us_parade.conf` does with its clips.
+`role_sniper.conf` does with its sights.
 
 When a kit needs a list that is only slightly different, change the list with a named override
 instead of copying it. `m_aContents` on an override names one list by its id, or a
@@ -284,7 +286,7 @@ In a list of amounts an added entry brings its own counts.
 
 `medic_bag` in `role_medic.conf` is one: the medic gets the side's `packs` and `packs_medic`, and the
 override takes the plain M5 out. In clothing slots an override or a rule can name a roster type instead of
-the slot, and then it reaches only what that type brought.
+the slot, and then it reaches only what that type brought. `night_vision` works the same way.
 
 It also sets what a gun starts with. `m_sGroup "optics"` is the sight list of every gun in the kit, and a
 gun's name in front narrows it (see **Naming a gun**). This starts the M4A1 on an SU-230, or on an
@@ -318,11 +320,12 @@ in no catalog, a slot with nothing in it, an opt-out from something the side doe
 Start the game once after every change and look for `[RK29] config`.
 
 The parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
-reaches them. Their clothes are the `parade_` types in each roster. Enlisted and Officer are two
-specialties (below): the kit has what everyone wears, and Officer adds the `parade_hats_officer`,
-`parade_jackets_officer` and `parade_pants_officer` types, the vest, and leaving off the rifle, sidearm
-or gloves. Officers start in all of it, with no rifle or sidearm; a new officer hat, jacket or trousers
-starts on only once Officer's `m_aDefaultList` names it.
+reaches them. Nothing of parade is in the rosters either: each side's own file, such as `us_parade.conf`,
+names its guns in `m_aGuns` and its clothes in `m_aGarments`. Enlisted and Officer are two specialties
+(below): the kit has what everyone wears, and a side's Officer adds its officer hat, jacket, trousers and
+vest. `role_parade.conf` lets every officer leave off the rifle, sidearm or gloves. Officers start in all of
+it, with no rifle or sidearm; a new officer hat, jacket or trousers starts on only once that slot's
+`m_aDefaultList` names it.
 
 ## Specialties
 
@@ -352,8 +355,8 @@ m_aSpecialties {
   m_aClothing {
    RK29_ClothingSlot "{...}" {
     m_sSlot "Hat"
-    m_aTypes {
-     "parade_hats_officer"
+    m_aGarments {
+     "hat_patrol_us_02"
     }
    }
   }
@@ -567,7 +570,7 @@ out of every kit until it is given back;
 A tag can be switched to three states: on, off, or default, which is what the catalog says.
 
 Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the night sights: the
-five 1PN93s (AFRF) and the 1P87 with the 1PN138 (AFRF and ION). Neither vanilla nor RHS has a Cold War night
+five 1PN93s (AFRF) and the 1P87 with the 1PN138 (ION). Neither vanilla nor RHS has a Cold War night
 sight, so US and USSR have none. Thermals are kept apart: `thermals` holds `thermal_goggles` (the
 Patrol IR) and `thermal_scopes`, which is on the thermal sights each side gets from RHS: the REAP-IR and the M7 RCO with the SNIPE-IR (ION), the PAS-13G and the MDO with the PAS-13G
 (USAF), the M8541 with the SNIPE-IR on the M40 (USAF and ION), the TS-30A2 with the PAS-13G on

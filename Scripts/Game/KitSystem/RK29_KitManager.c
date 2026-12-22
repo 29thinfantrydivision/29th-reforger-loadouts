@@ -619,6 +619,7 @@ class RK29_KitManager
 			}
 		}
 		FillAttachmentLists(sides);
+		FillGarmentLists(sides);
 
 		catalogs = LoadCatalogs(m_Setup.m_aGarmentConfigs, RK29_GarmentCatalog, "garment");
 		foreach (Managed garmentRaw : catalogs)
@@ -717,6 +718,24 @@ class RK29_KitManager
 			array<string> factionKeys = sidesOfGroup.Get(given.m_sId);
 			if (list && factionKeys && given.m_aAttachments)
 				list.AddForSides(factionKeys, given.m_aAttachments);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void FillGarmentLists(notnull array<ref Managed> sides)
+	{
+		foreach (RK29_ChoiceGroup g : m_Setup.m_aChoiceGroups)
+		{
+			RK29_GarmentAttachmentGroup list = RK29_GarmentAttachmentGroup.Cast(g);
+			if (!list)
+				continue;
+
+			foreach (Managed sideRaw : sides)
+			{
+				RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
+				if (side && side.m_aClothes)
+					list.AddFromSide(side.m_sFactionKey, side.m_aClothes);
+			}
 		}
 	}
 
