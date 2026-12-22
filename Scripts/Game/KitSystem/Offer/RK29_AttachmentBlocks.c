@@ -4,16 +4,14 @@
 class RK29_AttachmentBlocks
 {
 	//------------------------------------------------------------------------------------------------
-	//! What the weapon will actually carry once applied: the prefab's own fittings, minus whatever
-	//! the kit's groups replace (a group replaces a fitting when their types share a seat), plus
-	//! what those groups picked. skip is the group about to be judged, and leaving it out is not an
-	//! optimisation: its own alternatives replace each other, so picking the suppressor would
-	//! otherwise prune the flash hider that would have taken its place.
+	//! What the gun carries once applied: its own fittings, minus those a group replaces, plus the picks.
+	//! `skip` is the group about to be judged: a picked suppressor would otherwise rule out the flash hider
+	//! it replaces.
 	static array<string> EffectiveMountedTypes(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string owner,
 		ResourceName weapon, RK29_ResolvedGroup skip)
 	{
-		// a copy: MountedTypesOf hands back its cache entry, and this pass edits what it gets
+		// a copy: MountedTypesOf hands back its cache entry
 		array<string> mounted = {};
 		foreach (string t : RK29_GunFacts.MountedTypesOf(weapon))
 			mounted.Insert(t);
@@ -43,8 +41,7 @@ class RK29_AttachmentBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Entry id whose attachment declares `type`, or "". `only` narrows to a single entry (the
-	//! group's current pick); null searches every entry.
+	//! "" when none does. `only` narrows the search to one entry, null searches them all.
 	protected static string EntryOfferingType(notnull RK29_ResolvedGroup g,
 		notnull RK29_KitSetup setup, string type, RK29_ResolvedEntry only)
 	{
@@ -59,8 +56,7 @@ class RK29_AttachmentBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of this weapon's groups put a type on the gun - the row an obstructed entry points the
-	//! player at. Empty when the type came off the weapon prefab and no group speaks for it.
+	//! Which group's pick puts this type on the gun. Empty when the type is the gun's own.
 	protected static void FindPickedTypeSource(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string owner,
 		string type, out string outGroup, out string outEntry)
@@ -88,8 +84,7 @@ class RK29_AttachmentBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of this weapon's groups could still supply a type - the row a missing prerequisite
-	//! points at, picked or not. Empty when none offers it.
+	//! Which group could supply this type, picked or not. Empty when none does.
 	protected static void FindOfferableTypeSource(notnull array<ref RK29_ResolvedGroup> groups,
 		notnull RK29_KitSetup setup, string owner, string type,
 		out string outGroup, out string outEntry)
@@ -113,11 +108,9 @@ class RK29_AttachmentBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! PruneUnmountable screens against the gun as authored and cannot see a conflict one pick
-	//! creates for another (clear the muzzle and the M9 bayonet loses its required flash hider),
-	//! which the engine then refuses at apply, silently. So this runs last, offer whole and every
-	//! pick known. It clears no pick - a pick naming a blocked entry resolves to nothing on its own
-	//! and comes back if the conflict does - and pick order does not decide the outcome.
+	//! PruneUnmountable sees the gun as it comes and not what one pick does to another: with the flash hider
+	//! gone, the engine silently refuses the M9 bayonet. So this runs on the whole offer. It clears no pick:
+	//! a blocked one counts again once the conflict is gone.
 	static void EnforceAttachmentLegality(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup)
 	{
@@ -140,7 +133,7 @@ class RK29_AttachmentBlocks
 				if (!g || !g.IsAttachmentGroup() || g.m_sOwnerWeapon != owner)
 					continue;
 
-				// re-asked per group, because each is judged against a set that leaves its seat out
+				// per group, because each is judged with its own seat left out
 				array<string> mounted = EffectiveMountedTypes(groups, picks, setup, owner, weapon, g);
 				BlockIllegalEntries(g, mounted, groups, picks, setup, owner);
 
@@ -150,8 +143,6 @@ class RK29_AttachmentBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mark every entry of one group that cannot be taken alongside `mounted`, and name what stands
-	//! in its way. Nothing is removed - the row stays on screen, greyed.
 	protected static void BlockIllegalEntries(notnull RK29_ResolvedGroup g,
 		notnull array<string> mounted, notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string owner)
@@ -170,15 +161,13 @@ class RK29_AttachmentBlocks
 
 			entry.m_bBlocked = true;
 			entry.m_bBlockedMissing = missing;
-			// an obstruction is owned by whichever group picked the offending type; a missing
-			// prerequisite by whichever group could still supply it
 			if (missing)
 				FindOfferableTypeSource(groups, setup, owner, type,
 					entry.m_sBlockedGroup, entry.m_sBlockedEntry);
 			else
 				FindPickedTypeSource(groups, picks, setup, owner, type,
 					entry.m_sBlockedGroup, entry.m_sBlockedEntry);
-			// no log: this runs on every pick change, and the menu already names the culprit
+			// no log: this runs on every pick change
 		}
 	}
 }

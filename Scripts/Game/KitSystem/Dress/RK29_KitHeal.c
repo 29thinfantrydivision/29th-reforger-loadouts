@@ -1,24 +1,10 @@
 //------------------------------------------------------------------------------------------------
-//! Full heal, run on the server when a kit lands on a living body. Preround re-kits only - a
-//! mid-round kit change must not double as a free full heal. No permission check: this runs
-//! inside the kit RPC handler on the server.
-//!
-//! Order matters, and each step covers what the others cannot:
-//! 1. Tourniquets are items, not damage, so no heal can see them - and a tourniquetted limb
-//! counts as 70% damaged however healthy its hitzones are.
-//! 2. FullHeal(false) is the whole medical model in one call. Route through it rather than
-//! walking hitzones: it is the virtual entry point medical mods override (ACE Medical Prototypes
-//! resets cardiac output there), so a hitzone walk can leave a "fully healed" player in cardiac
-//! arrest.
-//! 3. FullHeal only touches a hitzone whose damage state is not UNDAMAGED - thresholds 0.75 on
-//! Health, 0.7 on limbs - so alone it leaves a player at 76% health, and physical hitzones
-//! regenerate over 1200s. Top up anything below full.
-//! 4. Wake up, rather than trusting a hitzone state change to have done it.
+//! Full heal when a kit lands on a living body. Only for kits given before the round: a re-kit mid-round must
+//! not heal. There is no check here, the caller asks the phase.
 //------------------------------------------------------------------------------------------------
 class RK29_KitHeal
 {
 	//------------------------------------------------------------------------------------------------
-	//! Safe on an undamaged or an unconscious body; leaves a dead one alone.
 	static void Heal_S(notnull IEntity character)
 	{
 		if (!Replication.IsServer())
@@ -33,10 +19,13 @@ class RK29_KitHeal
 		if (!damage || damage.GetState() == EDamageState.DESTROYED)
 			return;
 
+		// a tourniquet is an item, so no heal removes it, and its limb counts as 70% damaged
 		RemoveTourniquets(character, damage);
 
+		// not a walk over the hitzones: medical mods hook FullHeal (ACE Medical resets cardiac output)
 		damage.FullHeal(false);
 
+		// FullHeal skips a hitzone that still reads UNDAMAGED, at 75% Health or 70% on a limb; fill those up
 		array<HitZone> hitZones = {};
 		damage.GetAllHitZonesInHierarchy(hitZones);
 		foreach (HitZone hitZone : hitZones)
@@ -45,14 +34,13 @@ class RK29_KitHeal
 				hitZone.SetHealthScaled(1);
 		}
 
+		// wake up here rather than trust a hitzone change to do it
 		damage.UpdateConsciousness();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A tourniquet is two pieces of state: the item in its slot, and a flag on the damage manager
-	//! that is what everything reads. The slot hook keeps them in step, so the sweep after the delete
-	//! catches a flag with no item behind it. Deleted rather than handed back, since the apply
-	//! rebuilds the inventory anyway.
+	//! A tourniquet is an item in a slot and a flag on the damage manager, and everything reads the flag. The
+	//! flags are swept last, for one with no item behind it.
 	protected static void RemoveTourniquets(notnull IEntity character,
 		notnull SCR_CharacterDamageManagerComponent damage)
 	{
@@ -63,8 +51,7 @@ class RK29_KitHeal
 
 		if (storage)
 		{
-			// fixed hitzone-keyed slots - unlike a cargo storage this list does not reshuffle as
-			// occupants leave, so deleting while indexing is safe
+			// these slots are fixed per hitzone and do not reshuffle, so deleting while walking them is safe
 			for (int i = 0, n = storage.GetSlotsCount(); i < n; i++)
 			{
 				InventoryStorageSlot slot = storage.GetSlot(i);

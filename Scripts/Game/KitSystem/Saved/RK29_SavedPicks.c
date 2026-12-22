@@ -3,31 +3,16 @@
 //------------------------------------------------------------------------------------------------
 class RK29_SavedPicks
 {
-	//============================================================================================
-	// Saved kits
-	//============================================================================================
-
 	//------------------------------------------------------------------------------------------------
-	//! The full answer these picks give: one explicit pick per group of the offer, each exactly what
-	//! the issue path reads for that group, so a moved default can never reach a kit saved from it.
-	//! offer must be the one RK29_OfferBuilder.Build made from these same picks. Groups not in the offer (the other
-	//! rifle's ammo the menu keeps inert) are not emitted.
-	//!
-	//! Explicit == absent rests on the three presence-sensitive reads and nothing else:
-	//! ExclusiveAnswer's bare test, SeatedLoadedEntry's empty flag and HasExplicitBarePick. A new
-	//! reader of FindPick/HasExplicitBarePick that treats a pick differently from its absence breaks
-	//! every saved kit silently - add its branch here first.
-	//!
-	//! Attachment groups are the one place explicit and absent differ: no pick says NOTHING (the gun
-	//! keeps what it has), "g=" EMPTIES THE SEAT (AttachmentOrderFor). An unanswered attachment group
-	//! with no default is therefore left unwritten, never written bare, or it would strip sights.
+	//! One explicit pick per group of the offer, as the issue path reads it, so a moved default cannot reach
+	//! a saved kit. The offer must be built from these same picks. Code that treats a pick differently from
+	//! no pick (FindPick, HasExplicitBarePick) breaks every saved kit unless it gets a branch here.
 	static void ExpandPicks(notnull array<ref RK29_ResolvedGroup> offer, array<ref RK29_ChoicePick> picks,
 		notnull array<ref RK29_ChoicePick> outFull)
 	{
 		outFull.Clear();
 
-		// "group" for one-answer groups, "group|entry" for counted rows: a kit carrying two grenade
-		// launchers offers their grenades twice, and both copies read the same picks
+		// "group", or "group|entry" for counted rows: two grenade launchers offer the same grenades twice
 		array<string> emitted = {};
 
 		foreach (RK29_ResolvedGroup g : offer)
@@ -69,7 +54,7 @@ class RK29_SavedPicks
 				if (!mark)
 					continue;
 
-				// the empty flag travels only on the row it was put on - SeatedLoadedEntry's own test
+				// the empty flag counts only on the row it was put on, as in SeatedLoadedEntry
 				int flag = 1;
 				RK29_ChoicePick held = RK29_ChoicePicks.FindPick(picks, g.m_sId);
 				if (held && held.m_sEntry == mark.m_sId && held.m_iCount == RK29_LoadedChamber.LOADED_PICK_EMPTY)
@@ -87,6 +72,8 @@ class RK29_SavedPicks
 
 			if (g.IsAttachmentGroup())
 			{
+				// no pick leaves the gun as it is, a bare pick empties the seat: an unanswered group must
+				// stay unwritten, or loading the kit would strip sights
 				if (g.NoneAllowed() && RK29_ChoicePicks.HasExplicitBarePick(picks, g.m_sId))
 				{
 					RK29_ChoicePicks.AddPick(outFull, g.m_sId, "", 1);
@@ -112,9 +99,8 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A group type or kind ExpandPicks has no branch for is left out of every saved kit, so its
-	//! default moving would reach them unannounced. Never skipped silently: types do get added
-	//! (GARMENT_ATTACHMENT arrived with NVG).
+	//! For a group type or kind ExpandPicks has no branch for: its default could move under every saved kit,
+	//! so it must not go unnoticed.
 	protected static void ComplainUnpinnable(notnull RK29_ResolvedGroup g)
 	{
 		RK29_Log.Once(string.Format("[RK29] saved kits cannot pin group '%1' (type %2, kind %3) - add"
@@ -124,8 +110,7 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A one-answer group's answer, with None written bare only where None is an answer the group
-	//! allows - elsewhere a null answer means every row is blocked, and bare would not say that.
+	//! None is written only where the group allows it: elsewhere no answer means every row is blocked.
 	protected static void AddAnswer(notnull array<ref RK29_ChoicePick> outFull,
 		notnull RK29_ResolvedGroup g, RK29_ResolvedEntry answer)
 	{
@@ -136,9 +121,8 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A wire re-expanded under today's config: its own offer, its own answers, encoded. What a saved
-	//! kit loads as - equal to the stored wire exactly when the kit is unchanged. "" with no kit or
-	//! setup, which no caller may read as the defaults.
+	//! What a saved kit loads as under today's config: equal to the stored wire exactly when nothing changed.
+	//! "" without a kit or setup, which must not be read as the defaults.
 	static string ExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
 	{
 		if (!sideKit || !setup)
@@ -155,8 +139,7 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! ExpandedWire, cached per kit and wire for the session. "" is never cached: it is the answer
-	//! with no kit or setup, and a later call may have both.
+	//! "" is never cached: a later call may have the kit and the setup.
 	static string CachedExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
 	{
 		if (!sideKit)
@@ -174,8 +157,7 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit at its authored defaults, as a full list: what the Standard row stands for, and what
-	//! an apply of it sends. The empty list is no longer that - every apply sends a full list.
+	//! The kit's own defaults as a full list, which is what applying the Standard row sends.
 	static string StandardWire(RK29_SideKit sideKit, RK29_KitSetup setup)
 	{
 		if (!sideKit)
@@ -192,13 +174,9 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many picks of a saved wire today's config would answer differently: the saved list against
-	//! its own re-expansion. 0 is a kit that loads exactly as saved; -1 is no answer (no kit or
-	//! setup), which callers must not read as either.
-	//!
-	//! outChanged gets the offer groups involved, once per id; outGone the number of distinct groups
-	//! the offer no longer has. Pool minimums are deliberately not a term: Save does not check them,
-	//! so a work-in-progress kit would read outdated the moment it was saved.
+	//! How many picks today's config answers differently. 0 loads exactly as saved; -1 is no answer (no kit
+	//! or setup). outGone counts groups no longer offered. Pool minimums are left out: Save does not check
+	//! them, so an unfinished kit would read as outdated at once.
 	static int ChangedCount(RK29_SideKit sideKit, RK29_KitSetup setup, string savedWire,
 		notnull array<ref RK29_ResolvedGroup> outChanged, out int outGone)
 	{
@@ -256,11 +234,9 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One "group=entry:count" key per pick that issues something, deduplicated, with the group each
-	//! key came from index-aligned. A zero count issues nothing. A bare pick of an offered group that
-	//! is not an attachment issues nothing either - kept, a None-default slot added to the config would
-	//! turn every kit outdated. A bare attachment pick empties a seat, and a bare pick of a group the
-	//! offer lost is the change itself, so both stay.
+	//! One "group=entry:count" per pick that issues something; outGroups is index-aligned. A bare pick issues
+	//! nothing, unless it empties an attachment seat or its group is no longer offered, which is a change in
+	//! itself.
 	protected static void ComparisonKeys(notnull array<ref RK29_ResolvedGroup> offer,
 		notnull array<ref RK29_ChoicePick> picks, notnull array<string> outKeys,
 		notnull array<string> outGroups)
@@ -274,8 +250,8 @@ class RK29_SavedPicks
 			if (pick.m_sEntry == "" && g && !g.IsAttachmentGroup())
 				continue;
 
-			// a loaded mark on its selector's default row says nothing a wire without one would not:
-			// kept, a gun that gains a selector (a loader opting into the pick) outdates every kit
+			// a loaded mark on the default row says nothing: kept, a gun that gains a selector would make
+			// every kit outdated
 			if (g && g.m_bLoaded && pick.m_iCount == 1)
 			{
 				RK29_ResolvedEntry dflt = g.DefaultEntry();

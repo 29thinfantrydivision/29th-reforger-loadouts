@@ -1,8 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Every name a setting can call one gun by: its id, the gun it is a version of, and its kinds -
-//! "tag." before its type, its tags and the tags that hold those, "list." before the gun lists of
-//! RK29_FitRules.conf it is in. The only answer to "does this name mean this gun", so every setting
-//! that names a gun takes the same.
+//! Every name a setting can call one gun by: its id, the gun it is a version of, its type and tags ("tag."),
+//! and the gun lists of RK29_FitRules.conf it is in ("list."). Every setting that names a gun asks here.
 class RK29_GunNames
 {
 	static const string TAG = "tag.";
@@ -31,8 +29,7 @@ class RK29_GunNames
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How closely a name points at this gun: 3 its own id, 2 the gun it is a version of, 1 a kind, 0
-	//! not this gun.
+	//! 3 = its own id, 2 = the gun it is a version of, 1 = a type, tag or list, 0 = not this gun.
 	int Closeness(string name)
 	{
 		if (name == "")

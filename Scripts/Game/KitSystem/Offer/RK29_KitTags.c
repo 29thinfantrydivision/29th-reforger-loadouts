@@ -24,7 +24,6 @@ class RK29_TagDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! This tag and every one inside it.
 	void AddTo(notnull RK29_Index<RK29_TagDef> tags)
 	{
 		tags.Add(this);
@@ -111,8 +110,7 @@ class RK29_TagsOff
 }
 
 //------------------------------------------------------------------------------------------------
-//! One switch: a tag on, off or as the catalog has it, for one side or all ("") and one role or
-//! all ("").
+//! One switch. "" as side or role means every one.
 class RK29_TagRule
 {
 	string m_sTag;
@@ -153,8 +151,7 @@ class RK29_TagRules
 	protected ref array<ref RK29_TagRule> m_aRules = {};
 
 	//------------------------------------------------------------------------------------------------
-	//! `atStart` is what the catalog says with no switch made: a switch for everybody that only
-	//! says that again is dropped rather than kept.
+	//! `atStart` is what the catalog says: a switch for everybody that only repeats it is not kept.
 	void Switch(string tag, RK29_ETagState state, string factionKey, string role, RK29_ETagState atStart)
 	{
 		RK29_TagRule rule = new RK29_TagRule();
@@ -301,8 +298,7 @@ class RK29_TagRules
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "" is "every side" and "every role". Nothing proves Split keeps TRAILING empty fields, so a
-	//! short record is padded rather than dropped (RK29_QuickBar.Decode does the same).
+	//! Nothing proves that Split keeps trailing empty fields, so a short record is padded.
 	void FromWire(string wire)
 	{
 		m_aRules.Clear();
@@ -344,21 +340,14 @@ class RK29_KitTags
 	protected static const string NOT_SWITCHED_HERE = "tags are switched on the server of a Game Master game mode";
 	protected static const string NO_RIGHTS = "Switching kit tags needs an admin or a Game Master";
 
-	//============================================================================================
-	// Switching - server
-	//============================================================================================
-
 	//------------------------------------------------------------------------------------------------
-	//! Gives gear with this tag back to a side ("" = every side) and a role ("" = every role).
-	//! Answers "" when done, else why not.
+	//! Every call here takes "" for every side or role, and answers "" when done, else why not.
 	static string Add_S(string tag, string factionKey = "", string role = "")
 	{
 		return Switch_S(tag, RK29_ETagState.ON, factionKey, role);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Takes gear with this tag away from a side ("" = every side) and a role ("" = every role).
-	//! Answers "" when done, else why not.
 	static string Remove_S(string tag, string factionKey = "", string role = "")
 	{
 		return Switch_S(tag, RK29_ETagState.OFF, factionKey, role);
@@ -371,7 +360,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every switch undone: the tags are as the catalog says. Answers "" when done, else why not.
 	static string Reset_S()
 	{
 		SCR_GameModeEditor gm = Holder();
@@ -424,8 +412,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A chat line after "/kittag" from this player, carried out if they may switch tags. Answers
-	//! what to tell them.
+	//! Takes the rest of a chat line after "/kittag" and answers what to tell the player.
 	static string Ask_S(int playerId, string line)
 	{
 		if (MaySwitch_S(playerId))
@@ -434,8 +421,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A chat line after "/kittag", from a player Ask_S has already let switch tags. Answers what
-	//! to tell them.
 	protected static string Command_S(string line)
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -505,8 +490,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Admins and anyone holding a full Game Master editor. Anyone at all in Workbench, where the
-	//! test session's player is often neither.
+	//! Anyone may in Workbench, where the test session's player is often neither an admin nor a Game Master.
 	protected static bool MaySwitch_S(int playerId)
 	{
 		bool anyone = false;
@@ -524,13 +508,8 @@ class RK29_KitTags
 		return editor && !editor.IsLimited();
 	}
 
-	//============================================================================================
-	// Reading - every machine
-	//============================================================================================
-
 	//------------------------------------------------------------------------------------------------
-	//! The chat lines answered where they are typed, since the switches reach every machine: help,
-	//! what is switched, and every tag, side and role. "" for a line the server has to answer.
+	//! Answers the lines that need no server, on the machine they were typed on. "" for the others.
 	static string LocalAnswer(string line)
 	{
 		array<string> words = {};
@@ -568,7 +547,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every offer any machine cached was built under the old switches.
 	static void OnChanged()
 	{
 		RK29_OfferCache.ForgetOffers();
@@ -646,7 +624,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The tags off for this side and role now, the catalog's off-at-start ones included.
 	static void CollectOff(notnull RK29_KitSetup setup, string factionKey, string role,
 		notnull RK29_TagsOff outOff)
 	{
@@ -686,7 +663,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The game mode that holds the switches, null outside a Game Master game mode.
+	//! Holds the switches. Null outside a Game Master game mode.
 	protected static SCR_GameModeEditor Holder()
 	{
 		return SCR_GameModeEditor.Cast(GetGame().GetGameMode());
@@ -732,7 +709,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! These tags and every catalog tag that reaches one of them.
 	static void CollectReaching(notnull RK29_KitSetup setup, notnull array<string> tags,
 		notnull array<string> outTags)
 	{
@@ -772,7 +748,6 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every name a switch takes, catalog first.
 	protected static void AllTags(notnull RK29_KitSetup setup, notnull array<string> outTags)
 	{
 		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
@@ -826,8 +801,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every tag a row has in list `g`: its own, its payload's, and what the payload says it is.
-	//! `ownerWeapon` is the gun whose list this is, "" for a kit's own list.
+	//! The row's own tags, its gear's, and what the gear says it is.
 	static void TagsOf(notnull RK29_KitSetup setup, RK29_ResolvedGroup g,
 		notnull RK29_ChoiceEntryBase e, notnull array<string> outTags)
 	{
@@ -848,8 +822,8 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The type by the precedence RK29_KitCompose.EmitCarriedRow packs by: the row's own beside a
-	//! prefab, else the item's.
+	//! The type goes by the rule RK29_KitCompose.EmitCarriedRow packs by: the row's own beside a prefab, else
+	//! the alias's.
 	protected static void ItemTagsOf(notnull RK29_KitSetup setup, notnull RK29_EntryItem item,
 		notnull array<string> outTags)
 	{

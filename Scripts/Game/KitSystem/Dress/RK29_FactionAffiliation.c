@@ -1,16 +1,12 @@
 //------------------------------------------------------------------------------------------------
-//! Re-walks a character's outfit for the perceived-faction system after the kit system re-dressed
-//! it. Vanilla's InitPlayerOutfitFaction_S runs once per life, from OnPlayerSpawnFinalize_S, and
-//! lands before the loadout's OnLoadoutSpawned - it scores the bare body. Do not simply call it
-//! again: every call Inserts the same two handlers (one server-side, one in a Broadcast RPC on
-//! every machine) and only the destructor and DisableUpdatingPerceivedFaction ever Remove them.
-//! Take the subscriptions back first.
+//! Scores a character's outfit again after a kit dressed it; vanilla does it once per life, before the kit is
+//! on. InitPlayerOutfitFaction_S inserts its two handlers on every call, and only the destructor and
+//! DisableUpdatingPerceivedFaction remove them, so take them off first.
 //------------------------------------------------------------------------------------------------
 modded class SCR_CharacterFactionAffiliationComponent
 {
 	//------------------------------------------------------------------------------------------------
-	//! Server only, like the vanilla init it wraps.
-	//! Unconfirmed fix: the leak was found by reading vanilla, not seen in play.
+	//! Server only. Not confirmed in play: the leak was found by reading vanilla.
 	void RK29_RebuildOutfitFaction_S()
 	{
 		if (!HasPerceivedFaction())

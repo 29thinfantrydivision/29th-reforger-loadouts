@@ -43,9 +43,8 @@ class RK29_WeaponClaims
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! For display only: a group answered None still speaks for the slot its own guns would have
-	//! taken, so its tile keeps the caption naming that slot. No gun is in the kit for it, so it goes
-	//! after every real claim and is known by its group alone.
+	//! For display only: a slot answered None keeps the caption of the body slot its guns would have taken.
+	//! After every real claim, since no gun is in the kit for it.
 	void AddBareGroups(notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_KitSetup setup)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
@@ -65,8 +64,7 @@ class RK29_WeaponClaims
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which slot's gun an attachment group speaks for: its owner's, or slot 0 for a group no gun
-	//! brings. False when its owner is not in the kit.
+	//! Slot 0 for a group no gun brings. False when its gun is not in the kit.
 	bool SlotFor(notnull RK29_ResolvedGroup g, out int slot)
 	{
 		slot = 0;
@@ -88,19 +86,13 @@ class RK29_WeaponClaims
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The body slot a weapon dresses, from its merged WeaponSlotType: "secondary" is the sidearm
-	//! slot, "primary" takes the first unclaimed rifle slot (0 then 1) in offer order. Returns -1
-	//! when there is nowhere to go.
-	//!
-	//! A throwable is not a weapon entry - grenades are issued through item groups and primed into
-	//! the throwable slot by the apply pass. A throwable weapon definition claiming the grenade slot
-	//! here got spawned a second time on top of the primed one; refused with a config error now.
+	//! -1 when there is no slot left. A throwable is refused: grenades are item groups that the apply pass
+	//! primes, so a weapon definition for one would be spawned twice.
 	protected int ClaimSlot(ResourceName weapon)
 	{
 		string slotType = SlotTypeOf(weapon);
 		if (slotType == "grenade" || slotType == "throwable")
 		{
-			// the message carries the weapon, so RK29_Log.Once's ledger keys per weapon
 			RK29_Log.Once(string.Format("[RK29] config ERROR - weapon definition '%1' is a throwable;"
 				+ " grenades are item groups, not weapon entries - it is not equipped",
 				weapon), LogLevel.ERROR);
@@ -116,8 +108,7 @@ class RK29_WeaponClaims
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Merged WeaponSlotType off the weapon prefab (Weapon_Base authors "primary", handguns
-	//! "secondary"); a prefab with no weapon component, or one that will not load, reads as primary.
+	//! A prefab with no weapon component, or one that does not load, reads as primary.
 	protected static string SlotTypeOf(ResourceName weapon)
 	{
 		string slotType = RK29_GunFacts.WeaponSlotTypeOf(weapon);

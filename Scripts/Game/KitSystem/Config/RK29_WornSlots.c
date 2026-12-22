@@ -3,7 +3,7 @@
 //------------------------------------------------------------------------------------------------
 class RK29_WornSlots
 {
-	//! Index-parallel: slot i is captioned by caption i.
+	//! CAPTIONS runs parallel to this.
 	static const ref array<string> NAMES = {
 		"Hat", "Jacket", "ArmoredVest", "Vest", "Back", "HandWear", "Pants", "Boots"};
 	static const ref array<string> CAPTIONS = {

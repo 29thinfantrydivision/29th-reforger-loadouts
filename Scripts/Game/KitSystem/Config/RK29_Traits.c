@@ -1,22 +1,20 @@
 //------------------------------------------------------------------------------------------------
-//! Role qualifications a composition grants. Each trait is one vanilla EEditableEntityLabel; the
-//! speed bonus is whatever the base game does with that label - we grant it, we set no multipliers.
+//! Role qualifications a kit grants. Each is one vanilla EEditableEntityLabel; the speed bonus is whatever
+//! the base game does with that label.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
 enum RK29_ETrait
 {
-	NONE,			//!< nothing - a fresh row reads as unset rather than as a medic
-	MEDIC,			//!< field dressing 1.5x, tourniquet 1.2x, casualty inspect/load/heal at a station 2x
-	SAPPER,			//!< building 2x, deploying multi-part fortifications 2x, vehicle repair 2x
-	VEHICLE_CREW	//!< vehicle repair, refuel, rearm and supply unloading 2x
+	NONE,
+	MEDIC,
+	SAPPER,
+	VEHICLE_CREW
 }
 
 //------------------------------------------------------------------------------------------------
 class RK29_Traits
 {
-	//! MEDIC and SAPPER are the icons EditableEntityCore.conf puts on the labels those traits grant;
-	//! the crew label has none, so it takes the nearest picture on the same sheet.
 	protected static const ResourceName MEDIC_ICON
 		= "{00AEC968FDD1DBD0}UI/Textures/Editor/ContentBrowser/ContentBrowser_Character_Medic.edds";
 	protected static const ResourceName SAPPER_ICON
@@ -43,7 +41,6 @@ class RK29_Traits
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The name players read.
 	static string TitleOf(RK29_ETrait trait)
 	{
 		switch (trait)
@@ -57,15 +54,8 @@ class RK29_Traits
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a trait does, read off the vanilla user actions that ask for the label
-	//! LabelOf grants:
-	//! - MEDIC (ROLE_MEDIC): SCR_InspectCasualtyUserAction:137,
-	//!   SCR_LoadCasualtySupportStationUserAction:86, SCR_HealSupportStationAction:153; the dressing
-	//!   and tourniquet multipliers are SCR_ConsumableEffectBase:141.
-	//! - SAPPER (ROLE_SAPPER): SCR_CampaignBuildingBuildUserAction:74,
-	//!   SCR_DeployMultiPartInventoryItemAction:384, SCR_RepairAtSupportStationAction:248.
-	//! - VEHICLE_CREW (TRAIT_VEHICLE_CREW): repair:248, refuel:225, resupply:100,
-	//!   SCR_ResourceContainerVehicleUnloadAction:178 - the same four TRAIT_HELI_CREW is read in.
+	//! Read off the vanilla user actions that check ROLE_MEDIC, ROLE_SAPPER and TRAIT_VEHICLE_CREW, and for
+	//! the dressing and tourniquet speeds off SCR_ConsumableEffectBase:141.
 	static string DescriptionOf(RK29_ETrait trait)
 	{
 		switch (trait)
@@ -85,7 +75,6 @@ class RK29_Traits
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Empty for a trait with no picture.
 	static ResourceName IconOf(RK29_ETrait trait)
 	{
 		switch (trait)

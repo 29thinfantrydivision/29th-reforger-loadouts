@@ -1,9 +1,8 @@
 //------------------------------------------------------------------------------------------------
-//! Resolved player decisions: the picks, the rounds seated in each muzzle, and the attachment
-//! orders the apply pass seats on a gun.
+//! What a player picked, and the orders for each gun that come of it.
 //------------------------------------------------------------------------------------------------
 
-//! One player decision: which entry of a group, and how many where counts apply.
+//! Which entry of a group, and how many where counts apply.
 class RK29_ChoicePick
 {
 	string m_sGroup;
@@ -12,13 +11,8 @@ class RK29_ChoicePick
 }
 
 //------------------------------------------------------------------------------------------------
-//! One seated round and the muzzle that takes it. A rifle with an underbarrel launcher makes two
-//! of these against the same weapon slot, so the destination is stated, never inferred.
-//!
-//! An empty prefab is an order to clear the muzzle, not an absence: a freshly spawned weapon
-//! arrives with its own authored magazine already in the well, so sending nothing is not enough.
-//! Except on a loader's order (m_Loader set): m_iRounds is the instruction, and m_sPrefab only
-//! names the round the loader reads its type from - it is never spawned (SeatOnePick tests m_Loader first).
+//! What one muzzle starts with. An empty m_sPrefab is an order to clear it, since a gun arrives with its
+//! prefab's magazine. On a loader's order m_sPrefab only names the round's type and is never spawned.
 class RK29_LoadedPick
 {
 	ResourceName m_sPrefab;
@@ -29,23 +23,14 @@ class RK29_LoadedPick
 }
 
 //------------------------------------------------------------------------------------------------
-//! One answered attachment group, bound to the weapon that owns it - not necessarily the one in
-//! slot 0 (the SMAW is the AT kit's second weapon), so the apply pass seats each group on the gun
-//! that offered it. Only answered groups emit an order: several groups can share one seat (the 1x
-//! and magnified tiers of the same optics point), so silence is not an instruction.
-//!
-//! m_sPrefab empty is an order to empty the seat - the only way a group removes anything, since
-//! mounting is additive. m_sProbe names that seat by a prefab whose mount types match it (a named
-//! attachment is its own probe); empty only on the irons-only order, which has no
-//! group behind it and falls back to "whatever sight is mounted".
+//! One answered attachment group and the gun it is for. An empty m_sPrefab takes off what is on the seat that
+//! m_sProbe names by a prefab fitting there. With no probe either, it is the irons-only order and means the
+//! weapon's sight seat.
 class RK29_AttachmentOrder
 {
-	//! "" for a kit-level group and the irons-only order, both of which speak for the primary.
-	//! Log only - m_iOwnerSlot is what the apply pass resolves by.
+	//! For the log only. "" for a group no gun brings and for the irons-only order.
 	string m_sOwnerWeaponId;
 
-	//! Same key space the loaded-magazine picks use - the one thing the apply pass can map back to
-	//! a live weapon entity.
 	int m_iOwnerSlot;
 
 	ResourceName m_sPrefab; // empty = evict whatever the probe's seat holds

@@ -102,7 +102,6 @@ class RK29_LintNames
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The rows of a list, a gear set's variants among them.
 	protected static void ComplainIfRowTagsUnknown(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
 		string where, notnull array<string> carried)
 	{
@@ -144,10 +143,8 @@ class RK29_LintNames
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Authored ids ride the pick wire ("group=entry:count;...") and the saved-kit record
-	//! ("format|kit|picks|name"), neither of which escapes them, so a reserved character in one
-	//! splits a pick or a record in two and the kit silently loses it. Per position: kit names "|";
-	//! group ids ";" "=" "|"; entry ids ";" ":" "|". Player-typed kit names are escaped, not linted.
+	//! Neither the pick wire ("group=entry:count;...") nor a saved kit ("format|kit|picks|name") escapes ids,
+	//! so a reserved character splits a record and the kit loses the pick. Names players type are escaped.
 	static void VerifyWireIds(notnull RK29_LintRun run)
 	{
 		foreach (RK29_SideKit sideKit : run.m_Setup.m_Kits.m_aAll)

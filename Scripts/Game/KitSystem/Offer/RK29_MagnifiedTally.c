@@ -4,11 +4,8 @@
 class RK29_MagnifiedTally
 {
 	//------------------------------------------------------------------------------------------------
-	//! Counted per weapon slot, not per group: several groups can offer glass for one seat, and one
-	//! rail must not count twice.
-	//!
-	//! DO NOT make it read anything but the offer: RK29_KitCounts remembers the answer until the tags
-	//! change, and nothing else makes it forget.
+	//! Counted per weapon slot: several groups can offer sights for one rail. Read nothing but the offer
+	//! here: RK29_KitCounts keeps the answer until the tags change.
 	static int MagnifiedCount(notnull RK29_KitOffer offer)
 	{
 		array<int> magnifiedSlots = {};
@@ -23,7 +20,7 @@ class RK29_MagnifiedTally
 			if (magnifiedSlots.Contains(slot))
 				continue;
 
-			// the apply's read: a pick naming a blocked glass seats the default, not that glass
+			// the apply's read: a pick naming a blocked sight seats the default
 			RK29_ResolvedEntry chosen = RK29_GroupAnswer.ExclusiveAnswer(g, offer.m_aPicks);
 			if (!chosen)
 				continue;

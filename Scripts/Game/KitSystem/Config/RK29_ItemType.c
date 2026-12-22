@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! What kind of thing a carried item is - Configs/KitSystem/Catalogs/RK29_ItemTypes.conf. The one
-//! place that says where it goes and what gives way when a kit does not fit.
+//! What kind of thing a carried item is: where it goes, and what gives way when a kit does not fit
+//! (Configs/KitSystem/Catalogs/RK29_ItemTypes.conf).
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------

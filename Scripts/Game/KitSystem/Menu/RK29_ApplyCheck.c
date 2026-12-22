@@ -6,13 +6,11 @@ class RK29_ApplyCheck
 	protected static const int MAX_LINES = 8;
 
 	//------------------------------------------------------------------------------------------------
-	//! Every reason this kit cannot be issued, one line each, in the order a player would fix them:
-	//! the pools that are short first - they are answered in the picker - then what the body could
-	//! not carry. One item per line either way; a comma-joined list of six magazines is unreadable.
+	//! One item per line, in the order a player would fix them. `dropped` is what the preview dress could not
+	//! place.
 	static bool Reasons(notnull RK29_KitEdit edit, notnull array<ResourceName> dropped, notnull array<string> outReasons)
 	{
-		// by id: a kit carrying two grenade launchers offers their grenades twice, and picks are keyed
-		// by group id, so both copies are the same shortfall said once
+		// a kit carrying two grenade launchers offers their group twice under one id
 		array<string> named = {};
 		foreach (RK29_ResolvedGroup g : edit.Groups())
 		{
@@ -42,13 +40,11 @@ class RK29_ApplyCheck
 				outReasons.Insert("Load order: " + shortLine);
 		}
 
-		// over the wire's caps the server refuses the whole list and issues every default in silence.
-		// The list's length is the offer's, not the player's doing, so this is a config fault to report
+		// over the cap the server issues every default without a word. The length is the offer's, not the
+		// player's, so this is a config fault
 		if (!RK29_ChoicePicks.WireFits(edit.Wire()))
 			outReasons.Insert("This kit is too large to send - please report it to the mod team");
 
-		// the dress the preview just ran is what answers this: anything it could not place is gear the
-		// player would spawn without, which is exactly what the weight row goes red about
 		array<string> droppedLines = {};
 		RK29_MenuWords.DroppedLines(dropped, droppedLines);
 		foreach (string line : droppedLines)
@@ -59,9 +55,8 @@ class RK29_ApplyCheck
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The band grows with its lines and stands over the columns, so a kit that drops a dozen items
-	//! would bury the picker it is telling the player to go back to. The tail is counted instead;
-	//! the weight row's own tip still names every one of them.
+	//! The band covers the columns, so a long list is cut and the rest counted. The weight row's tip names
+	//! all.
 	protected static void Trim(notnull array<string> reasons)
 	{
 		if (reasons.Count() <= MAX_LINES)

@@ -1,13 +1,13 @@
 //------------------------------------------------------------------------------------------------
-//! One gun's load order while the menu shows or changes it: its runs, what the tube holds and what the kit
-//! carries. Read afresh for each use; nothing changes until Write.
+//! One gun's load order while the menu shows or changes it. Read again for each use; nothing changes until
+//! Write.
 //------------------------------------------------------------------------------------------------
 class RK29_LoadOrderEdit
 {
 	ref array<ref RK29_LoadRun> m_aRuns = {};
 	int m_iCapacity;
 
-	//! Off, the gun is loaded with one round throughout and there are no runs.
+	//! False: the gun is loaded with one round throughout, and there are no runs.
 	bool m_bCustom;
 
 	protected RK29_KitEdit m_Edit;
@@ -66,7 +66,6 @@ class RK29_LoadOrderEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A line for each shell the runs ask for and the kit does not carry.
 	void Shortfalls(notnull array<string> outLines)
 	{
 		array<int> shortBy = {};
@@ -83,7 +82,7 @@ class RK29_LoadOrderEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! From one round throughout to a single run of the seated round, and back. False with no shell to start on.
+	//! Between one round throughout and a single run of the seated round. False with no shell to start on.
 	bool Switch()
 	{
 		m_aRuns.Clear();

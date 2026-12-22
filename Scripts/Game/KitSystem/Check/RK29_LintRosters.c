@@ -413,7 +413,6 @@ class RK29_LintRosters
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A list named twice is taken once.
 	static void VerifyKitLines(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -509,8 +508,7 @@ class RK29_LintRosters
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Read off the parent conf, since the loaded composition has the two merged. False where the
-	//! conf has no parent to read.
+	//! Read off the parent conf, since the loaded kit has the two merged. False without a parent.
 	protected static bool CollectRoleOptOuts(ResourceName composition, notnull array<string> outOptOuts)
 	{
 		Resource res = Resource.Load(composition);

@@ -3,24 +3,13 @@
 //------------------------------------------------------------------------------------------------
 class RK29_AttachmentPass
 {
-	//! How far both attachment walks descend into nested storages; slack, not a design.
 	protected static const int ATTACHMENT_WALK_DEPTH = 3;
 
-	// ====================================================================== attachments
-
 	//------------------------------------------------------------------------------------------------
-	//! Every attachment decision seated on the gun that owns it. `slotEntities` is DressWeapons'
-	//! record of which weapon landed in which body slot; an order whose owner is not on the body is
-	//! silently void - DressWeapons already said so.
-	//!
-	//! Clears before mounts, so a None on one tier cannot evict what another tier just seated.
-	//! Order between mounts does not matter today: the prerequisites in play (Bayonet_M9 and
-	//! RHS's Bayonet_OKC3S need AttachmentFlashHiderA2, RHS's Bayonet_6X9-1 needs
-	//! AttachmentFlashHider6P20, refused outright by WeaponAttachmentsStorageComponent.CanStoreItem)
-	//! are already satisfied by the gun's hard-authored Muzzle default. Two additions break that:
-	//! a muzzle attachment evicting that hider (a semantic conflict no order saves); and RHS's
-	//! Optic_Infratech1tws, which carries a live RIS1913-Short seat and would need
-	//! mount-before-optic ordering.
+	//! Clears go before mounts, so a None in one group cannot take off what another just seated. Mounts need
+	//! no order while the part a bayonet requires (its flash hider) is on the gun's own prefab. They would if
+	//! a muzzle group could replace that hider, or for RHS's Optic_Infratech1tws, which has a rail of its
+	//! own.
 	static void ApplyAttachmentOrders(notnull RK29_DressPass pass,
 		notnull array<ref RK29_AttachmentOrder> orders)
 	{
@@ -37,7 +26,6 @@ class RK29_AttachmentPass
 				IEntity owner;
 				if (!pass.m_mGuns.Find(order.m_iOwnerSlot, owner) || !owner)
 				{
-					// an anomaly: orders are only emitted for slots the kit puts a weapon in
 					pass.Note(string.Format(
 						"[RK29] attachment order skipped - weapon slot %1 (%2) is empty",
 						order.m_iOwnerSlot, order.m_sOwnerWeaponId), LogLevel.WARNING);
@@ -50,26 +38,19 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Attach or replace one attachment on a live weapon. An empty prefab is the order to take the
-	//! sight off (None/irons). Which seat it lands in is SeatFor's answer - the same AttachmentType
-	//! hierarchy walk that let the menu offer it, which a "first slot typed AttachmentOptics" test
-	//! could never match for the SMAW. Delete-then-insert with the displaced attachment restored on
-	//! failure. `probe` is the order's seat probe, any prefab the answering group offers, and is what
-	//! an empty attachment has instead of a prefab - the only way a group removes anything at all.
+	//! An empty prefab empties the seat that `probe` names. If the attachment does not fit, what it displaced
+	//! goes back.
 	protected static bool ApplyAttachment(notnull RK29_DressPass pass, notnull IEntity weapon,
 		ResourceName attachment, ResourceName probe)
 	{
-		// Already there, anywhere on the gun: the weapon prefab may ship with the very thing this
-		// order mounts, and nothing below notices - FindSeatFor prefers an empty seat to the
-		// occupied one holding it, so the player carries two. Only the mount path asks; a clear
-		// needs its seat walk to find what to evict.
+		// the gun's prefab may already carry this very part, and FindSeatFor prefers an empty seat to the one
+		// holding it, so the gun would get two
 		if (attachment != ResourceName.Empty && HasAttachment(weapon, attachment))
 			return true;
 
 		RK29_SeatDecision decision = DecideSeat(weapon, attachment, probe);
 		if (decision.m_Occupant)
 		{
-			// off its seat before it dies, or the seat reads as occupied and the pick goes to irons
 			pass.ForceDelete(decision.m_Occupant, decision.m_Seat);
 		}
 
@@ -80,7 +61,6 @@ class RK29_AttachmentPass
 		{
 			pass.Note(string.Format("[RK29] attachment did not fit weapon: %1", attachment),
 				LogLevel.WARNING);
-			// misconfiguration turns cosmetic: put the displaced attachment back instead of irons
 			if (decision.m_sOccupant != ResourceName.Empty)
 				InsertAttachment(pass, weapon, decision.m_sOccupant);
 			return false;
@@ -89,16 +69,12 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The seat one attachment order speaks for and whoever is standing in it. Both the apply and
-	//! the preview ask this, so neither can develop its own idea of which slot a choice group owns.
 	static RK29_SeatDecision DecideSeat(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
 	{
 		return DecideSeatAt(SeatFor(weapon, attachment, probe));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The same for a caller that resolved the seat its own way - the preview, whose seat model has
-	//! one extra last-resort rung (RK29_MannequinDress.SeatForProbe). Null seat = empty decision.
 	static RK29_SeatDecision DecideSeatAt(InventoryStorageSlot seat)
 	{
 		RK29_SeatDecision decision = new RK29_SeatDecision();
@@ -112,18 +88,9 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The seat one attachment order speaks for, asked once so the apply and the preview cannot
-	//! disagree about which slot a choice group owns. Four ways to name it, strongest first:
-	//!  - a prefab was named and its seat is occupied: that occupant has to leave.
-	//!  - a clear whose probe is on the gun: the seat holding it.
-	//!  - the group sent a seat probe, one of its own prefabs: where the group's contents would go is
-	//!    the point the group speaks for, and a probe on an empty seat evicts nothing. This rung is
-	//!    the only removal path a non-optic group has (seating only inserts, so a bayonet set to
-	//!    None came off nothing) and reaches seats a declared slot type cannot - RHS's AttachmentMBS.
-	//!  - neither: the weapon's sight seat, all an unqualified None can mean (the irons-only
-	//!    order, the one with no group behind it). Limited to the AttachmentOptics
-	//!    hierarchy by OpticsSeatByType, so glass seated outside it stays on the gun - that weapon
-	//!    needs a group.
+	//! The seat an order speaks for: the occupied one its attachment would take; for a clear, the one holding
+	//! the probe; else where the probe would go. With no probe it is the weapon's sight seat by type, which
+	//! misses a sight seated outside AttachmentOptics (RHS's AttachmentMBS): such a gun needs a group.
 	static InventoryStorageSlot SeatFor(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
 	{
 		if (attachment != ResourceName.Empty)
@@ -155,14 +122,10 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The slot on this weapon - or on anything already mounted to it - that accepts `attachment`, by
-	//! the same hierarchy walk that let the menu offer it (RK29_GunFacts.MountFits). `outStorage`
-	//! is the storage owning that slot, since seating is TrySpawnPrefabToStorage(prefab, storage,
-	//! slot id) and a seat on a mounted rail belongs to the rail. An empty seat wins over an occupied
-	//! one. Null means no declared mount type, an unreadable prefab, or no matching seat - callers
-	//! answer all three by falling through to engine routing, never by dropping the attachment.
-	//! It searches mounted sub-entities where the offer reads the prefab's merged tree: the apply
-	//! may seat what the offer never promised, never refuse what it did.
+	//! The first slot on the weapon, or on anything mounted to it, that takes `attachment`; an empty one
+	//! before an occupied one. `outStorage` owns that slot, which for a mounted rail is the rail's storage.
+	//! Null when the attachment declares no mount type, cannot be read or fits nowhere: fall back on the
+	//! engine's routing then, never drop the attachment.
 	static InventoryStorageSlot FindSeatFor(notnull IEntity weapon, ResourceName attachment, out BaseInventoryStorageComponent outStorage)
 	{
 		outStorage = null;
@@ -206,9 +169,6 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this live slot take an attachment declaring any of these mount types? The slot's type is
-	//! a typename off its AttachmentSlotComponent and the attachment's are class names off its
-	//! prefab, so both are spelled out and meet in RK29_GunFacts.MountFits - the offer's own call.
 	protected static bool SlotAccepts(notnull InventoryStorageSlot slot, notnull array<string> attachTypes)
 	{
 		AttachmentSlotComponent asc = AttachmentSlotComponent.Cast(slot.GetParentContainer());
@@ -228,10 +188,8 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Seat an attachment on the weapon or on anything mounted to it. FindSeatFor's seat is tried
-	//! first by slot id; engine routing (slot id -1) stays behind it for attachments whose prefab
-	//! declares no mount type - the offer cannot type-check those either, and refusing them here
-	//! would only invent a new way to lose gear.
+	//! Slot id -1 lets the engine choose. That is the fallback for an attachment whose prefab declares no
+	//! mount type, which the offer cannot check either.
 	protected static bool InsertAttachment(notnull RK29_DressPass pass, notnull IEntity weapon, ResourceName prefab)
 	{
 		BaseInventoryStorageComponent seatStorage;
@@ -250,10 +208,8 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every attachment storage reachable from the weapon, pre-order: its own first, then those
-	//! carried by whatever is mounted to it. The single tree walk behind the seat search, the
-	//! duplicate guard and the sight lookup. Typed on the engine class, not the SCR_ subclass: a
-	//! modded weapon may use the base component.
+	//! The weapon's own storage first, then those of what is mounted to it. Looks for the engine class, not
+	//! the SCR_ one, because a modded weapon may use the base component.
 	protected static void CollectAttachmentStorages(IEntity entity, notnull array<BaseInventoryStorageComponent> outStorages)
 	{
 		WalkAttachmentStorages(entity, outStorages, 0);
@@ -280,9 +236,6 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Is this exact prefab already mounted anywhere on the weapon - the duplicate guard, by prefab
-	//! GUID. Wider than the seat search on purpose: that looks past an occupied seat to a free one,
-	//! so a gun with two compatible seats gains a second copy. The preview asks it for that reason.
 	static bool HasAttachment(IEntity entity, ResourceName prefab)
 	{
 		return SeatHolding(entity, prefab) != null;
@@ -311,9 +264,7 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The bare-seat fallback: the first slot typed AttachmentOptics, descending nested storages
-	//! because a scope can sit on a mount. A guess, reached only when nothing better was said - no
-	//! prefab, no probe; a group's None arrives with a probe and takes SeatFor's probe rung instead.
+	//! The first slot of an AttachmentOptics type, nested ones included, since a scope can sit on a mount.
 	static InventoryStorageSlot OpticsSeatByType(IEntity weapon)
 	{
 		return WalkOpticsSeat(weapon, 0);
@@ -347,8 +298,6 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The sight seat by type alone: an AttachmentSlotComponent declaring an AttachmentOptics type.
-	//! The bare-seat fallback's predicate and nothing else - what an attachment fits is MountFits'.
 	protected static bool IsOpticsSlot(InventoryStorageSlot slot)
 	{
 		if (!slot)

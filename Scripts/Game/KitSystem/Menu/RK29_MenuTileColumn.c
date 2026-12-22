@@ -1,32 +1,22 @@
 //------------------------------------------------------------------------------------------------
-//! The left two columns: the faction's kits, and the chosen kit's weapons and gear as tiles -
-//! or, on the Appearance tab, what the soldier is wearing. Owns the books indexing its own stamped
-//! rows; every pick it raises goes back through the menu.
+//! The column of tiles: the kit's guns and gear or, on the Appearance tab, what the soldier wears.
 //------------------------------------------------------------------------------------------------
 class RK29_MenuTileColumn : RK29_MenuPanel
 {
 	protected static const ResourceName SUMMARY_CHIP_LAYOUT = "{AB29C0FFEEB22410}UI/KitSystem/RK29_SummaryChip.layout";
 
-	//! Must match TileRow.layout's authored HeightOverride - the weapon tiles take their height from
-	//! it and StampSmallTile overrides the shorter Row.layout to it; disagreeing rows read as two
-	//! lists.
+	//! The height TileRow.layout authors. Row.layout is lower, and rows of two heights read as two lists.
 	protected static const float TILE_ROW_HEIGHT = 64.0;
 
-	//! Where the weapon tiles sit in the one order the whole column is placed by. A weapon group is
-	//! ordered by the BODY SLOT it claimed, not by an authored number: the slot comes from the
-	//! winning gun's prefab, so a kit that swaps its rifle keeps PRIMARY above SIDEARM for free and
-	//! no kit has to author an order on its weapon groups. This band is what places that block
-	//! against everything else - a group authored BELOW it sits above the weapons, and 0 and up
-	//! sits below, which is where every unauthored group already lands.
+	//! Added to a gun's body slot to place its tile. What RK29_KitSetup.PlaceOf puts above the guns is below
+	//! this number, everything else is 0 and up.
 	protected static const int WEAPON_BAND = -50;
 
-	//! The slotless sink, one past the sidearm. Without it a weapon group that claimed no slot takes
-	//! ClaimedSlotOf's NO_SLOT (9999) into the sum and sorts under the gear instead of after the
-	//! guns.
+	//! For a gun that got no slot, so that it still comes before the gear.
 	protected static const int WEAPON_BAND_SINK = 3;
 	protected Widget m_wColTiles;
 
-	//! The tabs are part of the menu's layout, so their handlers outlive a rebuild.
+	//! Apart from the rows' handlers: the tabs are part of the menu's layout and outlive a rebuild.
 	protected ref array<ref RK29_LoadoutRowHandler> m_aTabs = {};
 	protected bool m_bAppearance;
 
@@ -50,10 +40,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The tile column reads as the kit's weapon slots in body-slot order: a caption naming the slot
-	//! the kit will actually dress, then a tile carrying that weapon's picture and name - both off
-	//! the resolver's own claiming. What a weapon owns is not a tile: it lives in the panel the tile
-	//! opens.
 	void BuildTiles()
 	{
 		if (!m_wColTiles)
@@ -70,13 +56,10 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			return;
 		}
 
-		// one list and one order: a weapon group is placed by its slot inside WEAPON_BAND and
-		// everything else by its place in m_aSectionOrder, so a group that governs what sits under
-		// it can be named above the guns instead of being stuck below them by the stamping order
 		array<RK29_ResolvedGroup> tiles = {};
 		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
 		{
-			// a gun's groups and a gear set's are edited in its panel, never on a tile of their own
+			// edited in the panel of its gun or gear set
 			if (!g || g.m_sOwnerWeapon != "" || g.m_sOwnerGearSet != "")
 				continue;
 
@@ -92,22 +75,18 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			{
 				int slot = RK29_MenuRowKit.ClaimedSlotOf(g, slots);
 
-				// the padlock rides the caption - "PRIMARY [lock]" - and not the tile under it: what is locked
-				// is the whole slot, which the caption names, while the tile is busy naming the gun
+				// the lock is on the caption, which names the slot: the tile names the gun
 				RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuWords.SlotCaptionOf(slot),
 					RK29_MenuRowKit.LockFlag(TileLocked(g)));
 				StampWeaponTile(g, slot);
 				continue;
 			}
 
-			// a garment group belongs to the other tab, never to both, and so does the face under them
+			// on the other tab
 			if (g.IsClothingGroup() || g.IsFacePaintGroup())
 				continue;
 
-			// what seats on a garment is edited under that garment, on the other tab. A group notable
-			// enough to be named here too gets one line pointing at it - see StampGarmentLink - and
-			// every other one is simply absent from this column, not hidden from the player: its home
-			// is the garment's panel either way.
+			// edited under its garment on the other tab, with at most a link to it here
 			if (g.IsGarmentAttachmentGroup())
 			{
 				if (g.m_bSignpostInLoadout)
@@ -121,10 +100,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the character is wearing, one row per garment slot. Driven by the resolved kit rather
-	//! than by the offer, because most slots have no choice group at all - helmet, jacket, trousers
-	//! and boots are block clothing. A slot that does have a group opens in the detail pane like any
-	//! tile.
+	//! One row for each garment slot, from the kit as issued: most slots have no group, only what the kit wears.
 	protected void BuildAppearanceTiles()
 	{
 		for (int i = 0, n = RK29_WornSlots.NAMES.Count(); i < n; i++)
@@ -132,7 +108,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			string slot = RK29_WornSlots.NAMES[i];
 
 			RK29_ResolvedGroup g = null;
-			// the whole offer, not the kit-level rest: a vest a gun brings with it owns the slot too
+			// every group, not only the kit's own: a gun can bring a vest
 			foreach (RK29_ResolvedGroup candidate : m_Edit.Groups())
 			{
 				if (candidate && candidate.IsClothingGroup() && candidate.m_sWornSlot == slot)
@@ -144,16 +120,14 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 
 			StampWornTile(slot, RK29_WornSlots.CAPTIONS[i], g);
 
-			// worn order: the face comes after what sits on the head
 			if (slot == "Hat")
 				StampFacePaintTile();
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The face paint row, on every kit: one that is offered no pattern wears the padlock over
-	//! "None" exactly as a block-clothing slot wears it over its garment, so the row means the same
-	//! thing wherever it is read. No picture - a pattern is a material on the head, not a prefab.
+	//! On every kit, locked where no pattern is offered. No picture: a pattern is a material on the head, not a
+	//! prefab.
 	protected void StampFacePaintTile()
 	{
 		RK29_ResolvedGroup g = null;
@@ -190,18 +164,12 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One garment slot, whether or not it is a choice. TILE_ROW_LAYOUT and not the small gear row
-	//! because it is the one carrying an ItemPreviewWidget. Picture and name come from the resolved
-	//! kit: for six of the seven slots there is no group to ask.
 	protected void StampWornTile(string slot, string caption, RK29_ResolvedGroup g)
 	{
-		// something seating on this garment is a second reason the slot opens, and so a second reason it
-		// must not wear the padlock: a kit offered one helmet still chooses what rides on it
+		// a kit with one helmet can still choose what sits on it
 		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Edit.Groups(), slot);
 		bool opens = hosts || (g && g.WornBarred());
 
-		// no group means nothing to open, one answer means nothing to change - to a player both are the
-		// same fact, so both wear the padlock
 		RK29_MenuRowKit.StampHeader(m_wColTiles, caption,
 			RK29_MenuRowKit.LockFlag(!opens && (!g || g.IsFixed())));
 
@@ -221,9 +189,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		if (!row)
 			return;
 
-		// the garment as worn rather than as authored, so a helmet pictures the night vision seated on
-		// it - the same reason a weapon tile points at the mannequin's own gun rather than at a prefab.
-		// No mannequin, or a slot it did not dress, falls back to the prefab.
+		// off the mannequin, so that a helmet shows the night vision on it
 		IEntity onBody = m_Menu.Mannequin().GarmentAt(slot);
 		if (onBody)
 			RK29_MenuRowKit.FillPreviewEntity(row, onBody);
@@ -233,8 +199,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		if (g)
 			StampEntryMarks(row, g);
 
-		// what the tile opens: this slot's own garment group, or - for a slot dressed by block clothing
-		// that something still seats on - that attachment, which then has no host section to open under
+		// a slot with no garment group can still hold a part, and then the tile opens that
 		RK29_ResolvedGroup opener = g;
 		if (!opener)
 			opener = RK29_MenuRowKit.HostedAttachmentOn(m_Edit.Groups(), slot);
@@ -244,9 +209,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 
 		Light(row, IsOpen(opener));
 
-		// "+2 more", the same door the folded tiles carry. Without it a backpack slot offering four bags
-		// looks exactly like the boots, which offer none. Counted over the garments alone: what seats on
-		// them is a section of the panel this opens, not another answer to which garment to wear.
+		// garments only: what sits on them is a section of the panel, not another garment
 		if (g)
 		{
 			int more = g.RowCount() - 1;
@@ -256,8 +219,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			RK29_MenuRowKit.ShowMoreHint(row, more);
 		}
 
-		// and a padlocked slot does not open at all: six of these slots have no group and have never been
-		// clickable, so a seventh wearing the same lock and still opening makes the lock mean nothing
+		// a locked slot does not open, like the slots with no group at all
 		if (!opens && opener.IsFixed())
 			return;
 
@@ -265,8 +227,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Flipping the tab changes what the column shows and nothing about the kit. The open detail
-	//! panel belongs to the tab being left, so it closes on the way through.
+	//! The open panel belongs to the tab being left.
 	protected void ShowAppearance(bool want)
 	{
 		if (want == m_bAppearance)
@@ -275,13 +236,11 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		m_bAppearance = want;
 		m_Menu.Detail().ClearFold();
 
-		// BuildTiles stamps the lit tab itself
 		BuildTiles();
 		m_Menu.Detail().BuildDetail();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The lit tab. Authored visible so the bar reads correctly before the first click.
 	protected void UpdateModeTabs()
 	{
 		if (!m_Menu.Root())
@@ -292,9 +251,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which body slot each weapon group's current pick claims; the captions and the column order are
-	//! drawn off this, not off display order. Bare answers included: a slot the player emptied keeps
-	//! its caption and its place in the column rather than dropping to the bottom as an unnamed "WEAPON".
+	//! A group answered None counts too, so that its tile keeps its caption and its place.
 	protected map<string, int> WeaponGroupSlots()
 	{
 		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
@@ -307,10 +264,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where one tile sits in the column: a weapon group by the body slot it claimed, inside
-	//! WEAPON_BAND; everything else by its place in m_aSectionOrder. Deliberately NOT written back
-	//! onto m_iPlace - the detail column reads that for its own sections, and a group means one
-	//! thing there and another here.
+	//! Never write this back to m_iPlace: the detail panel's sections go by that.
 	protected int TileOrderOf(RK29_ResolvedGroup g, notnull map<string, int> slots)
 	{
 		if (!g)
@@ -327,10 +281,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Body-slot order for the guns - primary, secondary, sidearm, then whatever claimed no slot -
-	//! and authored order for the rest, in one pass. Insertion sort because it is stable: groups
-	//! sharing a number keep offer order instead of swapping per rebuild, the same reason
-	//! RK29_OfferBuilder.SortOfferByPlace is one.
+	//! An insertion sort because it is stable: groups with the same place keep the offer's order.
 	protected void SortTiles(notnull array<RK29_ResolvedGroup> groups,
 		notnull map<string, int> slots)
 	{
@@ -350,11 +301,8 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One weapon tile, under the caption naming the slot it fills; clicking it opens that weapon's
-	//! panel. It pictures the gun as configured by pointing at the mannequin's own weapon, dressed by
-	//! DressMannequin before this column is stamped. No second gun is spawned and no tile claims the
-	//! one it draws: one entity in several preview widgets is vanilla's own pattern
-	//! (SCR_InventoryMenuUI:751-753, SCR_InventorySlotUI:358). No mannequin falls back to the prefab.
+	//! Pictures the gun on the mannequin, parts and all. One entity in several previews is fine, vanilla does
+	//! the same (SCR_InventoryMenuUI:753, SCR_InventorySlotUI:358).
 	protected void StampWeaponTile(notnull RK29_ResolvedGroup g, int slot)
 	{
 		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, RK29_MenuWords.GunNameOf(m_Edit.Answer(g)));
@@ -369,8 +317,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		else
 			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Edit.Answer(g)));
 
-		// the glass lives two panels deeper; on the tile it is the one thing worth saying about a gun
-		// without opening it. Right end of the row line, opposite the spare count over the render.
 		if (WeaponWearsMagnified(g))
 			RK29_MenuRowKit.ShowMagnifiedBadge(row, "RowMagIconRight");
 
@@ -381,11 +327,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The marks on a tile summarising a group, worn while something the group currently holds carries
-	//! them: the standing answer of an EXCLUSIVE group, any row above zero of a counted one. A counted
-	//! group holding several badged rows shows the first in list order - a tile has one badge cell.
-	//! PickedEntry and PickedCount, the reads the tile's own name and chips are drawn off, so a mark
-	//! cannot name something the tile is not showing.
+	//! The marks of what the group holds. A tile has room for one badge, so a counted group shows its first.
 	protected void StampEntryMarks(notnull Widget row, notnull RK29_ResolvedGroup g)
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
@@ -423,10 +365,8 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Spare magazines for this gun, read the way vanilla's inventory reads them: off the live weapon
-	//! rather than the config - the mannequin is the entity carrying the real kit, and
-	//! SCR_InventorySlotUI asks the same two questions of it. No spare arithmetic: the engine counts
-	//! magazines that fit this weapon, so the chambered round and the underbarrel's 40mm are out.
+	//! Counted on the mannequin by the engine, as SCR_InventorySlotUI does. Only spares for this gun: not the
+	//! loaded magazine, and not the 40mm of a launcher under it.
 	protected void StampSpareMagCount(notnull Widget row, int slot)
 	{
 		TextWidget countText = TextWidget.Cast(row.FindAnyWidget("RowSpareCount"));
@@ -449,8 +389,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		if (!manager)
 			return;
 
-		// By muzzle, not by weapon: a rifle with a launcher under it is one weapon with two muzzles, and
-		// the count the badge means is the rifle's
+		// by muzzle: a rifle with a launcher is one weapon with two muzzles
 		int spares = 0;
 		BaseMuzzleComponent countMuzzle = weaponComp.GetCurrentMuzzle();
 		if (countMuzzle)
@@ -458,7 +397,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		else
 			spares = manager.GetMagazineCountByWeapon(weaponComp);
 
-		// vanilla hides the whole indicator at zero rather than writing "+0"
 		if (spares <= 0)
 			return;
 
@@ -468,8 +406,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Straight off MuzzleUIInfo.m_MagIndicator - the same object and images SCR_InventorySlotUI
-	//! loads. A muzzle that authors no indicator keeps the layout's default.
+	//! The picture SCR_InventorySlotUI uses. Where the muzzle has none, the layout's default stays.
 	protected void StampMagGlyph(notnull Widget row, notnull BaseWeaponComponent weaponComp)
 	{
 		BaseMuzzleComponent muzzle = weaponComp.GetCurrentMuzzle();
@@ -492,9 +429,8 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		if (!fillImg)
 			return;
 
-		// Not every indicator has a fill, and m_sProgress cannot be trusted to say so: it carries the
-		// class default ("magazine-default-fill") whenever the config leaves it out. The RPG is exactly
-		// that - m_sOutline "rocket-pg7vm", m_bProgressBar 0 - and drew a magazine box over its rocket.
+		// m_sProgress cannot say that there is no fill: left out of the config it reads "magazine-default-fill",
+		// which drew a magazine over the RPG's rocket
 		if (!info.m_MagIndicator.m_bProgressBar || info.m_MagIndicator.m_sProgress == "")
 		{
 			fillImg.SetVisible(false);
@@ -503,42 +439,29 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 
 		fillImg.SetVisible(true);
 		fillImg.LoadImageFromSet(0, imageset, info.m_MagIndicator.m_sProgress);
-		// the mask is per magazine too: the pistol's fill through the AK's alpha is a curved silhouette
+		// each magazine has its own mask: the AK's would cut a pistol's fill into a curve
 		if (info.m_MagIndicator.m_sProgressAlphaMask != "")
 			fillImg.LoadMaskFromSet(imageset, info.m_MagIndicator.m_sProgressAlphaMask);
 
-		// Full, always: every magazine this menu issues is fresh. Vanilla drives this from rounds left.
+		// always full: every magazine issued is fresh, where vanilla goes by the rounds left
 		fillImg.SetMaskProgress(1.0);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything that is not a weapon: a caption naming the group (a label; only the row is a
-	//! button), and under it one row carrying what the group gives the kit. An exclusive group reads
-	//! as the one item it holds, pictured and named; a counted group reads as one chip per item.
+	//! A caption over one row: the one item of an exclusive group, or a chip for each item of a counted one.
 	protected void StampSmallTile(notnull RK29_ResolvedGroup g)
 	{
-		// A group holding nothing has no picture to show and no chips to lay out: a caption over an
-		// empty 64-pixel plate cost 92 to say nothing, which is what buried Medical below the fold on
-		// any kit carrying flares nobody took. The caption keeps its place and the plate under it
-		// becomes one line naming how many answers are waiting; the tile comes back the moment the
-		// group issues anything.
+		// one line instead of a tile, or groups nobody took from push the rest off the screen
 		if (TileIsEmpty(g))
 		{
 			StampEmptyGroupRow(g);
 			return;
 		}
 
-		// a group that issues nothing adjustable wears its padlock on the caption - "GRENADES [lock]" -
-		// which answers "why can't I change any of this" before the tile is opened. It still opens,
-		// unlike a padlocked garment slot: behind the click are rows naming items this tile only
-		// summarises.
+		// a locked group still opens: its rows name what the chips only picture
 		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
 			RK29_MenuRowKit.LockFlag(TileLocked(g)));
 
-		// One answer gets the row that can picture it. An exclusive group holds a single item and so
-		// reads exactly like a garment slot; StampWornTile takes TILE_ROW_LAYOUT for the same reason,
-		// it being the row carrying an ItemPreviewWidget. A COUNTED group cannot: its summary is a
-		// strip of chips, and Row.layout is the one authored to hold them.
 		Widget row;
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
@@ -546,7 +469,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			if (!row)
 				return;
 
-			// an unpicked group hands the same empty a bare garment slot does
 			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Edit.Answer(g)));
 			RK29_MenuRowKit.FillGearSetIcon(row, m_Edit.Answer(g));
 		}
@@ -556,15 +478,11 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			if (!row)
 				return;
 
-			// Row.layout is authored 40 tall against the weapon tiles' TileRow 64, which stepped the
-			// column down at Medical. Its root SizeLayout authors AllowHeightOverride, so the row is
-			// told the tile height instead. TILE_ROW_LAYOUT is already that tall and needs none of it.
 			SizeLayoutWidget rowSize = SizeLayoutWidget.Cast(row);
 			if (rowSize)
 				rowSize.SetHeightOverride(TILE_ROW_HEIGHT);
 
-			// a chip row uses none of the number columns, and hides its name clip rather than the text
-			// inside it - both clips are Fill, so an emptied clip would still claim half the row
+			// only chips here. The name's clip is hidden, not its text: an emptied clip still fills half the row
 			RK29_MenuRowKit.TrimRowColumns(row);
 
 			Widget nameClip = row.FindAnyWidget("NameClip");
@@ -589,9 +507,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether this group is issuing nothing at all right now. Two shapes of empty and one answer:
-	//! an EXCLUSIVE group holding no pick - night vision nobody chose, a bag slot answered None -
-	//! and a counted group every one of whose entries stands at zero.
 	protected bool TileIsEmpty(notnull RK29_ResolvedGroup g)
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
@@ -607,10 +522,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An empty group: its caption, unchanged and still carrying whatever padlock it has earned, and
-	//! under it one line saying what is on offer. It still opens the same panel the tile would have
-	//! and still lights while that panel is open - the only thing it gives up is the picture it had
-	//! nothing to put in.
 	protected void StampEmptyGroupRow(notnull RK29_ResolvedGroup g)
 	{
 		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()),
@@ -625,9 +536,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What an empty group says on its right: how many answers are waiting behind it. A group with
-	//! none at all - every entry closed at zero by an override - says so outright, because "0
-	//! available" reads as a count that failed rather than as a group offering nothing.
+	//! "None" and not "0 available", which reads as a count that failed.
 	protected string AvailableNoteOf(notnull RK29_ResolvedGroup g)
 	{
 		int available = g.TakeableCount();
@@ -638,29 +547,14 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One garment attachment in this column, for the groups m_bSignpostInLoadout names. Night vision
-	//! is worth standing beside the kit's weapons and gear - a player who never opens the Appearance
-	//! tab would otherwise never learn it exists - but it seats on the helmet and is edited under it,
-	//! so this row navigates and never opens a panel of its own. In every one of its states, so that
-	//! one row means one thing: the click always goes to the garment that governs it.
-	//!
-	//! What changes with the state is only how much room it takes. Worn is a full tile like any other
-	//! piece of kit; empty or refused is the one line, because a picture of nothing is not worth 64
-	//! pixels and the words are what there is to read.
+	//! A garment's part, shown here for those who never open the Appearance tab (m_bSignpostInLoadout). It is
+	//! edited there, so a click always goes to its garment.
 	protected void StampGarmentLink(notnull RK29_ResolvedGroup g)
 	{
-		// no padlock on this caption in any state, the blocked one included: what a lock says is "there
-		// is nothing you can do here", and the fix is one pick away on the other tab
+		// never a lock: where the worn garment refuses the part, another garment may take it
 		RK29_MenuRowKit.StampHeader(m_wColTiles, RK29_MenuRowKit.Upper(g.Label()));
 
-		// Something worn is worth exactly the space anything else the kit carries gets: the full tile,
-		// with its picture and its name under the marquee that scrolls it when it overruns. Shrinking
-		// only happens where there is nothing to show - an unanswered seat or one the garment refuses
-		// - and then the words are the whole content.
-		//
-		// ExclusiveAnswer and not PickedEntry: it is the read the apply makes, so the tile cannot
-		// picture night vision the body will not be wearing. A pick naming a blocked entry survives in
-		// the pick set on purpose, ready for the helmet that can take it again.
+		// as issued: the pick can be a part the worn garment cannot take
 		RK29_ResolvedEntry worn;
 		if (!g.IsRefusedByHost())
 			worn = m_Edit.Issued(g);
@@ -675,9 +569,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			if (row)
 				ShowEntryMarks(row, worn);
 
-			// no "+N more": no tile in this column carries one - the weapons do not - and it is the
-			// worn tiles on the Appearance tab that do. A tile that reads like the ones beside it is
-			// worth more here than a second hint that it opens
 		}
 		else
 		{
@@ -687,14 +578,11 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 		if (!row)
 			return;
 
-		// no toggled plate: this row is never the open panel, whatever the detail band is showing
+		// never lit: it opens no panel in this tab
 		Attach(row, "RowButton", RK29_EMenuRowKind.GARMENT_LINK, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What an empty garment attachment says on its right: how many it could be wearing, or - when
-	//! the worn garment cannot seat it at all - what would fix that. Only the two empty states reach
-	//! here; a seat holding something is a tile and names what it holds.
 	protected string GarmentLinkNoteOf(notnull RK29_ResolvedGroup g)
 	{
 		if (g.IsRefusedByHost())
@@ -740,10 +628,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One "4x [render]" chip per item a counted group is issuing, in offer order; an entry the picks
-	//! hold at zero is not shown. The chip's preview is layout-authored like every ItemPreviewWidget
-	//! here: a procedural one carries none of the authored texture state and draws a black field.
-	//! RowChipsClip is the marquee clip carrying the row's Fill width, so it is revealed too.
+	//! A chip for each item issued. Its preview has to come from a layout: one made in script draws black.
 	protected void StampSummaryChips(notnull Widget row, notnull RK29_ResolvedGroup g)
 	{
 		Widget chipsClip = row.FindAnyWidget("RowChipsClip");
@@ -778,10 +663,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the gun this weapon tile stands for is carrying magnified glass. Asked through
-	//! RK29_ResolvedGroup.IsMagnified exactly as the optic rows are, so an exempt point reads
-	//! unmagnified here too and the tile cannot say one thing while the list says another. Per
-	//! weapon, because a kit can carry two scoped guns.
 	protected bool WeaponWearsMagnified(notnull RK29_ResolvedGroup g)
 	{
 		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
@@ -801,7 +682,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			if (!point || !point.m_bIsOpticsPoint || point.m_sOwnerWeapon != weaponEntry.m_sWeapon)
 				continue;
 
-			// the apply's read: a pick naming a blocked glass seats the default, not that glass
+			// as issued: a blocked sight that was picked is not on the gun
 			RK29_ResolvedEntry seated = m_Edit.Issued(point);
 			if (seated && point.IsMagnified(seated))
 				return true;
@@ -813,11 +694,8 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	//------------------------------------------------------------------------------------------------
 	protected void OnTileClicked(string groupId)
 	{
-		// a new panel always opens folded in both senses: both folds belonged to the panel that was
-		// showing
 		m_Menu.Detail().ClearInnerFold();
 
-		// clicking a weapon moves the selection to it, which is what the panel speaks for
 		RK29_ResolvedGroup g = m_Edit.Group(groupId);
 		if (g && g.m_sOwnerWeapon == "" && g.IsWeaponGroup())
 			m_Menu.Detail().SetSelectedWeaponGroup(groupId);
@@ -832,36 +710,25 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A garment attachment's row: go to where it is actually edited - the Appearance tab, that
-	//! garment's panel, this section already unfolded under it. Landing folded would cost two more
-	//! clicks than the row it replaced and leave the player on a helmet list with nothing saying why
-	//! they were sent there.
-	//!
-	//! Not routed through ShowAppearance: that clears the fold, which would close the panel this is
-	//! opening, and rebuilds both columns on the way. The tab is flipped here and the one rebuild
-	//! below stamps the lit tab itself - see UpdateModeTabs.
+	//! To the garment's panel on the Appearance tab, with this part's list unfolded. Not through ShowAppearance,
+	//! which would rebuild both columns on the way.
 	protected void OnGarmentLinkClicked(string groupId)
 	{
 		RK29_ResolvedGroup g = m_Edit.Group(groupId);
 		if (!g || !g.IsGarmentAttachmentGroup())
 			return;
 
-		// the fold belongs to the tab being left, exactly as ShowAppearance reads it. What the tile
-		// column is highlighting does not: leaving it alone is what brings the player back to the
-		// weapon they had selected.
+		// the selected weapon stays, for when the player comes back
 		m_bAppearance = true;
 		m_Menu.Detail().ClearFold();
 
-		// the garment's own group is the panel; this one is a section inside it. A slot dressed by block
-		// clothing has no such group, and then the attachment is the panel.
+		// with no garment group in this slot the part is the panel itself
 		RK29_ResolvedGroup host = HostGroupOf(g.m_sGarmentSlot);
 		if (host)
 		{
 			m_Menu.Detail().SetOpenGroup(host.m_sId);
 
-			// unfolded only where there is something to choose. A seat the worn garment cannot take
-			// states that on its folded tile and the garment above it is the row to change - unfolding
-			// would land the player on greyed rows instead of on the tile that explains them.
+			// a refused part stays folded: its tile says why, and the garment to change is above it
 			if (!g.IsRefusedByHost())
 				m_Menu.Detail().SetOpenAttachmentGroup(g.m_sId);
 		}
@@ -875,9 +742,7 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The clothing group dressing a loadout slot, or null where that slot is block clothing. The
-	//! same walk BuildAppearanceTiles makes over the whole offer rather than the kit-level rest: a
-	//! vest a gun brings with it owns its slot too.
+	//! Null where the slot is no choice of this kit.
 	protected RK29_ResolvedGroup HostGroupOf(string slot)
 	{
 		if (slot == "")

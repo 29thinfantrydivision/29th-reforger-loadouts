@@ -3,12 +3,11 @@
 //------------------------------------------------------------------------------------------------
 class RK29_RowList
 {
-	//! Puts badge guns after every RK29_EGunType.
 	protected static const int BADGE_GUNS = 100;
 
 	//------------------------------------------------------------------------------------------------
-	//! The rows as RK29_ResolvedGroup.m_eSort wants them, donors still last. Drawing only: see
-	//! RK29_ResolvedGroup.PutDonorsLast. Insertion, so rows that tie keep the order of m_aEntries.
+	//! Sorted by RK29_ResolvedGroup.m_eSort, donors last. For drawing only, because names differ per
+	//! language. Rows that tie keep the order of m_aEntries.
 	static void Collect(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> outRows)
 	{
 		bool byName = g.m_eSort == RK29_ESort.NAME || g.m_eSort == RK29_ESort.GUN_TYPE;

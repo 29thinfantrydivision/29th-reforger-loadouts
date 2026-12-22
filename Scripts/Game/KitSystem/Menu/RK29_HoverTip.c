@@ -1,47 +1,32 @@
 //------------------------------------------------------------------------------------------------
-//! The loadout menu's instant hover tip: the panel, the words in it, the widget it answers for,
-//! and the wrapping. The per-column handler stores stay on the panel that stamped the row - which
-//! store a handler goes in is what decides which column rebuild frees it, so AttachHoverTip is
-//! handed one.
+//! The loadout menu's hover tip: the panel, its text and wrapping, and the widget it is shown for.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
 class RK29_HoverTip
 {
-	//! Moving from a tip's owner onto one of its own children - a stepper's "+" label, a row's icon
-	//! - is not leaving the owner; the walk tells the two apart without promising a layout depth.
-	//! Public because RK29_MarqueeOnHover walks the same rows and the two depths must not drift.
+	//! How far up OnHoverLeft looks for the owner. RK29_MarqueeOnHover walks the same rows and uses it too.
 	static const int HOVER_PARENT_WALK = 10;
 
-	//! In from the owner's left, down from its bottom, and off the layer's right edge.
 	protected static const float TIP_OFFSET_X = 8.0;
 	protected static const float TIP_OFFSET_Y = 2.0;
 	protected static const float TIP_RIGHT_MARGIN = 8.0;
 
-	//! The tip's width budget in characters, not pixels - what WrapTipText breaks its lines against.
-	//! The panel sizes to its content on both axes, so a wrapped tip never clips. keepLines
-	//! bypasses the budget entirely, which makes it the CALLER's to keep: a line longer than this
-	//! carries the panel past the layer's right edge and is cut there, because the clamp below
-	//! measures a panel the engine has not re-laid-out for the new words yet.
+	//! Characters, not pixels. The panel sizes to its content, so a wrapped tip is never cut. Text shown with
+	//! keepLines skips the wrapping: its lines have to stay under this, or they run off the right edge.
 	protected static const int TIP_CHARS_PER_LINE = 33;
 
-	//! The dialog root the widgets below are found under; null outside the menu's open window,
-	//! which is what makes every call here safe.
+	//! Null while the menu is closed; every call here is then a no-op.
 	protected Widget m_wRoot;
 
-	//! Found from the root on first use. Never sized by script: the layout
-	//! sizes the panel to its content on both axes - see ShowHoverTip for why
-	//! nothing here may go back to computing a width.
+	//! Never sized by script: the layout sizes it to its content.
 	protected Widget m_wHoverTip;
 	protected TextWidget m_wTipText;
-	//! found once like the panel - TipLayer is authored last, so a lookup walks every stamped row
 	protected Widget m_wTipLayer;
 	protected Widget m_wTipSupplyBox;
 	protected Widget m_wTipSupplyGlyph;
 	protected Widget m_wTipOwner;
 
-	//! What the shown tip reads, so a re-show of the same words on the same owner can do nothing at
-	//! all: a child's bubbled enter arrives constantly, and redoing the work is the flicker.
 	protected string m_sTipText;
 
 	//------------------------------------------------------------------------------------------------
@@ -51,7 +36,6 @@ class RK29_HoverTip
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Dropped before the root it was found through: a stale owner would outlive the row it names.
 	void Teardown()
 	{
 		HideHoverTip();
@@ -65,12 +49,8 @@ class RK29_HoverTip
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Puts the tip panel under the widget the cursor arrived on, positioned in TipLayer's
-	//! own space (DPIUnscaled, because FrameSlot works in layout units). Nothing here sizes
-	//! the panel: it is SizeToContent and the words arrive pre-broken - the old estimated
-	//! width is what cut the number off "Max: 12". A re-show of the same words on the same
-	//! owner does nothing, or the panel flickers. Accepted: the tip does not follow a
-	//! scrolling column, and a column rebuild hides it.
+	//! Placed in TipLayer's space, in layout units. The same text on the same owner does nothing: a child's
+	//! bubbled enter arrives constantly, and showing the tip again flickers. It does not follow a scroll.
 	void ShowHoverTip(Widget owner, string text, bool supplyIcon, bool keepLines = false)
 	{
 		if (!owner || text == "" || !m_wRoot)
@@ -98,7 +78,6 @@ class RK29_HoverTip
 		else
 			m_wTipText.SetText(WrapTipText(text));
 
-		// authored hidden, so a tip that carries no glyph is exactly as wide as its words
 		if (!m_wTipSupplyBox)
 			m_wTipSupplyBox = m_wRoot.FindAnyWidget("TipSupplySize");
 		if (m_wTipSupplyBox)
@@ -117,14 +96,10 @@ class RK29_HoverTip
 		float x = ws.DPIUnscale(ownerX - layerX) + TIP_OFFSET_X;
 		float y = ws.DPIUnscale(ownerY + ownerH - layerY) + TIP_OFFSET_Y;
 
-		// shown before it is placed, because placing it needs a width the panel only has once laid out;
-		// both happen this frame, ahead of the draw
+		// shown before it is measured: a hidden panel has no size
 		m_wHoverTip.SetVisible(true);
 
-		// a tip hangs off its owner's left edge and grows rightward, which only shows
-		// when the owner sits against the right edge of the screen - the trash glyph's
-		// tip read "Dele". Measured, never estimated: a width of zero means the engine
-		// has not laid it out, so the clamp is skipped.
+		// keeps the tip on screen. A width of zero means it is not laid out yet, and then it is left alone
 		float tipW, tipH, layerW, layerH;
 		m_wHoverTip.GetScreenSize(tipW, tipH);
 		m_wTipLayer.GetScreenSize(layerW, layerH);
@@ -136,7 +111,6 @@ class RK29_HoverTip
 			if (x < 0)
 				x = 0;
 
-			// a tip that would cross the bottom of the screen opens above its row instead
 			if (y + ws.DPIUnscale(tipH) > ws.DPIUnscale(layerH))
 				y = ws.DPIUnscale(ownerY - layerY) - ws.DPIUnscale(tipH) - TIP_OFFSET_Y;
 		}
@@ -147,12 +121,9 @@ class RK29_HoverTip
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Breaks the words into lines at TIP_CHARS_PER_LINE and hands back one string with real "\n"
-	//! breaks, which RichText renders. Capping the widget's width does not wrap - TipText runs
-	//! straight off the side of the panel. The budget is in characters because there is no honest
-	//! text measurement: vanilla's only two GetTextSize callers (SCR_EditableCommentComponent:34,
-	//! SCR_GearShiftInfo.Scale:133) both discard the width. Greedy; an over-long word is left uncut.
-	//! Text that carries its own "\n" breaks goes through keepLines instead - this counts across them.
+	//! Real line breaks, because capping the widget's width does not wrap the text. Counted in characters:
+	//! GetTextSize gives no usable width. A word over the limit is left whole. Text with its own line breaks
+	//! needs keepLines, because this counts across them.
 	protected string WrapTipText(string text)
 	{
 		array<string> words = {};
@@ -182,7 +153,7 @@ class RK29_HoverTip
 		if (line != "")
 			built.Insert(line);
 
-		// a string of nothing but separators leaves no words at all - it is handed back whole
+		// only spaces
 		if (built.IsEmpty())
 			return text;
 
@@ -199,11 +170,8 @@ class RK29_HoverTip
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Moving onto one of the widget's own children is not leaving it, so the entered
-	//! widget is walked up first. The owner check is what stops a stale leave closing a tip
-	//! a later row has since opened - enters and leaves arrive in no guaranteed order. A
-	//! leave with no entered widget at all (cursor left the window, or crossed onto
-	//! TipLayer, which ignores it) falls through and hides.
+	//! Entering a child of the widget is not leaving it. The owner check is there because enters and leaves
+	//! arrive in no fixed order: a late leave must not close the tip of the next row.
 	void OnHoverLeft(Widget w, Widget enterW)
 	{
 		Widget entered = enterW;
@@ -230,11 +198,8 @@ class RK29_HoverTip
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The handler is kept in the caller's store because a widget does not own
-	//! the handlers added to it - the store keeps it alive, and which store it is
-	//! in decides which column rebuild frees it.
-	//! `keepLines` shows the text exactly as authored, no character budget - for a list that has
-	//! already put one item per line and must not have a name cut in two.
+	//! A widget does not own its handlers: `store` keeps this one alive, and has to be emptied with the row.
+	//! `keepLines` shows the text as it is, for a list that already has one item per line.
 	void AttachHoverTip(notnull Widget target, string text,
 		notnull array<ref RK29_HoverTipHandler> store, bool supplyIcon = false, bool keepLines = false)
 	{

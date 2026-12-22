@@ -4,15 +4,9 @@
 class RK29_GroupResolver
 {
 	//------------------------------------------------------------------------------------------------
-	//! Is this entry content the session does not have - a prefab from a mod the server is not
-	//! running? Treated as parked, silently: which optional mods run is the server's mod list, not
-	//! a config mistake, and the boot lint (ReportUnloadedContent) lists every such prefab once.
-	//! A prefab that resolves to nothing is not this question - an unresolved alias stays in the
-	//! offer and is complained about where it always was.
-	//!
-	//! Asked through RK29_Prefabs.PrefabReadable, so each prefab is loaded once per session and
-	//! the answer is a cache read after that. Server and client agree without a word on the wire:
-	//! a client can only join with the server's mod set.
+	//! Whether the entry's prefab is from a mod this session does not load. Left out silently, since the mod
+	//! list is the server's choice; RK29_LintLists.ReportUnloadedContent lists each one once. An alias that
+	//! resolves to nothing is not such a case and stays in.
 	static bool IsEntryUnloaded(notnull RK29_ChoiceEntryBase e, string factionKey,
 		notnull RK29_KitSetup setup)
 	{
@@ -23,8 +17,8 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this row carry a tag that is off for the kit being built? `g` is the list it is copied into - whether a
-	//! sight counts as magnified is the list's to say.
+	//! Whether a tag of this row is off for the kit. `g` is the list it goes into, which says whether a sight
+	//! counts as magnified.
 	protected static bool IsEntryWithheld(notnull RK29_OfferContext ctx, notnull RK29_ChoiceEntryBase e,
 		notnull RK29_ResolvedGroup g)
 	{
@@ -37,7 +31,6 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Unloaded or withheld: either way the row is left out, and the list remembers it shed one.
 	static bool IsEntryLeftOut(notnull RK29_OfferContext ctx, notnull RK29_ChoiceEntryBase e,
 		notnull RK29_ResolvedGroup g)
 	{
@@ -46,8 +39,7 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The part a gun comes with is gear like any other: a withheld one is not put back as the
-	//! list's standard row.
+	//! A gun's own part with a tag that is off is not put back as the list's standard row.
 	static bool IsPartWithheld(notnull RK29_OfferContext ctx, RK29_ResolvedGroup g, ResourceName part)
 	{
 		if (ctx.m_TagsOff.IsEmpty())
@@ -113,11 +105,8 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One authored entry copied for `g`, or null where it never makes the copy: wrong faction, parked,
-	//! a twin of an id already copied, a prefab this session does not load, or a tag that is off. The
-	//! one copy rule for a group's own rows and a gear set's variants; first wins, and
-	//! the twin is usually not a typo - bare-brace arrays in a child conf merge with the parent's, so
-	//! restating an entry to "override" it appends a second copy.
+	//! Null for a row that is left out. The first of two rows with one id wins: a child conf's rows join its
+	//! parent's, so restating an entry there adds a second copy.
 	static RK29_ResolvedEntry ResolveEntryFor(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g,
 		RK29_ChoiceEntryBase e)
 	{
@@ -139,9 +128,6 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Catalog group -> runtime view: entries copied, so the numbers become adjustable. Wrong-faction,
-	//! parked and unloaded entries never make the copy, so nothing downstream can know they were
-	//! authored.
 	static RK29_ResolvedGroup ResolveGroup(notnull RK29_OfferContext ctx, notnull RK29_ChoiceGroup def,
 		string ownerWeapon)
 	{
@@ -179,7 +165,6 @@ class RK29_GroupResolver
 
 		g.PutDonorsLast();
 
-		// last: the seat is read off the entries
 		g.DeriveSeatTypes();
 		DeriveGroupLoadedSeat(ctx, g);
 
@@ -187,9 +172,7 @@ class RK29_GroupResolver
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this group seat a round, and in which muzzle - asked of the weapon and the rounds rather
-	//! than authored. A group chambers if any of its rounds does. Only a weapon-owned group can
-	//! chamber anything; a kit-level group stays at NONE.
+	//! Read off the weapon and the rounds, not authored. Only a group a weapon brings can chamber a round.
 	protected static void DeriveGroupLoadedSeat(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g)
 	{
 		g.m_eLoadedSeat = RK29_ELoadedSeat.NONE;

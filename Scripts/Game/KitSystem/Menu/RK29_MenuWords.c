@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! What the loadout menu says: names, tips and the reasons a row is greyed out. No widgets.
+//! What the loadout menu says: names, tips and the reasons a row is grayed out. No widgets.
 //------------------------------------------------------------------------------------------------
 class RK29_MenuWords
 {
@@ -7,7 +7,7 @@ class RK29_MenuWords
 	protected static const int NAMED_IN_NOTE = 3;
 
 	//------------------------------------------------------------------------------------------------
-	//! The answer to a group, null being None.
+	//! Null is None.
 	static string NameOf(RK29_ResolvedEntry e)
 	{
 		if (!e)
@@ -16,7 +16,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gun's tile says what the gun itself is called, whatever its row was given to say.
+	//! What the gun itself is called, whatever name its entry was given.
 	static string GunNameOf(RK29_ResolvedEntry e)
 	{
 		string itemName;
@@ -49,8 +49,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Why a part of a garment cannot be taken: the garment worn has no slot for it. Names the section
-	//! to change and never one garment, so it stays true as garments are added.
+	//! Names the section to change and never one garment, so it stays true as garments are added.
 	static string HostNeedOf(notnull array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g)
 	{
 		return "Needs a compatible " + HostLabelOf(offer, g);
@@ -64,7 +63,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The slot's own name where the garment is no choice of the kit's.
+	//! The slot's name where the garment is not a choice of this kit.
 	protected static string HostLabelOf(notnull array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g)
 	{
 		RK29_ResolvedEntry refused = g.RefusedEntry();
@@ -97,9 +96,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a dress could not place, folded to one line per item - "2x Bandage" - in drop order.
-	//! Shared by the weight row's tip and the refusal under the Apply button, so the two cannot come
-	//! to different readings of the same overflow.
+	//! One line for each item that did not fit, "2x Bandage", in the order they were dropped.
 	static void DroppedLines(array<ResourceName> dropped, notnull array<string> outLines)
 	{
 		outLines.Clear();
@@ -121,10 +118,8 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "" for a row with no problem to report - AttachHoverTip takes an empty string as "attach
-	//! nothing", so a healthy preset answers the cursor with silence. changedSections is
-	//! ChangedSectionsOf's answer. An outdated kit's tip is authored line by line and attached with
-	//! keepLines, so every fixed line here stays inside RK29_HoverTip.TIP_CHARS_PER_LINE by hand.
+	//! "" for a saved kit with nothing wrong. The changed text is shown with keepLines, so its fixed lines have
+	//! to stay within RK29_HoverTip.TIP_CHARS_PER_LINE by hand.
 	static string PresetTipOf(bool loadable, string changedSections)
 	{
 		if (!loadable)
@@ -139,8 +134,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One line per changed SECTION, not per item - a removed entry has no name left to give. Labels
-	//! are deduplicated; groups the offer no longer has fold into one count line.
+	//! By section and not by item: an entry that was removed has no name left to give.
 	static string ChangedSectionsOf(notnull array<ref RK29_ResolvedGroup> changed, int gone,
 		RK29_KitSetup setup)
 	{
@@ -161,13 +155,11 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The group's own caption, with the owning gun's name in front for weapon-owned groups:
-	//! "Magazines" and "Optic" repeat across every gun a kit can carry.
+	//! With the gun or gear set in front, as every gun has "Magazines".
 	protected static string SectionLabelOf(notnull RK29_ResolvedGroup g, RK29_KitSetup setup)
 	{
 		string label = g.Label();
 
-		// "Equipment" alone does not say which emplacement changed
 		if (g.m_sOwnerGearSet != "")
 			return g.m_sOwnerGearSetLabel + " " + label;
 
@@ -217,8 +209,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the exclusion does to one section, by what goes or by what stays, whichever is the
-	//! shorter list. Empty where it changes nothing on this side.
+	//! Names what goes or what stays, whichever is the shorter list. "" where nothing changes.
 	protected static string EffectOn(notnull array<ref RK29_ResolvedGroup> offer,
 		notnull RK29_Exclusion exclusion, notnull RK29_ResolvedGroup target)
 	{
@@ -264,7 +255,7 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Why a row is greyed out, in terms of a row the player can go and change.
+	//! Why a row is grayed out, in terms of a row the player can go and change.
 	static string BlockedTipOf(notnull array<ref RK29_ResolvedGroup> offer, notnull RK29_ResolvedGroup g,
 		notnull RK29_ResolvedEntry e)
 	{

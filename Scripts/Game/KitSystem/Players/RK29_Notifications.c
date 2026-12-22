@@ -1,26 +1,24 @@
 //------------------------------------------------------------------------------------------------
-//! The mod's entries in vanilla's notification feed. Text, icon and color live in
-//! Configs/Notifications/Notifications.conf, which squats the vanilla config's GUID: a GUID'd
-//! object array under a bare brace merges with vanilla's list.
+//! The mod's entries in vanilla's notification feed. Text, icon and color are in
+//! Configs/Notifications/Notifications.conf, which has the GUID of vanilla's config; its list merges with
+//! vanilla's.
 //------------------------------------------------------------------------------------------------
 modded enum ENotification
 {
-	//! param1 = player id. Sent to everyone from RK29_PlayerDresser.ApplyPending_S.
+	//! param1 = player id. Sent to everyone.
 	RK29_LIVE_REKIT,
 
-	//! param1 = RK29_EHandsBusy. Local, from SCR_PlayerController.RK29_PollSendKit.
+	//! param1 = RK29_EHandsBusy. Local.
 	RK29_KIT_WAITING_HANDS,
 
-	//! No params. Local, for a cancel on either side - see SCR_PlayerController.RK29_ShowApplyCancelled.
+	//! Local, whichever side cancelled.
 	RK29_KIT_NOT_APPLIED,
 
-	//! No params. Local, from RK29_QuickBarRestore.GiveUp.
 	RK29_QUICKBAR_NOT_RESTORED,
 }
 
 //------------------------------------------------------------------------------------------------
-//! %1 = " - <reason>" from param1 as an RK29_EHandsBusy, dash included, so a reason with no
-//! honest short phrase leaves the line bare instead of ending on a dangling dash.
+//! %1 is " - <reason>", dash included, so a reason with no short wording leaves the line complete.
 [BaseContainerProps(), SCR_BaseContainerCustomTitleEnum(ENotification, "m_NotificationKey")]
 class RK29_NotificationHandsBusy : SCR_NotificationDisplayData
 {

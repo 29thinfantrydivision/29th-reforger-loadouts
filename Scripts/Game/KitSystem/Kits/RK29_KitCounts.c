@@ -1,21 +1,18 @@
 //------------------------------------------------------------------------------------------------
-//! How many living players wear each kit, and how many magnified sights they carry, for the briefing.
-//! Server only. Always worked out from scratch: nothing here counts up or down.
+//! How many living players wear each kit, and how many magnified sights they carry, for the briefing. Server
+//! only. Always counted from scratch.
 //------------------------------------------------------------------------------------------------
 class RK29_KitCounts
 {
-	//! The one poll on the server: the Round Timer keeps its phase in a replicated field with no
-	//! invoker, and nothing else fires when a briefing begins.
+	//! The Round Timer keeps its phase in a field with no invoker, so a briefing's start has to be polled.
 	protected static const int PHASE_WATCH_MS = 1000;
 
-	//! How often a briefing recounts with nothing asking, in PHASE_WATCH_MS ticks. Some changes reach
-	//! no event: a reconnect onto a held body, a click on a deploy row, a Game Master possession.
+	//! In PHASE_WATCH_MS ticks. The briefing recounts on its own because some changes raise no event: a
+	//! reconnect onto a held body, a click on a deploy row, a Game Master possession.
 	protected static const int SWEEP_TICKS = 10;
 
-	//! Whether that recount also works the remembered magnified counts out again and reports a
-	//! disagreement. On, because a stale one shows a wrong number on every screen and nothing else
-	//! would catch it; the price is one offer build per living player per sweep. Turn it off once a
-	//! long briefing has logged no mismatch.
+	//! That recount also works out the remembered sight counts again and logs a mismatch, which nothing else
+	//! would catch. It costs one offer build per living player; turn it off after a clean long briefing.
 	protected static const bool VERIFY_MAGNIFIED = true;
 
 	protected RK29_KitManager m_Manager;
@@ -23,8 +20,7 @@ class RK29_KitCounts
 	protected bool m_bWasBriefing;
 	protected int m_iSweepTicks;
 
-	//! The recount about to run was asked for by the sweep alone, so anything it corrects is a change
-	//! the events missed.
+	//! Only the sweep asked for the next recount, so anything it corrects is a change with no event.
 	protected bool m_bSweepAlone;
 
 	//------------------------------------------------------------------------------------------------
@@ -72,7 +68,6 @@ class RK29_KitCounts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One recount a frame, however many events ask for it.
 	void Queue_S()
 	{
 		if (!Replication.IsServer() || m_bQueued)
@@ -88,7 +83,7 @@ class RK29_KitCounts
 		m_bSweepAlone = false;
 		m_bQueued = false;
 
-		// nobody can see these outside briefing, and the first pass after one begins overwrites them
+		// only a briefing shows these, and it recounts when it begins
 		if (!Replication.IsServer() || !m_Manager.Phase().IsBriefing())
 			return;
 
@@ -109,7 +104,6 @@ class RK29_KitCounts
 		GetGame().GetPlayerManager().GetPlayers(players);
 		foreach (int playerId : players)
 		{
-			// uncon counts as alive
 			if (!RK29_KitManager.LivingCharacterOf(playerId))
 				continue;
 
@@ -120,8 +114,8 @@ class RK29_KitCounts
 			int index = kit.m_iIndex;
 			alive[index] = alive[index] + 1;
 
-			// DO NOT fold the call into the add: Enforce replaces a held array read with the last value
-			// of an int or enum foreach run under the call, and this read 2 on every US and UK kit
+			// do not fold the call into the add: Enforce replaces a held array read with the last value of an
+			// int or enum foreach run under the call
 			int counted = MagnifiedFor_S(playerId, kit, verify);
 			magnified[index] = magnified[index] + counted;
 		}
@@ -133,9 +127,8 @@ class RK29_KitCounts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sights, not men: one player can carry two. Worked out once per selection, or once per kit for
-	//! everybody on its defaults, and forgotten when the tags change (Forget_S). An offer with nothing
-	//! in it is never remembered: that is also what a kit whose file failed to load answers.
+	//! Sights, not players: one can carry two. Remembered per selection, or per kit for everybody on its
+	//! defaults. An empty offer is not remembered, because a kit whose file failed to load gives one too.
 	protected int MagnifiedFor_S(int playerId, notnull RK29_Kit kit, bool verify)
 	{
 		// picks made for another kit say nothing about this one
@@ -172,7 +165,6 @@ class RK29_KitCounts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A tag switch changes what every kit offers.
 	void Forget_S()
 	{
 		m_Manager.Kits().ForgetMagnified();

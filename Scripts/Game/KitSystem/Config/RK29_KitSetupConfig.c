@@ -1,12 +1,11 @@
 //------------------------------------------------------------------------------------------------
-//! Customization config (Configs/KitSystem/RK29_KitSetup.conf + Rosters/ + Catalogs/).
-//! A line in a roster is what makes a kit exist. A matching m_sLoadoutName in GM29_Kits.conf gives
-//! it a deploy-menu row too; without one it is a picker-only kit.
+//! The setup file, the rosters and the weapon catalog. A line in a roster is what makes a kit exist; a
+//! matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row too.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! The order here is the order guns are listed in. Configs store the name, so a type can be put in
-//! anywhere; keep the whole list under RK29_MenuDetailPanel.BADGE_GUNS.
+//! The order guns are listed in. Configs store the name, so a type can be added anywhere; keep the whole list
+//! under RK29_RowList.BADGE_GUNS.
 enum RK29_EGunType
 {
 	NONE,
@@ -28,8 +27,7 @@ enum RK29_EGunType
 }
 
 //------------------------------------------------------------------------------------------------
-//! A weapon, defined once and referenced by id. Holds only what is true of the weapon everywhere -
-//! gear belongs to the kit fielding it, since shared rifles would otherwise fight over dress.
+//! Holds only what is true of the gun in every kit.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_WeaponDef : RK29_GearDef
 {
@@ -88,7 +86,6 @@ class RK29_WeaponDef : RK29_GearDef
 }
 
 //------------------------------------------------------------------------------------------------
-//! Weapon catalog - Configs/KitSystem/Catalogs/RK29_Weapons.conf
 [BaseContainerProps(configRoot: true)]
 class RK29_WeaponCatalog : RK29_Catalog
 {
@@ -103,9 +100,6 @@ class RK29_WeaponCatalog : RK29_Catalog
 }
 
 //------------------------------------------------------------------------------------------------
-//! One kit in a side's roster. It states no doctrine: optics come from the
-//! m_bIsOpticsPoint groups its weapons offer, override from the composition's m_aOverrides, and the
-//! magnified exemption from the attachment group.
 [BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sDisplayName", "m_sKitName"}, "%1 - %2")]
 class RK29_SideKit
 {
@@ -118,7 +112,7 @@ class RK29_SideKit
 	[Attribute(desc: "This kit's composition. Left empty, the kit is not built", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
-	//! Set at load, never null: the roster this kit is in.
+	//! The roster this kit is in. Set at load, never null.
 	RK29_SideSetup m_Side;
 
 	protected ref array<ref RK29_SideKit> m_aBySpecialty = {};
@@ -141,7 +135,7 @@ class RK29_SideKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The shared job, from the composition. "" for a kit with none.
+	//! "" for a kit with no role.
 	string Role()
 	{
 		RK29_KitComposition comp = Composition();
@@ -180,7 +174,6 @@ class RK29_SideKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's name for a message, with the specialty it is about.
 	string NameAsPlayed()
 	{
 		if (!m_Specialty)
@@ -201,7 +194,6 @@ class RK29_SideKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The magazine groups a gun is offered from in this kit.
 	array<string> MagazineGroupsFor(notnull RK29_KitSetup setup, string gun)
 	{
 		array<string> groups = m_mMagazineGroups.Get(gun);
@@ -227,7 +219,6 @@ class RK29_SideKit
 }
 
 //------------------------------------------------------------------------------------------------
-//! One faction's kits - Configs/KitSystem/Rosters/RK29_Roster_*.conf
 [BaseContainerProps(configRoot: true)]
 class RK29_SideSetup : RK29_Catalog
 {
@@ -383,10 +374,8 @@ class RK29_KitSetup
 	//! The word in m_aSectionOrder that stands for the gun tiles.
 	static const string GUN_SECTIONS = "guns";
 
-	//! Added to the place of what sits above the guns: past RK29_MenuTileColumn.WEAPON_BAND.
+	//! Puts what sits above the guns past RK29_MenuTileColumn.WEAPON_BAND.
 	protected static const int ABOVE_GUNS = -100;
-
-	// What the files above hold, put together by RK29_ConfigLoader.
 
 	ref RK29_Index<RK29_SideSetup> m_Sides = new RK29_Index<RK29_SideSetup>();
 	ref RK29_Index<RK29_SideKit> m_Kits = new RK29_Index<RK29_SideKit>();
@@ -411,7 +400,6 @@ class RK29_KitSetup
 	ref RK29_Index<RK29_AttachmentRule> m_AttachmentRules = new RK29_Index<RK29_AttachmentRule>();
 	ref RK29_Index<RK29_GearRule> m_GearRules = new RK29_Index<RK29_GearRule>();
 
-	// worked out on first ask
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();    // parts guns come with that no catalog lists
 	protected ref array<string> m_aOffAtStart;
@@ -427,7 +415,6 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Null for no gun.
 	RK29_GunNames GunNames(string weaponId)
 	{
 		if (weaponId == "")
@@ -516,7 +503,7 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The side's configured starting kit, "" when that side declared no role or has no kit of it.
+	//! "" when the side names no default role or has no kit of it.
 	string DefaultKitName(string factionKey)
 	{
 		foreach (RK29_SideKit sideKit : m_Kits.m_aAll)
@@ -530,8 +517,8 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The body this side spawns before its kit is on it - vanilla's BaseLoadout, dressed as a plain
-	//! soldier so a dedicated server's delay does not show a naked one.
+	//! What this side spawns as before its kit is on it. Dressed as a plain soldier, so that a dedicated
+	//! server's delay does not show a naked one.
 	ResourceName SideBody(string factionKey)
 	{
 		foreach (RK29_SideSetup side : m_Sides.m_aAll)
@@ -588,7 +575,6 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The gun's own loader, or null for the standard loading steps (and for an ownerless group).
 	RK29_WeaponLoader LoaderOf(string weaponId)
 	{
 		RK29_WeaponDef def = m_Weapons.Find(weaponId);
@@ -598,8 +584,8 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where a group sits among the sections: 0 right under the guns, which is also where a group
-	//! the list does not name goes. Positive sinks, negative is above the guns.
+	//! 0 is right under the guns, and where a group the list does not name goes. Higher is further down,
+	//! negative is above the guns.
 	int PlaceOf(string groupId)
 	{
 		if (!m_aSectionOrder)
@@ -616,7 +602,6 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An alias's prefab for a faction, empty when there is none.
 	ResourceName ResolveAlias(string alias, string factionKey)
 	{
 		RK29_ItemAlias found = m_Aliases.Find(alias);

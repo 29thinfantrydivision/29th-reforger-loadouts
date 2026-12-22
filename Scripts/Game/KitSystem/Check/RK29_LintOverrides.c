@@ -4,8 +4,8 @@
 class RK29_LintOverrides
 {
 	//------------------------------------------------------------------------------------------------
-	//! What the names reach is VerifyTargetsReached's to say. An exclusion that blocks a weapon runs before the
-	//! weapons are chosen, so its trigger has to be a list the kit itself has.
+	//! An exclusion that blocks a weapon runs before the weapons are chosen, so its trigger has to be a list
+	//! the kit itself has.
 	static void VerifyExclusions(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -58,7 +58,7 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gear set pick or a variant pick: both are answered before the late exclusions run.
+	//! Both are answered before the late exclusions run.
 	protected static bool IsGearSetChoiceTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
@@ -70,7 +70,7 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A list only a gear set brings: it joins the offer after the weapon-blocking exclusions have run.
+	//! Such a list joins the offer after the weapon-blocking exclusions have run.
 	protected static bool IsGearSetOwnedTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
@@ -120,7 +120,6 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One of the kit's weapon slots.
 	protected static bool IsWeaponGroupTarget(notnull RK29_LintKit kit, string path)
 	{
 		string weaponId, groupId, entryId;
@@ -129,9 +128,6 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether an exclusion target names a group that only a weapon brings into the offer: spelled with
-	//! a weapon prefix, listed in a kit weapon slot's m_aAttachments (or substituted in for one of
-	//! those), or a gun's ammunition.
 	protected static bool IsWeaponOwnedTarget(notnull RK29_KitSetup setup,
 		notnull array<string> weaponOwned, string path)
 	{
@@ -193,8 +189,7 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Adjusts aimed at a list without amounts, and added groups that are in no catalog. The resolver
-	//! skips both silently.
+	//! The resolver silently skips an adjust on a list without amounts, and an added group no catalog has.
 	static void VerifyOverrideTargets(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -236,7 +231,6 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A role's overrides serve every side, so a miss is a mistake only where no kit having the rule reaches it.
 	static void VerifyTargetsReached(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -306,8 +300,7 @@ class RK29_LintOverrides
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One that reaches nothing does nothing, and the kit looks like the stock one, so each is measured against
-	//! every list its kit can name. A later file refining an earlier one's is meant; two in one file are not.
+	//! A later file refining an earlier one's substitution is meant; two in one file are not.
 	static void VerifySubstitutions(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -317,8 +310,7 @@ class RK29_LintOverrides
 			RK29_SideKit sideKit = kit.m_SideKit;
 			RK29_KitComposition comp = kit.m_Comp;
 
-			// the order the resolver reads them in, and therefore what "later wins" is measured
-			// against - as RK29_OfferContext collects them: in authored order
+			// in authored order, as RK29_OfferContext reads them, since the later wins
 			array<RK29_Override> overrides = {};
 			RK29_OfferContext.CollectSteps(comp.m_aOverrides, setup, overrides);
 			bool substitutes = false;
@@ -346,7 +338,6 @@ class RK29_LintOverrides
 			CollectSideClaims(kit, overrides.Count(), refs, sideClaims);
 
 			string place = "kit '" + sideKit.NameAsPlayed() + "'";
-			// references an earlier substitution already took, so the second can say it replaces one
 			map<string, int> claimed = new map<string, int>();
 			foreach (int i, RK29_Override step : overrides)
 			{
@@ -537,7 +528,7 @@ class RK29_LintOverrides
 			return;
 		}
 
-		// Empty is the removal form, and is how "this weapon takes irons" is authored
+		// empty removes the group, which is how "this weapon takes irons" is written
 		if (sub.m_sReplaceWith != "" && !setup.m_ChoiceGroups.Find(sub.m_sReplaceWith))
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2' with '%3',"
 				+ " which is not in any catalog",

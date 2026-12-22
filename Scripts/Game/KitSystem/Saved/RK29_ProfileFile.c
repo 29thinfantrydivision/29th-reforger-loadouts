@@ -1,4 +1,6 @@
 //------------------------------------------------------------------------------------------------
+//! Reads and writes a JSON file in the profile. A write goes to "<path>.new" and replaces the file only once
+//! it reads back, so an interrupted save does not lose the old one.
 class RK29_ProfileFile
 {
 	protected static const string PENDING_SUFFIX = ".new";
@@ -23,6 +25,7 @@ class RK29_ProfileFile
 		if (Source(data, path) == pending)
 			return false;
 
+		// PackToFile, not SaveToFile, which only writes data an earlier load left on the struct
 		if (!data.PackToFile(pending) || !Loads(data, pending))
 		{
 			FileIO.DeleteFile(pending);

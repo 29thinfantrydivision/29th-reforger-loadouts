@@ -4,10 +4,8 @@
 class RK29_WeaponPass
 {
 	//------------------------------------------------------------------------------------------------
-	//! Exact slot or nothing. A retry at slotId -1 lets the engine route a refused weapon anywhere in
-	//! the weapon storage, which is how an apply comes out with the rifle and the launcher in each
-	//! other's slots; vanilla never blind-routes into weapon storage either. A missing weapon is
-	//! diagnosable, a scrambled loadout is not.
+	//! A weapon its slot refuses is skipped. Do not retry with slotId -1: the engine then puts it in any
+	//! slot, and the rifle and the launcher end up in each other's.
 	static void DressWeapons(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Weapons)
@@ -21,10 +19,7 @@ class RK29_WeaponPass
 			IEntity spawned;
 			if (!pass.SpawnInto(prefab, pass.m_Weapons, slotIdx, spawned))
 			{
-				// out from under the quiet gate deliberately, the one exception: a slot the kit
-				// names refusing its weapon is a fault every time - it stayed silent while the F4
-				// mannequin lost its slot-0 gun and the weight row read short. The occupancy string
-				// separates "the strip left it there" from "the weapon does not fit that slot".
+				// not through Note: this is a fault every time, and a preview would hide it
 				Print(string.Format(
 					"[RK29] weapon slot %1 refused %2 (%3) - weapon skipped, not rerouted",
 					slotIdx, FilePath.StripPath("" + prefab), SlotOccupancy(pass.m_Body, slotIdx)),
@@ -32,7 +27,7 @@ class RK29_WeaponPass
 				continue;
 			}
 
-			// the manager's callback answers through replication, which a preview body may not have
+			// the manager's route may not return its entity (RK29_DressPass.SpawnInto)
 			if (!spawned)
 			{
 				for (int s = 0, sn = pass.m_Weapons.GetSlotsCount(); s < sn; s++)
@@ -51,9 +46,8 @@ class RK29_WeaponPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Occupancy of the weapon slot with this id, for the refusal log - occupied means the strip
-	//! failed, empty means the weapon cannot go in that slot. Through the weapon manager, not
-	//! weaponStorage.GetSlot(id): that takes a list position, and a slot ID means GetWeaponSlotIndex().
+	//! Occupied means the strip failed; empty means the weapon does not fit. Not weaponStorage.GetSlot(id):
+	//! that takes a list position, and a slot id is GetWeaponSlotIndex().
 	protected static string SlotOccupancy(IEntity character, int slotId)
 	{
 		ChimeraCharacter chimera = ChimeraCharacter.Cast(character);
@@ -78,8 +72,7 @@ class RK29_WeaponPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of the kit's grenades PrimeGrenadeSlot puts in the slot: the first frag, else the first
-	//! grenade, Empty for none. Pure, so RK29_QuickBar can leave that copy out of what a bar may use.
+	//! The first frag, else the first grenade; Empty for none. Frags are named `Grenade_`, as vanilla's.
 	static ResourceName GrenadeToPrime(notnull RK29_KitStruct kit)
 	{
 		ResourceName best;
@@ -101,12 +94,9 @@ class RK29_WeaponPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! If the throwable slot is empty and the kit carries grenades, put one there (frag preferred).
-	//! Returns the prefab primed so the caller can leave it out of the cargo pass. "Frag" is read
-	//! off the file name (a `Grenade_` prefix), which is vanilla's naming convention and not a rule:
-	//! a grenade named otherwise is still primed, just without the preference. It must not be
-	//! removed from the batches: the kit struct handed in can be a shared, session-lived object (the
-	//! boot-composed RK29_Kit.m_Standard), and editing it loses the kit a grenade on every later apply.
+	//! Returns what it put in the slot, for the caller to leave out of the cargo. Do not take it out of the
+	//! kit's batches instead: the kit can be the shared RK29_Kit.m_Standard, and every later apply would be a
+	//! grenade short.
 	static ResourceName PrimeGrenadeSlot(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Weapons)

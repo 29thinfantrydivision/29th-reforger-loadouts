@@ -1,12 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! 29th Game Master loadout registration. Injection is additive: the scenario's
-//! SCR_LoadoutManager already holds vanilla's '#AR-Loadout_Editor_NewArsenalLoadout_Name' rows,
-//! its arsenal loadouts, the CIV entries and anything RHS adds. PruneForeignKits strips the
-//! faction ones we did not author, and refuses to run when it recognises fewer entries than the
-//! config declares - that means the match logic is broken and pruning would delete 29th kits.
+//! Puts the 29th deploy rows of GM29_Kits.conf into the scenario's loadout list, removes the faction rows
+//! that are not ours, and starts the kit system.
 //------------------------------------------------------------------------------------------------
-
-//! Config root for the authored kit list. Field name is ours -> reliable schema.
 [BaseContainerProps(configRoot: true)]
 class GM29_KitLoadoutHolder
 {
@@ -20,11 +15,8 @@ modded class SCR_LoadoutManager
 	[Attribute("{DE20AF7D7BBE0D78}Configs/Loadouts/GM29_Kits.conf", desc: "29th kit holder config")]
 	protected ResourceName m_sGM29KitHolder;
 
-	//! Loadout names of every kit declared in GM29_Kits.conf, built once. Identity is matched on
-	//! name, never on resource: GetLoadoutResource() goes through engine resolution and has returned
-	//! different values for the same object on consecutive calls within one init, including a vanilla
-	//! GUID for a 29th kit. 29th names start "29th", vanilla's are keys starting "#AR-", so they
-	//! cannot collide.
+	//! Names of the rows in GM29_Kits.conf. Rows are matched on name, never on resource: GetLoadoutResource()
+	//! has returned different values for the same object within one init, even a vanilla GUID for a 29th row.
 	protected ref array<string> m_aGM29OwnedNames;
 
 	//------------------------------------------------------------------------------------------------
@@ -50,12 +42,8 @@ modded class SCR_LoadoutManager
 		if (!m_aPlayerLoadouts)
 			m_aPlayerLoadouts = {};
 
-		// cache must exist before injection - the dedup guard uses it
 		BuildOwnedNameCache(holder);
 
-		// counted as we go, so VerifyInjection needs no second walk. Dedup matches on the loadout
-		// name, never the resource (see m_aGM29OwnedNames); an unnamed entry is never a
-		// duplicate.
 		int registered = 0;
 		foreach (SCR_BasePlayerLoadout kit : holder.m_aLoadouts)
 		{
@@ -72,13 +60,13 @@ modded class SCR_LoadoutManager
 
 		PruneForeignKits();
 
-		// kit system boots here - the loadout list is final at this point
+		// last: the kit system reads the finished list
 		RK29_KitManager.Boot(m_aPlayerLoadouts);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Registered loadout of this name, or null. not vanilla's GetLoadoutByName, which derefs both
-	//! m_aPlayerLoadouts and every element unguarded - and this list demonstrably holds nulls.
+	//! Null when there is none. Not vanilla's GetLoadoutByName(), which uses the list and its entries
+	//! unchecked: this list does hold nulls.
 	SCR_BasePlayerLoadout RK29_FindLoadoutByName(string loadoutName)
 	{
 		if (!m_aPlayerLoadouts)
@@ -161,9 +149,9 @@ modded class SCR_LoadoutManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Removes SCR_FactionPlayerLoadout entries we did not author - including the
-	//! '#AR-Loadout_Editor_NewArsenalLoadout_Name' rows, the deploy-menu option for building a custom
-	//! loadout. Saved arsenal loadouts are kept. Aborts entirely if ownership matching looks broken.
+	//! Removes the faction rows that are not ours, the "#AR-Loadout_Editor_NewArsenalLoadout_Name" ones
+	//! included; saved arsenal loadouts stay. Removes nothing when it recognizes fewer of our rows than
+	//! expected: the matching is then broken and would delete them.
 	protected void PruneForeignKits()
 	{
 		if (!m_aGM29OwnedNames || m_aGM29OwnedNames.IsEmpty())
@@ -172,9 +160,7 @@ modded class SCR_LoadoutManager
 			return;
 		}
 
-		// Single evaluation pass: resource resolution for at least one 29th prefab has proven unstable
-		// within one init, so every entry is classified once and both the gate and the removals read that
-		// result.
+		// only collects: nothing may be removed before the count below has passed
 		array<int> foreignIndices = {};
 		int ownedCount = 0;
 
@@ -207,14 +193,11 @@ modded class SCR_LoadoutManager
 			return;
 		}
 
-		// back-to-front so earlier indices stay valid
 		for (int i = foreignIndices.Count() - 1; i >= 0; i--)
 			m_aPlayerLoadouts.RemoveOrdered(foreignIndices[i]);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! `registered` is what the injection loop counted as it went. The only way to fall short of the
-	//! authored count is a NULL entry in the holder, which has no name to report.
 	protected void VerifyInjection(notnull GM29_KitLoadoutHolder holder, int registered)
 	{
 		int authored = holder.m_aLoadouts.Count();

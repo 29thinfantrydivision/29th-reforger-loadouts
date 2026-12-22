@@ -1,27 +1,14 @@
 //------------------------------------------------------------------------------------------------
-//! What a kit weighs: ask the dressed body through vanilla's own
-//! SCR_InventoryStorageManagerComponent.GetTotalWeightOfAllStorages() - the call
-//! SCR_InventoryMenuUI:713 makes - and format it. Never re-implement that walk, or the readout
-//! and the inventory screen will disagree; the same two storages drive encumbrance in
-//! CharacterControllerComponent.CalculateSpeedLimits, so it is the weight the game acts on.
+//! What a kit weighs, read off a dressed body by the vanilla call the inventory screen uses. Do not add it up
+//! here instead: the two numbers would disagree, and encumbrance follows vanilla's.
 //------------------------------------------------------------------------------------------------
 class RK29_KitWeight
 {
-	//! What LiveTotal answers when there is no body to ask. Not zero - zero kilograms is a claim
-	//! about a loadout. Callers test for negative and stamp nothing
-	//! (RK29_MenuInfoBand.BuildWeightSection).
+	//! There is no body to weigh. Callers test for a negative and show nothing.
 	static const float NO_WEIGHT = -1;
 
 	//------------------------------------------------------------------------------------------------
-	//! Kilograms carried by `body`, which must already be dressed for the current picks - this
-	//! reads a body, not a kit. RK29_LoadoutMenu dresses the mannequin at the head of every flow
-	//! that moves the offer, then stamps the info band.
-	//!
-	//! GetTotalWeightOfAllStorages is the whole of it - weapon storage plus own storage, not
-	//! GetStorages(), which double-counts. It already includes rounds in magazines, the round in
-	//! each gun, every attachment, and prefab-authored contents of a vest's cloth slots.
-	//!
-	//! NO_WEIGHT (not zero) for a missing body or one with no storage manager.
+	//! Kilograms. `body` must already wear the current picks. Do not sum GetStorages(), which counts double.
 	static float LiveTotal(IEntity body)
 	{
 		if (!body)
@@ -43,9 +30,8 @@ class RK29_KitWeight
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Two decimals, matching the inventory screen and the resolution attachments are authored at
-	//! (a flash hider is 0.05 kg). Done in integer hundredths because script string formatting has
-	//! no precision control ("12.399999"); the fraction is zero-padded or 12.05 prints as "12.5".
+	//! Two decimals, as on the inventory screen. Integer hundredths, because script formatting has no
+	//! precision control ("12.399999"); without the padding 12.05 would read "12.5".
 	protected static string WeightDecimal(float kilograms)
 	{
 		int hundredths = Math.Round(kilograms * 100);

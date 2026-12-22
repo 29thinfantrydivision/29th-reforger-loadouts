@@ -4,10 +4,7 @@
 class RK29_LintGearSets
 {
 	//------------------------------------------------------------------------------------------------
-	//! Every gear set group: what the resolver would read wrong without a word.
-	//! The set's own inline groups get the ordinary group checks (budgets, wire ids, duplicates,
-	//! faction keys, unloaded prefabs) through CollectInlineGroups; this is what only a set can get
-	//! wrong.
+	//! Only what a set alone can get wrong: its inline groups get the ordinary list checks too.
 	static void VerifyGearSets(notnull RK29_LintRun run)
 	{
 		foreach (RK29_LintList list : run.m_aLists)
@@ -21,10 +18,8 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One pick list of gear sets. Inline group ids are checked across the whole list, not per set:
-	//! the picks the menu clears on a switch, and the targets overrides name, are keyed by group id
-	//! alone, so two sets writing one id inline would answer for each other. Collisions with the
-	//! kit's own groups are ComplainIfSetGroupIdsCollide's.
+	//! Inline ids are checked across the whole pick list: picks and override targets go by group id alone, so
+	//! two sets writing one id would answer for each other.
 	protected static void ComplainIfGearSetGroupWrong(notnull RK29_KitSetup setup, RK29_ChoiceGroup g,
 		string where)
 	{
@@ -64,8 +59,6 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The set's own group list: each element resolvable, named, and an ordinary carried-item group.
-	//! `outIds` gets the id each element is offered under, for the variant checks.
 	protected static void ComplainIfGearSetGroupsWrong(notnull RK29_KitSetup setup,
 		notnull RK29_EntryGearSet gearSet, string place, notnull map<string, string> inlineOwners,
 		notnull array<string> outIds)
@@ -114,7 +107,6 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An inline group's id is the only thing that addresses it, and the address space is the kit's.
 	protected static void ComplainIfInlineSetGroupNamedWrong(notnull RK29_KitSetup setup,
 		notnull RK29_ItemGroup authored, string id, string place,
 		notnull map<string, string> inlineOwners)
@@ -143,9 +135,9 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A set's groups share the kit's id space. Where a set group and a kit group share an id, one copy
-	//! is refused and every set or variant switch clears the other's picks too (RK29_LoadoutMenu.
-	//! ClearGearSetPicks). Sets inside ONE pick list may share a reference: only one is ever picked.
+	//! Where a set and the kit share a group id, one copy is refused and switching the set or its variant
+	//! clears the other's picks (RK29_KitEdit.DropGearSetPicks). Sets in one pick list may share: only one is
+	//! ever picked.
 	protected static void ComplainIfSetGroupIdsCollide(notnull RK29_LintKit kit)
 	{
 		array<RK29_ChoiceGroup> groups = {};
@@ -189,9 +181,7 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A variant's adjustments are fenced to its set's groups by construction (RK29_GearSetOffer.
-	//! OfferGearSetGroups), so one aimed anywhere else is silently a no-op at resolve time. Named
-	//! here instead.
+	//! A variant is handed only its own set's groups (OfferGearSetGroups), so any other target does nothing.
 	protected static void ComplainIfVariantsWrong(notnull RK29_KitSetup setup,
 		notnull RK29_EntryGearSet gearSet, string place, notnull array<string> setIds)
 	{
@@ -238,8 +228,7 @@ class RK29_LintGearSets
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does the set group offered under `groupId` author a row of this id? True where the answer
-	//! cannot be known from the authoring alone, so only a certain miss is named.
+	//! True where the config alone cannot tell, so that only a certain miss is reported.
 	static bool SetGroupHasRow(notnull RK29_KitSetup setup,
 		notnull RK29_EntryGearSet gearSet, string groupId, string entryId, bool noneCounts)
 	{

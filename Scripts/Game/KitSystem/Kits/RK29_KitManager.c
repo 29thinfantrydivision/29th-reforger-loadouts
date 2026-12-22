@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! The kit system on this machine: it boots the parts, hands them out, and passes the game mode's
-//! events on. Runs on every machine; methods ending in _S are the server's.
+//! The kit system on this machine: boots its parts, hands them out and passes on the game mode's events. Runs
+//! on every machine; methods ending in _S are the server's.
 //------------------------------------------------------------------------------------------------
 class RK29_KitManager
 {
@@ -28,14 +28,14 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The merged config the whole kit system reads; null before Init.
+	//! Null before Init.
 	RK29_KitSetup Setup()
 	{
 		return m_Setup;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The setup for whoever may ask before Boot: null then.
+	//! For whoever may ask before Boot: null then.
 	static RK29_KitSetup CurrentSetup()
 	{
 		if (!s_Instance)
@@ -74,9 +74,8 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Called from GM29_KitLoadouts after injection, on every machine. Statics and the game's call
-	//! queue both outlive the world, so the old manager lets go first and what the client remembered of
-	//! the last session is cleared here.
+	//! Called from GM29_KitLoadouts on every machine, after injection. Statics and the call queue outlive the
+	//! world, so the old manager is stopped first.
 	static void Boot(notnull array<ref SCR_BasePlayerLoadout> loadouts)
 	{
 		if (s_Instance)
@@ -111,7 +110,6 @@ class RK29_KitManager
 		if (RK29_Log.s_bVerbose)
 			Print("[RK29] verbose apply trace ENABLED - turn m_bVerboseLogging off before a live session", LogLevel.WARNING);
 
-		// the config sweeps are for whoever can act on them - the host's log, Workbench included
 		if (Replication.IsServer())
 			RK29_KitLint.Run(m_Setup);
 
@@ -154,8 +152,6 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The player lifecycle, off the game mode's own invokers. Subscribed rather than forwarded,
-	//! so the shared game mode need not know which manager is live.
 	protected void SubscribeLifecycle_S()
 	{
 		SCR_BaseGameMode gm = SCR_BaseGameMode.Cast(GetGame().GetGameMode());
@@ -177,7 +173,7 @@ class RK29_KitManager
 		if (gm.GetOnPlayerAuditSuccess())
 			gm.GetOnPlayerAuditSuccess().Insert(OnPlayerAuditSuccess_S);
 
-		// a side change is announced nowhere the game mode's invokers reach
+		// the game mode has no event for a side change
 		SCR_FactionManager fm = SCR_FactionManager.Cast(GetGame().GetFactionManager());
 		if (fm && fm.GetOnPlayerFactionChanged_S())
 			fm.GetOnPlayerFactionChanged_S().Insert(OnPlayerFactionChanged_S);
@@ -191,8 +187,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The body this player controls, or null when there is none or it is dead. An unconscious one is
-	//! alive.
+	//! Null when there is no body or it is dead. An unconscious one is alive.
 	static SCR_ChimeraCharacter LivingCharacterOf(int playerId)
 	{
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(
@@ -203,8 +198,7 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every event below checks this is still the running manager: an invoker holds the object it was
-	//! given, and Boot replaces the manager with each world.
+	//! For every event below: an invoker keeps the manager it was given, and Boot replaces that each world.
 	protected bool IsRunning_S()
 	{
 		return Replication.IsServer() && s_Instance == this;

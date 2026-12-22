@@ -26,9 +26,8 @@ class RK29_KitOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first group whose picks fall short of its floor, by id, or "" when every pool is
-	//! satisfied. The server's own reading of what the picker refuses to send: the offer is rebuilt
-	//! from the kit and the wire, so a hand-made request is measured against the numbers the menu had.
+	//! The first group under its minimum spend, "" for none. The server's own check of what the menu refuses
+	//! to send.
 	string FirstUnderMinGroup()
 	{
 		foreach (RK29_ResolvedGroup g : m_aGroups)

@@ -1,8 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Magazine catalog - Configs/KitSystem/Catalogs/RK29_Magazines.conf. The magazines, and the groups
-//! they are handed out in. A side has the groups its roster names, one by one or by a shared list,
-//! and a gun is offered the ones among them that fit it; how many a kit gets is RK29_AmmoLoads.conf's
-//! to say.
+//! The magazines and the groups they are handed out in (Configs/KitSystem/Catalogs/RK29_Magazines.conf). A
+//! gun is offered the ones that fit it among its side's groups; RK29_AmmoLoads.conf says how many.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
@@ -243,7 +241,6 @@ class RK29_RoleMagazines
 }
 
 //------------------------------------------------------------------------------------------------
-//! One line of a roster's m_aMagazines.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sGroup")]
 class RK29_SideMagazines
 {

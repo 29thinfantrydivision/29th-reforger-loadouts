@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! What the config checker looks at, collected once: every list written down and every kit as it is played.
+//! What the checker looks at, collected once: every list written down and every kit as it is played.
 //------------------------------------------------------------------------------------------------
 class RK29_LintList
 {
@@ -32,7 +32,7 @@ class RK29_LintRun
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The catalog's first. A *Ref in a gear set holds no rows, and what it names is in the catalog.
+	//! A *Ref in a gear set is left out: what it names is in the catalog.
 	protected void CollectLists()
 	{
 		foreach (RK29_ChoiceGroup g : m_Setup.m_ChoiceGroups.m_aAll)

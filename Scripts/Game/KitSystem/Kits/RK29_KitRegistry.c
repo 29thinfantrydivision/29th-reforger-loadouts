@@ -1,13 +1,13 @@
 //------------------------------------------------------------------------------------------------
-//! Which kits this session has. Built once at boot, the same on every machine, because the counts and
-//! the body stamp travel as the kit index.
+//! Which kits this session has. Built once at boot, in the same order on every machine, because the counts
+//! and the body stamp travel as the kit index.
 //------------------------------------------------------------------------------------------------
 class RK29_KitRegistry
 {
 	protected RK29_KitSetup m_Setup;
 
-	//! By kit index: the loadout manager's rows, null where one is no kit of ours, then the roster kits
-	//! that have no deploy row.
+	//! By kit index: the loadout manager's rows, null where one is no kit of ours, then the roster kits that
+	//! have no deploy row.
 	protected ref array<ref RK29_Kit> m_aKits = {};
 	protected ref map<string, RK29_Kit> m_mByName = new map<string, RK29_Kit>();
 
@@ -64,8 +64,7 @@ class RK29_KitRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Null when the body does not load. A kit with no composition is an identity alone: nothing
-	//! dresses from it.
+	//! Null when the body does not load. A kit with no composition is a name without gear.
 	protected RK29_Kit Make(string name, string factionKey, ResourceName body)
 	{
 		RK29_KitStruct composed = RK29_KitCapture.Capture(name, factionKey, body);
@@ -133,8 +132,7 @@ class RK29_KitRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit a side starts on: the one its default role names, else its first. Null for a side with
-	//! no kits.
+	//! The kit the side's default role names, else its first. Null for a side with no kits.
 	RK29_Kit DefaultFor(string factionKey)
 	{
 		string named = m_Setup.DefaultKitName(factionKey);
@@ -152,7 +150,6 @@ class RK29_KitRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Give a body its kit's identity from the index it carries.
 	void Stamp(notnull SCR_EditableEntityComponent editable, int kitIndex)
 	{
 		RK29_Kit kit = At(kitIndex);

@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Which row a click is for. The button component carries this object and calls the panel; only a mouse-aware
-//! row hears the mouse itself.
+//! Which row a click is for. The button component carries this object; only a mouse-aware row hears the
+//! mouse.
 //------------------------------------------------------------------------------------------------
 class RK29_LoadoutRowHandler : ScriptedWidgetEventHandler
 {
@@ -24,7 +24,7 @@ class RK29_LoadoutRowHandler : ScriptedWidgetEventHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Also raised on the row the press began on, so a drag can end anywhere.
+	//! Raised on the row the press began on too, so a drag can end anywhere.
 	override bool OnMouseButtonUp(Widget w, int x, int y, int button)
 	{
 		if (m_Panel && button == MouseState.LEFT)

@@ -3,16 +3,10 @@
 //------------------------------------------------------------------------------------------------
 class RK29_ChoicePicks
 {
-	//! The door on a pick wire, which arrives from a client. Every apply and saved kit sends the FULL
-	//! expanded list (ExpandPicks), estimated at ~50 picks for the biggest kit. Over either cap the
-	//! wire is refused whole, so a hostile string cannot buy log lines or picks in proportion to its
-	//! length - which is also why the client checks WireFits before it sends or saves.
+	//! Caps on a pick wire, which arrives from a client. Over either one the whole wire is refused. The
+	//! biggest kit sends about 50 picks.
 	static const int WIRE_MAX_CHARS = 4096;
 	static const int WIRE_MAX_PICKS = 128;
-
-	//============================================================================================
-	// Picks
-	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
 	static RK29_ChoicePick FindPick(array<ref RK29_ChoicePick> picks, string group)
@@ -28,9 +22,7 @@ class RK29_ChoicePicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A pick that deliberately names nothing, as opposed to no pick at all. PickedEntry answers
-	//! null for both; only the explicit one is an instruction, which is what lets several groups
-	//! share one attachment seat without the unpicked ones clearing it.
+	//! A pick that deliberately names nothing. PickedEntry answers null for that and for no pick at all.
 	static bool HasExplicitBarePick(array<ref RK29_ChoicePick> picks, string group)
 	{
 		RK29_ChoicePick pick = FindPick(picks, group);
@@ -41,14 +33,12 @@ class RK29_ChoicePicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "group=entry:count;group=entry;group=" - empty entry means deliberately bare.
+	//! "group=entry:count;group=entry;group=" - an empty entry is a deliberate None.
 	static string EncodePicks(array<ref RK29_ChoicePick> picks)
 	{
 		if (!picks)
 			return "";
-		// One spelling per set of picks: presets are matched by comparing this string, so the same
-		// kit reached by a different sequence of clicks must encode the same. Sorted; nothing reads
-		// the wire in order
+		// sorted, so that the same picks made in another order give the same text: presets are matched by it
 		array<string> parts = {};
 		foreach (RK29_ChoicePick p : picks)
 		{
@@ -108,9 +98,7 @@ class RK29_ChoicePicks
 			{
 				pick.m_sEntry = rest.Substring(0, colon);
 
-				// Bounded at the door: nothing about this string proves it came from the menu. The
-				// entry's own ceiling is applied later by PickedCount, which needs the resolved
-				// offer; this only refuses the absurd
+				// a client's number: refuse the absurd here, PickedCount applies the entry's own ceiling
 				int asked = rest.Substring(colon + 1, rest.Length() - colon - 1).ToInt();
 				pick.m_iCount = asked;
 				if (pick.m_iCount < 0)
@@ -127,15 +115,14 @@ class RK29_ChoicePicks
 			outPicks.Insert(pick);
 		}
 
-		// one line per wire, not per pick: the content is the client's and is not echoed
 		if (clamped > 0)
 			Print(string.Format("[RK29] %1 pick count(s) out of range - held to bounds", clamped),
 				LogLevel.WARNING);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Would this wire pass ParsePicks' door? Over either cap the server refuses the whole list and
-	//! issues every default without a word, so Save and Apply ask this first and refuse loudly.
+	//! Ask before a save or an apply: the server refuses a wire over either cap and issues every default
+	//! without a word to the player.
 	static bool WireFits(string wire)
 	{
 		if (wire.Length() > WIRE_MAX_CHARS)

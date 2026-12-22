@@ -1,9 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Hold-drag to turn the mannequin, wheel to zoom; the pump it drives lives in
-//! RK29_MannequinView.MannequinCameraFrame. It sits on the workspace, not on the preview widget,
-//! and bounds-tests by hand: an ItemPreviewWidget does not reliably raise mouse events, and the
-//! bounds test also keeps a wheel over the detail scroll - same band - from zooming an unseen
-//! soldier. Events this handler did not take answer false; they belong to widgets it cannot see.
+//! Drag to turn the mannequin, wheel to zoom. It sits on the workspace and tests the bounds itself, because
+//! an ItemPreviewWidget does not reliably raise mouse events. Events it does not use answer false.
 class RK29_MannequinCameraHandler : ScriptedWidgetEventHandler
 {
 	RK29_MannequinView m_View;
@@ -19,8 +16,7 @@ class RK29_MannequinCameraHandler : ScriptedWidgetEventHandler
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Not bounds-tested, and vanilla's button-up is not either: a drag released anywhere still
-	//! ended, and ignoring a release outside the box leaves the soldier spinning with the button up.
+	//! Not bounds-tested: a drag released outside the box has still ended.
 	override bool OnMouseButtonUp(Widget w, int x, int y, int button)
 	{
 		if (button == 0 && m_View)

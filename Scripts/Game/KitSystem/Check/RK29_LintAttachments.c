@@ -398,8 +398,8 @@ class RK29_LintAttachments
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A list is one seat, and which seat is read off its rows, so one holding an optic and a bayonet passes
-	//! for a sibling of both. Asked per gun, against the rows that gun takes.
+	//! A list is one seat, read off its rows, so one holding an optic and a bayonet passes for a sibling of
+	//! both. Asked per gun, against the rows that gun takes.
 	static void VerifyAttachmentSeats(notnull RK29_LintRun run, notnull RK29_LintReach reach)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -412,10 +412,8 @@ class RK29_LintAttachments
 			{
 				string replaced = reach.m_mStandsIn.Get(wdef.m_sId + ":" + gid);
 				array<string> kinds = reach.m_mKinds.Get(wdef.m_sId);
-				// the harm is entirely in SharesSeatWith, whose only callers clear a sibling
-				// group's pick - with no sibling on either seat there is nothing to misfire.
-				// The SVD is the live case: RHS bolts slot_akOptics beside the rifle's own
-				// Dovetail.
+				// two seats only do harm through SharesSeatWith, which clears a sibling list's pick. The
+				// SVD's two pass: RHS bolts slot_akOptics beside its Dovetail, and no other list takes either
 				array<string> siblingSeats = {};
 				SeatsOfOtherGroups(setup, wdef, kinds, gid, replaced, siblingSeats);
 				ComplainIfTwoSeats(setup, wdef, gid, ids, siblingSeats);
@@ -424,9 +422,8 @@ class RK29_LintAttachments
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every seat, on this gun, that some other attachment group of the same weapon takes. Read
-	//! off the lists every slot reaching the gun names rather than an offer; a group a role swaps
-	//! in is asked against the weapon's other groups, never against the one it replaces.
+	//! Read off the lists the gun's slots name. A list a role swaps in is never asked against the one it
+	//! replaces.
 	protected static void SeatsOfOtherGroups(notnull RK29_KitSetup setup,
 		notnull RK29_WeaponDef wdef, array<string> groupIds, string exceptGroupId,
 		string replacedGroupId, notnull array<string> outSeats)
@@ -465,8 +462,7 @@ class RK29_LintAttachments
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! By the same MountFits-both-ways test RK29_ResolvedGroup.SharesSeatWith uses, so what this
-	//! predicts and what clears a sibling's pick at runtime cannot disagree.
+	//! The same test as RK29_ResolvedGroup.SharesSeatWith, so this check and the runtime cannot disagree.
 	protected static bool AnySeatShared(notnull array<string> a, notnull array<string> b)
 	{
 		foreach (string mine : a)
@@ -482,7 +478,6 @@ class RK29_LintAttachments
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first row that seats anywhere is the anchor, so the first disagreement is the whole story.
 	protected static void ComplainIfTwoSeats(notnull RK29_KitSetup setup, notnull RK29_WeaponDef wdef,
 		string groupId, notnull array<string> attachmentIds, notnull array<string> siblingSeats)
 	{
@@ -493,8 +488,6 @@ class RK29_LintAttachments
 		{
 			array<string> seats = {};
 			RK29_AttachmentDef adef = setup.FindAttachmentDef(aid);
-			// exactly what PruneUnmountable keeps - what this gun refuses is not this group's
-			// fault
 			if (!adef || !GunKeeps(setup, wdef, adef))
 				continue;
 
@@ -512,14 +505,10 @@ class RK29_LintAttachments
 				continue;
 			}
 
-			// through AnySeatShared, not string equality: SharesSeatWith asks MountFits both
-			// ways, so an exact seat-name compare would call a pair distinct that the runtime
-			// treats as one
 			if (AnySeatShared(anchorSeats, seats))
 				continue;
 
-			// two seats, but nothing else on this gun speaks for either - see the caller. A later
-			// entry may still collide with the anchor, so keep looking.
+			// no other list on this gun takes either seat, but a later row may still clash with the anchor
 			if (!AnySeatShared(anchorSeats, siblingSeats) && !AnySeatShared(seats, siblingSeats))
 				continue;
 
@@ -532,7 +521,6 @@ class RK29_LintAttachments
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Parked entries skipped. No faction filter: the gun refuses a wrong-faction entry anyway.
 	protected static void CollectAttachmentIds(notnull RK29_ChoiceGroup g,
 		notnull array<string> outIds)
 	{

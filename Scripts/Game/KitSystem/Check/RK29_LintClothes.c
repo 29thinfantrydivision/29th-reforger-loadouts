@@ -230,11 +230,9 @@ class RK29_LintClothes
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A garment-attachment group names two slots, and an empty one fails silently: no garment slot
-	//! routes its rows to the equipment map, where a helmet attachment never equips; no slot on the
-	//! garment makes them carried items, where night vision does nothing. And a kit offering one must
-	//! dress the garment slot it rides on, or EnforceGarmentSlots greys the whole group with nothing
-	//! to name.
+	//! An empty slot name fails silently: without the garment the rows go to the equipment map and never
+	//! equip, without the slot on it they are carried. A kit that does not dress the garment gets every row
+	//! greyed by RK29_WornBlocks.EnforceGarmentSlots.
 	static void VerifyGarmentAttachments(notnull RK29_LintRun run)
 	{
 		foreach (RK29_LintList list : run.m_aLists)

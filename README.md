@@ -117,7 +117,19 @@ Configs/
   UI/RK29_Dialogs.conf        the loadout menu's dialog preset (Apply Kit / Close, action context)
 Prefabs/Characters/           the character bodies the deploy rows spawn (see Known issues)
 Prefabs/, PrefabsEditable/    parade gear, fit-outs, radios, relay antennas
-Scripts/Game/                 GM29_* injection (loadouts, groups) + KitSystem/RK29_* runtime
+Scripts/Game/                 GM29_* put our deploy rows and squad presets into the factions
+  KitSystem/
+    Config/                   the classes the configs are written in, and what loads them
+    Facts/                    what a prefab says about itself: room, weight, magazines, zoom
+    Offer/                    what one kit may take, worked out from the configs and the picks so far
+    Kits/                     every side's kits, and a kit with its picks turned into what to issue
+    Dress/                    puts that on a body
+    Players/                  who has which kit, asking for one, being dressed at spawn or mid-round
+    Saved/                    saved kits, the last used kit and the quick bar, on the player's machine
+    Menu/                     the loadout menu, its mannequin, the HUD rows and the gear tag page
+    Deploy/                   the Current Kit row of the deploy screen
+    Check/                    the config check at game start
+  Weapon/                     the launcher sight range computer, parked
 UI/KitSystem/                 loadout menu and HUD layouts
 ```
 
@@ -651,7 +663,7 @@ From a script, on the server of a Game Master game mode:
 else the reason. Switches last the session and reach every machine.
 
 A Game Master switches them on the **Loadouts** page of the 29th Menu's Mods tab (29th Game
-Master's mod-settings API, `Scripts/Game/KitSystem/RK29_TagSettingsPage.c`). Side and Role picks
+Master's mod-settings API, `Scripts/Game/KitSystem/Menu/RK29_TagSettingsPage.c`). Side and Role picks
 choose whom a switch reaches and are only that Game Master's view. The **Switch** dropdown offers
 each listed tag as "turn on" or "turn off", whichever the kits inside the pick are not already
 (both when they are mixed), and as "back to default" where it is switched away from it. Under it, **Switched now** has one line per switch, each a button with

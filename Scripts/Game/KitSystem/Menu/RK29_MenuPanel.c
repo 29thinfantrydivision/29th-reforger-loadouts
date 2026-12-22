@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! What the columns of the loadout menu share: tying a stamped row to what it stands for, its hover text and
-//! its lit plate. Clicks come back through OnRowClicked.
+//! What the menu's columns share: tying a row to what it stands for, its hover text and its lit plate. Clicks
+//! come back through OnRowClicked.
 //------------------------------------------------------------------------------------------------
 //! What one stamped row stands for, set as far as its kind needs. By name, not by object: a row can still
 //! be clicked after the offer it was stamped from is gone.
@@ -62,9 +62,8 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The click comes through the button's SCR_ModularButtonComponent, which also gives the row its hover
-	//! tint, focus ring and sounds. mouseAware is for a row that must know which mouse button it was, or
-	//! that can be dragged.
+	//! The button component also gives the row its hover tint, focus ring and sounds. mouseAware is for a row
+	//! that must know which mouse button it was, or that can be dragged.
 	RK29_LoadoutRowHandler Attach(notnull Widget row, string buttonName, RK29_EMenuRowKind kind,
 		RK29_MenuRowRef stamped = null, bool mouseAware = false)
 	{
@@ -115,8 +114,7 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The amber plate of a picked row. Through the button, whose own effect shows it and colors the text;
-	//! by hand where the button does not hold the plate or is not authored to toggle.
+	//! The amber plate of a picked row. By hand where the button does not hold the plate or does not toggle.
 	protected static void Light(notnull Widget row, bool lit, string buttonName = "RowButton",
 		string plateName = "RowBg")
 	{
@@ -138,7 +136,6 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every per-entry mark on the row standing for one entry: the donor bar and the badge.
 	protected void ShowEntryMarks(notnull Widget row, RK29_ResolvedEntry e)
 	{
 		if (!e)
@@ -151,11 +148,8 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The green bar at a row's right end, and the words it answers the cursor with. All three row
-	//! layouts author RowDonorBox hidden inside the right-hand padding of their line, so the bar
-	//! takes no width from anything. The tip hangs on the image: it is opaque, which is what lets it
-	//! raise an enter once it stops ignoring the cursor - the same move ShowExclusionWarning makes.
-	//! The color is set here rather than trusted to the layout's authored one.
+	//! An image ignores the cursor until that flag is cleared, and only an opaque one then raises a mouse enter,
+	//! so the tip can hang on the bar.
 	protected void ShowDonorBar(notnull Widget row)
 	{
 		Widget box = row.FindAnyWidget("RowDonorBox");
@@ -171,9 +165,6 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A badge's icon at the end of a row's line, just left of the donor bar, named by its tip. All
-	//! three row layouts author RowBadge hidden as the line's last cell, so it takes width from the
-	//! filling name only while shown. The texture is loaded here; the layout authors none.
 	protected void ShowBadge(notnull Widget row, RK29_EBadge badge)
 	{
 		ResourceName icon = RK29_Badges.IconOf(badge);
@@ -192,10 +183,8 @@ class RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The white glyph on a choice that will take something away, and what it says on hover: the fact
-	//! the greyed row states after the click, said before it on the row that causes it. Two hosts,
-	//! one name: tile rows carry RowWarnIcon as a corner overlay, stepper rows carry it inside
-	//! RowWarnCol so it takes a column rather than landing on a plus button.
+	//! Says before the click what the choice takes away. A counted row has the icon in a column of its own, so
+	//! that it does not cover a button.
 	protected void ShowExclusionWarning(notnull Widget row, array<ref RK29_Exclusion> excludes)
 	{
 		if (!excludes)
@@ -213,16 +202,13 @@ class RK29_MenuPanel
 
 		host.SetVisible(true);
 
-		// Image and size-layout widgets ignore the cursor unless a layout says otherwise (vanilla authors
-		// "Ignore Cursor" 0 onto every such widget it wants hovered), so the glyph never raised an enter
-		// and the tip stayed shut. Every other tip owner here is a button or holds a text child.
+		// see ShowDonorBar; a size layout widget ignores the cursor as well
 		host.ClearFlags(WidgetFlags.IGNORE_CURSOR);
 		Tip(host, note);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! On screen to be read, not used: taken off the list, nothing would connect it to the pick that ruled it
-	//! out.
+	//! Grayed and not left out, or nothing would connect it to the pick that ruled it out.
 	protected void StampBlocked(notnull Widget row, Widget target, notnull RK29_ResolvedGroup g,
 		notnull RK29_ResolvedEntry e)
 	{

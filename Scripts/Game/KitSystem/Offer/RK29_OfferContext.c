@@ -1,7 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! What decides which gear one kit is offered: its side, the tags switched off for it, and its
-//! overrides in the order they run - the side's first, so the kit's own win. Borrowed pointers: the
-//! catalogs and rosters outlive it.
+//! What decides which gear one kit is offered: its side, the tags switched off for it, and its overrides in
+//! the order they run, the side's first so that the kit's own win.
 //------------------------------------------------------------------------------------------------
 class RK29_OfferContext
 {
@@ -14,7 +13,6 @@ class RK29_OfferContext
 	ref array<RK29_OverrideSubstitute> m_aSubstitutes = {};
 
 	//------------------------------------------------------------------------------------------------
-	//! With the tags as they are switched now.
 	static RK29_OfferContext Of(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup)
 	{
 		RK29_OfferContext ctx = EveryTagOn(sideKit, setup);
@@ -45,7 +43,6 @@ class RK29_OfferContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A side step the kit opts out of by id is left out.
 	protected void CollectOverrides()
 	{
 		array<RK29_Override> side = {};
@@ -71,9 +68,7 @@ class RK29_OfferContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The one reader of an authored override list, in authored order - an inline step and a
-	//! reference are ordered against each other by where they sit, not by their kind.
-	//! Borrowed pointers: the catalog, the kit and the composition all outlive the resolve.
+	//! In authored order, inline steps and references alike.
 	static void CollectSteps(array<ref RK29_OverrideStep> steps, RK29_KitSetup setup,
 		notnull array<RK29_Override> outOverrides)
 	{
@@ -106,9 +101,8 @@ class RK29_OfferContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The list the kit draws from where it names `groupId`, on gun `owner` if a gun brings it. False
-	//! when a substitution takes the list away. The last one to cover it decides; an entry path is
-	//! ignored, since a substitution swaps whole lists.
+	//! The list the kit draws from where it names `groupId`, on gun `owner` if a gun brings it. False when a
+	//! substitution takes the list away. The last one that matches decides.
 	bool ListInstead(RK29_GunNames owner, string groupId, out string outGroupId)
 	{
 		outGroupId = groupId;

@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 //! The player's saved kits, at the end of the info band: the Standard row, a row for each, and the box that
-//! saves the kit on screen. Which row is lit is worked out from the picks, so a changed count unlights it.
+//! saves the kit on screen. The lit row is worked out from the picks, so a changed count unlights it.
 //------------------------------------------------------------------------------------------------
 class RK29_StaleKit
 {
@@ -30,7 +30,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	protected ref RK29_PresetMenu m_RowMenu = new RK29_PresetMenu();
 	protected ref RK29_PresetDrag m_Drag = new RK29_PresetDrag();
 
-	//! The rows in list order; emptied with the widgets.
+	//! In list order; emptied with the widgets.
 	protected ref array<string> m_aNames = {};
 	protected ref array<Widget> m_aAnchors = {};
 
@@ -103,7 +103,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit holding exactly these picks: the one chosen last where several do, else the first.
+	//! The one chosen last where several hold these picks, else the first.
 	protected RK29_KitPreset MatchOf(notnull RK29_Kit kit, notnull array<RK29_KitPreset> presets, string wire)
 	{
 		RK29_KitPreset first = null;
@@ -143,7 +143,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit at its defaults: the menu's only reset.
 	protected void StampStandardRow(notnull Widget column, bool lit)
 	{
 		Widget row = GetGame().GetWorkspace().CreateWidgets(PRESET_ROW_LAYOUT, column);
@@ -157,8 +156,8 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An outdated kit is amber and still loads, as today's config answers it. One in an old format does not,
-	//! and says so on the row: a row that ignores a click has to say why.
+	//! An outdated kit still loads, as today's config answers it. One in an old format does not, and its row
+	//! says so.
 	protected void StampPresetRow(notnull Widget column, notnull RK29_KitPreset preset, bool lit)
 	{
 		Widget row = GetGame().GetWorkspace().CreateWidgets(PRESET_ROW_LAYOUT, column);
@@ -203,8 +202,8 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The same layout with its name box shown instead. The hint in it is the layout's: text set here would be
-	//! saved as a name.
+	//! The preset row with its name box shown. The hint comes from the layout: text set here would be saved
+	//! as a name.
 	protected void StampSaveRow(notnull Widget column)
 	{
 		Widget row = GetGame().GetWorkspace().CreateWidgets(PRESET_ROW_LAYOUT, column);
@@ -224,7 +223,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What today's config would answer differently, null for nothing.
+	//! Null when today's config answers the kit the same.
 	protected RK29_StaleKit StaleOf(notnull RK29_KitPreset preset)
 	{
 		RK29_Kit kit = m_Edit.Kit();
@@ -253,9 +252,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		return stale;
 	}
 
-	//============================================================================================
-	// Rebuilding
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
 	//! Next frame, for a change made inside an event of one of the rows.
 	protected void QueueRebuild()
@@ -287,7 +283,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a back press was spent on the open row menu.
 	bool TookBack()
 	{
 		return m_RowMenu.Close() || m_RowMenu.TookBack();
@@ -299,16 +294,13 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		m_Menu.HoverTip().HideHoverTip();
 	}
 
-	//============================================================================================
-	// Clicks
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
 	override protected void OnRowClicked(RK29_EMenuRowKind kind, RK29_MenuRowRef stamped, int button)
 	{
 		switch (kind)
 		{
 			case RK29_EMenuRowKind.PRESET_STANDARD:
-				// no menu to open, and the right button must not throw the picks away
+				// the right button must not throw the picks away
 				if (button != MouseState.RIGHT)
 					LoadStandard();
 				break;
@@ -350,8 +342,8 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Only the left button asks the drag whether the click was its own: one that moved a row raises no click,
-	//! so its mark is still standing at the next press, and only a left press clears it.
+	//! A drag that moved a row raises no click, so its mark stands until the next left press. A right click
+	//! must not be mistaken for it.
 	protected void OnPresetClicked(string name, int button)
 	{
 		if (button == MouseState.LEFT && m_Drag.TookClick())
@@ -364,7 +356,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! No question asked: the changes it replaces are one click to lose and one saved kit to keep.
 	protected void LoadPreset(string name)
 	{
 		RK29_Kit kit = m_Edit.Kit();
@@ -388,7 +379,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		bool moved = chosen != m_sChosen;
 		m_sChosen = chosen;
 
-		// already on screen: at most the lit row changes, to the other of two that hold the same picks
+		// already on screen; at most the lit row changes, between two kits with the same picks
 		if (m_Edit.Wire() == preset.m_sPicks)
 		{
 			if (moved)
@@ -416,7 +407,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The rows in list order, for the drag to measure the cursor against.
 	array<Widget> Anchors()
 	{
 		return m_aAnchors;
@@ -435,9 +425,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		QueueRebuild();
 	}
 
-	//============================================================================================
-	// Saving
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
 	override void OnTyped(notnull EditBoxWidget edit, RK29_MenuRowRef stamped)
 	{
@@ -458,7 +445,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit on screen under this name, as an apply would send it.
 	protected bool SaveAs(string name)
 	{
 		RK29_Kit kit = m_Edit.Kit();
@@ -481,7 +467,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 			name, kit.m_sName, wire));
 		RememberSavedAsWorn(kit, name, wire);
 
-		// a refusal on screen can be about the picks this name held before
+		// a refusal on screen may be about the picks this name held before
 		m_Menu.HideApplyError();
 		RecheckQuickBar(kit, name);
 		m_sChosen = KeyOf(kit, name);
@@ -489,7 +475,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The server would refuse a list this long, so it could only ever load as the defaults.
+	//! The server refuses a longer list, so the kit could only ever load as the defaults.
 	protected bool WireSavable(string name, string wire)
 	{
 		if (RK29_ChoicePicks.WireFits(wire))
@@ -502,8 +488,8 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Saving the kit already worn makes that name the one a new session starts with; the apply came before
-	//! the name and could not say so. A worn wire of "" is the server's own default kit.
+	//! Saving the kit already worn makes that name the one a new session starts with: the apply came before
+	//! the name. A worn wire of "" is the server's own default kit.
 	protected void RememberSavedAsWorn(notnull RK29_Kit kit, string name, string wire)
 	{
 		if (RK29_LocalStash.Kit() != kit.m_sName)
@@ -530,16 +516,12 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: deleted preset '%1' of %2", name, kit.m_sName));
 
-		// a refusal on screen can name it
 		m_Menu.HideApplyError();
 		m_Menu.Info().BuildInfoPanel();
 	}
 
-	//============================================================================================
-	// Quick bar
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
-	//! Keys 6 to 0 of the body worn now, onto any saved kit that carries every item on them.
+	//! Keys 6 to 0 of the body worn now, for any saved kit that carries every item on them.
 	protected void SaveQuickBar(string name)
 	{
 		RK29_Kit kit = m_Edit.Kit();
@@ -551,10 +533,9 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		if (!RK29_KitPresetStorage.CanLoad(preset))
 			return;
 
-		// whatever an earlier press refused is about a save this one replaces
 		m_Menu.HideApplyError();
 
-		// the item is hidden without a body when the menu OPENS; the body can die before the click
+		// the body can die after the row menu opened
 		IEntity body = RK29_QuickBar.SaveableBody();
 		array<ResourceName> bar = {};
 		if (!body || !RK29_QuickBar.Capture(body, bar))
@@ -587,15 +568,15 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		if (!store.SetQuickBar(kit.m_sName, name, value))
 			return;
 
-		// the button's own click is not authored, so a refusal plays only the fail sound
+		// the button has no click sound of its own, so a refusal plays only the fail sound
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.CLICK);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: saved quick bar of preset '%1' of %2 qs=%3",
 			name, kit.m_sName, value));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Saving over a kit keeps its bar. One the new picks no longer carry would fail on every spawn, so it is
-	//! dropped here and the band says why.
+	//! Saving over a kit keeps its quick bar. One the new picks no longer carry would fail on every spawn, so
+	//! it is removed and the player is told why.
 	protected void RecheckQuickBar(notnull RK29_Kit kit, string name)
 	{
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();

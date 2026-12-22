@@ -1,13 +1,10 @@
 //------------------------------------------------------------------------------------------------
-//! In-place strip and re-dress of a character. Fails soft per item.
-//! Apply_S is the server's - a living player's soldier, with perceived faction and role traits -
-//! and refuses to run elsewhere. Place is the placement alone and runs anywhere: the F4
-//! preview mannequin dresses through it so its weight can be read off the body.
+//! Strips a character and dresses it as a kit. An item that fails is skipped and the rest go on. Apply_S is
+//! for a player's body on the server; Place is the placement alone, which the preview shares.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! Why RK29_Hands.IsBusy holds. An enum rather than text because it travels as a
-//! notification param, which is an int; RK29_NotificationHandsBusy turns it back into words.
+//! Why a body's hands are busy. An enum because it travels as a notification parameter, which is an int.
 enum RK29_EHandsBusy
 {
 	NONE,
@@ -15,22 +12,18 @@ enum RK29_EHandsBusy
 	CHANGING_ITEM,
 	USING_ITEM,
 	GESTURE,
-	//! vanilla's inventory gate: in practice CanPlayItemGesture() is false (the engine decides
-	//! when - ladder, swim, vault...). IsInventoryLocked() only spans one synchronous call
+	//! vanilla's inventory gate; in practice CanPlayItemGesture() is false (ladder, swimming, vaulting)
 	ITEM_ACTIONS_UNAVAILABLE,
 	VEHICLE_DOOR,
 }
 
 //------------------------------------------------------------------------------------------------
-//! What one attachment order is arriving into - built only by RK29_AttachmentPass.DecideSeat. No seat
-//! means the weapon has nowhere for this attachment, and every field below is then null or empty.
-//! Says nothing about "already satisfied": both passes ask RK29_AttachmentPass.HasAttachment first.
+//! What an attachment order finds on the gun. No seat means the weapon has nowhere for it.
 class RK29_SeatDecision
 {
 	InventoryStorageSlot m_Seat;
-	//! null for an empty seat
 	IEntity m_Occupant;
-	//! what goes back on when a replacement turns out not to fit
+	//! what goes back on when a replacement does not fit
 	ResourceName m_sOccupant;
 }
 
@@ -47,10 +40,7 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Re-dress character as kit, then run the attachment orders. False only on hard failure.
-	//!
-	//! The placement itself is in Place; what stays here is only true of a real, server-owned,
-	//! player-controlled body.
+	//! False only when the body could not be dressed at all: not the server, or no inventory manager.
 	static bool Apply_S(notnull IEntity character, notnull RK29_ResolvedKit resolved,
 		out array<ResourceName> droppedItems, int playerId)
 	{
@@ -58,18 +48,16 @@ class RK29_KitApply
 		if (!Replication.IsServer())
 			return false;
 
-		// anchor the outfit-faction tally so the perceived faction cannot flip to unknown mid-apply
-		// (garment swaps fire per-item recalcs). The rebuild below erases the anchor.
+		// holds the perceived faction while the garments are off: with no outfit score it turns null, which
+		// shows the disguise popup. The rebuild below takes this weight out again
 		SCR_CharacterFactionAffiliationComponent anchorAffiliation = SCR_CharacterFactionAffiliationComponent.Cast(
 			character.FindComponent(SCR_CharacterFactionAffiliationComponent));
 		if (anchorAffiliation && anchorAffiliation.GetAffiliatedFaction())
 			anchorAffiliation.AddFactionOutfitValue(anchorAffiliation.GetAffiliatedFaction(), 100000, false);
 
-		// Unconfirmed fix: adopted on vanilla's stated rule, never seen fail or succeed on a repro.
-		// Hands empty first, without animation, so the strip never deletes the weapon the animation
-		// graph is holding. Vanilla refuses plain storage ops against the weapon in hands ("it may
-		// fail and cause desync" - SCR_InventoryStorageManagerComponent.EquipWeapon). Deliberate,
-		// not Contextual: Contextual re-equips "when possible", chasing an about-to-die entity.
+		// empty the hands first, so the strip never deletes the weapon the animation graph holds: vanilla
+		// warns it "may fail and cause desync" (SCR_InventoryStorageManagerComponent.EquipWeapon).
+		// Deliberate, because Contextual re-equips when it can. Not confirmed on a repro
 		SCR_ChimeraCharacter handsChar = SCR_ChimeraCharacter.Cast(character);
 		if (handsChar)
 		{
@@ -80,11 +68,8 @@ class RK29_KitApply
 
 		bool placed = Place(character, resolved, droppedItems, false, false, playerId);
 
-		// full rebuild of the perceived-faction outfit scores - the strip can skip per-item remove
-		// hooks and the score map is incremental. Through the mod's helper, never
-		// InitPlayerOutfitFaction_S: vanilla runs that once per life and every extra call stacks
-		// another world-scoped subscription. Runs on a refused Place too: the anchor above is
-		// already in the tally and only this rebuild takes it out again.
+		// the strip can skip the per-item hooks that keep the outfit scores, so work them out again. After a
+		// refused Place too, or the weight added above stays in
 		SCR_CharacterFactionAffiliationComponent affiliation = SCR_CharacterFactionAffiliationComponent.Cast(
 			character.FindComponent(SCR_CharacterFactionAffiliationComponent));
 		if (affiliation)
@@ -99,34 +84,9 @@ class RK29_KitApply
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every item of the kit onto a body and nothing else: strip, clothe, equip, arm, seat the chosen
-	//! rounds, place the cargo, mount the attachments. Nothing here is player-, server- or
-	//! replication-specific, which is what lets the preview mannequin share it.
-	//!
-	//! The passes, in this order and no other:
-	//!   StripWeapons          - guns go wholesale; one carried over carries its state with it
-	//!   StripGrenadeSlots     - the throwable slot, so PrimeGrenadeSlot can refill it
-	//!   StripStorages         - before the clothing swap, or the outfit-faction score hits zero
-	//!   ReplaceClothing       - slot by slot, for that same reason
-	//!   StripStorages (again) - fresh garments arrive with prefab-authored slot spawns of their own
-	//!   SweepRemaining        - whatever the storage strips could not reach
-	//!   DressEquipment        - the kit's worn equipment
-	//!   DressGarmentAttachments - what rides in a slot of a garment (night vision on the helmet)
-	//!   DressWeapons          - guns into the weapon slots the orders name
-	//!   SeatLoadedMags        - what each gun starts loaded with, already deducted from the cargo
-	//!   DressItems            - the cargo solve; see the placement region below
-	//!   ApplyAttachmentOrders - last, because the weapons must be fully spawned
-	//!
-	//! What stayed behind in Apply_S is exactly what a preview body must not run: Replication
-	//! .IsServer() (the mannequin is a client), the perceived-faction anchor and rebuild,
-	//! ApplyTraits_S, and emptying the hands through the character
-	//! controller - safe to omit only because the caller hands over a body nothing was ever selected
-	//! on. See RK29_MannequinDress.ApplyLoaded.
-	//!
-	//! `quiet` silences this pass's narration, for the preview alone - it re-runs on every pick
-	//! change. `local` places past the inventory manager, for a body that has no replication - the
-	//! preview again, and only ever the preview; see RK29_DressPass.m_bLocal. False only on hard failure: a body
-	//! with no inventory storage manager, not a soldier.
+	//! The placement alone, shared with the preview, so nothing here may need a server or a player. `quiet`
+	//! and `local` are for the preview only. The hands must be empty: Apply_S sees to it, a preview needs a
+	//! fresh body (RK29_MannequinDress.ApplyLoaded). False when it has no inventory manager.
 	static bool Place(notnull IEntity character, notnull RK29_ResolvedKit resolved,
 		out array<ResourceName> droppedItems, bool quiet = false, bool local = false, int playerId = 0)
 	{
@@ -141,17 +101,15 @@ class RK29_KitApply
 			return false;
 		}
 
-		// weapons are replaced wholesale: carrying one over carries its state - a part-used magazine,
-		// or an empty chamber the engine gives no way to re-seat (ClearChamber exists, no setter)
+		// a gun carried over would keep its part-used magazine, or an empty chamber nothing can fill again
+		// (ClearChamber exists, no setter does)
 		RK29_StripPass.StripWeapons(pass);
 		RK29_StripPass.StripGrenadeSlots(pass);
 
-		// strip before clothing, then swap clothing slot-by-slot so the outfit-faction score never
-		// hits zero (a full garment strip flips perceived faction to null = disguise popup)
 		RK29_StripPass.StripStorages(pass);
 		RK29_WornPass.ReplaceClothing(pass);
 
-		// freshly spawned garments arrive with prefab-authored slot spawns (canteens, gadget straps)
+		// fresh garments arrive with items of their own (canteens, gadget straps)
 		RK29_StripPass.StripStorages(pass);
 		RK29_StripPass.SweepRemaining(pass);
 		RK29_WornPass.DressEquipment(pass);
@@ -159,23 +117,21 @@ class RK29_KitApply
 
 		RK29_WeaponPass.DressWeapons(pass);
 
-		// before the cargo pass: the loaded magazine is already deducted from DressItems' counts
+		// the loaded round is already off the counts the cargo is packed from
 		RK29_LoadedRoundPass.SeatLoadedMags(pass, resolved.m_mLoaded);
 
 		RK29_CargoPlanner.DressItems(pass);
 
-		// attachments last - the weapons must be fully spawned
+		// last: the weapons must be fully spawned
 		RK29_AttachmentPass.ApplyAttachmentOrders(pass, resolved.m_aOrders);
 
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's role qualifications as instance labels (vanilla reads these for the
-	//! qualified-personnel speed bonus). Written on every apply, empty list included, so a re-kit
-	//! never leaves the previous kit's traits behind, and the write marks the body kit-owned
-	//! (RK29_CharacterLabels.c), which stops the prefab's own labels counting. Public because the
-	//! spawn path calls it alone, without the re-dress, for stock spawns.
+	//! The kit's qualifications as character labels, which vanilla reads for its speed bonus. Written even
+	//! when empty, so a re-kit does not keep the last kit's. A spawn from a kit's own deploy row calls this
+	//! without the dress.
 	static void ApplyTraits_S(notnull IEntity character, notnull RK29_KitStruct kit)
 	{
 		SCR_EditableCharacterComponent editable = SCR_EditableCharacterComponent.Cast(
@@ -199,8 +155,6 @@ class RK29_KitApply
 			}
 		}
 
-		// RK29_SetTraits_S, not the vanilla setter: it marks the body kit-owned, without which a
-		// body could only ever gain traits. The kit index travels in the same bump as the labels.
 		int kitIndex = -1;
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)

@@ -1,20 +1,16 @@
 //------------------------------------------------------------------------------------------------
-//! Override: the four verbs a kit uses to bend a shared offer to its own doctrine - substitute a
-//! group, change what one holds, adjust its numbers, add another - plus the exclusions one choice
-//! imposes on another.
+//! What a kit changes in the shared lists it offers, and the exclusions one pick puts on another.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! Title for an adjustment: its target and what it changes - "tow_items/pod: default 6, max 6",
-//! "m252_shells: budget 30" - so a list of them reads as a summary.
-//! Only the numbers the path form reads are named, matching RK29_OverrideVerbs.ApplyAdjust.
+//! "tow_items/pod: default 6, max 6". Names only the numbers that form of target reads, as
+//! RK29_OverrideVerbs.ApplyAdjust does.
 class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
 	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
 	{
-		// every local starts at the attribute's own default, so an unset field reads the same
-		// whether Get fills in the default or leaves the local alone
+		// each starts at the attribute's default: Get may leave it alone where the conf does not state it
 		string target = "";
 		source.Get("m_sTarget", target);
 		if (target == "")
@@ -62,9 +58,7 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! One targeted change to a group or entry a kit offers. -1 = leave that bound alone. The path
-//! decides which fields do anything: bare "group" reads only the budget,
-//! "group/entry" only bounds.
+//! -1 keeps a number. A "group" target reads only the budget, a "group/entry" one only the bounds.
 [BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
 {
@@ -90,8 +84,6 @@ class RK29_OverrideSubstituteTitle : BaseContainerCustomTitle
 	//------------------------------------------------------------------------------------------------
 	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
 	{
-		// Get leaves the out-param untouched when the conf never authored the attribute, so
-		// "absent" has to be a value already held here
 		string target = "";
 		source.Get("m_sTarget", target);
 		if (target == "")
@@ -108,13 +100,8 @@ class RK29_OverrideSubstituteTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! One group a kit offers something else in place of - "let this weapon have 4x and that one not",
-//! which the numeric adjustments cannot say.
-//!
-//! Runs at group-build time, not with the adjustments: the replacement must be capability-pruned
-//! against the owning weapon, and pruning is over by the time the numbers are applied. See
-//! RK29_OfferBuilder.Build for the order. Substituting in a group flagged m_bMagnifiedExempt is
-//! also how a kit gets glass that neither badges nor counts toward the squad tally.
+//! Swaps one group for another when the groups are built, not with m_aAdjust: the new group still has to be
+//! pruned to what the gun can mount.
 [BaseContainerProps(), RK29_OverrideSubstituteTitle()]
 class RK29_OverrideSubstitute
 {
@@ -200,15 +187,9 @@ class RK29_ExclusionTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! One choice ruling out another - kit doctrine, not physics (physics is read off the prefabs by
-//! the attachment legality pass).
-//!
-//! A blocked entry counts as zero, which stops two exclusions feeding each other: once one fires its
-//! target can no longer satisfy anything. Exclusions run in array order, so where two could each rule
-//! out the other, the earlier wins and the later never fires.
-//!
-//! Do not add a "requires": a requirement that blocks makes kit-building order-dependent (take the
-//! mine before the detonator and the mine is dead). If ever wanted, it must warn, not forbid.
+//! One pick ruling out another by kit doctrine; what cannot physically fit is read off the prefabs. Array
+//! order is priority: of two that block each other, the later never fires. Do not add a "requires": blocking
+//! on one would make the order of picks matter.
 [BaseContainerProps(), RK29_ExclusionTitle()]
 class RK29_Exclusion
 {
@@ -231,7 +212,6 @@ class RK29_Exclusion
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What it names, to block or to keep.
 	array<string> Named()
 	{
 		if (IsAllowOnly())
@@ -243,21 +223,15 @@ class RK29_Exclusion
 }
 
 //------------------------------------------------------------------------------------------------
-//! One element of a composition's override list: the override itself written inline, or a reference to
-//! one in a catalog. Abstract - author RK29_Override or RK29_OverrideRef.
+//! Abstract: author RK29_Override or RK29_OverrideRef.
 [BaseContainerProps(insertable: false)]
 class RK29_OverrideStep
 {
 }
 
 //------------------------------------------------------------------------------------------------
-//! One doctrine step over the groups a kit offers. Applied in list order, later wins - and the list
-//! is one list, so an inline step and a reference are ordered against each other by where they were
-//! authored, not by which kind they are.
-//!
-//! The two verb sets do not run at the same moment: substitutions decide which group a reference
-//! resolves to and run before capability pruning, adjustments change numbers in groups that already
-//! exist and run after. Both still read in step order, and for both the later step wins.
+//! Applied in list order, inline steps and references alike, and the later wins. Substitutions run before the
+//! offer is pruned to what each gun can mount, adjustments after it.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_Override : RK29_OverrideStep
 {
@@ -284,8 +258,6 @@ class RK29_Override : RK29_OverrideStep
 }
 
 //------------------------------------------------------------------------------------------------
-//! An override taken by name from a catalog, standing in the kit's list exactly where an inline step
-//! would - so which of the two runs first is where they sit in that list.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sOverride")]
 class RK29_OverrideRef : RK29_OverrideStep
 {
@@ -294,8 +266,7 @@ class RK29_OverrideRef : RK29_OverrideStep
 }
 
 //------------------------------------------------------------------------------------------------
-//! Override catalog - Configs/KitSystem/Catalogs/*.conf. Override steps a kit can name instead of
-//! copying. Referenced by ID: two library overrides sharing an m_sId make every reference ambiguous.
+//! Two overrides sharing an m_sId make every reference to it ambiguous.
 [BaseContainerProps(configRoot: true)]
 class RK29_OverrideCatalog : RK29_Catalog
 {

@@ -1,34 +1,28 @@
 //------------------------------------------------------------------------------------------------
-//! A saved kit's quick bar: what it puts on hotbar keys 6-0, saved from the body the player wears
-//! and restored on the owner once a body wearing that kit has its gear. Client-only end to end -
-//! SCR_CharacterInventoryStorageComponent.m_aQuickSlots is never replicated, every machine builds
-//! its own bar, and the server never hears of this. Do not move any of it server-side.
-//!
-//! Quick-slot indices 5-9 are keys 6-0. 0-4 (keys 1-5) are never saved: StoreItemToQuickSlot files
-//! whatever sits in a weapon slot under that slot's id, and the throwable grenade slot is
-//! WeaponSlotIndex 4, so key 5 is taken back every time a grenade is primed - exactly like 1-4.
-//! Vanilla's own SCR_CharacterQuickBarSerializer does save 4; do not follow it there.
+//! A saved kit's quick bar, keys 6 to 0. Client only: m_aQuickSlots is never replicated, every machine builds
+//! its own. Keys 1 to 5 are never saved, because vanilla refiles them from the weapon slots, key 5 on every
+//! primed grenade. SCR_CharacterQuickBarSerializer does save key 5; do not follow it.
 //------------------------------------------------------------------------------------------------
 class RK29_QuickBar
 {
 	static const int FIRST_SLOT = 5;
 	static const int SLOT_COUNT = 5;
 
-	//! The preset record's trailing field - see RK29_KitPresetStorage.QuickBarOf.
+	//! The key of the trailing field in a preset record: see RK29_KitPresetStorage.QuickBarOf.
 	static const string EXTRA_KEY = "qs=";
 
-	//! "{0123456789ABCDEF}". A slot stores the GUID, not the path: no "|" or "," can reach the record.
+	//! "{0123456789ABCDEF}". Only the GUID is stored, not the path, so no "|" or "," can reach the record.
 	protected static const int GUID_LENGTH = 18;
 
 	//------------------------------------------------------------------------------------------------
-	//! Hotbar key for a quick-slot index: 5 -> 6, 9 -> 0.
+	//! 5 -> 6, 9 -> 0.
 	static int KeyOf(int index)
 	{
 		return (index + 1) % 10;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The GUID part of a resource name, "" for anything not shaped like one.
+	//! "" for anything not shaped like a resource name.
 	static string GuidOf(ResourceName prefab)
 	{
 		string s = prefab;
@@ -52,7 +46,7 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! SLOT_COUNT comma-separated fields, "" for an empty key: "{A},,{B},,".
+	//! One field per key, "" for an empty one: "{A},,{B},,".
 	static string Encode(notnull array<ResourceName> bar)
 	{
 		string value;
@@ -67,10 +61,8 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! False for anything Encode did not write, which restores nothing rather than a guess.
-	//! skipEmptyEntries is FALSE: an empty key is a field, and skipping it shifts every key after it.
-	//! A short list is padded with empty keys: nothing proves Split keeps TRAILING empty fields, and
-	//! a dropped tail can only ever have been empty keys.
+	//! False for anything Encode did not write. Split must keep empty fields, or every key after one shifts.
+	//! A short list is filled up with empty keys: nothing proves Split keeps the empty fields at the end.
 	static bool Decode(string value, notnull array<string> outGuids)
 	{
 		outGuids.Clear();
@@ -98,8 +90,7 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The body a bar may be saved from: this client's own, alive and not possessed. Null otherwise,
-	//! which is what hides the menu item and what the save itself refuses on.
+	//! This client's own living body; null while possessing another.
 	static IEntity SaveableBody()
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
@@ -118,8 +109,7 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Keys 6-0 of the body as prefabs, Empty for an empty key or one holding anything but an item: a
-	//! squad command bound from the commanding radial is not gear, and is saved as an empty key.
+	//! Empty for a key that holds no item. A squad command on a key is not gear and counts as empty.
 	static bool Capture(notnull IEntity character, notnull array<ResourceName> outBar)
 	{
 		outBar.Clear();
@@ -138,9 +128,8 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the bar names that the kit would not carry, one prefab per missing copy - smoke on two
-	//! keys needs two smokes. Weighed against today's config, resolved the way the deploy preview
-	//! resolves it. False when the kit cannot be resolved at all.
+	//! One prefab per missing copy: smoke on two keys needs two smokes. False when the kit cannot be
+	//! resolved.
 	static bool MissingFrom(string kitName, string picksWire, notnull array<ResourceName> bar,
 		notnull array<ResourceName> outMissing)
 	{
@@ -179,10 +168,8 @@ class RK29_QuickBar
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the kit puts on the body that a key may hold, by GUID - exactly what Eligible can pick, or a
-	//! save is accepted that never restores. Left out: clothing (no garment goes on a key), loaded
-	//! magazines (in the gun), and everything in a weapon slot - the guns and the one grenade
-	//! RK29_KitApply primes into the grenade slot.
+	//! By GUID, exactly what Eligible can pick, or a bar would save that never restores. Left out: clothes,
+	//! loaded magazines, guns, and the one grenade RK29_WeaponPass primes into its slot.
 	protected static void CountKit(notnull RK29_KitStruct kit, notnull map<string, int> outCounts)
 	{
 		foreach (RK29_KitItemBatch batch : kit.m_aItems)
@@ -220,18 +207,9 @@ class RK29_QuickBar
 }
 
 //------------------------------------------------------------------------------------------------
-//! The one pending restore on this client. Armed on a body that is ours and wears a saved kit with a
-//! bar; fires once every key the bar fills has a NEW copy of its item on that body, plus SETTLE_MS.
-//! The rest of a kit reaches the owner in one burst, and the settle lets that burst land before the
-//! five keys are written - vanilla only ever auto-places an arriving item into an EMPTY key, so once
-//! nothing is still arriving it cannot fill a key the bar keeps empty.
-//!
-//! New copies only: on a re-kit the old gear is still on this client until its deletion replicates,
-//! and counting it would fire on the outgoing kit. The request snapshots what the body held
-//! (NoteRequest); a fresh body has no snapshot and everything on it is new.
-//!
-//! Past GIVE_UP_MS without every item, nothing is touched - vanilla's own bar stands - and the
-//! player is told.
+//! The one restore waiting on this client. Runs SETTLE_MS after every key has a new copy of its item: by then
+//! the whole kit has arrived, and vanilla puts only arriving items on empty keys. After GIVE_UP_MS nothing is
+//! touched and the player is told.
 //------------------------------------------------------------------------------------------------
 class RK29_QuickBarRestore
 {
@@ -240,30 +218,29 @@ class RK29_QuickBarRestore
 
 	protected static ref RK29_QuickBarRestore s_Instance;
 
-	//! The body the bar is for. A restore never follows the player to another one.
+	//! A restore never follows the player to another body.
 	protected IEntity m_Body;
 
-	//! One GUID per key 6-0, "" for a key the bar keeps empty.
+	//! One GUID per key 6 to 0, "" for a key the bar keeps empty.
 	protected ref array<string> m_aWanted = {};
 
-	//! Items on the body when the request left; null for a fresh body.
+	//! Items on the body when the request left, null for a new body. They stay here until their deletion
+	//! replicates, and counting them would restore onto the outgoing kit.
 	protected ref map<EntityID, bool> m_mOld;
 
 	protected string m_sKitName;
 	protected string m_sPresetName;
 	protected bool m_bSettling;
 
-	//! What NoteRequest saw, held until the next arm on that body consumes it.
 	protected IEntity m_SnapshotBody;
 	protected ref map<EntityID, bool> m_mSnapshot;
 
-	//! The saved kit the player applied from the menu, which outranks a twin holding the same picks.
+	//! The saved kit the player applied from the menu. It wins over another one with the same picks.
 	protected string m_sIntentKit;
 	protected string m_sIntentPreset;
 
-	//! The last body that became ours while not possessing. Control coming back to it - a possessed
-	//! AI dying returns the player to their own body - is not a fresh body, whatever order the
-	//! possession flag and the entity change replicate in.
+	//! The last body that became ours while not possessing. Control returning to it after a possession is not
+	//! a new body, whatever order the flag and the entity change replicate in.
 	protected IEntity m_OwnBody;
 
 	//------------------------------------------------------------------------------------------------
@@ -276,10 +253,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A request is about to leave for this body: remember what it holds now. Every send, request or
-	//! seed, because a seed re-dresses a living body exactly like a request. The watch and binocular
-	//! slots stay out: DressEquipment KEEPS a same-prefab occupant, so binoculars on a key would
-	//! never get a new copy; one it replaces arrives under a new ID anyway.
+	//! For seeds too, which re-dress a living body like a request. The watch and binocular slots are left
+	//! out: DressEquipment keeps an item that is already right, so it would never get a new copy.
 	static void NoteRequest(IEntity body)
 	{
 		RK29_QuickBarRestore self = Instance();
@@ -304,7 +279,6 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The request was cancelled: nothing on the body is about to change.
 	static void ForgetRequest()
 	{
 		if (!s_Instance)
@@ -315,7 +289,7 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which saved kit the player just applied, for the twin tie-break in PresetFor. "" forgets.
+	//! For PresetFor, when two saved kits hold the same picks. "" forgets.
 	static void NoteIntent(string kitName, string presetName)
 	{
 		RK29_QuickBarRestore self = Instance();
@@ -324,9 +298,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The server has settled this client's kit (RK29_RpcDo_KitSaved, after the stash is marked). A
-	//! living body got it in the same frame - the live re-dress commits as it runs - so that body is
-	//! armed now. With no living body the next possession arms instead.
+	//! A live re-dress commits as it runs, so a living body is armed now. Without one the next possession
+	//! arms.
 	static void OnKitSaved(notnull SCR_PlayerController pc)
 	{
 		if (pc.IsPossessing())
@@ -336,10 +309,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A body became ours, or stopped being. A restore never outlives its body, and only a fresh one is
-	//! armed: `from` gone or dead, and not the body control is returning to after a possession. A stock
-	//! row body (Recruit, Training Staff) is armed with the stashed kit's bar too - owner ruling
-	//! 2026-10-13, not worth a gate.
+	//! Arms only a new body: the previous one is gone or dead, and this is not our own after a possession. A
+	//! stock row's body (Recruit, Training Staff) is armed as well; the owner ruled that not worth a check.
 	static void OnPossessed(notnull SCR_PlayerController pc, IEntity from, IEntity to)
 	{
 		if (s_Instance && s_Instance.m_Body && s_Instance.m_Body != to)
@@ -357,7 +328,7 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Session statics survive a world rebuild inside one process; the callqueue does not.
+	//! Statics survive a world rebuild in the same process.
 	static void Clear()
 	{
 		if (!s_Instance)
@@ -372,7 +343,7 @@ class RK29_QuickBarRestore
 	{
 		Disarm();
 
-		// consumed by whichever arm comes next: a snapshot is only ever about the request just sent
+		// taken by whichever arm comes next: a snapshot is only about the request just sent
 		map<EntityID, bool> old;
 		if (body && body == m_SnapshotBody)
 			old = m_mSnapshot;
@@ -414,14 +385,13 @@ class RK29_QuickBarRestore
 		manager.m_OnItemAddedInvoker.Insert(OnItemAdded);
 		GetGame().GetCallqueue().CallLater(GiveUp, GIVE_UP_MS, false);
 
-		// a fresh body can already carry everything by the time it is ours
+		// a new body can already carry everything by the time it is ours
 		Check();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The manager is looked up from m_Body every time, never kept: a component is not Managed, so a
-	//! kept pointer dangles once a world teardown deletes the body, and Boot's Clear lands here then.
-	//! An IEntity is nulled on delete, and a deleted body's invoker went with it.
+	//! The manager is looked up every time, never kept: a component is not Managed, so a kept pointer dangles
+	//! once a world teardown deletes the body. An IEntity is set to null on delete.
 	protected void Disarm()
 	{
 		SCR_InventoryStorageManagerComponent manager = ManagerOf(m_Body);
@@ -442,8 +412,6 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit these picks are: the one the player applied when it is a twin of the answer,
-	//! otherwise the store's own answer - the same first-match NameForPicks the last-used record takes.
 	protected string PresetFor(string kitName, string picksWire)
 	{
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
@@ -489,8 +457,7 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Writes all five keys: the chosen item, or empty. Assigned again rather than reused from Check -
-	//! a second has passed, and an item can have been used or dropped in it.
+	//! Assigned again rather than reused from Check: an item can have been used or dropped since.
 	protected void Apply()
 	{
 		m_bSettling = false;
@@ -535,8 +502,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Not every item arrived: vanilla's bar stands untouched. A body that died waiting is not news,
-	//! nor is an AI a GM possesses.
+	//! Vanilla's bar stays as it is. Nothing is said for a body that died waiting or an AI a Game Master
+	//! possesses.
 	protected void GiveUp()
 	{
 		if (!IsAlive(m_Body) || Possessing())
@@ -561,8 +528,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One distinct item per filled key, or false with `outUnmet` the first key position (0-5) that
-	//! has none. An item already on its key keeps it, so nothing is shuffled between equal copies.
+	//! One item per filled key, or false with outUnmet the first position (0 to 4) that has none. An item
+	//! already on its key keeps it.
 	protected bool Assign(notnull array<IEntity> outChosen, out int outUnmet)
 	{
 		outChosen.Clear();
@@ -606,8 +573,7 @@ class RK29_QuickBarRestore
 					pick = current;
 			}
 
-			// a copy on no key, or on one of ours, before one vanilla filed on keys 1-5: taking that
-			// one would blank its key, which this bar never writes
+			// copies on keys 1 to 5 come last: taking one would empty a key this bar never writes
 			for (int pass = 0; pass < 2 && !pick; pass++)
 			{
 				foreach (int j, IEntity candidate : items)
@@ -639,12 +605,9 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether this copy may go on a key. Never one from before the request. Never one in a weapon
-	//! slot: it owns its slot's key, and moving it would blank that key. Never one inside a weapon - a
-	//! magazine in the gun, a grenade in a launcher. The attachment-storage test catches the UGL
-	//! chamber, whose holder is the launcher attachment and carries no BaseWeaponComponent; the
-	//! holder test catches the rest, with the body exempt, as its weapon slots are
-	//! BaseWeaponComponents too. Cargo never lives in an attachment storage.
+	//! Never an item from before the request, one in a weapon slot (its own key would go empty) or one inside
+	//! a weapon. The attachment-storage test catches a grenade launcher's chamber, whose holder has no
+	//! BaseWeaponComponent. The body has one for its weapon slots, so it is exempt from the holder test.
 	protected bool Eligible(notnull IEntity item)
 	{
 		if (m_mOld && m_mOld.Contains(item.GetID()))
@@ -674,9 +637,8 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Read again when a timer fires: OnPossessed can see a possessed AI become ours before
-	//! m_bIsPossessing replicates (a GM with no living body of their own), and the RplProp has landed
-	//! by the time the settle or the give-up runs.
+	//! Asked again when a timer fires: OnPossessed can see a possessed AI become ours before m_bIsPossessing
+	//! has replicated.
 	protected static bool Possessing()
 	{
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());

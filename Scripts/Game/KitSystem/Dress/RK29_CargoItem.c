@@ -8,7 +8,7 @@ class RK29_CargoItem
 	ref array<RK29_CargoPlace> m_aFits = {};    // where an empty body would take it
 	RK29_CargoPlace m_Home;                     // null while it is not on the body
 	IEntity m_Entity;
-	int m_iPlacedAs = -1;                       // the how-manieth item to go in
+	int m_iPlacedAs = -1;                       // order it went in, -1 while off the body
 	bool m_bInWeaponSlot;
 
 	//------------------------------------------------------------------------------------------------
@@ -19,7 +19,7 @@ class RK29_CargoItem
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Barely anywhere to go, so others keep out of its way and it out of nobody's.
+	//! It has few places to go, so other items stay out of them (RK29_CargoPlanner.ScoreOf).
 	bool IsScarce()
 	{
 		return m_aFits.Count() <= 2;
@@ -40,7 +40,6 @@ class RK29_CargoItem
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of two weapons a free weapon slot helps more: the bigger, then the one with no place yet.
 	bool HoldsBetterThan(notnull RK29_CargoItem other)
 	{
 		float volume = RK29_StorageFit.ItemVolume(m_sPrefab);

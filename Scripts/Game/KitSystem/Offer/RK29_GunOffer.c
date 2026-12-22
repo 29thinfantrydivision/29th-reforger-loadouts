@@ -4,8 +4,7 @@
 class RK29_GunOffer
 {
 	//------------------------------------------------------------------------------------------------
-	//! The groups each chosen weapon brings: its ammunition, then its slot's attachments. The bound is
-	//! snapshotted before the walk - what this pass appends must not itself be walked.
+	//! Walks a copy: what this pass appends must not itself be walked.
 	static void PullWeaponOwnedGroups(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -64,8 +63,6 @@ class RK29_GunOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The attachment lists of the kit slot a gun was picked in, screened against what this gun can
-	//! mount.
 	static void OfferWeaponReferencedGroups(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
 		array<string> slotKinds, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -78,8 +75,7 @@ class RK29_GunOffer
 			if (gid == "")
 				continue;
 
-			// substitution before the duplicate check: the offer knows a group by the id it ends up
-			// with, so two guns naming one id stop colliding once a substitution moves one
+			// substitution before the duplicate check: the offer knows a group by the id it ends up with
 			string useId;
 			if (!ctx.ListInstead(gunNames, gid, useId))
 				continue;
@@ -107,8 +103,7 @@ class RK29_GunOffer
 			// before the prune, so the part a gun comes with is put back whatever a kit takes out
 			RK29_OverrideVerbs.ApplyContentsTo(ctx, weaponGroup);
 
-			// what makes broad group refs safe to author: an M60 given the rifle optics group
-			// simply shows no optic section
+			// this makes a broad group safe to name: a gun that takes none of it shows no section
 			if (!PruneUnmountable(ctx, weaponGroup, ctx.m_Setup.WeaponPrefab(def.m_sId)))
 				continue;
 
@@ -117,9 +112,7 @@ class RK29_GunOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Drops the entries of an attachment group the given weapon cannot mount or an attachment rule keeps
-	//! off it. Returns FALSE when the group is left with no entry - the caller then skips it
-	//! entirely.
+	//! False when no entry is left; the caller then skips the group.
 	static bool PruneUnmountable(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab)
 	{
@@ -148,12 +141,10 @@ class RK29_GunOffer
 				}
 			}
 
-			// RemoveOrdered, not Remove: Remove swap-drops the last entry into the hole, and entry
-			// order is the row order the player reads
+			// not Remove: it moves the last entry into the hole, and the entry order is the row order
 			group.m_aEntries.RemoveOrdered(i);
 		}
 
-		// the seat this group speaks for is the seat its survivors fill
 		group.DeriveSeatTypes();
 		OfferStandardPart(ctx, group, weaponPrefab);
 
@@ -175,9 +166,8 @@ class RK29_GunOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A seat the gun comes with filled starts on that part and has no None: None would strip it,
-	//! and a muzzle without its flash hider is not something anyone means to pick. Not when a tag
-	//! or an attachment rule keeps that part off the gun.
+	//! A seat the gun comes with filled starts on that part and has no None, which would strip it. Not when a
+	//! tag or an attachment rule keeps that part off the gun.
 	protected static void OfferStandardPart(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
 		ResourceName weaponPrefab)
 	{

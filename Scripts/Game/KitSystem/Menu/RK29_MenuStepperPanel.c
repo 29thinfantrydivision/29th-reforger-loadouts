@@ -7,15 +7,12 @@ class RK29_MenuStepperPanel : RK29_MenuPanel
 	//! Typing convenience only: what is typed is held to the row's own bounds.
 	protected static const int COUNT_EDIT_MAX_CHARS = 3;
 
-	//! Greyed, not removed: it stays clickable and moves nothing.
+	//! Grayed, not removed: it stays clickable and moves nothing.
 	protected static const float STEP_DIM = 0.25;
 
 	//------------------------------------------------------------------------------------------------
-	//! The number column of one count row, in whichever of its two forms this row can use: a plain
-	//! RichText, all a pinned row can be given, or the edit box, which is the count display on a
-	//! changeable row. Exactly one is ever visible. What the number means in either form is the
-	//! stored total, the seated magazine included - moving the LOADED mark changes nothing the kit
-	//! carries, and a LOADED row reading 0 means the gun starts empty.
+	//! Plain text on a pinned row, a box to type in on any other. The number is the total, the loaded magazine
+	//! included.
 	protected void StampCountCell(notnull Widget row, int current, bool pinned,
 		RK29_MenuRowRef stamped)
 	{
@@ -50,9 +47,7 @@ class RK29_MenuStepperPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One resolution, then one of two ways of picturing it: a magazine is marked with the ammo
-	//! glyphs it carries, everything else gets the item's own render. Never both - the glyphs already
-	//! say it.
+	//! A magazine shows its ammo glyphs instead of a picture.
 	protected void StampCountRowPicture(notnull Widget row, notnull RK29_ResolvedEntry e)
 	{
 		ResourceName itemPrefab = e.Picture();
@@ -63,15 +58,11 @@ class RK29_MenuStepperPanel : RK29_MenuPanel
 			return;
 		}
 
-		// the empty prefab hides the render's column whole rather than leaving 40px open for nothing
 		RK29_MenuRowKit.StampItemPreview(row, ResourceName.Empty);
 		RK29_AmmoGlyphs.Stamp(row, ammoFlags);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Affordance only: the button keeps its handler either way and the clamp in OnCountStep no-ops.
-	//! Greyed means "you are standing on a bound"; which bound is named by that button's own hover
-	//! tip. BtnMinus and BtnPlus are authored on RK29_CountRow.layout and RK29_RunRow.layout only.
 	protected static void DimStepper(notnull Widget row, string buttonName, bool enabled)
 	{
 		Widget button = row.FindAnyWidget(buttonName);
@@ -99,10 +90,7 @@ class RK29_MenuStepperPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How far one stepper click travels: ten with Ctrl held, five with Shift, else one. Read off the
-	//! two held-key actions the mod's input config puts in DialogContext - the context the dialog
-	//! host re-activates every frame, so a plain key-state read is never needed. Ctrl wins when both
-	//! are held.
+	//! Ten with Ctrl, five with Shift. Read from actions in RK29_KitMenuContext, this dialog's own.
 	protected static int StepMultiplier()
 	{
 		InputManager im = GetGame().GetInputManager();
@@ -132,9 +120,7 @@ class RK29_MenuStepperPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a string is a plain run of digits. string.ToInt() cannot be asked this on its own: it
-	//! reads "abc", "" and "0" as the same zero, so a mistyped row would silently empty itself. A
-	//! leading sign is not accepted either - there is no negative count to express.
+	//! Needed because ToInt answers 0 for "abc" and "" too, and a typing mistake would empty the row.
 	protected static bool IsWholeNumber(string text)
 	{
 		int length = text.Length();

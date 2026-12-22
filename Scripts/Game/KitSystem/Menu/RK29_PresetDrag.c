@@ -1,48 +1,26 @@
 //------------------------------------------------------------------------------------------------
-//! Reordering the saved kits by dragging a row up or down. Enfusion has no drag events at all -
-//! ScriptedWidgetEventHandler ends at OnMouseButtonDown/Up - so a drag is press, a pump, and
-//! release, built the same way RK29_MannequinView builds the turn-the-soldier drag: the press
-//! arms it, a repeating call reads WidgetManager.GetMousePos each tick, and the release commits.
-//!
-//! The handle is the row itself, so every press on a saved kit carries two possible meanings:
-//! press-and-release loads it, press-and-hold moves it. Nothing begins until the cursor has
-//! travelled DRAG_THRESHOLD.
-//!
-//! What decides between them at the release is not whether a drag BEGAN but whether it MOVED the
-//! row: only a drop that reordered the list eats the click, so a press that drifted past the
-//! threshold and came back still counts as the click it looks like. Eating it on any begun drag
-//! made presses nobody meant as a drag do nothing. See TookClick and Drop's answer, and the
-//! row click in RK29_MenuSavedKits that asks.
-//!
-//! The threshold guards the other direction - "I tried to load it and it moved" - and is in PHYSICAL
-//! pixels, which a high-DPI screen spends faster than the number suggests.
+//! Reorders the saved kits by dragging a row. The engine has no drag events, so a press starts a repeating
+//! call that reads the cursor. The whole row is the handle: it is a drag only past DRAG_THRESHOLD, and only a
+//! drop that moved the row counts as one instead of a click.
 //------------------------------------------------------------------------------------------------
 class RK29_PresetDrag
 {
 	protected static const string DRAG_LAYER = "PresetDragLayer";
 
-	//! The menu layout's root overlay - the layer's parent, same rectangle, and always laid out.
-	//! See RK29_PresetMenu.MENU_FRAME for why the layer itself cannot be measured and why
-	//! RK29_LoadoutMenu.Root() is the wrong widget.
+	//! The layer's parent, with the same rectangle: see RK29_PresetMenu.m_wFrame.
 	protected static const string DRAG_FRAME = "RK29_LoadoutMenu";
 	protected static const string DRAG_GHOST = "PresetDragGhost";
 	protected static const string DRAG_NAME = "PresetDragName";
 	protected static const string DROP_LINE = "PresetDropLine";
 
-	//! Physical pixels of travel before a press becomes a drag. Mouse coordinates and GetScreenPos
-	//! share that space, so nothing here is DPI-unscaled - see RK29_MannequinView.CursorOverMannequin.
-	//! Physical, so a high-DPI screen spends them faster than it looks: at 6 an ordinary click
-	//! tripped it, which flashed the ghost on presses nobody meant as a drag.
+	//! Physical pixels, as mouse coordinates and GetScreenPos both are, so a high-DPI screen spends them
+	//! sooner. At 6 ordinary clicks became drags.
 	protected static const float DRAG_THRESHOLD = 14.0;
 
-	//! One tick. The ghost is under the cursor, so anything slower reads as lag on the hand.
 	protected static const int DRAG_TICK_MS = 16;
 
-	//! How far the row left behind is faded while its copy is under the cursor - the same "not right
-	//! now" statement the steppers make, so the list says which row is in the air.
 	protected static const float DRAG_SOURCE_DIM = 0.35;
 
-	//! Not a ref: it owns this.
 	protected RK29_MenuSavedKits m_Owner;
 
 	protected Widget m_wLayer;
@@ -51,33 +29,26 @@ class RK29_PresetDrag
 	protected Widget m_wLine;
 	protected TextWidget m_wGhostName;
 
-	//! The row being dragged: its name, and where it sits in its kit's list. The name is what the
-	//! store is told; the position is what the drop is measured against.
 	protected string m_sPreset;
 	protected int m_iFrom;
 
-	//! The row left behind, faded for as long as the drag lasts and put back whatever ends it.
+	//! The dragged row in the list, faded while the drag lasts.
 	protected Widget m_wSource;
 
-	//! Where the cursor was when the button went down, and where the line says the row would land -
-	//! a position BETWEEN rows, so it runs 0 (above the first) to count (below the last).
+	//! m_iInsert is a gap between rows: 0 is above the first, the row count is below the last.
 	protected float m_fPressX;
 	protected float m_fPressY;
 	protected int m_iInsert;
 
-	//! The ghost's height in screen pixels, taken off the row it was copied from. Held rather
-	//! than asked of the ghost every tick: a widget shown this frame answers zero for its size
-	//! until the engine lays it out, and a zero here puts the first frame half a row out.
+	//! Screen pixels, taken from the row: the ghost itself measures zero in the frame it is first shown.
 	protected float m_fGhostH;
 
-	//! Pressed but still inside the threshold. Dragging is past it. Neither is the other, and the
-	//! pump runs for both: the armed state is what the pump is measuring.
+	//! Armed is pressed but inside the threshold, dragging is past it. Never both.
 	protected bool m_bArmed;
 	protected bool m_bDragging;
 	protected bool m_bPumpRunning;
 
-	//! A drag finished, so the release that ended it also raises a click on the glyph, which would
-	//! open the menu over the row just moved. Taken by TookClick, once.
+	//! The last release moved a row, so a click from it must not load the kit.
 	protected bool m_bTookClick;
 
 	//------------------------------------------------------------------------------------------------
@@ -103,8 +74,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A repeating call outliving the object it is queued against is the one way this could crash -
-	//! RK29_MannequinView says the same about its own pump.
+	//! A repeating call on a dead object crashes, so the pump has to stop here.
 	void Teardown()
 	{
 		Cancel();
@@ -119,8 +89,6 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The glyph went down. Nothing is shown yet and nothing is decided: this only banks where the
-	//! press was, and the pump decides from here whether it was a click or a pull.
 	void Press(int index, string preset)
 	{
 		if (!m_wLayer || preset == "")
@@ -128,8 +96,7 @@ class RK29_PresetDrag
 
 		Cancel();
 
-		// a drag released off the glyph raises no click on it at all, so the flag set by the last
-		// one can still be standing; a new press is the point at which it certainly means nothing
+		// a drag released off its row raises no click, so the mark may still be set
 		m_bTookClick = false;
 
 		int cursorX, cursorY;
@@ -146,13 +113,8 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The glyph came back up - and it is raised on the widget the press began on as well as the one
-	//! under the cursor, so a release out over another row still lands here. A drag that never
-	//! passed the threshold is just a click, and is left entirely to the click.
-	//!
-	//! Order is load-bearing: the drag is taken down BEFORE the drop is committed. Committing
-	//! restamps the band, which frees every preset row - m_wSource among them - and the fade put on
-	//! that row has to come off while the row still exists.
+	//! Also raised when the button comes up over another row. Cancel runs before Drop: the drop has the rows
+	//! stamped again, and the fade has to come off while this row still exists.
 	void Release()
 	{
 		bool dropped = m_bDragging;
@@ -166,17 +128,12 @@ class RK29_PresetDrag
 		if (!dropped)
 			return;
 
-		// only a drag that actually MOVED the row eats the click that ended it. Beginning one is
-		// not enough: a press whose cursor wandered past the threshold and came back is a click by
-		// every measure the player has, and swallowing those is what made the glyph fail to open
-		// its menu every few presses.
+		// a press that passed the threshold and came back is still a click
 		m_bTookClick = Drop(preset, from, insert);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the click now arriving is the tail of a drag rather than a press on the glyph, and
-	//! forgets it either way: an un-taken flag would swallow the NEXT click on the glyph, which is
-	//! the one that should open the menu.
+	//! Clears the mark either way, or it would swallow the next click.
 	bool TookClick()
 	{
 		bool took = m_bTookClick;
@@ -185,8 +142,6 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything the drag put on screen, put back. Called by the release, by the teardown and by
-	//! any new press: the faded source row especially must not survive whatever ended the drag.
 	void Cancel()
 	{
 		if (m_wSource)
@@ -233,9 +188,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One tick: promote an armed press that has travelled far enough, then carry the ghost and the
-	//! line to the cursor. The menu closing under a held button is what the first test is for - the
-	//! pump is the only thing still running at that point.
+	//! The first test is for a menu that closed with the button still down.
 	protected void DragFrame()
 	{
 		if (!m_Owner || m_Owner.IsTornDown() || (!m_bArmed && !m_bDragging))
@@ -258,8 +211,7 @@ class RK29_PresetDrag
 			Begin();
 		}
 
-		// the rows under the ghost still answer the cursor, and a tip opening beneath a row in the
-		// air is the one thing on screen that is not about the drag
+		// the rows under the ghost still get the cursor
 		m_Owner.HideTip();
 
 		PlaceGhost(cursorX, cursorY);
@@ -268,10 +220,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The press becomes a drag: the ghost takes the row's name and its width, and the row it was
-	//! copied from fades. The width is measured rather than authored - the band is one of the two
-	//! columns that give when the dialog will not fit, so a ghost of a stated width would be the
-	//! wrong width on a 4:3 screen.
+	//! The width is measured, because the column narrows on a 4:3 screen.
 	protected void Begin()
 	{
 		m_bArmed = false;
@@ -300,9 +249,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Screen pixels in, layout units out - SizeLayoutWidget's overrides are in the same units
-	//! FrameSlot works in. A height of -1 leaves the authored one standing, which the drop line
-	//! wants: it takes the rows' width and keeps its own 2.
+	//! Takes screen pixels. A height of -1 keeps the layout's.
 	protected void SizeRow(Widget w, float screenW, float screenH)
 	{
 		SizeLayoutWidget size = SizeLayoutWidget.Cast(w);
@@ -316,15 +263,13 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where FrameSlot positions are measured from - see DRAG_FRAME. The same rectangle as the
-	//! layer the ghost and the line sit in, but laid out before the first drag shows it.
 	protected void LayerOrigin(out float originX, out float originY)
 	{
 		m_wFrame.GetScreenPos(originX, originY);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The ghost hangs off the cursor rather than centred on it, so the hand never covers the name.
+	//! To the right of the cursor, so the name is not covered.
 	protected void PlaceGhost(float cursorX, float cursorY)
 	{
 		WorkspaceWidget ws = GetGame().GetWorkspace();
@@ -339,10 +284,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which gap the row would drop into, from the cursor alone: the first row whose top half the
-	//! cursor is above claims the gap before it, and a cursor past every row claims the one after
-	//! the last. Reading the rows' own screen boxes is what makes this survive the band scrolling,
-	//! which moves the rows but not their order.
+	//! A row's top half means the gap before it. Uses the rows' screen positions, so scrolling is no problem.
 	protected int InsertPointAt(float cursorY)
 	{
 		array<Widget> anchors = m_Owner.Anchors();
@@ -366,8 +308,7 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The line sits on a boundary, so it is drawn at the top edge of the row it would push down -
-	//! or at the bottom edge of the last row, for the gap that has no row after it.
+	//! At the top edge of the row it would push down, or below the last row.
 	protected void PlaceLine(int insert)
 	{
 		array<Widget> anchors = m_Owner.Anchors();
@@ -401,12 +342,8 @@ class RK29_PresetDrag
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Commits the move, handed everything it needs because the drag it belongs to has already been
-	//! taken down - see Release. The insertion point counts gaps with the dragged row still in the
-	//! list, and the store counts positions with it taken out, so every gap below the row it came
-	//! from is one position lower than it looks. A drop back where it started is not a move, and the
-	//! store is not asked to make one. Answers whether the list actually moved, which is what
-	//! decides if the release's click belonged to the drag or to the player.
+	//! `insert` counts gaps with the dragged row still in the list, the store counts places without it, so a
+	//! gap below the row is one less. False when the row stays where it was.
 	protected bool Drop(string preset, int from, int insert)
 	{
 		int to = insert;

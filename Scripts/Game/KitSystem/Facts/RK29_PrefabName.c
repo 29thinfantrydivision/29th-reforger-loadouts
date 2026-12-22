@@ -4,8 +4,7 @@
 class RK29_PrefabName
 {
 	//------------------------------------------------------------------------------------------------
-	//! An entity's prefab, empty for anything that cannot answer - which can never match a config
-	//! ResourceName, so no call site needs a null check of its own.
+	//! Empty for anything that cannot answer, so callers need no null check.
 	static ResourceName Of(IEntity entity)
 	{
 		if (!entity)
@@ -18,7 +17,7 @@ class RK29_PrefabName
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An entity's prefab file name, "?" for anything that cannot answer - a log line, never a key.
+	//! For log lines only: "?" for anything that cannot answer.
 	static string FileOf(IEntity entity)
 	{
 		ResourceName prefab = Of(entity);
@@ -29,8 +28,7 @@ class RK29_PrefabName
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The prefab file name of whatever wears this storage - a container key and a log line, so an
-	//! owner that cannot answer contributes nothing rather than a placeholder.
+	//! Part of a container's key, so an owner that cannot answer gives "" and not "?".
 	static string OwnerFileOf(BaseInventoryStorageComponent storage)
 	{
 		ResourceName prefab = Of(storage.GetOwner());

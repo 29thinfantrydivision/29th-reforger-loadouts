@@ -1,7 +1,4 @@
 //------------------------------------------------------------------------------------------------
-//! Runtime shadow of the authored group class; nothing authors this. ITEM must stay the zero value
-//! - the synthesized "<id>_loaded" selector has no authored group behind it and its rows are item
-//! entries.
 enum RK29_EGroupType
 {
 	ITEM = 0,
@@ -10,16 +7,14 @@ enum RK29_EGroupType
 	CLOTHING = 3,
 	GARMENT_ATTACHMENT = 4,
 	FACE_PAINT = 5,
-	//! A gear set pick, or the variant pick under one (m_sOwnerGearSet set). Issues nothing itself:
-	//! the set's own item groups do, as ITEM groups stamped with m_sOwnerGearSet.
+	//! The pick of a set, or of a set's variant (m_sOwnerGearSet is then set). Issues nothing itself.
 	GEAR_SET = 6,
 	SPECIALTY = 7,
 }
 
 //------------------------------------------------------------------------------------------------
-//! Post-override view of one group as offered to one kit. Deliberately does not split the way the
-//! authored classes do: picker, wire, apply pass and validator all walk a mixed array of these, and
-//! carrying every field is what keeps those loops flat.
+//! One group as a kit is offered it, overrides applied. One class for every kind, because the menu, the wire
+//! and the apply all walk a mixed array.
 class RK29_ResolvedGroup
 {
 	//! Id of the row for a gun's own part, where its list does not name that part itself.
@@ -28,63 +23,55 @@ class RK29_ResolvedGroup
 	string m_sId;
 	string m_sDisplayName;
 
-	//! What the config declared. Copied in ResolveGroup and never derived again - sniffing whichever
-	//! entries survived filtering let a group answer to two kinds at once.
+	//! Copied from the config, never worked out from the entries that are left.
 	RK29_EGroupType m_eGroupType;
 
 	RK29_EChoiceKind m_eKind;
 	int m_iBudget;
-	int m_iBudgetMin;        // BUDGETED: spend the kit must reach to be issued, 0 = no floor. Never above m_iBudget - ClampBudgetMin holds that
+	int m_iBudgetMin;        // BUDGETED: the least that has to be spent, 0 = none. ClampBudgetMin keeps it within m_iBudget
 	bool m_bAllowEmpty;      // taking nothing is an answer: a bare seat, or a weapon slot left empty
-	bool m_bNoneBlocked;     // a rule withheld that answer; m_bAllowEmpty stays as authored - ask NoneAllowed()
+	bool m_bNoneBlocked;     // a rule took that answer away - ask NoneAllowed()
 	ref array<ref RK29_Exclusion> m_aNoneExcludes; // RK29_ResolvedEntry.m_aExcludes for the None answer
-	bool m_bIsOpticsPoint;   // attachment groups: this point holds sights - badge, zoom, tally
-	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
-	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
-	ref RK29_GunNames m_OwnerNames; // what a setting can call that weapon; null = kit-level
+	bool m_bIsOpticsPoint;   // attachments: this group holds sights
+	bool m_bMagnifiedExempt; // attachments: no sight taken here counts as magnified
+	string m_sOwnerWeapon;   // the gun that brings this group, "" = the kit's own
+	ref RK29_GunNames m_OwnerNames; // null = the kit's own
 	ref array<string> m_aAttachmentKinds = {};
-	string m_sOwnerGearSet;         // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
-	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is
+	string m_sOwnerGearSet;         // the gear set this group belongs to, "" = none
+	string m_sOwnerGearSetLabel;     // that set's display name
 	bool m_bAmmo;
-	bool m_bLoaded;          // synthesized loaded-magazine selector, not authored config
-	bool m_bNeverEmpty;      // loaded selector over a loader that refuses an empty chamber: LOADED_PICK_EMPTY is ignored
+	bool m_bLoaded;          // a selector made by RK29_LoadedChamber
+	bool m_bNeverEmpty;      // the gun's loader refuses an empty chamber: LOADED_PICK_EMPTY is ignored
 	bool m_bOffersLoadOrder;
-	RK29_ELoadedSeat m_eLoadedSeat; // whether this group seats a round, and which muzzle takes it
-	int m_iPlace;                    // place among the sections, higher sinks - see RK29_KitSetup.PlaceOf
-	RK29_ESort m_eSort;              // how the menu sorts the rows; m_aEntries itself keeps the written order
-	string m_sWornSlot;              // CLOTHING groups: the garment slot every entry fills
-	string m_sGarmentSlot;           // GARMENT_ATTACHMENT groups: loadout slot of the host garment (Hat)
-	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT groups: the slot ON that garment (NVG)
-	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT groups: named in the Loadout tab too, as a link
-	bool m_bShed;                    // entries were left out: their prefab does not load this session, or a tag of theirs is off - see RK29_GroupResolver.IsEntryLeftOut
+	RK29_ELoadedSeat m_eLoadedSeat; // which muzzle its round goes into
+	int m_iPlace;                    // see RK29_KitSetup.PlaceOf
+	RK29_ESort m_eSort;              // the menu's order; m_aEntries keeps the written one
+	string m_sWornSlot;              // CLOTHING: the garment slot every entry fills
+	string m_sGarmentSlot;           // GARMENT_ATTACHMENT: the slot of the garment it sits on (Hat)
+	string m_sSlotOnGarment;         // GARMENT_ATTACHMENT: the slot on that garment (NVG)
+	bool m_bSignpostInLoadout;       // GARMENT_ATTACHMENT: also a link in the Loadout tab
+	bool m_bShed;                    // entries were left out, see RK29_GroupResolver.IsEntryLeftOut
 	string m_sFitRefusedStart;
 	string m_sFitRule;
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
 
-	//! The garment types a clothing slot takes and the catalog lists an override added to this one, by
-	//! id. An override or exclusion naming one of them reaches the group holding it.
+	//! The garment types a clothing slot takes and the lists an override added, by id. An override or
+	//! exclusion naming one of them reaches this group.
 	ref array<string> m_aIncludedGroups = {};
 
 	//! What the group starts on, best first; a name it does not hold is passed over.
 	ref array<string> m_aDefaultList = {};
 
-	//! Where the kit would have started had an override not added to a list that names nothing it
-	//! has. Pinned in m_aDefaultList so the addition does not take over; RK29_KitLint warns of it.
+	//! Set when an override adds to a list that names no start: where the kit would have started without it,
+	//! pinned in m_aDefaultList so that the addition does not take over. The lint warns of it.
 	string m_sUnnamedStart;
 
-	//! Every mount type this group's surviving entries declare, filled by
-	//! RK29_GroupResolver.DeriveSeatTypes and authored by nobody - a hand-stated slot type could be
-	//! wrong (smaw_optics said AttachmentOptics for a sight seating in RHS's AttachmentMBS).
-	//! Empty on every non-attachment group, which is what makes SharesSeatWith safe across a whole
-	//! offer.
+	//! Every mount type the entries declare, filled by DeriveSeatTypes. Empty on anything but attachments.
 	ref array<string> m_aSeatTypes = {};
 
 	//------------------------------------------------------------------------------------------------
-	//! Is taking nothing an answer the player may still give? The authored flag says the group has a
-	//! None row at all; an exclusion addressed to "<group>/none" withholds it per kit without
-	//! touching the authoring. Every reader asks this rather than m_bAllowEmpty, because None is not
-	//! an entry: nothing can mark it blocked, so a block that only cleared a flag on some row would
-	//! grey the row and still issue the bare answer.
+	//! Ask this and not m_bAllowEmpty: an exclusion can take None away, and None is not an entry that could
+	//! be marked blocked.
 	bool NoneAllowed()
 	{
 		return m_bAllowEmpty && !m_bNoneBlocked;
@@ -131,8 +118,8 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The canonical pick: the named start, else the flagged entry (ammunition, and a part the gun comes with), else
-	//! bare (when legal), else the first entry.
+	//! The named start, else the flagged entry (ammunition, and a part the gun comes with), else None where
+	//! it is allowed (null), else the first entry that is not blocked.
 	RK29_ResolvedEntry DefaultEntry()
 	{
 		string named = NamedStart();
@@ -146,18 +133,14 @@ class RK29_ResolvedGroup
 			if (e && e.m_bDefault && !e.m_bBlocked)
 				return e;
 		}
-		// a withheld None is not an answer to fall back on, so the group owes a real one
 		if (NoneAllowed())
 			return null;
 
-		// the first surviving entry, not simply the first: where two exclusions block each other's
-		// answer, the flagged default is exactly the one that got blocked
 		return FirstUnblockedEntry();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! DefaultEntry's fallback, exposed for callers that must name something where DefaultEntry
-	//! legitimately answers null (a weapon slot left empty).
+	//! For callers that must name something where DefaultEntry answers null.
 	RK29_ResolvedEntry FirstUnblockedEntry()
 	{
 		foreach (RK29_ResolvedEntry e : m_aEntries)
@@ -232,9 +215,8 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Do these two groups compete for one seat on one gun - two lists of sights over a
-	//! rifle's single rail - so seating out of one has to bare the other? Mount-compatible rather
-	//! than string-identical, tried both ways round through TakesMount.
+	//! Whether both groups fill one seat on one gun, like two lists of sights over a single rail, so that a
+	//! pick in one has to clear the other.
 	bool SharesSeatWith(notnull RK29_ResolvedGroup other)
 	{
 		if (m_sOwnerWeapon != other.m_sOwnerWeapon)
@@ -249,9 +231,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A group that lost every entry to unloaded content or an off tag resolves as if parked: not
-	//! offered. Only the shed ones - an authored entry-less group (the worn slot that exists
-	//! to go empty) keeps its meaning.
+	//! False for a group that was authored without entries: a worn slot that exists to go empty.
 	bool IsWhollyShed()
 	{
 		return m_bShed && m_aEntries.IsEmpty();
@@ -275,9 +255,8 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether one mount type sits in the seat this group speaks for. Both directions, because
-	//! either side may be the broader type (AttachmentOpticsRIS1913Short vs ...Medium on one rail).
-	//! RK29_ResolvedGroup.SharesSeatWith is this run over another group's seats - one body.
+	//! Asked both ways round, because either type may be the broader one (AttachmentOpticsRIS1913Short and
+	//! ...Medium on one rail).
 	bool TakesMount(string mountedType)
 	{
 		foreach (string seat : m_aSeatTypes)
@@ -290,10 +269,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Donor rows after the others, both keeping the order they arrived in. The one place that rule
-	//! is held, for every list and every sort. The rest of the sorting is the menu's, as it draws
-	//! (RK29_MenuDetailPanel.CollectRows): names differ per language and the other sorts read
-	//! prefabs, while this order has to be the same on the server and every client.
+	//! Not left to the menu's sort (RK29_RowList): this order has to be the same on server and clients.
 	void PutDonorsLast()
 	{
 		array<ref RK29_ResolvedEntry> donors = {};
@@ -312,20 +288,14 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Would this spend overrun the group's budget? False for anything that is not BUDGETED.
 	bool OverBudget(int spend)
 	{
 		return m_eKind == RK29_EChoiceKind.BUDGETED && m_iBudget > 0 && spend > m_iBudget;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this spend fall short of the group's floor? False for anything that is not BUDGETED and
-	//! for a group that authored none.
-	//!
-	//! Not a clamp anywhere, and deliberately so: unlike overspending, a short group is left as the
-	//! player set it - the counts stand, the preview wears them, and only Apply refuses (see
-	//! RK29_LoadoutMenu.RefuseApply). Resetting it to defaults on the way through would fight the
-	//! player mid-trade, since emptying one row to fill another passes through short.
+	//! Nothing clamps a short group, because trading one row for another passes through short. Only the apply
+	//! refuses it (RK29_LoadoutMenu.RefuseApply).
 	bool UnderMin(int spend)
 	{
 		return m_eKind == RK29_EChoiceKind.BUDGETED && m_iBudgetMin > 0
@@ -333,9 +303,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A floor above the ceiling is a group nothing could ever satisfy, so the ceiling wins. Said
-	//! here once for both the authored pair and whatever an override leaves behind; the lint
-	//! complains about the authoring separately, this only keeps the runtime answerable.
+	//! A minimum above the budget could never be met.
 	void ClampBudgetMin()
 	{
 		if (m_iBudgetMin > m_iBudget)
@@ -343,7 +311,6 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where the list would start bare, the part that comes on it stands in.
 	void StartOnStandard(notnull RK29_ResolvedEntry standard)
 	{
 		int bare = m_aDefaultList.Find(RK29_EntryNone.ID);
@@ -355,7 +322,6 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a sight taken here counts as magnified: the catalog's word, unless this list is exempt.
 	//! The menu's badge and the HUD's count both ask this.
 	bool IsMagnified(notnull RK29_ResolvedEntry e)
 	{
@@ -363,13 +329,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A group's derived seat - the union of the mount types its entries' prefabs declare. Called at
-	//! the three points the entry list is settled: end of ResolveGroup, end
-	//! of PruneUnmountable (a group speaks for the seat its survivors fill), and after
-	//! BlockIllegalEntries. Never per query.
-	//!
-	//! Non-attachment groups keep an empty list, which is what lets SharesSeatWith be asked of any
-	//! pair of groups.
+	//! Call whenever the entries have changed, never per query.
 	void DeriveSeatTypes()
 	{
 		m_aSeatTypes.Clear();
@@ -390,7 +350,6 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The name on its caption.
 	string Label()
 	{
 		if (m_sDisplayName != "")
@@ -399,7 +358,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many answers there are to give, None included. A blocked row is not one of them.
+	//! None included, blocked rows not.
 	int AnswerCount()
 	{
 		int count = 0;
@@ -442,7 +401,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many things could be taken from it. Never None: an empty group is already answering that.
+	//! How many things could be taken from it. None is not one.
 	int TakeableCount()
 	{
 		int count = 0;
@@ -455,7 +414,6 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether it issues something and none of it can be changed.
 	bool IsFixed()
 	{
 		if (m_eKind == RK29_EChoiceKind.EXCLUSIVE)
@@ -475,8 +433,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether any row of it can still be moved. Not the opposite of IsFixed: a counted group that
-	//! issues nothing is neither.
+	//! Not the opposite of IsFixed: a counted group that issues nothing is neither.
 	bool IsEditable()
 	{
 		if (m_eKind == RK29_EChoiceKind.EXCLUSIVE)
@@ -502,8 +459,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the garment it seats on cannot take it. A gun's seat never answers true: what cannot
-	//! mount on a gun leaves the offer.
+	//! Whether an entry needs something that is absent, such as a helmet with the right slot.
 	bool IsRefusedByHost()
 	{
 		return RefusedEntry() != null;

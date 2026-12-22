@@ -1,21 +1,19 @@
 //------------------------------------------------------------------------------------------------
-//! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A weapon or clothing slot takes
-//! its side's gear by type; item lists and gear sets are named by their id in RK29_Choices.conf. A
-//! worn slot nothing answers stays empty.
+//! One kit file (Configs/KitSystem/Kits/**.conf) and its specialties. Item lists and gear sets are named by
+//! their id in RK29_Choices.conf. A worn slot nothing answers stays empty.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! A face paint pattern, matched by the name ending of the faction's Headcamo heads - never by
-//! list position: vanilla's Head_White_08 lists _02 before _01.
+//! Matched by the name ending of the faction's Headcamo heads, never by list position: vanilla's
+//! Head_White_08 lists _02 before _01.
 enum RK29_EFacePaint
 {
-	NONE,			//!< nothing - a fresh row reads as unset rather than as a pattern
+	NONE,
 	PATTERN_01,		//!< the "_camo_<faction>_01" heads
 	PATTERN_02		//!< the "_camo_<faction>_02" heads
 }
 
 //------------------------------------------------------------------------------------------------
-//! What a kit file and one of its specialties both hold.
 [BaseContainerProps()]
 class RK29_KitParts
 {
@@ -107,8 +105,8 @@ class RK29_KitParts
 }
 
 //------------------------------------------------------------------------------------------------
-//! One way to play a kit, such as Enlisted or Officer. It is picked before anything else in the kit
-//! is built and nothing can block it, so what it changes can never change the pick itself.
+//! One way to play a kit, such as Enlisted or Officer. It is picked before anything else in the kit is built,
+//! and nothing can block it.
 [BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sDisplayName", "m_sId"}, "%1 - %2")]
 class RK29_Specialty : RK29_KitParts
 {
@@ -127,7 +125,6 @@ class RK29_EntrySpecialty : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! Compositions may inherit each other (conf-from-conf).
 [BaseContainerProps(configRoot: true)]
 class RK29_KitComposition : RK29_KitParts
 {

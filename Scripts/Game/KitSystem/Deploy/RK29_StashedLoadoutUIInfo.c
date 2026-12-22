@@ -1,7 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! What a "Current Kit" deploy row is offering - identity, name and preview - resolved through
-//! the kit manager rather than off the row's own resource, which is only the side's shared body.
-//! Every method answers null/""/false for any other row. Client-side, and asked per player.
+//! What a Current Kit deploy row offers this client's player: icon, name and preview, read from the kit
+//! rather than from the row's shared body. Null or "" for any other row.
 //------------------------------------------------------------------------------------------------
 class RK29_StashedLoadoutUIInfo
 {
@@ -14,9 +13,8 @@ class RK29_StashedLoadoutUIInfo
 
 		SCR_EditableEntityUIInfo info = kit.Info();
 
-		// SCR_LoadoutButton.SetLoadout() does entityUIInfo.GetFaction().GetFactionColor() unguarded, so a
-		// UIInfo whose side this world does not have takes the deploy menu down the moment a row is
-		// built. Refusing to hand ours over falls back to the prefab icon.
+		// SCR_LoadoutButton.SetLoadout() uses GetFaction() unchecked, so a side this world does not have
+		// would crash the deploy menu. Null falls back to the prefab's icon.
 		if (!info.GetFaction())
 		{
 			Print(string.Format("[RK29] kit '%1' is on side '%2', which this world does not have -"
@@ -29,8 +27,6 @@ class RK29_StashedLoadoutUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit behind a Current Kit row: the one the server last said this player is on, else the side's
-	//! default.
 	protected static RK29_Kit ResolveKit(SCR_BasePlayerLoadout loadout)
 	{
 		RK29_CurrentKitLoadout currentKit = RK29_CurrentKitLoadout.Cast(loadout);
@@ -42,9 +38,8 @@ class RK29_StashedLoadoutUIInfo
 		if (!mgr || !pc)
 			return null;
 
-		// what the server last applied wins, but only while it belongs to this row's side and is still
-		// offered: the mirror is not cleared on a side change, and the server re-seeds at spawn on this
-		// same test
+		// the stash is not cleared on a side change, so it counts only for its own side; a spawn applies the
+		// same rule
 		RK29_Kit stashed = mgr.Kits().Find(RK29_LocalStash.Kit());
 		if (stashed && stashed.IsOffered() && stashed.m_sFactionKey == currentKit.GetFactionKey())
 			return stashed;
@@ -53,8 +48,6 @@ class RK29_StashedLoadoutUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit a Current Kit mannequin should wear, resolved the way the server will. Null for every
-	//! row that is not a Current Kit one.
 	static RK29_ResolvedKit ResolvePreviewLoadout(SCR_BasePlayerLoadout loadout)
 	{
 		RK29_Kit kit = ResolveKit(loadout);
@@ -69,8 +62,6 @@ class RK29_StashedLoadoutUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's own short name ("Automatic Rifleman"), not the literal loadout name. Empty for
-	//! every other row, which keeps its own name.
 	static string ResolveName(SCR_BasePlayerLoadout loadout)
 	{
 		RK29_Kit kit = ResolveKit(loadout);

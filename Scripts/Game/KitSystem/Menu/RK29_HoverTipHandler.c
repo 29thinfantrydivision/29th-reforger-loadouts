@@ -1,22 +1,18 @@
 //------------------------------------------------------------------------------------------------
-//! Hover text on one widget, drawn by the menu's own tip panel: vanilla's
-//! SCR_ScriptedWidgetTooltip opens on an engine-side delay no attribute reaches, and these rows
-//! want their text instantly. Both handlers answer false - the widget underneath still needs its
-//! click, stepper press and marquee. Report against m_wTarget, never the event's widget: a
-//! child's bubbled enter would re-key the tip onto the child's box, which is the panel jumping
-//! about under the cursor.
+//! Hover text on one widget. Not vanilla's SCR_ScriptedWidgetTooltip, which opens after an engine delay no
+//! attribute changes. Both events answer false, because the widget still needs its click and its marquee.
 class RK29_HoverTipHandler : ScriptedWidgetEventHandler
 {
 	RK29_HoverTip m_Tip;
 	string m_sText;
 
-	//! The words are a quantity of supplies and want the glyph after them; only the count cell asks.
+	//! Draws the supplies icon after the text.
 	bool m_bSupplyIcon;
 
-	//! The words are already broken into the lines they want; the tip must not re-wrap them.
 	bool m_bKeepLines;
 
-	//! The widget AttachHoverTip put this handler on - not whatever child raised the event.
+	//! What the tip is shown for, never the event's widget: a child's bubbled enter would move the tip to the
+	//! child.
 	protected Widget m_wTarget;
 
 	//------------------------------------------------------------------------------------------------

@@ -1,26 +1,11 @@
 //------------------------------------------------------------------------------------------------
-//! Which SAVED KIT each kit was last applied from, in $profile:RK29_KitLastUsed.json -
-//! so a player who built a kit once does not rebuild it every session.
-//!
-//! A separate file from the preset store on purpose, and unversioned by suffix: it stores names,
-//! and names carry across that store's one-shot import from one file version to the next.
-//!
-//! Stores the saved kit's NAME, never the wire it held when it was worn. The name is what the
-//! player chose, and it keeps meaning what they mean by it: a saved kit edited since it was last
-//! worn is seeded as it now reads rather than as a copy taken when it was, and one deleted or
-//! renamed since is not seeded at all - the kit starts at its authored defaults, which is the
-//! Standard row. The wire is read back out of the preset store at the moment it is wanted, so
-//! nothing here can hold a stale kit - and a kit the config has moved under is not seeded at all
-//! (see WireFor), since seeding it would change the player's gear without a word.
-//!
-//! A kit applied from picks no saved kit holds - anything built in the columns and never saved -
-//! is deliberately not remembered: there is no name to remember it under, and the record is cleared
-//! so the next session starts at Standard rather than at a kit the player walked away from.
+//! Which saved kit each kit was last applied from, in $profile:RK29_KitLastUsed.json. Stores the name, not
+//! the picks: a saved kit edited since is used as it reads now, and a deleted one is not used. Picks that no
+//! saved kit holds clear the record.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! What RK29_KitLastUsedStore.WireFor made of a kit's memory. Everything but SEEDED and NONE is a
-//! remembered kit the player did NOT get, and the only ones the player can act on are said to them.
+//! What WireFor made of a kit's record. All but NONE and SEEDED are a remembered kit the player did not get.
 enum RK29_ELastUsedStatus
 {
 	NONE,			// nothing remembered for this kit
@@ -32,8 +17,7 @@ enum RK29_ELastUsedStatus
 }
 
 //------------------------------------------------------------------------------------------------
-//! The on-disk shape, modelled on RK29_KitPresetFile: JsonApiStruct auto-processes registered
-//! scalars and string arrays and nothing else. One record is "kitName|presetName".
+//! One record is "kitName|presetName".
 class RK29_KitLastUsedFile : JsonApiStruct
 {
 	int m_iVersion;
@@ -48,31 +32,22 @@ class RK29_KitLastUsedFile : JsonApiStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! One saved-kit name per kit. Write-through: every applied kit rewrites the file, which is what
-//! makes the record survive a client that never shuts down cleanly.
+//! Every applied kit rewrites the file, so the record survives a client that never shuts down cleanly.
 //------------------------------------------------------------------------------------------------
 class RK29_KitLastUsedStore
 {
-	//! kit name -> the name of the saved kit it was last applied from. A kit standing at
-	//! its authored defaults is the absence of a record, which is also how clicking Standard and
-	//! applying forgets one.
+	//! Kit name -> saved kit name. No record means the kit's own defaults.
 	protected ref map<string, string> m_mPresets = new map<string, string>();
 
-	//! File shape this build writes. A mismatch discards the file, which costs one session's
-	//! convenience and nothing else - unlike the preset store, there is nothing here worth
-	//! migrating. Version 1 held wires rather than names, and is discarded by this.
+	//! A file of another version is discarded: that costs one session's convenience.
 	static const int VERSION = 2;
 
 	protected static const string STORE_FILE = "$profile:RK29_KitLastUsed.json";
 
-	//! Fields in a record. The saved kit's name is last so a typed "|" in it cannot shift the field
-	//! before it - the same discipline RK29_KitPresetStorage.EncodeRecord uses.
 	protected static const int RECORD_FIELDS = 2;
 
-	//! A hand-edited file cannot make this grow without bound. The real ceiling is the roster.
 	protected static const int MAX_KITS = 32;
 
-	//! One instance per session is what keeps the in-RAM map and the file from disagreeing.
 	protected static ref RK29_KitLastUsedStore s_Instance;
 
 	//------------------------------------------------------------------------------------------------
@@ -91,14 +66,9 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Remember which saved kit was applied. Called from the server's own
-	//! confirmation, so the wire asked about is what the server settled on rather than what the menu
-	//! asked for; the name stored is the saved kit answering to that wire (NameForPicks), and picks no
-	//! saved kit answers to clear the record.
-	//!
-	//! An EMPTY wire is ignored, never read as "cleared": every player apply sends a full list, so an
-	//! empty echo only comes from the server seeding its own default (SelectionForSpawn_S) - which
-	//! is exactly what happens when a remembered kit was NOT seeded, and must not erase the memory.
+	//! picksWire is what the server settled on. An empty one is ignored, never read as "cleared": only the
+	//! server's own default sends it (RK29_PlayerKits.SelectionForSpawn_S), which is what happens when a
+	//! remembered kit was not used, and that must not erase the record.
 	void Mark(string kitName, string picksWire)
 	{
 		if (kitName == "" || picksWire == "")
@@ -112,9 +82,7 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The name straight in, for the one caller that knows it without a wire to match it by: saving
-	//! the kit on the player's back under a new name makes that name the one they last wore. An
-	//! empty name forgets the kit.
+	//! For saving the kit already worn, where the name is known. An empty presetName forgets the kit.
 	void MarkPreset(string kitName, string presetName)
 	{
 		if (kitName == "")
@@ -146,11 +114,9 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit last applied on this kit, when it may be seeded without asking: it reads
-	//! in this build, today's config answers it exactly as saved (RK29_SavedPicks.ChangedCount is 0),
-	//! and no pool is under its minimum. "" otherwise, with outStatus saying why and outPresetName
-	//! naming the kit - the caller tells the player, since the menu is where they can fix it. Callers
-	//! treat "" exactly as no memory at all: the authored defaults, the Standard row.
+	//! The picks of the saved kit last applied, or "" with outStatus saying why; "" means the kit's own
+	//! defaults. Answers only when today's config gives the kit exactly as saved, since anything else would
+	//! change the player's gear without a word.
 	string WireFor(string kitName, out RK29_ELastUsedStatus outStatus, out string outPresetName)
 	{
 		outStatus = RK29_ELastUsedStatus.NONE;
@@ -183,7 +149,7 @@ class RK29_KitLastUsedStore
 		if (setup)
 			sideKit = setup.m_Kits.Find(kitName);
 
-		// no kit or setup is no answer, and no answer does not seed
+		// ChangedCount answers -1 without a kit or setup, which is refused too
 		outStatus = RK29_ELastUsedStatus.OUTDATED;
 		array<ref RK29_ResolvedGroup> changedGroups = {};
 		int gone;
@@ -202,11 +168,8 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An absent or unreadable file is the first run and answers as an empty store. The file is
-	//! plain text and user-editable, so nothing in it is treated as proven: a malformed record, or
-	//! overflow past MAX_KITS, is dropped. A name no saved kit answers to is NOT dropped here -
-	//! WireFor answers "" for it, and deleting the record would turn a preset file that failed to
-	//! load once into a forgotten kit.
+	//! The file can be edited by hand, so a malformed record is dropped. A name with no saved kit is kept: a
+	//! preset file that failed to load once must not cost the record.
 	protected void ReadFromStorage()
 	{
 		RK29_KitLastUsedFile file = new RK29_KitLastUsedFile();
@@ -249,8 +212,6 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Writes the whole store. PackToFile, not SaveToFile: SaveToFile only rewrites data a previous
-	//! load left on the struct, and a struct just built by hand has none.
 	protected void WriteToStorage()
 	{
 		RK29_KitLastUsedFile file = new RK29_KitLastUsedFile();
@@ -267,19 +228,15 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "kitName|presetName". The kit name is authored and holds no "|" - the preset store's own
-	//! records rest on the same fact - so the saved kit's name, the one field a player types, goes
-	//! last and keeps whatever it holds.
+	//! The saved kit's name goes last: it is the one typed field and may hold a "|".
 	protected static string EncodeRecord(string kitName, string presetName)
 	{
 		return kitName + "|" + presetName;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! False for anything that is not a record this build can read. The tail is rejoined rather than
-	//! taken as one field, because Split cuts at every separator and a typed "|" is legal in a name.
-	//! skipEmptyEntries is false for the same reason RK29_KitPresetStorage.DecodeRecord keeps it
-	//! false: a skipped empty field shifts every field after it and shortens the record.
+	//! The name is rejoined, since a "|" in it splits it too. Split must keep empty fields, or later ones
+	//! shift.
 	protected static bool DecodeRecord(string record, out string kitName, out string presetName)
 	{
 		kitName = "";

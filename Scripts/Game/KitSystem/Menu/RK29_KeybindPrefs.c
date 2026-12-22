@@ -1,9 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! Mod-owned backup of the RK29 keybinds in $profile:RK29_Keybinds.json. A settings save in a
-//! session without this mod loaded can silently drop our actions' user bindings from the
-//! engine-owned overlay, so RestoreOnce() puts them back at game start and SyncFromEngine()
-//! re-mirrors on leaving the vanilla keybind tab. Records: "action|device|bind|filter".
-//! Unconfirmed fix: the wipe is reasoned from engine behaviour, not re-tested on 1.8.0.13.
+//! Our own backup of the player's RK29 keybinds, as "action|device|bind|filter" records. A settings save in a
+//! session without this mod can drop them from the engine's file; that is reasoned from how the engine
+//! behaves, not reproduced.
 //------------------------------------------------------------------------------------------------
 class RK29_KeybindPrefs : JsonApiStruct
 {
@@ -21,7 +19,6 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Game-start entry point; the input system and the keybind submenu both call it, first wins.
 	static void RestoreOnce()
 	{
 		if (s_bRestoreDone)
@@ -37,8 +34,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 
 		s_bRestoreDone = true;
 
-		// said out loud: a file the parser choked on answers the same as no file at all, and the
-		// SyncFromEngine below then overwrites it - the exact wipe this backup exists to undo.
+		// an unreadable file looks the same as none, and SyncFromEngine then overwrites it, so say so
 		RK29_KeybindPrefs prefs = new RK29_KeybindPrefs();
 		if (RK29_ProfileFile.Read(prefs, PREFS_FILE))
 			prefs.RestoreLost(binding);
@@ -50,9 +46,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mirrors the engine's user-binding state for our actions into the backup; a null binding is
-	//! looked up fresh. The write is skipped where nothing moved - both sides are built by the same
-	//! walk in one fixed order, so a plain walk answers it. An unloadable backup is always rewritten.
+	//! Writes the engine's bindings of our actions to the backup, unless nothing changed.
 	static void SyncFromEngine(InputBinding binding = null)
 	{
 		if (!binding)
@@ -105,7 +99,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Order-sensitive: both sides come from the same walk, so different order means different state.
+	//! Compares in order: both sides are built by the same walk.
 	protected static bool SameRecords(array<string> left, array<string> right)
 	{
 		if (!left || !right || left.Count() != right.Count())
@@ -121,8 +115,8 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Rebuilds the user binding for every pair the backup holds while the engine reports default -
-	//! the wipe signature. A non-default engine binding wins: the user rebound more recently.
+	//! Restores what the backup holds and the engine has at default. A binding that is not at default is
+	//! newer than the backup and stays.
 	protected void RestoreLost(InputBinding binding)
 	{
 		array<string> actions = {};
@@ -163,8 +157,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! False means the pair is absent from the file, i.e. at engine default - distinct from
-	//! present-but-<unbound>, which returns true with the marker.
+	//! False when the file has no record, meaning the default. An unbound action answers true, with UNBOUND.
 	protected bool Collect(string action, string deviceName, out notnull array<string> binds, out notnull array<string> filters)
 	{
 		string prefix = action + "|" + deviceName + "|";
@@ -195,8 +188,8 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Must match the FilterPreset in chimeraInputCommon.conf and m_sPreset in keyBindingMenu.conf:
-	//! the vanilla keybind rows capture under that preset, and an empty one addresses nothing.
+	//! Must match the FilterPreset in chimeraInputCommon.conf and m_sPreset in keyBindingMenu.conf: the
+	//! vanilla rows bind under that preset, and an empty one addresses nothing.
 	protected static string PresetFor(string action, EInputDeviceType device)
 	{
 		string preset = "click";
@@ -218,7 +211,7 @@ class RK29_KeybindPrefs : JsonApiStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Stored as names, not enum ints - the file must survive engine enum reshuffles.
+	//! Names, not enum values, so the file survives a change of the engine's enum.
 	protected static string DeviceName(EInputDeviceType device)
 	{
 		switch (device)

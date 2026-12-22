@@ -4,11 +4,10 @@
 class RK29_WornPass
 {
 	//------------------------------------------------------------------------------------------------
-	//! Delta-swap the character's equipment storage (watch, binoculars) to the kit's declared set.
-	//! Same-prefab occupants stay; slots the kit does not declare get emptied.
+	//! The watch and binocular slots. What the kit also names stays; the rest is emptied.
 	static void DressEquipment(notnull RK29_DressPass pass)
 	{
-		// entity-tree walk: equipment storages are invisible to manager.GetStorages()
+		// walk the entities: manager.GetStorages() does not list equipment storages
 		array<BaseInventoryStorageComponent> storages = {};
 		RK29_BodyStorages.CollectBodyStorages(pass.m_Body, storages);
 
@@ -63,12 +62,9 @@ class RK29_WornPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Attachments worn in a slot of a garment - RHS night vision in the helmet's NVG slot - from
-	//! the kit's garment-attachment map, keyed "<loadout slot>/<slot on the garment>". After
-	//! ReplaceClothing on purpose: the garment is the kit's own, fresh from its prefab, so a stale
-	//! attachment died with the old one; only what the prefab itself seats there is swapped out. A
-	//! garment without that slot enabled (the vanilla PASGT under RHS) is logged and the attachment
-	//! is not issued elsewhere: carried, night vision does nothing.
+	//! What sits in a slot of a garment, like night vision on the helmet. After ReplaceClothing, so the
+	//! garment is fresh from its prefab. If the slot is missing or disabled the item is not carried instead:
+	//! night vision does nothing in a pouch.
 	static void DressGarmentAttachments(notnull RK29_DressPass pass)
 	{
 		if (pass.m_Kit.m_mGarmentAttachments.IsEmpty())
@@ -97,7 +93,7 @@ class RK29_WornPass
 				continue;
 			}
 
-			// the base class on purpose: RHS's helmet storage is a subclass and is found through it
+			// the base class also finds RHS's helmet storage, which is a subclass
 			ClothNodeStorageComponent nodes = ClothNodeStorageComponent.Cast(garment.FindComponent(ClothNodeStorageComponent));
 			int slotIdx = RK29_BodyStorages.EnabledSlotIndex(nodes, slotName);
 			if (slotIdx < 0)
@@ -129,13 +125,8 @@ class RK29_WornPass
 		}
 	}
 
-	// ============================================================================ dress
-
 	//------------------------------------------------------------------------------------------------
-	//! Every loadout slot: delete its garment, then spawn the garment the kit names for that slot,
-	//! addressed by slot source name - the same keys the capture uses and the preview dresses by. A
-	//! garment whose slot name matches no slot on this body is still offered with no slot named, so
-	//! a body prefab spelling a slot differently costs a routed spawn, not a missing garment.
+	//! A garment whose slot name this body does not have is spawned with none named; the engine picks.
 	static void ReplaceClothing(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Loadout)
@@ -144,7 +135,7 @@ class RK29_WornPass
 			return;
 		}
 
-		// snapshot first: a spawn into slot i must never delete a garment spawned a step earlier
+		// list the old garments first: a spawn into slot i must not delete one spawned a step earlier
 		int slotCount = pass.m_Loadout.GetSlotsCount();
 		array<IEntity> oldGarments = {};
 		for (int i = 0; i < slotCount; i++)
@@ -156,9 +147,8 @@ class RK29_WornPass
 				oldGarments.Insert(null);
 		}
 
-		// scorched earth by decision: garments are always deleted and respawned, so nothing hiding in
-		// one survives an apply. Safe for the disguise system only because the apply is
-		// single-frame, anchored, and the outfit tally is rebuilt afterwards.
+		// garments the kit also wears are replaced too, so nothing hidden in one survives. The disguise
+		// system allows it only because Apply_S does it in one frame, with the score anchored and rebuilt
 		for (int i = 0; i < slotCount; i++)
 		{
 			IEntity occupant = oldGarments[i];
@@ -184,7 +174,6 @@ class RK29_WornPass
 					slot.GetSourceName(), wanted), LogLevel.WARNING);
 		}
 
-		// garments whose slot name this body does not spell: routed, and said out loud
 		foreach (string slotName, ResourceName prefab : pass.m_Kit.m_mClothing)
 		{
 			if (prefab == ResourceName.Empty || placed.Contains(slotName))

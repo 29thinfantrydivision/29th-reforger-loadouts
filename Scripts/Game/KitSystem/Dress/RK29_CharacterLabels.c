@@ -1,31 +1,20 @@
 //------------------------------------------------------------------------------------------------
-//! Makes a kitted body's traits the whole truth about its labels. Vanilla unions the per-instance
-//! label list with the ones baked into the prefab, so a body can only ever gain labels -
-//! re-kitting medic to rifleman would leave the player a medic. The flag scopes that to bodies
-//! the kit system dressed. Reach is small: only SCR_ChimeraCharacter.HasLabel and
-//! SCR_PlayerArsenalLoadout's save read these labels.
-//! Its second job: this is the owner of the replicated m_iRK29_KitIndex channel, the body-carried
-//! index every machine's local UIInfo stamp hangs off.
+//! Makes a kit's traits all of a body's labels. Vanilla adds a body's own list to the labels in its prefab,
+//! so a medic re-kitted as a rifleman would stay a medic. Also replicates which kit a body wears.
 //------------------------------------------------------------------------------------------------
 modded class SCR_EditableCharacterComponent
 {
-	//! Replicated beside the labels themselves - see RK29_SetTraits_S.
 	[RplProp()]
 	protected bool m_bRK29_TraitsAuthoritative;
 
-	//! RK29_Kit.m_iIndex, the index the counts use too. It rides
-	//! the body because SetInfoInstance is a local call - every machine has to stamp for itself - and
-	//! an entity field cannot arrive later than the entity it describes. A proxy gets it two ways: in
-	//! the body's own snapshot when it streams in (RplLoad), and through onRplName when it changes
-	//! while the body is here.
+	//! RK29_Kit.m_iIndex. It is on the body because SetInfoInstance is a local call, so every machine stamps
+	//! for itself, and an entity's own field cannot arrive after the entity.
 	[RplProp(onRplName: "RK29_OnKitIndexChanged")]
 	protected int m_iRK29_KitIndex = -1;
 
 	//------------------------------------------------------------------------------------------------
-	//! Authority only. One write and one bump, so the labels and the fact that they are complete can
-	//! never arrive apart. An empty list means the kit grants nothing; kitIndex -1 means no kit is
-	//! stamped here. The sole owner of the body stamp on the authority, and also the path a stock
-	//! spawn takes via RK29_KitApply.ApplyTraits_S.
+	//! Server only. Labels and index go in one bump, so they cannot arrive apart. An empty list means the kit
+	//! grants nothing; kitIndex -1 means no kit.
 	void RK29_SetTraits_S(notnull array<EEditableEntityLabel> labels, int kitIndex)
 	{
 		m_aCustomInstanceLabels = labels;
@@ -38,9 +27,7 @@ modded class SCR_EditableCharacterComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The stamp on every path: the authority after its own write, onRplName for a change, RplLoad
-	//! for a body that streams in already kitted. onRplName is promised for updates only, never for
-	//! the state a proxy is created with - which is why the snapshot carries the index as well.
+	//! onRplName fires for changes only, not for the state a proxy starts with, so RplLoad calls this too.
 	void RK29_OnKitIndexChanged()
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -56,8 +43,8 @@ modded class SCR_EditableCharacterComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Written ahead of vanilla's data so the body already wears its kit identity when
-	//! super.RplLoad registers it with the editor core. The order must match RplLoad exactly.
+	//! Before vanilla's data, so the body has its kit when super.RplLoad registers it with the editor core.
+	//! RplLoad must read in the same order.
 	override bool RplSave(ScriptBitWriter writer)
 	{
 		writer.WriteInt(m_iRK29_KitIndex);

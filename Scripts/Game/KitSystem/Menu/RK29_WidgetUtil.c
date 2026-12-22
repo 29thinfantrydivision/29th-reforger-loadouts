@@ -1,13 +1,10 @@
 //------------------------------------------------------------------------------------------------
-//! Widget moves the kit UI makes over and over, in one place - clear a parent's children, reveal
-//! a glyph with the wrapper holding its column, write a named text child, require a widget. No
-//! kits.
+//! Small widget helpers the kit screens share.
 //------------------------------------------------------------------------------------------------
 class RK29_WidgetUtil
 {
 	//------------------------------------------------------------------------------------------------
-	//! RemoveFromHierarchy rather than parent.RemoveChild (works whatever the parent is), and the
-	//! sibling is taken before the removal because a removed widget no longer answers for the next.
+	//! The sibling is read first: a removed widget no longer answers for the next.
 	static void ClearChildren(Widget parent)
 	{
 		if (!parent)
@@ -23,8 +20,7 @@ class RK29_WidgetUtil
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Toggles the glyph and the SizeLayout wrapper reserving its width: touching only one leaves the
-	//! row a column short, or an empty column standing.
+	//! The icon and the SizeLayout that reserves its width: showing only one shifts the row's columns.
 	static void RevealPair(Widget row, string boxName, string iconName, bool show)
 	{
 		if (!row)
@@ -40,7 +36,6 @@ class RK29_WidgetUtil
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A row with no such child is left alone: it is a label, so the row reads short, not broken.
 	static void SetText(Widget row, string widgetName, string text)
 	{
 		if (!row)
@@ -52,8 +47,7 @@ class RK29_WidgetUtil
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Warns and names the missing widget - for the few a screen cannot work without, where a silent
-	//! null means a blank panel and no way to tell which layout lost which name.
+	//! For the widgets a screen cannot work without: warns with the name of the missing one.
 	static Widget Require(Widget parent, string name)
 	{
 		if (!parent)

@@ -1,12 +1,11 @@
 //------------------------------------------------------------------------------------------------
-//! Questions any prefab can answer: whether it loads, and whether two names mean the same one.
-//!
-//! This and the *Facts classes remember answers for a session and are cleared at world start, since
-//! authors edit prefabs between sessions. What they hand back is the live entry: read it, never edit it.
+//! Whether a prefab loads, and whether two names mean the same one. This and the *Facts classes keep their
+//! answers until the next world start, since prefabs can be edited between sessions. What they return is the
+//! cached entry itself: read it, never edit it.
 //------------------------------------------------------------------------------------------------
 class RK29_Prefabs
 {
-	//! Prefab component-tree walks stop here - a guard against a cyclic hierarchy, not a tuning knob.
+	//! Stops a walk of a cyclic component tree; not a tuning knob.
 	static const int PREFAB_WALK_DEPTH = 10;
 	protected static ref map<ResourceName, bool> s_mReadableCache = new map<ResourceName, bool>();
 
@@ -26,9 +25,8 @@ class RK29_Prefabs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the prefab loads at all, so "declares no mounts" can be told apart from "could not be
-	//! read". Every reader of prefabs answers an unreadable prefab with its own empty case, so a
-	//! caller that must not treat unreadable as an answer asks this first.
+	//! Every reader of prefabs gives an unreadable one its empty answer. Ask this first where "declares
+	//! nothing" and "could not be read" must be told apart.
 	static bool PrefabReadable(ResourceName prefab)
 	{
 		bool readable;
@@ -48,7 +46,7 @@ class RK29_Prefabs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "Enabled" as authored, TRUE when unstated - Get leaves the local alone then.
+	//! True when unstated: Get leaves the value alone then.
 	static bool SourceEnabled(notnull BaseContainer c)
 	{
 		bool enabled = true;

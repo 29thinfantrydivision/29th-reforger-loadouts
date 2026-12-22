@@ -4,11 +4,9 @@
 class RK29_AttachmentOrders
 {
 	//------------------------------------------------------------------------------------------------
-	//! One attachment group's answer as an order, or NULL when the group did not answer. Answering
-	//! is a named attachment the owner can mount, or a deliberate None (HasExplicitBarePick).
-	//! Everything else says nothing, so groups sharing a seat cannot unseat each other.
-	//!
-	//! Bound to the owner's weapon slot; a group with no owner means the primary.
+	//! Null when the group did not answer: no attachment its gun can mount, and no None picked on purpose.
+	//! Groups can share a seat, so one that says nothing must not clear it. A group with no owner speaks for
+	//! slot 0.
 	static RK29_AttachmentOrder AttachmentOrderFor(notnull RK29_KitStruct kit,
 		notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
@@ -27,8 +25,7 @@ class RK29_AttachmentOrders
 			return null;
 		if (!offer.Claims().m_mGuns.Contains(slot))
 		{
-			// no weapon in slot 0, so there is no gun for this kit-level statement to speak about;
-			// bound anyway it would aim at whatever the apply pass happens to seat there
+			// no gun in slot 0 for this group to speak about
 			RK29_Log.Once(string.Format("[RK29] ownerless attachment group '%1': no primary claimed"
 				+ " slot 0 - dropping (%2)", g.m_sId, kit.m_sKitName), LogLevel.WARNING);
 			return null;
@@ -78,15 +75,11 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The prefab one attachment group answers with, gated by what the group's own weapon accepts;
-	//! an ownerless group gates against the primary. Empty for a deliberate None, an unresolvable
-	//! pick, and anything the gun refuses alike - the caller cannot tell those apart.
+	//! Empty for a None, an unresolved pick and one the gun refuses alike.
 	protected static ResourceName ResolveAttachmentChoice(notnull RK29_KitStruct kit,
 		notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
-		// the menu greys a blocked row rather than removing it, so a stale pick can still name it.
-		// It falls to the default, as ApplyExclusiveItemGroup's does: the menu drops the pick and
-		// previews the default, so answering None here would clear a seat the player saw filled
+		// a stale pick can name a blocked row; it falls to the default, as the menu shows it
 		RK29_ResolvedEntry chosen = RK29_GroupAnswer.ExclusiveAnswer(g, offer.m_aPicks);
 		if (!chosen)
 			return ResourceName.Empty;
@@ -107,8 +100,6 @@ class RK29_AttachmentOrders
 		if (g.m_sOwnerWeapon != "")
 			gun = offer.m_Context.m_Setup.WeaponPrefab(g.m_sOwnerWeapon);
 
-		// WeaponRejectsAttachment answers all three refusals: no seat, obstructed, prerequisite
-		// missing
 		if (RK29_GunFacts.WeaponRejectsAttachment(gun, mount))
 		{
 			Print(string.Format("[RK29] attachment '%1' dropped - %2 cannot mount it (%3)",
@@ -120,13 +111,9 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A prefab standing for this group's seat rather than for any answer to it: the first entry
-	//! whose attachment definition resolves. Never mounted or carried - the apply pass asks
-	//! FindSeatFor where it would go. Only a None needs it; a named attachment is its own probe.
-	//!
-	//! A prefab and not a declared slot-type string, because a string can be left empty, misspelt or
-	//! pointed at the wrong family (smaw_optics did exactly that). Empty when the group offers no
-	//! resolvable attachment, which callers read as "no seat to speak of".
+	//! A prefab that stands for the group's seat, so that a None can say which seat to empty; never mounted.
+	//! Not a slot type in the config, because that can be empty, misspelled or of the wrong family. Empty
+	//! when no attachment in the group resolves.
 	protected static ResourceName SeatProbeOf(notnull RK29_ResolvedGroup g)
 	{
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
@@ -138,9 +125,8 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every gun no optics group speaks for loses the sight its prefab arrived with, so the config
-	//! stays the whole truth. An offer with no gun in it is a kit whose guns came from its kit file,
-	//! and the primary is the one it can still speak for.
+	//! A gun no optics group speaks for loses the sight its prefab arrived with. An offer with no gun in it
+	//! still gets the order for slot 0.
 	static void AddIronsOnlyOrders(notnull RK29_ResolvedKit resolved, RK29_KitOffer offer)
 	{
 		array<int> bare = {};

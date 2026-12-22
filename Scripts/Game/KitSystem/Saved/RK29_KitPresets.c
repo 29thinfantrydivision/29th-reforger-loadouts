@@ -1,59 +1,36 @@
 //------------------------------------------------------------------------------------------------
-//! Saved kit presets: a player's own named pick sets, per kit, in $profile:RK29_KitPresets_v2.json.
-//!
-//! DO NOT move this back into a ModuleGameSettings. The engine parses ReforgerGameSettings.conf
-//! once per script instance, and joining or leaving a modded server bounces the client through a
-//! VANILLA-ONLY instance (server browser / main menu) where no mod class is registered. There every
-//! mod-owned module is logged as "Unknown keyword/data '<class>'" and dropped from the in-memory
-//! container, so the next SaveUserSettings - and connecting to a server is itself one, it stamps
-//! the last IP and port - rewrites the file without it. Mods whose settings survive that (CSI,
-//! EC29) only survive because they rewrite their module at every session init; a store written
-//! solely when the player presses Save cannot. Confirmed from console.log 2026-09-07: the module
-//! was in the file at 14:07:11 with the mod unloaded, and the save 0.3s later erased it. Same root
-//! cause as the keybind wipe RK29_KeybindPrefs exists to undo; a profile file is the fix for both.
-//!
-//! A preset stores the FULL expanded pick list (RK29_SavedPicks.ExpandPicks) - an explicit answer
-//! for every group its own picks offer - so a default moved in config cannot reach it. Whether
-//! today's config would answer it differently is one comparison, RK29_SavedPicks.ChangedCount.
-//! Group/entry ids and counts only, never a ResourceName, and re-resolved server-side like any
-//! other request: a hand-edited profile file is no more dangerous than a typed chat command.
-//!
-//! One file per store version, and a store writes ONLY its own. A new record shape is a new file
-//! suffix with a converter from the one before, never a bump of the in-file VERSION: the old build
-//! keeps reading and writing its own file, so running both or rolling back cannot wipe anything.
+//! A player's saved kits (presets), in $profile:RK29_KitPresets_v2.json. A new record shape gets a new file
+//! and a converter from the one before, never a new VERSION: an older build then keeps reading and writing
+//! its own file.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! One saved pick set. Keyed by kit as well as by name, because presets of every kit share the
-//! one flat array.
-//!
-//! m_iFormat is the record's dialect; anything but PICKS_FORMAT is refused a load by CanLoad, with
-//! the row left listed and deletable, and is written back exactly as it was read (m_sRaw).
+//! One saved kit. A record in another format stays listed and can be deleted, but is never loaded, and is
+//! written back exactly as it was read.
 class RK29_KitPreset
 {
-	//! trimmed and capped - see RK29_KitPresetStorage.Save
+	//! Trimmed and cut to length by RK29_KitPresetStorage.Save.
 	string m_sName;
 
-	//! A pick names a group of one kit's offer and means nothing against another.
 	string m_sKitName;
 
-	//! exactly as RK29_ChoicePicks.EncodePicks wrote them
+	//! An explicit answer for every group (RK29_SavedPicks.ExpandPicks), so a default moved in config cannot
+	//! reach it.
 	string m_sPicks;
 
 	int m_iFormat;
 
-	//! Trailing "key=value" fields this build does not know, kept verbatim and written back, so a
-	//! later per-kit field can ship without a new file.
+	//! Trailing "key=value" fields this build does not know, written back as they were, so a new field needs
+	//! no new file.
 	ref array<string> m_aExtra = {};
 
-	//! The record as read, for one this build cannot speak: it goes back to disk untouched.
+	//! The record as read, for one in another format; "" otherwise.
 	string m_sRaw;
 }
 
 //------------------------------------------------------------------------------------------------
-//! The on-disk shape, modelled on RK29_KeybindPrefs: a version and a flat array of records, because
-//! JsonApiStruct auto-processes registered scalars and string arrays and nothing else without
-//! hand-written pack/expand events. Shared by every store version; each owns its own file.
+//! A version and a flat list of records, because JsonApiStruct handles registered scalars and string arrays
+//! by itself and nothing else.
 class RK29_KitPresetFile : JsonApiStruct
 {
 	int m_iVersion;
@@ -68,47 +45,42 @@ class RK29_KitPresetFile : JsonApiStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! The store itself: every saved preset, of every kit, in one profile file.
 class RK29_KitPresetStorage
 {
-	//! Save order, and the order the section lists rows in.
 	protected ref array<ref RK29_KitPreset> m_aPresets = {};
 
-	//! Records that could not be decoded at all, written back after the presets. Never dropped: the
-	//! next write would erase them for good.
+	//! Records that could not be decoded. Written back, or the next write would erase them.
 	protected ref array<string> m_aUndecodable = {};
 
-	//! The file's shape. Never bumped - see the header; a new shape is a new PRESETS_FILE.
+	//! Never raise it: a new shape is a new PRESETS_FILE.
 	static const int VERSION = 1;
 
-	//! Record dialect this build writes and loads: the full expanded list.
 	static const int PICKS_FORMAT = 2;
 
+	//! Do not move this into a ModuleGameSettings. Joining or leaving a modded server takes the client
+	//! through an instance without mods, which drops every mod's module when it reads the settings; the next
+	//! settings save, and connecting is one, rewrites the file without it. Confirmed from console.log.
+	//! RK29_KeybindPrefs exists for the same cause.
 	protected static const string PRESETS_FILE = "$profile:RK29_KitPresets_v2.json";
 
-	//! The newest older store, imported ONCE when PRESETS_FILE does not exist and never touched.
-	//! Only v1 today; the next version adds its predecessor here, newest first, and drops the oldest.
+	//! The older store, imported once when PRESETS_FILE does not exist, and never written.
 	protected static const string V1_FILE = "$profile:RK29_KitPresets.json";
 	protected static const int V1_PICKS_FORMAT = 1;
 
-	//! Fields before the optional trailing "key=value" ones: format, kit, picks, escaped name.
+	//! Format, kit, picks, escaped name. "key=value" fields may follow.
 	protected static const int RECORD_FIELDS = 4;
 
-	//! Per kit shown and savable. Capped because the section is stamped into the info band, which
-	//! does not scroll; records past it (a text editor's doing) are kept but not listed.
+	//! The menu panel that lists them does not scroll. Records past the limit are kept but not listed.
 	static const int MAX_PER_KIT = 12;
 
 	static const int MAX_NAME_LENGTH = 24;
 
-	//! Loading waits for the kit setup, which the import needs, so it happens on the first public
-	//! call that has one rather than at construction.
+	//! Loading waits for the kit setup, which the import needs.
 	protected bool m_bLoaded;
 
-	//! Our own file exists and would not read: nothing may be written over it, and nothing is
-	//! imported over it either.
+	//! Our own file exists and did not read, so nothing may be written over it.
 	protected bool m_bReadOnly;
 
-	//! One instance per session is what keeps the in-RAM array and the file from disagreeing.
 	protected static ref RK29_KitPresetStorage s_Instance;
 
 	//------------------------------------------------------------------------------------------------
@@ -121,8 +93,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Out-param holds the live objects, not copies, and is cleared first so a caller reusing one
-	//! array across two kits cannot accumulate. At most MAX_PER_KIT, the first saved.
+	//! The live objects, not copies. At most MAX_PER_KIT, the first saved.
 	void PresetsFor(string kitName, notnull array<RK29_KitPreset> outPresets)
 	{
 		outPresets.Clear();
@@ -148,10 +119,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of this kit's saved kits answers to these picks, "" when none does: one holding exactly
-	//! this wire, or one whose re-expansion under today's config is this wire - the second is what
-	//! keeps an outdated kit's name when the player applies what it now loads as. Twins answer with
-	//! the first; either name seeds the same kit. A dialect this build cannot read is passed over.
+	//! The saved kit holding exactly these picks, else one that today's config expands to them, so an
+	//! outdated kit keeps its name when applied. The first of two equal ones; "" for none.
 	string NameForPicks(string kitName, string picksWire)
 	{
 		if (kitName == "" || picksWire == "" || !EnsureLoaded())
@@ -180,18 +149,15 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Saves one pick set and persists immediately. The name is trimmed then capped rather than
-	//! refused for length; two names colliding only after the cap are one name. An existing name is
-	//! overwritten in place so the row keeps its position, and keeps any fields this build does not
-	//! know. The cap refuses rather than evicts - false, and nothing changed, is what the menu turns
-	//! into a visible refusal. A blank name, or a store that is read-only, returns false too.
+	//! An existing name is overwritten in place and keeps the fields this build does not know. False, with
+	//! nothing changed, for a blank name, a full list or a read-only store. A long name is cut, so two that
+	//! differ only after the cut are one.
 	bool Save(string kitName, string name, string picksWire)
 	{
 		if (kitName == "" || !EnsureWritable())
 			return false;
 
-		// the return value, not the receiver: string.Trim answers a new string rather than
-		// shortening the one it was called on
+		// Trim returns a new string and leaves name as it is
 		string trimmed = name.Trim();
 		if (trimmed == "")
 			return false;
@@ -229,8 +195,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved quick bar's value, without its key - see RK29_QuickBar. "" when the preset has none,
-	//! does not exist, or is a dialect this build only carries raw.
+	//! "" when the saved kit has none, does not exist or is in another format.
 	string QuickBarOf(string kitName, string name)
 	{
 		int index = IndexOf(kitName, name);
@@ -248,9 +213,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Sets or, for "", removes one preset's saved quick bar and persists immediately. A trailing
-	//! field rather than a new record shape, so no new file: every build that reads this file keeps
-	//! fields it does not know.
+	//! An empty value removes the quick bar.
 	bool SetQuickBar(string kitName, string name, string value)
 	{
 		if (!EnsureWritable())
@@ -275,15 +238,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Moves one preset to another place in ITS OWN kit's list and persists immediately. newPos is
-	//! a position among that kit's presets - what the band shows - not an index into the flat
-	//! array every kit shares, and the two are not the same number: another kit's presets sit
-	//! between them. So the walk is done in the kit's own indices, and every other kit's records
-	//! keep the array positions they had.
-	//!
-	//! RemoveOrdered then InsertAt, and the indices are re-read between the two: the removal shifts
-	//! every flat index after it down by one, so an insertion point taken before it would be off by
-	//! one whenever a preset moves down its list.
+	//! newPos is a place in this kit's own list, not in m_aPresets, which all kits share. The indices are
+	//! read again after the removal, which shifts every later one down.
 	bool Reorder(string kitName, string name, int newPos)
 	{
 		if (!EnsureWritable())
@@ -328,8 +284,6 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where one kit's presets sit in the flat array, in list order. The bridge between the two
-	//! index spaces Reorder has to keep apart.
 	protected void KitIndices(string kitName, notnull array<int> outIndices)
 	{
 		outIndices.Clear();
@@ -345,8 +299,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! RemoveOrdered, not Remove: Remove is a swap-remove that drops the last element into the hole,
-	//! and this array's order is the order the section lists its rows in.
+	//! RemoveOrdered, not Remove: that moves the last element into the hole, and the order is the one the
+	//! menu lists.
 	bool Delete(string kitName, string name)
 	{
 		if (!EnsureWritable())
@@ -362,8 +316,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Format-mismatched presets stay listed and deletable but must not be parsed - the menu asks
-	//! this first.
+	//! Ask before parsing: a saved kit in another format is still listed.
 	static bool CanLoad(RK29_KitPreset preset)
 	{
 		if (!preset)
@@ -389,7 +342,6 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! -1 when absent. Both keys matter: two kits may each hold a preset called "AT loadout".
 	protected int IndexOf(string kitName, string name)
 	{
 		if (kitName == "" || name == "" || !EnsureLoaded())
@@ -405,8 +357,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! False while nothing could be loaded yet - only an import needs the setup, so that is the one
-	//! case that waits; every caller answers "no presets" meanwhile rather than guessing.
+	//! False only while an import still waits for the kit setup; callers then answer as if nothing were
+	//! saved.
 	protected bool EnsureLoaded()
 	{
 		if (m_bLoaded)
@@ -445,9 +397,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Our own file. One that exists and does not read, or reads as another shape, makes the store
-	//! read-only for the session: overwriting it would erase whatever is in it, and re-importing
-	//! over it would bring back kits the player has deleted since.
+	//! A file that does not read makes the store read-only for the session: writing would erase what is in
+	//! it, and importing again would bring back kits the player has deleted.
 	protected void ReadOwnFile()
 	{
 		RK29_KitPresetFile file = new RK29_KitPresetFile();
@@ -473,9 +424,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Our own file does not exist: take the newest older store once, convert it and write our own.
-	//! The older file is never written, so the build that owns it keeps working. One that exists but
-	//! does not read imports nothing and writes nothing - the next Save starts our file.
+	//! Runs only while our own file does not exist. The older file is never written, so the build that owns
+	//! it keeps working.
 	protected void ImportOlder(notnull RK29_KitSetup setup)
 	{
 		if (!FileIO.FileExists(V1_FILE))
@@ -504,14 +454,9 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! v1 record "1|kitName|picks|name", name last and unescaped. Null for one that does not decode
-	//! (kept raw by the caller). One of another dialect, or of a kit this config has no longer,
-	//! is carried raw rather than converted: it cannot be expanded, and it must not be lost.
-	//!
-	//! The overlay is what keeps a converted kit honest: expanding alone would bake today's fallback
-	//! for every v1 pick the config no longer honours into the kit and call it unchanged. Putting the
-	//! v1 pick back over the expansion leaves ChangedCount to see the difference. v1 picks for groups
-	//! outside the offer are dropped - indistinguishable from the other rifle's inert leftovers.
+	//! v1 record "1|kitName|picks|name", name last and unescaped. Null when it does not decode; one of
+	//! another format or of a kit this config does not have is carried as it was, since it cannot be
+	//! expanded.
 	protected static RK29_KitPreset ConvertV1Record(string record, notnull RK29_KitSetup setup)
 	{
 		array<string> parts = {};
@@ -547,6 +492,9 @@ class RK29_KitPresetStorage
 		array<ref RK29_ChoicePick> full = {};
 		RK29_SavedPicks.ExpandPicks(offer, old, full);
 
+		// the old picks go back over the expansion: otherwise today's fallback would replace a pick the
+		// config no longer honors, and ChangedCount would call the kit unchanged. Picks for groups not
+		// offered are dropped
 		foreach (RK29_ChoicePick pick : old)
 		{
 			if (!pick)
@@ -572,8 +520,6 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Writes the whole store. PackToFile, not SaveToFile: SaveToFile only rewrites data a previous
-	//! load left on the struct, and a struct just built by hand has none.
 	protected void WriteToStorage()
 	{
 		if (m_bReadOnly)
@@ -599,9 +545,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "2|kitName|picks|name[|key=value]...". The kit name and picks are machine-written and hold no
-	//! "|" (RK29_KitLint refuses one in any authored id or kit name); the name is typed, so it is
-	//! escaped instead.
+	//! "2|kitName|picks|name[|key=value]...". RK29_KitLint refuses a "|" in every authored name; the typed
+	//! name is escaped instead.
 	protected static string EncodeRecord(notnull RK29_KitPreset preset)
 	{
 		if (preset.m_sRaw != "")
@@ -616,11 +561,8 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Null for anything that is not a record at all. A record of another dialect decodes as far as
-	//! its name, for the row, and keeps its raw text for the write.
-	//!
-	//! skipEmptyEntries is FALSE and must stay false: a picks field can be empty, and skipping it
-	//! shifts every field after it - the Split bug that silently dropped kits saved at defaults.
+	//! Null for anything that is not a record at all. Split must keep empty fields: picks can be empty, and
+	//! skipping it would shift every field after it.
 	protected static RK29_KitPreset DecodeRecord(string record)
 	{
 		array<string> parts = {};
@@ -664,7 +606,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The reverse order: "%7C" before "%25", or a typed "%7C" (stored "%257C") would come back "|".
+	//! "%7C" before "%25", or a typed "%7C" (stored as "%257C") would come back as "|".
 	protected static string UnescapeName(string escaped)
 	{
 		string name = escaped;

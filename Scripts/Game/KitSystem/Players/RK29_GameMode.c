@@ -1,5 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Replicated kit counts on the GM game mode. Arrays are indexed by RK29_Kit.m_iIndex.
+//! Kit counts and tag switches, replicated on the game mode, and the client's side-change and chat hooks. The
+//! count arrays are indexed by RK29_Kit.m_iIndex.
 //------------------------------------------------------------------------------------------------
 void RK29_OnCountsChangedMethod();
 typedef func RK29_OnCountsChangedMethod;
@@ -15,7 +16,7 @@ modded class SCR_GameModeEditor
 
 	protected ref RK29_OnCountsChangedInvoker m_RK29_OnCountsChanged;
 
-	//! The kit tag switches, RK29_TagRules' wire. Empty = nothing switched.
+	//! The text form of RK29_TagRules, "" when nothing is switched.
 	[RplProp(onRplName: "OnRK29TagsChanged")]
 	protected string m_sRK29TagWire;
 
@@ -34,10 +35,8 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server only. Edits the arrays in place then BumpMe's, vanilla's own array-replication idiom
-	//! (SCR_CampaignSuppliesComponent, SCR_FactionCommanderHandlerComponent); do not swap in a
-	//! freshly built array. Answers whether anything actually moved - the count sweep reports a
-	//! true as an event the tally missed.
+	//! Server only. True when a count changed. Fills the arrays in place before BumpMe, as vanilla does
+	//! (SCR_CampaignSuppliesComponent); do not assign new ones.
 	bool RK29_SetCounts_S(notnull array<int> alive, notnull array<int> magnified)
 	{
 		if (RK29_ArraysEqual(m_aRK29AliveCounts, alive) && RK29_ArraysEqual(m_aRK29MagnifiedCounts, magnified))
@@ -47,7 +46,7 @@ modded class SCR_GameModeEditor
 		m_aRK29MagnifiedCounts.Copy(magnified);
 		Replication.BumpMe();
 
-		// no Rpl callback for the authority's own write
+		// the server gets no callback for its own write
 		OnRK29CountsChanged();
 		return true;
 	}
@@ -95,8 +94,8 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Read from the wire on the first ask after it moves, so a late joiner's snapshot is read
-	//! whichever order it lands in. Never edit what this hands out: RK29_KitTags builds a new one.
+	//! Parsed on the first ask after the text changes, so a late joiner's snapshot works in whatever order it
+	//! lands. Never edit the result: RK29_KitTags builds a new one.
 	RK29_TagRules RK29_GetTagRules()
 	{
 		if (!m_RK29_TagRules || m_sRK29TagWireRead != m_sRK29TagWire)
@@ -109,7 +108,6 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Server only, through RK29_KitTags.
 	void RK29_SetTagWire_S(string wire)
 	{
 		if (wire == m_sRK29TagWire)
@@ -118,7 +116,6 @@ modded class SCR_GameModeEditor
 		m_sRK29TagWire = wire;
 		Replication.BumpMe();
 
-		// no Rpl callback for the authority's own write
 		OnRK29TagsChanged();
 	}
 
@@ -152,11 +149,9 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Client side: watch the LOCAL player's side, which is when a remembered kit can be offered.
-	//! Vanilla's own idiom for "this player has a side now" (SCR_GameModeCampaign.OnPlayerRegistered),
-	//! including the immediate call for a faction already assigned by the time this runs - the
-	//! invoker will not fire again for it. The invoker fires on both machines, so the guard to the
-	//! local controller is what makes this the client's.
+	//! Client: offers the remembered kit once the local player has a side. The invoker does not fire again
+	//! for a side assigned before this runs, hence the direct call, as in
+	//! SCR_GameModeCampaign.OnPlayerRegistered.
 	override void OnPlayerRegistered(int playerId)
 	{
 		super.OnPlayerRegistered(playerId);
@@ -170,8 +165,7 @@ modded class SCR_GameModeEditor
 		if (!affiliation || !affiliation.GetOnPlayerFactionChangedInvoker())
 			return;
 
-		// Remove then Insert: registration can run more than once for one controller, and a stacked
-		// subscription would seed twice
+		// registration can run more than once for one controller
 		affiliation.GetOnPlayerFactionChangedInvoker().Remove(RK29_OnLocalFactionAssigned);
 		affiliation.GetOnPlayerFactionChangedInvoker().Insert(RK29_OnLocalFactionAssigned);
 
@@ -181,14 +175,9 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Offer the server this side's default kit, built from the saved kit this client last wore it
-	//! as and as that saved kit reads NOW - a name, not a copy, is what the store holds, so one
-	//! edited since is seeded edited, and one deleted since, or one today's config would answer
-	//! differently (RK29_KitLastUsedStore.WireFor), is not seeded at all. Fires on every side change, not only
-	//! the first, so switching sides seeds that side's kit rather than landing on bare defaults. The
-	//! SIDE DEFAULT and not the last kit played: a session starts where the roster says it starts,
-	//! and only the personalisation of that kit is remembered.
-	//! Nothing is enforced here - the server serves this only if it holds nothing for the player.
+	//! Offers the server the saved kit this client last wore as the side's default kit, on every side change.
+	//! The default and not the kit last played: a session starts on the roster's kit, and only its picks are
+	//! remembered. The server ignores it when it already holds a kit for the player.
 	protected void RK29_OnLocalFactionAssigned(SCR_PlayerFactionAffiliationComponent component,
 		Faction previous, Faction current)
 	{
@@ -222,9 +211,7 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A remembered kit the player did not get, said once per side assignment until they re-save it:
-	//! starting them on the defaults unannounced is gear changing without a word. A MISSING kit
-	//! is not said - it was deleted or renamed by the player, who knows.
+	//! MISSING is not said: the player deleted or renamed that kit themselves.
 	protected void RK29_HintUnseededKit(RK29_ELastUsedStatus status, string presetName)
 	{
 		string why;
@@ -270,10 +257,7 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Hand the chat command back: SCR_ChatPanelManager is a game core and outlives this world,
-	//! so anything left inserted on its invokers keeps this game mode alive for the process.
-	//! The faction subscription goes back for the same reason, though its component shares this
-	//! world's life - an Insert without its Remove is how the next one stacks.
+	//! SCR_ChatPanelManager outlives this world, so a command left inserted would keep this game mode alive.
 	override void OnGameEnd()
 	{
 		super.OnGameEnd();
@@ -329,15 +313,13 @@ modded class SCR_GameModeEditor
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Chat commands dispatch entirely on the typing client, so this one is purely local.
 	protected void RK29_OnChatKitMenu(SCR_ChatPanel panel, string data)
 	{
 		RK29_LoadoutMenu.Toggle();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A test command for the kit tags. Reading is answered here; a switch goes to the server, which
-	//! checks the player may make it.
+	//! Reading is answered here; a switch goes to the server, which checks the player's rights.
 	protected void RK29_OnChatKitTag(SCR_ChatPanel panel, string data)
 	{
 		string answer = RK29_KitTags.LocalAnswer(data);

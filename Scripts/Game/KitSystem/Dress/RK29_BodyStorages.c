@@ -17,7 +17,7 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Did the garment prefab put this occupant here (structure), or did something clip it in (gear)?
+	//! Whether the garment's prefab put this occupant here.
 	static bool IsSlotAuthored(InventoryStorageSlot slot, IEntity occupant)
 	{
 		if (!slot || !occupant)
@@ -30,15 +30,14 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every storage on the character and all attached descendants; manager registration plays no part.
+	//! Every storage on the body, including those the inventory manager never registered.
 	static void CollectBodyStorages(IEntity entity, notnull array<BaseInventoryStorageComponent> outStorages)
 	{
 		WalkBodyStorages(entity, outStorages, 0);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The depth ceiling is the entity tree's, not the attachment walk's: a pouch on a vest on a body
-	//! is three deep already.
+	//! The depth is counted in entities: a pouch on a vest on a body is already three deep.
 	protected static void WalkBodyStorages(IEntity entity, notnull array<BaseInventoryStorageComponent> outStorages, int depth)
 	{
 		if (!entity || depth > 8)
@@ -75,9 +74,8 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The character-carried plain equipment storage (watch/binocular slots) DressEquipment manages.
-	//! Garment strap storages are also SCR_EquipmentStorageComponent but belong to the item pass.
-	//! RK29_QuickBarRestore.NoteRequest reads it too: a same-prefab occupant here survives a re-kit.
+	//! The watch and binocular slots on the character itself. Straps on garments use the same class, but
+	//! belong to the cargo.
 	static bool IsManagedEquipmentStorage(BaseInventoryStorageComponent storage, IEntity character)
 	{
 		if (!SCR_EquipmentStorageComponent.Cast(storage))
@@ -88,7 +86,7 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Applied tourniquets, saline, dogtags: condition and identity, never loadout - never written to.
+	//! Applied tourniquets, saline and dogtags are the body's own state: never strip or fill them.
 	static bool IsBodyStateStorage(BaseInventoryStorageComponent storage)
 	{
 		return SCR_IdentityItemStorageComponent.Cast(storage)
@@ -97,18 +95,10 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Is this storage one the cargo pass owns? Asked identically by the strip that empties them and
-	//! the collect that fills them, or a container one sees and the other does not is either gear
-	//! that survives an apply or gear that vanishes into it. What another pass owns is not cargo:
-	//! garment slots, weapon slots, anything mounted on a weapon, the medical/identity storages.
-	//! Nothing owned by the character entity is cargo either - those are the hands and the
-	//! gadget/offhand slot, capacity 1 and accepting anything: the planner scored them like any
-	//! container, each new item displaced the last, and the survivor was taken into the left hand on
-	//! spawn - the auto-equipped compass. Slots on worn gear belong to the garment and are left
-	//! alone. A garment's cloth-node storage (RHS helmet NVG/velcro/rail slots) is
-	//! DressGarmentAttachments' domain: it accepts only cloth pieces, so as a container it could
-	//! only waste probes, and it needs no strip - ReplaceClothing deletes and respawns the garment
-	//! whole. RK29_CargoPlanner.CollectPlaces adds one exclusion of its own on top of this.
+	//! What the strip empties and the cargo planner fills. Both must ask this, or gear outlives an apply or
+	//! vanishes in it. Nothing the character itself owns counts: those are the hands and the gadget slot,
+	//! which accept anything, and an item spawned there ends up in the left hand. Cloth-node storages belong
+	//! to DressGarmentAttachments and are replaced with their garment.
 	static bool IsCargoStorage(BaseInventoryStorageComponent storage, IEntity character)
 	{
 		if (!storage)
@@ -126,9 +116,6 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The garment worn in the loadout slot of that source name - the key ReplaceClothing dresses by.
-	//! Public because the menu asks it of the mannequin: RK29_MannequinDress.GarmentAt pictures a
-	//! helmet with what is seated on it, and a second copy of this walk could disagree with the dress.
 	static IEntity GarmentIn(notnull EquipedLoadoutStorageComponent loadoutStorage, string slotName)
 	{
 		for (int i = 0, n = loadoutStorage.GetSlotsCount(); i < n; i++)
@@ -141,10 +128,8 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Index of the storage's enabled loadout slot of that source name, -1 for none. The index is what
-	//! TrySpawnPrefabToStorage takes for a cloth-node storage - the same number RHS's own attach
-	//! action passes, from a GetSlot(i) walk. A disabled slot is one the helmet declares but does
-	//! not offer: the vanilla PASGT's NVG slot under RHS.
+	//! The index is what TrySpawnPrefabToStorage takes for a cloth-node storage; -1 for none. A disabled slot
+	//! is one the garment declares but does not offer, like the vanilla PASGT's NVG slot under RHS.
 	static int EnabledSlotIndex(ClothNodeStorageComponent storage, string slotName)
 	{
 		if (!storage)
@@ -159,8 +144,8 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Part of the garment rather than gear in it: its prefab put it there, and it is a container or a
-	//! piece of cloth. The bayonet a scabbard spawns with and a vest's canteens are gear.
+	//! Part of the garment, not gear in it: its prefab put it there, and it is a container or a piece of
+	//! cloth. The bayonet a scabbard spawns with and a vest's canteens are gear.
 	static bool IsBuiltIn(InventoryStorageSlot slot, notnull IEntity occupant)
 	{
 		return IsSlotAuthored(slot, occupant)

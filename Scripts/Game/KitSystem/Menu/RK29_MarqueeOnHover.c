@@ -1,32 +1,19 @@
 //------------------------------------------------------------------------------------------------
-//! A name too long for its row is first shrunk a step or two, and only scrolls sideways on hover for
-//! whatever still hangs off the end. The moving is still vanilla's scroller; only the trigger and
-//! the speed change - see RK29_ScrollAnimation. Its own m_bAnimateOnFocus is not usable: our rows
-//! are bare ButtonWidgets with no SCR_ButtonBaseComponent, so nothing calls SetFocusedWidget and the
-//! gate never opens. It must sit on a widget that actually receives the cursor - a layout widget is
-//! not hit-tested - so RK29_CountRow's root clears "Ignore Cursor". Authored in the .layout beside
-//! the widget it measures; the menu stamps no handlers for it.
+//! A name too long for its row is shrunk a step or two, then scrolls while hovered. Vanilla's
+//! SCR_AutomaticScrollComponent scrolls on focus, and hovering our rows gives none. The widget it sits on
+//! must receive the cursor: "Ignore Cursor" 0 on a layout widget.
 [BaseContainerProps()]
 class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 {
-	//! The name comes down two whole points at a time and never to a size fitted to this one row: a
-	//! per-row fit puts visibly different type on two rows of near-equal length, which reads as a
-	//! rendering fault. Few enough steps that a step reads as a deliberate size.
+	//! Fixed steps, because a size fitted to each name makes rows of nearly the same length look different.
 	protected const int FONT_STEP = 2;
 
-	//! Every row scrolls at the same READING rate rather than the same pixel rate, and a long name
-	//! therefore takes longer than a short one. Crossing whatever hangs off the row in a fixed time
-	//! instead is what streams the longest names - the ones actually worth reading - past too fast to
-	//! read, and a narrow clip holding a long name is exactly where that bites hardest. Point size is
-	//! part of it because the fit above may have put this row in 14 where its neighbour is 18: the
-	//! same px/sec is a third more characters a second at the smaller size. RobotoCondensed advances
-	//! roughly CHAR_ADVANCE of its point size per character, so the two together give the px/sec the
-	//! animation moves at - an authored size, DPI-scaled to the screen where it is spent.
+	//! One reading speed for every row, so a smaller font moves fewer pixels a second. CHAR_ADVANCE is the
+	//! width of a RobotoCondensed character as a share of its point size.
 	protected const float READ_CHARS_PER_SEC = 9;
 	protected const float CHAR_ADVANCE = 0.45;
 
-	//! A row is stamped and laid out over the frames after it is created, so the first measurements
-	//! can still answer zero. Retry that many times rather than fit a name against a zero width.
+	//! A new row measures zero until it is laid out, so the fit is tried this many times.
 	protected const int FIT_TRIES = 5;
 
 	[Attribute("NameFrame", desc: "The clipping window the text scrolls inside - carries RK29_ScrollAnimation", category: "29th")]
@@ -52,7 +39,7 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 	protected int m_iFitTries;
 
 	//------------------------------------------------------------------------------------------------
-	//! Both widths in screen pixels; false where either has not been laid out yet.
+	//! Screen pixels. False while either is not laid out yet.
 	protected bool Measure(out float frameX, out float contentX)
 	{
 		if (!m_wFrame || !m_wContent)
@@ -65,10 +52,8 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Steps the name down until it fits or the ladder bottoms out. One measurement decides the step:
-	//! text width tracks point size closely enough to divide, and re-measuring after each
-	//! SetExactFontSize would cost a frame per step and show the reader every one of them.
-	//! Public because a row re-worded in place has to ask for this again.
+	//! Measured once: text width follows point size closely, and measuring after each SetExactFontSize would
+	//! show every step. A row whose text is changed in place has to call this again.
 	void Fit()
 	{
 		if (!m_wText || m_iBaseFontSize <= 0)
@@ -84,7 +69,6 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 			return;
 		}
 
-		// spent on getting this text measured; a later re-word gets its own retries
 		m_iFitTries = 0;
 
 		float atBase = contentX * m_iBaseFontSize / m_iFontSize;
@@ -111,9 +95,7 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Measured fresh on every hover: these rows are re-stamped with a different name on each pick, so
-	//! a width cached at attach would answer about some earlier kit's text - and the fit has moved it
-	//! since in any case.
+	//! Measured on every hover, because the row's text changes in place.
 	override bool OnMouseEnter(Widget w, int x, int y)
 	{
 		float frameX, contentX;
@@ -124,15 +106,14 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 			m_Anim.AnimationStart();
 		}
 
-		// never consumed: the row under this one carries the hover tip
+		// false, because the row below also shows the hover tip
 		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override bool OnMouseLeave(Widget w, Widget enterW, int x, int y)
 	{
-		// leaving the row for one of its own children - the clipped name itself - is not leaving the
-		// row; the same walk the hover tip makes, to the same depth
+		// entering a child of the row is not leaving it, as in RK29_HoverTip.OnHoverLeft
 		Widget probe = enterW;
 		for (int depth = 0; probe && depth < RK29_HoverTip.HOVER_PARENT_WALK; depth++)
 		{
@@ -160,8 +141,7 @@ class RK29_MarqueeOnHover : SCR_ScriptedWidgetComponent
 
 		Rest();
 
-		// the row is stamped with its name after this returns, so the fit cannot run here: it is queued
-		// for the frame that text has been laid out in, and retries from there
+		// the row gets its text after this returns, so the fit waits a frame
 		if (m_wText && GetGame() && GetGame().GetCallqueue())
 			GetGame().GetCallqueue().CallLater(Fit, 0);
 	}

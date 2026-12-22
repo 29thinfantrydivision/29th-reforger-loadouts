@@ -9,14 +9,8 @@ class RK29_ZoomRange
 	protected static ref map<ResourceName, ref RK29_ZoomRange> s_mZoomCache = new map<ResourceName, ref RK29_ZoomRange>();
 
 	//------------------------------------------------------------------------------------------------
-	//! An optic's zoom band off its own prefab source; 1 and 1 for anything that magnifies nothing.
-	//! Never authored. One flat pass over the merged component list, never an ancestry walk.
-	//! Rules, verified against the vanilla and RHS prefabs we field:
-	//!  - `Enabled 0` is skipped, absent means enabled (the MBS carries a switched-off backup).
-	//!  - a CollimatorSights component is a red dot: 1x, with no magnification to read.
-	//!  - everything else contributes only if it has the sights fields, matching on what a component
-	//!    carries rather than a class-name list (RHS ships RHS_2DSightsComponentV2).
-	//!  - the greatest ceiling wins across components.
+	//! 1 and 1 for what does not magnify. The highest zoom among the enabled components wins. A sight is
+	//! known by its fields, not its class name: RHS ships RHS_2DSightsComponentV2.
 	static void ReadZoomRange(ResourceName prefab, out float minZoom, out float maxZoom)
 	{
 		minZoom = 1;
@@ -50,7 +44,6 @@ class RK29_ZoomRange
 					if (!comp)
 						continue;
 
-					// absent = enabled: only an authored zero switches a component off
 					bool enabled = true;
 					comp.Get("Enabled", enabled);
 					if (!enabled)
@@ -74,8 +67,7 @@ class RK29_ZoomRange
 		minZoom = bestMin;
 		maxZoom = bestMax;
 
-		// only a real read is remembered: a prefab that would not load is not an answer of 1x, and
-		// caching one would make the failure permanent for the session
+		// a prefab that would not load is not an answer of 1x, so it is not remembered
 		if (!read)
 			return;
 
@@ -86,13 +78,9 @@ class RK29_ZoomRange
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One component's own zoom range, false when it is not a sight at all.
-	//!
-	//! m_fMagnification starts at 1 and is overwritten only on a successful Get: its class default
-	//! is 10, so falling back to that would have every non-magnifying component claim 10x. A
-	//! variable scope states its range in SightsFOVInfo (a fixed one authors base zoom alone - the
-	//! TA648MDO states 6 and no maximum), and the VC18DSCO authors m_fMagnification 1 beside a
-	//! zoomMax of 8 - which is why the ceiling is the greatest of the three, not the last read.
+	//! False when it is not a sight. Magnification starts at 1, not at its class default of 10, which every
+	//! component without it would then claim. The top is the greatest of the three values: the VC18DSCO
+	//! states magnification 1 beside a zoom maximum of 8.
 	protected static bool ComponentZoom(notnull IEntityComponentSource comp, out float compMin, out float compMax)
 	{
 		compMin = 1;

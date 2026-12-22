@@ -1,34 +1,27 @@
 //------------------------------------------------------------------------------------------------
-//! Deploy-menu preview for "Current Kit" rows: stands up its own body and runs the same dress the
-//! F4 mannequin runs (RK29_MannequinDress.ApplyLoaded), then hands that body to vanilla's preview
-//! widget. Every other row keeps vanilla's own cached entity, untouched.
+//! Deploy menu preview of the Current Kit row: a body of our own, dressed the way the F4 menu dresses its
+//! mannequin (RK29_MannequinDress.ApplyLoaded). Other rows keep vanilla's.
 //------------------------------------------------------------------------------------------------
 modded class SCR_LoadoutPreviewComponent
 {
-	//! Our own dressed body, or null while a non-Current-Kit row is shown. A fresh one per dress is
-	//! required, not an optimisation to undo - RK29_MannequinDress.ApplyLoaded has the reason.
+	//! Null while another row is shown. Every dress needs a fresh body: see RK29_MannequinDress.ApplyLoaded.
 	protected IEntity m_RK29PreviewBody;
 
-	//! What m_RK29PreviewBody is already dressed from, empty whenever no body of ours is standing.
-	//! Opening the deploy menu asks for the same preview four times - vanilla's HandlerAttached
-	//! (SCR_LoadoutRequestUIComponent.c:158), the next-frame refresh ShowAvailableLoadouts queues
-	//! (:316), RefreshLoadoutPreview (:618) and our own keyboard top-up - and vanilla dedups none of
-	//! them because its preview is a cached body whose clothes are swapped. Ours stands a new soldier
-	//! up and dresses him from nothing, so those four requests were four full dresses.
+	//! What m_RK29PreviewBody is dressed from, "" without one. Opening the deploy menu asks for the same
+	//! preview four times, and each would otherwise be a full dress.
 	protected string m_sRK29PreviewSig;
 
 	//------------------------------------------------------------------------------------------------
 	override IEntity SetPreviewedLoadout(notnull SCR_BasePlayerLoadout loadout, PreviewRenderAttributes attributes = null)
 	{
 		IEntity ent = super.SetPreviewedLoadout(loadout, attributes);
-		// vanilla declined this call (m_bReloadLoadout) - leave standing whatever is on screen
+		// vanilla declined the call (m_bReloadLoadout): leave what is on screen
 		if (!ent)
 			return ent;
 
 		RK29_ResolvedKit resolved = RK29_StashedLoadoutUIInfo.ResolvePreviewLoadout(loadout);
 		if (!resolved)
 		{
-			// not ours: vanilla's body is already presented, so drop the one we were holding
 			RK29_ClearPreviewBody();
 			return ent;
 		}
@@ -36,9 +29,7 @@ modded class SCR_LoadoutPreviewComponent
 		if (!m_PreviewManager || !m_wPreview)
 			return ent;
 
-		// Already wearing this. super's else-branch has just put an undressed prefab body in the
-		// widget (SCR_LoadoutPreviewComponent.c:179), so ours still has to be handed back - it is the
-		// spawn and the dress that are skipped, never the handover.
+		// already dressed, but super has just put vanilla's undressed body in the widget: hand ours back
 		string sig = RK29_PreviewSignature(loadout, resolved.m_Kit);
 		if (sig == m_sRK29PreviewSig && m_RK29PreviewBody && !m_RK29PreviewBody.IsDeleted())
 		{
@@ -53,8 +44,7 @@ modded class SCR_LoadoutPreviewComponent
 		RK29_MannequinDress.ApplyLoaded(body, resolved,
 			"deploy preview '" + RK29_StashedLoadoutUIInfo.ResolveName(loadout) + "'");
 
-		// present the new body before dropping the old one, so the render manager is never left
-		// sampling an entity that has just been deleted
+		// present the new body before deleting the old one, or the preview renders a deleted entity
 		m_PreviewManager.SetPreviewItem(m_wPreview, body, attributes, true);
 
 		RK29_ClearPreviewBody();
@@ -64,11 +54,8 @@ modded class SCR_LoadoutPreviewComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything ResolvePreviewLoadout reads to build a dress: the body prefab, the kit it settled
-	//! on, and the stash the picks come from. Deliberately coarser than the resolver itself, which
-	//! consults the stash only while it names this kit - over-invalidating costs one dress, which is
-	//! what every call cost before this guard, where under-invalidating would leave the wrong soldier
-	//! standing. The orders and seated rounds need no place here: they are a pure function of these.
+	//! Everything ResolvePreviewLoadout reads. A dress too many is cheap; a missed change shows the wrong
+	//! soldier.
 	protected string RK29_PreviewSignature(notnull SCR_BasePlayerLoadout loadout,
 		notnull RK29_KitStruct kit)
 	{
@@ -85,8 +72,8 @@ modded class SCR_LoadoutPreviewComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The menu closing must not leave a dressed body standing in the world. No super call: the
-	//! parent does not define this event and vanilla's own overrides of it do not chain either.
+	//! No super call: the parent does not define this event, and vanilla's own overrides of it do not chain
+	//! either.
 	override void HandlerDeattached(Widget w)
 	{
 		RK29_ClearPreviewBody();
@@ -114,13 +101,9 @@ modded class SCR_LoadoutPreviewComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Takes our body back out of the world, whole - the gun and everything seated on it hangs off
-	//! its slots. Safe twice, safe on no body, and safe on one something else already took: the
-	//! pointer outlives the entity, so IsDeleted is the only honest test (vanilla's own idiom in
-	//! RK29_DressPass.DeleteDoomed).
+	//! Safe to call twice, and on a body something else has already deleted, hence IsDeleted.
 	protected void RK29_ClearPreviewBody()
 	{
-		// before the early return: the signature names a body, so it cannot outlive one
 		m_sRK29PreviewSig = "";
 
 		if (!m_RK29PreviewBody)

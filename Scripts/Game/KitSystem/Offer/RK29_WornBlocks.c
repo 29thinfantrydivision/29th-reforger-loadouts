@@ -4,13 +4,9 @@
 class RK29_WornBlocks
 {
 	//------------------------------------------------------------------------------------------------
-	//! A garment attachment is refused by the garment, not by an exclusion: RHS night vision seats only in
-	//! a helmet whose cloth-node NVG slot is enabled, and the vanilla PASGT under RHS declares it
-	//! off. Asked of the picked garment's prefab, so it follows the hat pick on every rebuild, and
-	//! marked rather than removed like every other legality block. Before the late exclusions, so a row
-	//! the garment refuses cannot satisfy one. The culprit named is the garment answer itself - the
-	//! row the player can go and change; no answer at all (None, or no group dressing the slot)
-	//! leaves the entry empty and the menu says what is needed instead.
+	//! Read off the picked garment's prefab: RHS night vision needs a helmet whose NVG slot is enabled, and
+	//! the vanilla PASGT under RHS has it off. Before the late exclusions, so that a refused row cannot
+	//! trigger one. With no garment worn, m_sBlockedEntry stays empty.
 	static void EnforceGarmentSlots(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks)
 	{
@@ -218,7 +214,6 @@ class RK29_WornBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The clothing group dressing that loadout slot, or null.
 	protected static RK29_ResolvedGroup FindWornSlotGroup(notnull array<ref RK29_ResolvedGroup> groups,
 		string slot)
 	{

@@ -6,15 +6,13 @@ class RK29_Kit
 	string m_sName;
 	string m_sFactionKey;
 
-	//! Its place in the kit index, which is what the counts and a dressed body carry.
+	//! Its place in the registry, which is what the counts and a dressed body carry.
 	int m_iIndex;
 
-	//! Its line in the roster. Null for a deploy row no roster holds: counted and stamped, never
-	//! offered.
+	//! Null for a deploy row no roster holds: counted and stamped, never offered.
 	RK29_SideKit m_SideKit;
 
-	//! The composition before any choice. Picks are always laid over this, never over m_Standard, or
-	//! a gun's ammo stacks twice.
+	//! Before any choice. Picks go over this, never over m_Standard, or a gun's ammo is added twice.
 	ref RK29_KitStruct m_Base;
 
 	//! m_Base with every choice at its default.
@@ -26,7 +24,6 @@ class RK29_Kit
 	protected ref RK29_KitUIInfo m_Info;
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a player of its side may ask for it.
 	bool IsOffered()
 	{
 		return m_SideKit != null;
@@ -62,8 +59,7 @@ class RK29_Kit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One for every body wearing this kit, held here because SetInfoInstance keeps only a weak
-	//! reference.
+	//! Shared by every body in this kit, and held here because SetInfoInstance keeps only a weak reference.
 	RK29_KitUIInfo Info()
 	{
 		if (!m_Info)

@@ -3,41 +3,24 @@
 //------------------------------------------------------------------------------------------------
 class RK29_StorageFit
 {
-	//! Does a named mount accept this prefab, keyed "<garment>#<slot id>|<prefab>" - see
-	//! MountAccepts. Only the type answer is kept; occupancy is re-read live.
+	//! "<garment>#<slot id>|<prefab>" -> whether that mount takes it, leaving aside what is in it now.
 	static ref map<string, bool> s_mMountFit = new map<string, bool>();
 
-	//! Largest authored side per prefab, read once - see ItemMaxDimension. Session-scoped: cleared
-	//! at world start with the other prefab caches, or a Workbench edit to an item's dimensions
-	//! would place by last session's size.
 	static ref map<ResourceName, float> s_mDimCache = new map<ResourceName, float>();
 	static ref map<ResourceName, float> s_mVolumeCache = new map<ResourceName, float>();
 
-	//! Mass of one live copy per prefab, -1 where no copy would spawn - see LiveWeight.
 	static ref map<ResourceName, float> s_mLiveWeight = new map<ResourceName, float>();
 
 	//------------------------------------------------------------------------------------------------
-	//! Would `storage` take `prefab` at `slotId`, asked of the storage itself on either route and
-	//! never through the manager: the manager cannot answer on a client (see RK29_DressPass.m_bLocal), and two
-	//! referees make the preview pack differently from the apply - a kit that fills its containers
-	//! then fits on one machine and not the other. Placement stays the manager's where it has
-	//! authority (SpawnInto), and a plan it refuses at the last moment reads as a drop like any
-	//! other.
-	//!
-	//! The base CanStoreResource/CanStoreItem are script events implemented as `return true`
-	//! (generated BaseInventoryStorageComponent), but the storages cargo actually goes in override
-	//! them: SCR_UniversalInventoryStorageComponent runs PerformVolumeValidationForResource,
-	//! IsAdditionalWeightOk and CheckParentWeightLimit, all locally and on any machine. It is NOT
-	//! honest for a mount, which inherits the base event unchanged - hence MountAccepts below.
+	//! Asked of the storage on both routes, never of the manager: that cannot answer on a client
+	//! (RK29_DressPass.m_bLocal), and two judges would make the preview pack differently from the apply.
 	static bool CanTake(ResourceName prefab, BaseInventoryStorageComponent storage, int slotId)
 	{
 		if (!storage)
 			return false;
 
-		// a mount does not override CanStoreResource, so the base event would say yes to anything -
-		// and the planner scores a mount tier 0, so without this the whole kit piles onto one
-		// seat. Cargo storages below need no such help: SCR_UniversalInventoryStorageComponent
-		// overrides it with the real volume and weight checks.
+		// a mount inherits the base CanStoreResource, which says yes to anything, so the whole kit would pile
+		// onto one seat. Cargo storages override it with the real volume and weight checks
 		if (slotId >= 0)
 			return MountAccepts(storage, slotId, prefab);
 
@@ -48,12 +31,9 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! CanStoreResource weighs a prefab by GetWeightFromResource, which reads the EMPTY item: a belt
-	//! box is 0.25 kg there and 3.15 kg alive, a hand flare 0.7 and 0.95. A pouch near its
-	//! m_fMaxWeight therefore says yes to what the real insert refuses - a drop on the client route,
-	//! and on the authority an accepted order whose item never lands, so every later copy was sent
-	//! to the same pouch and lost there. These are vanilla's two weight tests again
-	//! (SCR_UniversalInventoryStorageComponent.CanStoreResource), asked with the live mass.
+	//! CanStoreResource weighs the empty item: a belt box is 0.25 kg there and 3.15 kg alive. A nearly full
+	//! pouch says yes, the real insert refuses, and on the server the order is accepted but the item never
+	//! lands. So vanilla's two weight tests are asked again with the live weight.
 	protected static bool TakesLiveWeight(notnull BaseInventoryStorageComponent storage,
 		ResourceName prefab)
 	{
@@ -83,9 +63,8 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What one copy of `prefab` weighs alive - the only honest answer, since every static ask is the
-	//! empty item. Spawned once, weighed, deleted, cached for the session; -1 when no copy would spawn,
-	//! which is not remembered. The probe spawns on whichever machine is placing - see MountAccepts.
+	//! Spawns one copy, weighs it and deletes it, once a session. -1 for no answer; a copy that would not
+	//! spawn is tried again next time.
 	protected static float LiveWeight(ResourceName prefab, notnull IEntity near)
 	{
 		float weight;
@@ -111,17 +90,11 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Would the mount at `slotId` take `prefab`, asked of a probe copy. A loop answers for itself
-	//! (EquipmentStorageSlot.CanAttachItem, which honours the authored AllowedItemTypes), and so does
-	//! the storage's CanStoreItem for that loop - the event the server insert asks, where RHS keeps
-	//! its per-loop m_aCompatibleItemTypes rule, which CanAttachItem never sees. Never ask
-	//! FindSuitableSlotForItem there, which names only the first free loop of several that take the
-	//! item, so a cached answer from an empty pouch shut out every other loop. Any other seat is still
-	//! compared with the one the engine names. Occupancy of the seat is re-read every call; the
-	//! answer is cached as a property of the garment prefab. One exception is kept on purpose (owner
-	//! ruling): RHS answers a plain loop on its pouch with "is any RHS loop still free", so that
-	//! cached answer is the empty pouch's - refilling a plain loop after every RHS loop is full is
-	//! refused by the server here exactly as it is for a player loading the pouch by hand.
+	//! Asked of a spawned copy, and cached per garment prefab. A loop answers through CanAttachItem (its
+	//! AllowedItemTypes) and the storage's CanStoreItem, where RHS keeps its own rule per loop. Never ask
+	//! FindSuitableSlotForItem about a loop: it names only the first free one. Kept on purpose (owner
+	//! ruling): RHS refuses its plain loops once all its own are full, so the server may refuse here what the
+	//! cache allows, as it does for a player.
 	protected static bool MountAccepts(notnull BaseInventoryStorageComponent storage, int slotId,
 		ResourceName prefab)
 	{
@@ -147,7 +120,7 @@ class RK29_StorageFit
 				accepts = SeatTakes(storage, seat, slotId, probe);
 				SCR_EntityHelper.DeleteEntityAndChildren(probe);
 
-				// a probe that would not spawn is not an answer - do not remember it
+				// a probe that would not spawn is not an answer, so it is not remembered
 				s_mMountFit.Set(key, accepts);
 			}
 		}
@@ -156,14 +129,12 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! CanTake for an item that already exists - the same ask on both routes, for the same reason.
 	static bool CanTakeItem(notnull IEntity item, BaseInventoryStorageComponent storage,
 		int slotId)
 	{
 		if (!storage)
 			return false;
 
-		// the item exists here, so the engine is asked without a probe - see MountAccepts
 		if (slotId >= 0)
 		{
 			InventoryStorageSlot seat = EmptySeat(storage, slotId);
@@ -189,9 +160,8 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The empty seat `slotId` names on `storage`, or for -1 the seat the storage itself offers the
-	//! item. A seat already holding something is refused rather than overwritten: AttachEntity
-	//! deletes a previous occupant, and the manager route would have refused the same insert.
+	//! For -1, the seat the storage itself offers. An occupied seat is refused, because AttachEntity deletes
+	//! whatever is in it.
 	static InventoryStorageSlot LocalSlotFor(notnull BaseInventoryStorageComponent storage,
 		notnull IEntity item, int slotId)
 	{
@@ -207,9 +177,8 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Callers name a seat two ways - by slot ID (weapon, attachment, magazine and equipment seats)
-	//! and by index (loadout and cloth-node slots, where the two coincide on every body we field) -
-	//! so the ID is matched first and the index is the fallback.
+	//! Callers name a seat by slot id, or by index for loadout and cloth-node slots, where the two are equal
+	//! on every body in use. So the id is matched first and the index is the fallback.
 	protected static InventoryStorageSlot EmptySeat(notnull BaseInventoryStorageComponent storage,
 		int slotId)
 	{
@@ -236,8 +205,7 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Largest authored side, in cm. Containers gate on this (MaxItemSize), not on volume, so it
-	//! decides how scarce an item's eligible space is.
+	//! In cm, -1 for none. Containers limit this (MaxItemSize) rather than volume.
 	static float ItemMaxDimension(ResourceName prefab)
 	{
 		float dim;
@@ -260,11 +228,8 @@ class RK29_StorageFit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The entity source is the fully merged view - one read, no ancestry walk. -1 is "no size
-	//! authored", cached as such: an item without one is not an item of size zero, and caching it as
-	//! one puts it level with the smallest real item in the size tie-break. A prefab that would not
-	//! load is not cached at all - a cold cache can refuse the first load and answer the second, and
-	//! remembering the refusal would make it permanent (see RK29_ZoomRange.ReadZoomRange).
+	//! No size authored is cached as -1, not 0, which would rank it with the smallest real item. A prefab
+	//! that would not load is not cached: the next try may succeed.
 	protected static bool ReadItemSize(ResourceName prefab)
 	{
 		Resource res = Resource.Load(prefab);

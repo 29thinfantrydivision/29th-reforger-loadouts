@@ -1,14 +1,8 @@
 //------------------------------------------------------------------------------------------------
-//! 29th predefined squad registration. GM29_GroupPresetHolder is the config root
-//! Configs/Groups/GM29_Groups.conf deserialises into; modded SCR_Faction.Init merges its presets
-//! into every faction's m_aGroupRolePresetConfigs, each faction independently.
-//! SCR_GroupRolePresetConfig rather than m_aPredefinedGroups because it also carries
-//! m_aLoadoutResources, which restricts the loadouts offered inside the group. Those lists hold
-//! both factions' resources per role, which is safe unfiltered: IsLoadoutInGroup() is only
-//! checked against a loadout the player already has.
+//! Puts the 29th squads of Configs/Groups/GM29_Groups.conf into every faction. Role presets rather than
+//! m_aPredefinedGroups, because they also limit the loadouts of a squad. Their lists hold every side's
+//! bodies: vanilla checks the side as well (SCR_LoadoutManager.GetPlayerLoadoutsByGroup).
 //------------------------------------------------------------------------------------------------
-
-//! Config root for the authored group list. Field name is ours -> reliable schema.
 [BaseContainerProps(configRoot: true)]
 class GM29_GroupPresetHolder
 {
@@ -19,8 +13,7 @@ class GM29_GroupPresetHolder
 //------------------------------------------------------------------------------------------------
 modded class SCR_Faction
 {
-	// Real GUID of Configs/Groups/GM29_Groups.conf (from its .conf.meta). If you ever move or
-	// recreate that config, update this to the new GUID shown in the .meta / Workbench.
+	// Must match the GUID in GM29_Groups.conf.meta.
 	[Attribute("{4F499D4957373C95}Configs/Groups/GM29_Groups.conf", desc: "29th predefined squad holder config")]
 	protected ResourceName m_sGM29GroupHolder;
 
@@ -29,9 +22,8 @@ modded class SCR_Faction
 	{
 		super.Init(owner);
 
-		// vanilla SCR_Faction.Init() early-returns in edit mode before it touches catalogs; injecting
-		// presets while the World Editor is open mutates the in-editor faction instances.
-		// Unconfirmed fix: reasoned from vanilla's guard, never seen fail or succeed.
+		// in the World Editor this would change the faction being edited. Unconfirmed fix: reasoned from
+		// vanilla's own guard in Init, never seen fail or succeed
 		if (SCR_Global.IsEditMode())
 			return;
 
@@ -41,8 +33,7 @@ modded class SCR_Faction
 	//------------------------------------------------------------------------------------------------
 	protected void InjectGM29Groups()
 	{
-		// vanilla's GetGroupRolePresetConfigs / IsGroupRolesConfigured deref this array with no
-		// null check, so it must exist even when the holder below fails to load
+		// vanilla reads this array without a null check, so it must exist even when the config does not load
 		if (!m_aGroupRolePresetConfigs)
 			m_aGroupRolePresetConfigs = {};
 
@@ -65,10 +56,9 @@ modded class SCR_Faction
 			if (!preset)
 				continue;
 
-			// Replace by role, do not append: every consumer resolves a role by taking the first preset that
-			// declares it (CreateNewGroup, GetGroupRoleName, IsLoadoutInGroup), and a campaign faction conf
-			// already ships ASSAULT/MECHANIZED/COMMANDER/RESERVES - so an appended 29th preset is dead config
-			// that silently applies vanilla's.
+			// Replace by role, never append: vanilla takes the first preset with the role, and campaign
+			// factions already have ASSAULT, MECHANIZED, COMMANDER and RESERVES, so an appended one would
+			// never be used.
 			int existingIdx = FindGroupPresetIndexByRole(preset.GetGroupRole());
 			if (existingIdx < 0)
 			{
@@ -76,15 +66,11 @@ modded class SCR_Faction
 				continue;
 			}
 
-			// re-running (mode/round restart) overwrites our own entry, so injection stays
-			// idempotent
 			m_aGroupRolePresetConfigs.Set(existingIdx, preset);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Role is the key rather than the group name: the name is what the 29th preset is trying to
-	//! set, so matching on it would never find the vanilla entry it needs to displace.
 	protected int FindGroupPresetIndexByRole(SCR_EGroupRole role)
 	{
 		for (int i = 0, count = m_aGroupRolePresetConfigs.Count(); i < count; i++)

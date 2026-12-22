@@ -1,22 +1,16 @@
 //------------------------------------------------------------------------------------------------
-//! Loaders for the Chungus shotguns, written against Chungus Core's API (a declared dependency).
-//! Chungus keeps a shotgun's load twice: the engine magazine holds a COUNT, and a script-side
-//! state holds which shell sits where (the pump's tube stack and chamber, the break action's
-//! barrels). The gun fires and shows what the script state says, so a seat that only sets the
-//! count fires the prefab's default shell whatever the player picked. These write both.
-//!
-//! An engine count of zero is never fielded on purpose: Chungus's engine deletes an empty
-//! internal magazine and the reload then has nothing to fill (the 1.0.46 empty-tube bug).
+//! Loaders for the Chungus shotguns, written against Chungus Core's API (a declared dependency). Chungus
+//! keeps a round count in the engine magazine and which shell sits where in script state. The gun fires what
+//! the script state says, so a loader that only sets the count fires the default shell: write both.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! Shared by the pump and the break action: one shell type per gun, the type the loaded mark
-//! names, as many as the gun holds or as the kit carries, whichever is fewer - or, under a custom
-//! load order, the shell RK29_LoadedPick.m_aSequence names per position.
+//! One shell type per gun, the one marked as loaded, or a shell per position under a custom load order
+//! (RK29_LoadedPick.m_aSequence).
 [BaseContainerProps()]
 class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 {
-	// shell prefab -> its authored m_eShotgunAmmoType, 0 = none authored / unreadable
+	// shell prefab -> its m_eShotgunAmmoType, 0 = none stated or unreadable
 	protected static ref map<ResourceName, int> s_mShellTypeCache = new map<ResourceName, int>();
 
 	//------------------------------------------------------------------------------------------------
@@ -38,13 +32,11 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The marked row while the kit carries any of it, else the default row, else the first row
-	//! carried. Asks for a full gun; the core clamps that to the row's count, which is the partial
-	//! load a short pick gets. Nothing carried at all = false: the gun keeps the tube it spawned
-	//! with rather than be seated empty (the group's budget floor keeps that from happening).
+	//! Asks for a full gun; the caller clamps that to what the kit carries. False when it carries nothing:
+	//! the gun keeps the shells it spawned with.
 	override bool PlanLoad(notnull RK29_LoadContext ctx)
 	{
-		// capacity counts the chambered round, as Chungus's m_iInternalMagCapacity does
+		// counts the chambered round, as Chungus's m_iInternalMagCapacity does
 		int room = RK29_LoadOrder.CapacityOf(ctx.m_sWeapon);
 		if (room <= 0)
 			return false;
@@ -59,17 +51,15 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A zero-round order (ClearUnfedMuzzles: no group on this kit feeds the gun - an override that
-	//! caps every shell at zero, or shells that do not load this session). Answered by leaving the
-	//! gun as it spawned, full of its default shell: the alternative is the engine-empty tube.
+	//! No group feeds the gun (RK29_ChamberOrders.ClearUnfedMuzzles). It is left as it spawned: Chungus
+	//! deletes an internal magazine whose engine count is zero, and a reload then has nothing to fill.
 	protected static bool IsZeroOrder(notnull RK29_SeatContext ctx)
 	{
 		return ctx.m_Order.m_iRounds <= 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The well's magazine on the copy that owns it, else null. SetAmmoCount is master-only; the
-	//! server's body and a client's local preview body both are.
+	//! Null on a proxy: SetAmmoCount only works on the copy that owns the magazine.
 	protected static BaseMagazineComponent OwnedTubeOf(notnull RK29_SeatContext ctx)
 	{
 		if (!ctx.m_Seated || !ctx.m_Weapon)
@@ -83,8 +73,7 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The shell type the order's prefab authors, read off the prefab; a type this gun's shell
-	//! config does not list, or none at all, falls to the gun's default shell.
+	//! A shell type this gun's shell config does not list falls to the gun's default shell.
 	protected static BCC_ShotgunAmmoType ShellTypeOf(notnull IEntity weapon, ResourceName shell)
 	{
 		int type = AuthoredShellType(shell);
@@ -109,7 +98,7 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Subclass-aware: the shell's component is matched through the type system, never by name.
+	//! Matches the shell's component through the type system, so a subclass counts too.
 	protected static int AuthoredShellType(ResourceName shell)
 	{
 		if (shell == ResourceName.Empty)
@@ -148,7 +137,6 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 }
 
 //------------------------------------------------------------------------------------------------
-//! M870, Ithaca 37, Auto-5: tube stack and chamber, through Chungus's own restore entry point.
 [BaseContainerProps()]
 class RK29_ChungusPumpLoader : RK29_ChungusShotgunLoader
 {
@@ -168,7 +156,6 @@ class RK29_ChungusPumpLoader : RK29_ChungusShotgunLoader
 			ctx.m_Weapon.FindComponent(BCC_PumpShotgunAnimationComponent));
 		if (pump)
 		{
-			// one in the chamber, the rest in the tube
 			array<BCC_ShotgunAmmoType> stack = {};
 			for (int i = rounds - 1; i >= 1; i--)
 			{
@@ -187,15 +174,14 @@ class RK29_ChungusPumpLoader : RK29_ChungusShotgunLoader
 				+ " type left to the gun", Type().ToString()), LogLevel.WARNING);
 		}
 
-		// SetInternalMagStack writes the count only where the magazine is the replication
-		// authority; this agrees with it there and covers a local preview body it may skip
+		// SetInternalMagStack writes the count only on the replication authority; a local preview body may
+		// need this
 		tube.SetAmmoCount(rounds);
 		return true;
 	}
 }
 
 //------------------------------------------------------------------------------------------------
-//! Double barrel: each barrel's shell, through Chungus's own restore entry point.
 [BaseContainerProps()]
 class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 {
@@ -215,8 +201,8 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 			ctx.m_Weapon.FindComponent(BCC_BreakActionAnimationComponent));
 		if (action)
 		{
-			// 8 bits per physical barrel, the low 6 the shell type, 0 = empty. A part load fills
-			// the barrels that fire first, in Chungus's own fire order
+			// 8 bits per barrel: the low 6 are the shell type, 0 = empty. A part load fills the barrels that
+			// fire first
 			int encoded = 0;
 			for (int pos = 0; pos < rounds; pos++)
 			{
@@ -239,7 +225,7 @@ class RK29_ChungusBreakActionLoader : RK29_ChungusShotgunLoader
 			if (ctx.m_iPlayerId > 0)
 				action.ClaimPicksForPlayer(ctx.m_iPlayerId);
 
-			// no barrel sets (0): the reload follows the sticky type, the shell fired first
+			// sets 0 = no shell set per barrel: the reload follows the sticky type, the shell fired first
 			action.RestoreSavedBarrelState(encoded, sets, ShellTypeAt(ctx, 0));
 		}
 		else

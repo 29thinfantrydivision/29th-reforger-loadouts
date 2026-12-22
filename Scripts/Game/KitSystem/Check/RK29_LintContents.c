@@ -4,9 +4,8 @@
 class RK29_LintContents
 {
 	//------------------------------------------------------------------------------------------------
-	//! Runs every kit's m_aContents as RK29_OfferBuilder.Build does and names what had no effect. A change may
-	//! miss on one kit and hit on the next - one override serves every side - so it is an error only
-	//! where it never hits.
+	//! Runs every kit's m_aContents as RK29_OfferBuilder.Build does; a change that hits on no kit is
+	//! reported.
 	static void VerifyContents(notnull RK29_LintRun run)
 	{
 		RK29_LintTally tally = new RK29_LintTally();
@@ -52,7 +51,6 @@ class RK29_LintContents
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The changes that named none of the kit's own lists, tried on what its guns and gear sets bring.
 	protected static void VerifyPulledContents(notnull RK29_OfferContext ctx,
 		notnull array<RK29_OverrideContents> changes, notnull array<string> stepIds,
 		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull RK29_LintTally tally)
@@ -102,7 +100,7 @@ class RK29_LintContents
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gun or gear set this session does not run may be the one a change is for.
+	//! A gun or gear set this session does not load may be the one a change is for.
 	protected static bool AnyPickUnloaded(notnull array<ref RK29_ResolvedGroup> kitLevel)
 	{
 		foreach (RK29_ResolvedGroup g : kitLevel)
@@ -221,7 +219,6 @@ class RK29_LintContents
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Silent where ComplainIfCannotAdd has already spoken.
 	protected static void TallyAdds(notnull RK29_OverrideContents change, string stepId,
 		notnull RK29_ContentsResult result, notnull RK29_LintTally tally)
 	{
@@ -256,8 +253,6 @@ class RK29_LintContents
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A shared override may name one start per side, so a name is wrong only where no kit using it
-	//! has that entry.
 	protected static void TallyStarts(notnull RK29_OverrideContents change, string stepId,
 		notnull RK29_ContentsResult result, notnull RK29_LintTally tally)
 	{
@@ -304,8 +299,7 @@ class RK29_LintContents
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The lists of that id that the guns and gear sets of a kit bring, each as far as
-	//! its gun can take it, before any m_aContents.
+	//! Each list as far as its gun can take it, before any m_aContents.
 	protected static void CollectPulledLists(notnull RK29_OfferContext ctx, string listId,
 		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{

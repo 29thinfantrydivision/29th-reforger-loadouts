@@ -1,12 +1,10 @@
 //------------------------------------------------------------------------------------------------
-//! What a gun or an attachment prefab says about itself: wells, seats, what is on it and what it mounts.
-//! 
-//! Do not factor the repeated three-line prefab loads into a helper that returns the source. The Resource is
-//! what keeps the prefab alive, so a helper hands back a source in freed memory that reads as declaring nothing.
+//! What a gun or an attachment prefab says about itself: wells, seats, what is on it, what it mounts. Do not
+//! move the repeated prefab load into a helper that returns the source: the Resource keeps the prefab alive,
+//! so the source would point at freed memory and read as declaring nothing.
 //------------------------------------------------------------------------------------------------
 class RK29_GunFacts
 {
-
 	protected static ref map<ResourceName, ResourceName> s_mDefaultMagCache = new map<ResourceName, ResourceName>();
 	protected static ref map<ResourceName, ref array<string>> s_mWellsCache = new map<ResourceName, ref array<string>>();
 	protected static ref map<ResourceName, ref array<string>> s_mSeatedWellsCache = new map<ResourceName, ref array<string>>();
@@ -19,16 +17,9 @@ class RK29_GunFacts
 	protected static ref map<ResourceName, string> s_mWeaponSlotTypeCache = new map<ResourceName, string>();
 
 	//------------------------------------------------------------------------------------------------
-	//! True when the weapon is known not to take this attachment. A prefab that cannot be read
-	//! answers false - an unreadable resource must never silently empty a picker column.
-	//!
-	//! The offer-side shell over MountFits (RK29_AttachmentPass.FindSeatFor is the apply-side one). It
-	//! reads the weapon prefab's own merged tree, so slots on a mounted sub-entity (a UGL's own
-	//! rail) are invisible here; the live search looks deeper on purpose, so it may seat something
-	//! this never promised but can never refuse something it did.
-	//!
-	//! Three refusals: no seat fits, something on the gun obstructs it, or something required is
-	//! absent - the engine enforces the last two in WeaponAttachmentsStorageComponent.CanStoreItem.
+	//! True only when the weapon is known to refuse it: an unreadable prefab answers false, or it would
+	//! silently empty a picker column. RK29_AttachmentPass.FindSeatFor also looks inside mounted parts, so
+	//! the dress may seat what this refuses, but never refuses a seat this found.
 	static bool WeaponRejectsAttachment(ResourceName weapon, ResourceName attachment)
 	{
 		if (weapon == ResourceName.Empty || attachment == ResourceName.Empty)
@@ -44,8 +35,6 @@ class RK29_GunFacts
 		if (!MountsAnywhereOn(weapon, attachment))
 			return true;
 
-		// obstruction and prerequisite rules against what this weapon's prefab already carries -
-		// same body the legality pass runs over a kit's picked set
 		bool missing;
 		string type;
 		return AttachmentIllegalGiven(MountedTypesOf(weapon), attachment, missing, type);
@@ -60,16 +49,9 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The prerequisite and obstruction rules, against a mounted set the caller supplies - the
-	//! weapon prefab's own for WeaponRejectsAttachment, the set a kit's picks will build for the
-	//! legality pass. Attachments declare both lists on one
-	//! SCR_WeaponAttachmentObstructionAttributes, so nobody maintains a list of exceptions.
-	//!
-	//! Exact type match, not MountFits, on both halves: this asks whether a named part is on the
-	//! gun, and letting a subclass answer for its base would invent a rule the data does not make.
-	//!
-	//! Out-params carry which type and which way round, never a sentence. outType "" and outMissing
-	//! false on a false return.
+	//! What the attachment requires and what obstructs it, against the `mounted` types; the engine enforces
+	//! both in WeaponAttachmentsStorageComponent.CanStoreItem. Exact types, not MountFits: the question is
+	//! whether that very part is on the gun. outType is the type at fault, outMissing says it is absent.
 	static bool AttachmentIllegalGiven(notnull array<string> mounted, ResourceName attachment,
 		out bool outMissing, out string outType)
 	{
@@ -100,14 +82,9 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The attachment-to-slot compatibility rule, and the only one in the mod. A slot names the
-	//! loosest mount it accepts; an attachment names its own, which may be a subclass of that - RHS
-	//! types the M40's rail AttachmentOpticsRIS1913 and its scopes AttachmentOpticsRIS1913Short, and
-	//! the engine mounts them fine. So ask the type system, never compare spellings. Prefix matching
-	//! is wrong too: AttachmentOpticsDovetailUK59 inherits straight from AttachmentOptics.
-	//!
-	//! Spelling equality is tested before ToType() on purpose: a class the script type system does
-	//! not know resolves to no typename, and two identical spellings still have to match.
+	//! The one rule for what fits a slot. A mount may be a subclass of the slot's (RHS rails take RIS1913,
+	//! scopes are RIS1913Short), so never compare spellings or prefixes. Equal names are tested first because
+	//! ToType() finds nothing for a class the script type system does not know.
 	static bool MountFits(string attachType, string slotType)
 	{
 		if (attachType == slotType)
@@ -122,10 +99,6 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which of the weapon's declared seat types this attachment answers. Weapon-relative on
-	//! purpose: one group may legitimately offer a carry-handle sight and an AK dovetail sight that
-	//! never fit the same gun. RK29_LintAttachments.VerifyAttachmentSeats compares these lists to catch a
-	//! group whose entries fill disjoint seats - the one incoherence a derived seat cannot repair.
 	static void SeatsTakenOn(ResourceName weapon, ResourceName attachment, notnull array<string> outSeats)
 	{
 		outSeats.Clear();
@@ -148,7 +121,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Never null - an unreadable prefab caches an empty list.
+	//! Never null: an unreadable prefab gives an empty list.
 	protected static array<string> ObstructedTypesOf(ResourceName attachment)
 	{
 		LoadAttachmentRules(attachment);
@@ -163,9 +136,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One read fills both rule lists - they are authored side by side on the same
-	//! SCR_WeaponAttachmentObstructionAttributes. The two caches are written together and only
-	//! together, which is what lets the obstructed one answer the "already loaded?" question.
+	//! Fills both caches together, so finding an entry in one means the other has it too.
 	protected static void LoadAttachmentRules(ResourceName attachment)
 	{
 		array<string> cached = s_mObstructedCache.Get(attachment);
@@ -190,9 +161,8 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What is actually seated on the weapon by its prefab, not the slots it merely offers: an
-	//! AK-74N declares an empty GP-25 slot, the grenadier's rifle the same slot with a launcher in
-	//! it, and only the second obstructs anything.
+	//! What the prefab has seated, not the slots it offers: an empty GP-25 slot obstructs nothing, one with a
+	//! launcher in it does.
 	static array<string> MountedTypesOf(ResourceName weapon)
 	{
 		array<string> types = s_mMountedCache.Get(weapon);
@@ -215,8 +185,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The part the weapon prefab already has on a seat any of these mounts would take. Empty when
-	//! every such seat is bare.
+	//! The part already on a seat any of these mounts fits. Empty when all of those are bare.
 	static ResourceName StandardPartFor(ResourceName weapon, notnull array<string> mounts)
 	{
 		LoadFilledSeats(weapon);
@@ -279,7 +248,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Seat type and seated part, index-paired. A bare seat is left out.
+	//! Seat type and seated part, by the same index. A bare seat is left out.
 	protected static void WalkFilledSeats(BaseContainer c, notnull array<string> outSeats,
 		notnull array<ResourceName> outParts, int depth)
 	{
@@ -314,8 +283,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Both rule arrays out of one recursion. Neither is descended into: its members are the
-	//! AttachmentType classes, so recursing finds nothing while costing the walk.
+	//! Does not descend into the two lists: their members are type classes, with nothing inside.
 	protected static void WalkAttachmentRules(BaseContainer c, notnull array<string> outObstructed,
 		notnull array<string> outRequired, int depth)
 	{
@@ -368,8 +336,6 @@ class RK29_GunFacts
 			array<string> seatedTypes = AttachTypesOf(seated);
 			foreach (string t : seatedTypes)
 			{
-				// guarded as WalkSeatedWells guards: the walk reaches one seated prefab down more
-				// than one var, and a type listed twice is still one seat
 				if (!outTypes.Contains(t))
 					outTypes.Insert(t);
 			}
@@ -389,8 +355,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A weapon's slots and an attachment's own mount are the same AttachmentType classes, which is
-	//! what makes intersecting the two sides meaningful.
+	//! A weapon's slot types, or an attachment's own mount: the same classes, so the two can be compared.
 	static array<string> AttachTypesOf(ResourceName prefab)
 	{
 		array<string> types = s_mWeaponAttachTypeCache.Get(prefab);
@@ -504,9 +469,8 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Wells of prefabs seated in this weapon's slots, not the weapon's own. The M203 is not a
-	//! component of the rifle - the rifle authors an AttachmentSlot whose default Prefab is
-	//! UGL_M203_short, and the 40mm well lives in that file.
+	//! The wells of what is seated on the weapon. An M203 is no component of the rifle: the rifle names its
+	//! prefab in a slot, and the 40mm well is in that file.
 	static array<string> SeatedWellsOf(ResourceName weapon)
 	{
 		array<string> wells = s_mSeatedWellsCache.Get(weapon);
@@ -558,9 +522,8 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! MagazineWell class names a weapon prefab accepts, across all its muzzles. A prefab that
-	//! cannot be read answers empty but is NOT cached: an unreadable resource must never be
-	//! remembered as a gun with no well (PresentsNoWell reads the cache to tell the two apart).
+	//! The well classes of all its muzzles. An unreadable prefab answers empty but is not cached, which is
+	//! how PresentsNoWell tells it from a gun with no well.
 	static array<string> WellsOf(ResourceName weapon)
 	{
 		array<string> wells;
@@ -583,9 +546,8 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! True only for a prefab that was read and has no magazine well (the M72, whose rocket is not
-	//! a magazine). An unreadable prefab answers false, so a caller that would skip a safeguard
-	//! for a well-less gun keeps the safeguard where the truth is unknown.
+	//! True only for a prefab that was read and has no well, such as the M72. An unreadable one answers
+	//! false, so a caller keeps its safeguard.
 	static bool PresentsNoWell(ResourceName weapon)
 	{
 		return WellsOf(weapon).IsEmpty() && s_mWellsCache.Contains(weapon);
@@ -613,7 +575,7 @@ class RK29_GunFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The weapon prefab's own authored magazine (MagazineTemplate, merged view), cached.
+	//! The MagazineTemplate of the weapon's own prefab.
 	static ResourceName DefaultMagOf(ResourceName weapon)
 	{
 		if (weapon == ResourceName.Empty)

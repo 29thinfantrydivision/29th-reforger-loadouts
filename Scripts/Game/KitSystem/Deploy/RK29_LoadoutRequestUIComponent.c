@@ -1,11 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! Deploy-menu row identity for "Current Kit" - icon and label - and the list rebuild that makes
-//! the row exist. Vanilla builds a row's icon from its resource prefab
-//! (SCR_EditableCharacterComponent m_UIInfo), which for a picker-only kit is the side's shared
-//! body, so a stashed medic drew the rifleman's icon; the label is the loadout's name, so every
-//! kit read "Current Kit". Every other row is left to vanilla: its resource is its kit.
+//! Icon and name of the Current Kit deploy row, and the list rebuild that makes the row appear. Vanilla reads
+//! the icon off the row's prefab, which is the side's shared body, so every kit would look the same.
 //------------------------------------------------------------------------------------------------
-
 modded class SCR_LoadoutRequestUIComponent
 {
 	//------------------------------------------------------------------------------------------------
@@ -18,13 +14,9 @@ modded class SCR_LoadoutRequestUIComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Row label, stamped over vanilla's after the fact. GetLoadoutName() cannot be the hook: it is
-	//! the loadout's identity, matched on by the kit manager and shared by every player on the
-	//! machine, while a Current Kit row is per player and side. All four callers below are
-	//! load-bearing; none duplicates another (HandlerAttached writes m_wExpandButtonName directly;
-	//! RequestPlayerLoadout reaches SetLoadoutPreview, which self-skips on keyboard;
-	//! SetLoadoutPreview writes all three and is the hover handler; RefreshLoadoutPreview writes
-	//! m_wLoadoutName again after it).
+	//! Writes the kit's name over vanilla's. Not done in GetLoadoutName(): that is the loadout's identity,
+	//! and one object serves every player. Each of the four callers follows a vanilla write of its own, so
+	//! none can go.
 	protected void RK29_StampRowName(SCR_BasePlayerLoadout loadout)
 	{
 		string label = RK29_StashedLoadoutUIInfo.ResolveName(loadout);
@@ -44,8 +36,8 @@ modded class SCR_LoadoutRequestUIComponent
 	{
 		super.HandlerAttached(w);
 
-		// vanilla's HandlerAttached bails out before assigning m_PlyLoadoutComp when the world has no
-		// loadout manager or player controller yet, and GetPlayerLoadout() derefs it unguarded
+		// vanilla returns early without a loadout manager or player controller, and GetPlayerLoadout() uses
+		// m_PlyLoadoutComp unchecked
 		if (!m_PlyLoadoutComp)
 			return;
 
@@ -60,8 +52,7 @@ modded class SCR_LoadoutRequestUIComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Mirrors vanilla's own two gates. Without them a hover would relabel the row on mouse and
-	//! keyboard, where vanilla deliberately leaves the preview - and its name - alone.
+	//! After keyboard input vanilla leaves the preview alone, so the name must stay too.
 	override protected void SetLoadoutPreview(SCR_BasePlayerLoadout loadout)
 	{
 		super.SetLoadoutPreview(loadout);
@@ -79,8 +70,7 @@ modded class SCR_LoadoutRequestUIComponent
 	//------------------------------------------------------------------------------------------------
 	override void RefreshLoadoutPreview()
 	{
-		// vanilla's first line reads m_PlyLoadoutComp unguarded, and it is null whenever the
-		// handler attached before the player controller existed
+		// vanilla uses m_PlyLoadoutComp unchecked, and it is null if there was no player controller on attach
 		if (!m_PlyLoadoutComp)
 			return;
 
@@ -89,9 +79,8 @@ modded class SCR_LoadoutRequestUIComponent
 		SCR_BasePlayerLoadout loadout = m_PlyLoadoutComp.GetLoadout();
 		RK29_StampRowName(loadout);
 
-		// SetLoadoutPreview() is also the gallery's hover handler, so it early-returns while the last
-		// input was the keyboard; RefreshLoadoutPreview() reuses it for an explicit refresh and inherits
-		// the guard, leaving the mannequin on the previous kit
+		// SetLoadoutPreview() is also the hover handler and ignores the call after keyboard input, which
+		// would leave the previous kit on the mannequin
 		InputManager inputManager = GetGame().GetInputManager();
 		if (!inputManager || inputManager.GetLastUsedInputDevice() != EInputDeviceType.KEYBOARD)
 			return;
@@ -105,12 +94,9 @@ modded class SCR_LoadoutRequestUIComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Rebuild the loadout gallery against IsLoadoutAvailableClient() as it reads now. Vanilla runs
-	//! ShowAvailableLoadouts() on menu open, faction change and group change only, so a loadout that
-	//! becomes available while the menu is up never gets a row, and an existing row's icon is read
-	//! once in SCR_LoadoutButton.SetLoadout(). Deliberately not a call to ShowAvailableLoadouts():
-	//! its tail re-requests a loadout and prefers the arsenal entry, taking the kit just applied
-	//! straight back off the player.
+	//! Vanilla builds the rows only on menu open, faction change and group change, so one that becomes
+	//! available later never shows. Do not call ShowAvailableLoadouts() instead: it ends by requesting a
+	//! loadout, which can take the new kit off the player.
 	void RK29_RefreshLoadoutList()
 	{
 		if (!m_LoadoutManager || !m_LoadoutSelector || !m_PlyFactionAffilComp || !m_PlyLoadoutComp)
@@ -120,7 +106,6 @@ modded class SCR_LoadoutRequestUIComponent
 		if (!faction)
 			return;
 
-		// same source split vanilla uses: group-scoped roles when the faction configures them
 		SCR_AIGroup group;
 		if (m_PlayerControllerGroupComponent)
 			group = m_PlayerControllerGroupComponent.GetPlayersGroup();
@@ -139,7 +124,6 @@ modded class SCR_LoadoutRequestUIComponent
 				m_LoadoutSelector.AddItem(loadout, true);
 		}
 
-		// ClearAll took the highlight with the button that carried it
 		SCR_BasePlayerLoadout assigned = m_PlyLoadoutComp.GetLoadout();
 		if (assigned)
 			m_LoadoutSelector.SetSelected(assigned);

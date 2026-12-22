@@ -38,7 +38,7 @@ class RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every tag this gear brings to a row in list `g`, null for a row in no list.
+	//! `g` is the list the row is in, null for none.
 	void CollectTags(RK29_ResolvedGroup g, notnull array<string> outTags)
 	{
 		RK29_KitTags.AddAll(m_aTags, outTags);
@@ -196,7 +196,7 @@ class RK29_Versions
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The versions `g` offers of the gear `chosen` is one of, `chosen` itself included even blocked.
+	//! `chosen` is among them even when it is blocked.
 	static void VersionsIn(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry chosen,
 		notnull array<RK29_ResolvedEntry> outVersions)
 	{
@@ -209,8 +209,8 @@ class RK29_Versions
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Leaves one row a family, at the place of its first: the one picked, else the main one, else
-	//! any that is not blocked.
+	//! Leaves one row a family, at the place of its first: the one picked, else the main one, else any that
+	//! is not blocked.
 	static void Collapse(notnull array<RK29_ResolvedEntry> rows, RK29_ResolvedEntry current)
 	{
 		map<string, int> placed = new map<string, int>();

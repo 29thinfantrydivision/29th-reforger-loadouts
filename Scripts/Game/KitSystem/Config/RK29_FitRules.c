@@ -103,7 +103,7 @@ class RK29_FitRuleIndex
 {
 	static const string GROUP = "group.";
 
-	// own the attachment groups' lists, which the map only points at
+	// owns the attachment groups' lists; the map only points at them
 	protected ref array<ref RK29_GearList> m_aGroupLists = {};
 	protected ref map<string, RK29_GearList> m_mLists = new map<string, RK29_GearList>();
 	protected ref array<ref RK29_IndexedFitRule> m_aRules = {};

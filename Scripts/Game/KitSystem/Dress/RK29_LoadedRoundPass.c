@@ -4,12 +4,9 @@
 class RK29_LoadedRoundPass
 {
 	//------------------------------------------------------------------------------------------------
-	//! Seats the chosen loaded rounds. The loaded round is an ordinary entity in the muzzle's
-	//! magazine-well slot (vanilla's arsenal swaps it exactly this way): delete what the prefab
-	//! spawned, spawn the choice into the same slot. A pick with an empty prefab is the delete half
-	//! alone - a freshly spawned weapon arrives with its authored magazine in the well, so doing
-	//! nothing leaves a round behind; against an already-empty muzzle it is a no-op. One weapon can
-	//! take two picks, each stating its own destination: the magazine and the underbarrel grenade.
+	//! The loaded round is an entity in the muzzle's magazine slot: delete it and spawn the chosen one there.
+	//! A pick with an empty prefab only deletes, because a fresh weapon arrives with its prefab's magazine.
+	//! One gun can have two picks, the magazine and the underbarrel grenade.
 	static void SeatLoadedMags(notnull RK29_DressPass pass,
 		notnull map<int, ref array<ref RK29_LoadedPick>> loadedMags)
 	{
@@ -21,13 +18,12 @@ class RK29_LoadedRoundPass
 			IEntity weapon;
 			if (!pass.m_mGuns.Find(slotIdx, weapon) || !weapon)
 			{
-				// the resolve already took this round out of the spares - the log is the only witness
+				// the round is already off the spares, so only the log shows it
 				pass.Note(string.Format("[RK29] loaded magazine skipped - no weapon in slot %1",
 					slotIdx), LogLevel.WARNING);
 				continue;
 			}
 
-			// a weapon's own storage holds both its attachment slots and its magazine wells
 			BaseInventoryStorageComponent storage = BaseInventoryStorageComponent.Cast(
 				weapon.FindComponent(BaseInventoryStorageComponent));
 			if (!storage)
@@ -46,13 +42,11 @@ class RK29_LoadedRoundPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One pick into one muzzle: find the well the pick names, empty it, seat the choice. `storage`
-	//! is the weapon's own, holding attachment slots and magazine wells alike; an underbarrel pick is
-	//! usually answered by a storage on the launcher, so the destination is resolved per pick.
+	//! `storage` is the weapon's own, with its attachment slots and magazine wells; an underbarrel round
+	//! usually goes into the launcher's.
 	protected static void SeatOnePick(notnull RK29_DressPass pass, notnull IEntity weapon,
 		notnull BaseInventoryStorageComponent storage, notnull RK29_LoadedPick pick)
 	{
-		// "empty this muzzle", not "no instruction" - the targeting below is the same either way
 		bool clearOnly = pick.m_sPrefab == ResourceName.Empty && !pick.m_Loader;
 
 		BaseInventoryStorageComponent destStorage = storage;
@@ -64,7 +58,6 @@ class RK29_LoadedRoundPass
 
 		if (!magSlot)
 		{
-			// an order to empty a muzzle this weapon does not have is already satisfied
 			if (clearOnly)
 				return;
 			if (pick.m_bUnderbarrel)
@@ -78,7 +71,7 @@ class RK29_LoadedRoundPass
 			return;
 		}
 
-		// the gun's own loader seats its order its own way; nothing is deleted or spawned here
+		// the gun's own loader seats its order; nothing is deleted or spawned here
 		if (pick.m_Loader)
 		{
 			RK29_SeatContext ctx = new RK29_SeatContext();
@@ -94,11 +87,11 @@ class RK29_LoadedRoundPass
 		}
 
 		IEntity seated = magSlot.GetAttachedEntity();
-		// remembered so a replacement the well refuses does not leave the gun empty
+		// goes back in if the well refuses the new one, or the gun is empty and the spares one short
 		ResourceName seatedPrefab = RK29_PrefabName.Of(seated);
 		if (seated)
 		{
-			// never asked of a clear: an occupant that cannot name itself must not read as a match
+			// never for a clear: an occupant with no prefab name must not read as a match
 			if (!clearOnly && seatedPrefab == pick.m_sPrefab)
 				return;
 
@@ -113,7 +106,6 @@ class RK29_LoadedRoundPass
 
 		pass.Note(string.Format("[RK29] loaded magazine did not seat in %1: %2",
 			RK29_PrefabName.FileOf(weapon), pick.m_sPrefab), LogLevel.WARNING);
-		// the round it came with goes back: the spares are already short by one
 		if (seatedPrefab != ResourceName.Empty
 			&& pass.SpawnInto(seatedPrefab, destStorage, magSlot.GetID()))
 			pass.Note(string.Format("[RK29] restored %1 into %2 instead",
@@ -121,8 +113,7 @@ class RK29_LoadedRoundPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first slot whose container is a muzzle rather than an attachment point - vanilla's own
-	//! test for a magazine well.
+	//! The first slot whose container is a muzzle, which is vanilla's own test for a magazine well.
 	protected static InventoryStorageSlot FindMuzzleSlot(BaseInventoryStorageComponent storage)
 	{
 		if (!storage)
@@ -140,9 +131,8 @@ class RK29_LoadedRoundPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The weapon's own magazine well. On an M203/GP-25 rifle the launcher is a separate attached
-	//! entity with its own muzzle, so the rifle's well is the one whose muzzle component the rifle
-	//! owns - which keeps a rifle magazine out of a 40mm tube. Falls back to the first muzzle slot.
+	//! The well whose muzzle the weapon itself owns. An M203 or GP-25 is an attached entity with its own
+	//! muzzle, and a rifle magazine must not go into it.
 	protected static InventoryStorageSlot FindOwnMuzzleSlot(notnull IEntity weapon, BaseInventoryStorageComponent storage)
 	{
 		if (!storage)
@@ -161,10 +151,8 @@ class RK29_LoadedRoundPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The underbarrel launcher's chamber, and the storage owning it (`outStorage`, usually not the
-	//! host's). An integral launcher registers its muzzle-in-magazine slot onto the host, so that is
-	//! looked for first; otherwise the first attachment with a muzzle-parented slot - only a
-	//! launcher has one.
+	//! `outStorage` is usually the launcher's, not the weapon's. An integral launcher puts its chamber slot
+	//! on the weapon, so that is tried first; else the first attachment with a muzzle.
 	protected static InventoryStorageSlot FindUnderbarrelMuzzleSlot(
 		notnull BaseInventoryStorageComponent weaponStorage, out BaseInventoryStorageComponent outStorage)
 	{

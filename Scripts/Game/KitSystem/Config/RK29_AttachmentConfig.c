@@ -1,7 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Attachment catalog - Configs/KitSystem/Catalogs/RK29_Attachments.conf. The attachments, and the
-//! groups they are handed out in. A side has the groups its roster names, one by one or by a shared
-//! list; which gun takes one is read from the prefabs, never authored.
+//! The attachments and the groups they are handed out in (Configs/KitSystem/Catalogs/RK29_Attachments.conf).
+//! Which gun takes one is read from the prefabs, never authored; RK29_FitRules.conf only takes some away.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------

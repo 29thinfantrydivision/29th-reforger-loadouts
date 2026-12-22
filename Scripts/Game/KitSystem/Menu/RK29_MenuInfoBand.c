@@ -1,6 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! The right-hand band: weight, traits and saved kits. The only column that is about the player as
-//! well as the kit, and the only one holding a store of its own - the preset staleness cache.
+//! The right-hand band: weight, traits and saved kits.
 //------------------------------------------------------------------------------------------------
 class RK29_MenuInfoBand : RK29_MenuPanel
 {
@@ -40,14 +39,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		m_SavedKits.ForgetRows();
 	}
 
-	//============================================================================================
-	// Kit info
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
-	//! The band on the right of the columns: weight, then traits, then saved kits. Weight is the sum
-	//! of the current picks, so the whole band is rebuilt from AfterPickChanged as well as on a kit
-	//! change, and it leads so it does not ride below a trait list of varying length. Each section
-	//! stamps nothing when it has nothing to say, header included.
 	void BuildInfoPanel()
 	{
 		if (!m_wColInfo)
@@ -62,25 +54,20 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		if (!kit)
 			return;
 
-		// Weight first: it pins the one number that moves on every pick to the top of the band, where it
-		// stands in the same place on every kit
+		// first, so that it stands in the same place on every kit
 		BuildWeightSection();
 
 		RK29_ResolvedKit resolved = m_Edit.Resolved();
 		if (resolved && resolved.m_Kit.m_aTraits)
 			BuildTraitSection(resolved.m_Kit);
 
-		// Last, and below traits: the only section about the player rather than the kit, and the only one
-		// that grows - a band whose top half moved would put weight somewhere new on every save
+		// last, because it is the one section that grows
 		m_SavedKits.Build(m_wColInfo, kit);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the kit weighs, as one plain row; stated, never asked. It is a measurement, not a sum:
-	//! pricing each prefab and adding the buckets up got flares, the M72 family and the radios wrong.
-	//! RK29_KitWeight.LiveTotal asks the dressed preview body vanilla's own
-	//! GetTotalWeightOfAllStorages. Order is load-bearing: the body must already wear the current
-	//! picks. No body means no row, header included; reading low by one item's mass is a dress fault.
+	//! Measured on the dressed body: adding up prefab weights got flares, the M72s and the radios wrong. So the
+	//! body must already wear the current picks. No body, no row.
 	protected void BuildWeightSection()
 	{
 		float total = RK29_KitWeight.LiveTotal(m_Menu.Mannequin().Body());
@@ -96,8 +83,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		RK29_MenuRowKit.TrimRowColumns(row);
 		RK29_WidgetUtil.SetText(row, "RowName", RK29_KitWeight.WeightLabel(total));
 
-		// the number is what fits; anything the dress could not place is not in it, so the row goes
-		// red and names the overflow until the picks fit again
+		// what did not fit is not in the number
 		array<ResourceName> dropped = m_Menu.Mannequin().Dropped();
 		if (!dropped || dropped.IsEmpty())
 			return;
@@ -105,12 +91,11 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		TextWidget name = TextWidget.Cast(row.FindAnyWidget("RowName"));
 		if (name)
 			name.SetColor(UIColors.WARNING);
-		// one item per line as authored: a long round name must not be cut by the tip's budget
+		// already one item a line: the tip must not break a long name
 		Tip(row, OverflowTipOf(dropped), false, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "Does not fit:" then one "2x Bandage" line per item name, in drop order.
 	protected static string OverflowTipOf(notnull array<ResourceName> dropped)
 	{
 		array<string> lines = {};
@@ -123,8 +108,6 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! NONE is the enum's "unset" rather than a qualification, so it is counted out before the header
-	//! is stamped: a kit whose only entry is NONE has no traits to caption.
 	protected void BuildTraitSection(notnull RK29_KitStruct kit)
 	{
 		array<RK29_ETrait> shown = {};
@@ -144,9 +127,6 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One trait, stated and never asked - no click handler, no bookkeeping slot. What it carries is
-	//! hover text saying what the qualification does, the one thing the name alone cannot say. The
-	//! tip hangs on the row's own button, the deepest widget the cursor answers with here.
 	protected void StampTraitRow(RK29_ETrait trait)
 	{
 		Widget row = GetGame().GetWorkspace().CreateWidgets(TRAIT_ROW_LAYOUT, m_wColInfo);
@@ -155,8 +135,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 
 		RK29_WidgetUtil.SetText(row, "RowName", RK29_Traits.TitleOf(trait));
 
-		// a trait this menu has no words for yet still gets a tip naming itself - a hover answered with
-		// nothing reads as text that failed to load
+		// no words for it yet: its own name, or nothing would show on hover
 		string description = RK29_Traits.DescriptionOf(trait);
 		if (description == "")
 			description = RK29_Traits.TitleOf(trait);
@@ -174,8 +153,7 @@ class RK29_MenuInfoBand : RK29_MenuPanel
 		if (!icon)
 			return;
 
-		// a texture that failed to load must leave RowIcon hidden rather than show a blank square -
-		// SCR_FactionPlayerList makes the same pair of moves on its own icons
+		// a texture that did not load would show as a blank square
 		icon.SetVisible(icon.LoadImageTexture(0, texture));
 	}
 }

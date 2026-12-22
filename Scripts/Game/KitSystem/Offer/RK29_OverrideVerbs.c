@@ -3,10 +3,6 @@
 //------------------------------------------------------------------------------------------------
 class RK29_OverrideVerbs
 {
-	//============================================================================================
-	// Override
-	//============================================================================================
-
 	//------------------------------------------------------------------------------------------------
 	static void ApplyContents(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
 	{
@@ -33,7 +29,7 @@ class RK29_OverrideVerbs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What went wrong is returned for RK29_KitLint, never printed here.
+	//! What went wrong is returned for the lint, never printed here.
 	static RK29_ContentsResult ApplyContentsChange(notnull RK29_OfferContext ctx,
 		notnull RK29_OverrideContents change, notnull array<ref RK29_ResolvedGroup> groups)
 	{
@@ -56,8 +52,7 @@ class RK29_OverrideVerbs
 			}
 		}
 
-		// settled on what is left before anything is added, or an added row the list happens to name
-		// would take over
+		// before anything is added, or an added row the start list happens to name would take over
 		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
 		if (adds && g.IsAttachmentGroup())
 		{
@@ -197,8 +192,7 @@ class RK29_OverrideVerbs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Doctrine in list order: adjusts assign rather than merge, so the last statement wins - which
-	//! is the one nearest the kit.
+	//! In list order: an adjust assigns, so the last one wins.
 	static void ApplyOverrides(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		foreach (RK29_Override p : ctx.m_aOverrides)
@@ -221,8 +215,6 @@ class RK29_OverrideVerbs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One adjustment over whatever groups it is handed - a kit's whole offer, or one gear set's
-	//! own groups when a variant's adjustments run (OfferGearSetGroups).
 	static void ApplyAdjust(notnull RK29_OverrideAdjust adj,
 		notnull array<ref RK29_ResolvedGroup> groups)
 	{
@@ -236,7 +228,7 @@ class RK29_OverrideVerbs
 		{
 			if (adj.m_iBudget >= 0)
 				g.m_iBudget = adj.m_iBudget;
-			// a kit that lowered the budget must not be left with a floor above it
+			// a kit that lowered the budget must not be left with a minimum above it
 			g.ClampBudgetMin();
 			return;
 		}

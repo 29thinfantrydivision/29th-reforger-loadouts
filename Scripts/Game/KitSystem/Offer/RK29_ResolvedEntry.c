@@ -1,37 +1,34 @@
 //------------------------------------------------------------------------------------------------
-//! Post-override view of one entry. m_Def is the catalog object and is never mutated - the
-//! numbers overrides adjust live here as copies.
+//! One entry as a kit is offered it, overrides applied. m_Def is the shared catalog object and is never
+//! changed; the numbers here are copies.
 class RK29_ResolvedEntry
 {
-	//! No request, however built, turns into an absurd number of entities, whatever the config forgot.
+	//! No request, however it was built, gets more than this.
 	static const int COUNT_HARD_CEILING = 100;
 
-	//! A row that states no m_iMax takes twice what it carries, the ratio the config uses itself...
+	//! A row without an m_iMax may take twice what it carries, and never less than COUNT_IMPLIED_FLOOR, or an
+	//! extra that starts at zero could not be taken.
 	protected static const int COUNT_IMPLIED_FACTOR = 2;
 
-	//! ...and never less than this, or an optional extra that starts at zero could not be taken.
 	protected static const int COUNT_IMPLIED_FLOOR = 4;
 
 	string m_sId;
 	bool m_bDefault;
 	ref RK29_ChoiceEntryBase m_Def;
-	ResourceName m_sPrefab;             // what it issues to this side, empty where nothing states it
-	RK29_GearDef m_Gear;                // the catalog gear it hands out, null for a row that names none
-	RK29_AttachmentDef m_Attachment;    // the same when that is an attachment, else null
+	ResourceName m_sPrefab;
+	RK29_GearDef m_Gear;                // null for a row that names no catalog gear
+	RK29_AttachmentDef m_Attachment;    // m_Gear, when that is an attachment
 	int m_iMin;
 	int m_iDefault;
-	//! -1 = uncapped. Only ITEM entries copy a cap.
+	//! -1 = not stated, see Ceiling().
 	int m_iMax = -1;
 	int m_iCost = 1;
 
-	//! The garment type or catalog list this entry came from; empty for the group's own. An exclusion
-	//! naming that type or list reaches only these - RK29_OfferPath.TargetReaches.
+	//! The garment type or added list this entry came from, "" for the group's own (TargetReaches).
 	string m_sFromGroup;
 
-	//! Set by EnforceAttachmentLegality: the entry stays in the offer and on screen, marked rather
-	//! than removed. Stored as who, not as a sentence - the menu writes the wording. Empty
-	//! m_sBlockedGroup means the weapon itself is the reason (a welded-on M203), so there is no
-	//! row to point at.
+	//! A blocked entry stays on screen, greyed. m_sBlockedGroup says what is in the way, "" when it is the
+	//! gun itself, such as a welded-on M203.
 	bool m_bBlocked;
 	bool m_bBlockedMissing;   // true = it needs something absent; false = something present is in the way
 	string m_sBlockedGroup;
@@ -40,9 +37,8 @@ class RK29_ResolvedEntry
 	bool m_bByRule;
 	int m_iBlockedMoreThan;   // how many of the culprit it takes, 0 = one is enough
 
-	//! The exclusions taking this entry can fire, null when none. Filled whether or not one
-	//! is firing - the player must see the consequence before the click, so it cannot be
-	//! derived from what is already blocked.
+	//! The exclusions taking this entry can fire, null for none. Filled whether or not one fires, so that the
+	//! player is warned before the click.
 	ref array<ref RK29_Exclusion> m_aExcludes;
 
 	//------------------------------------------------------------------------------------------------
@@ -80,7 +76,6 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The count an entry cannot be stepped below - a negative authored minimum means none.
 	int Floor()
 	{
 		if (m_iMin < 0)
@@ -89,9 +84,8 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Three rules in order: an authored m_iMax wins; an entry authoring none gets one implied from
-	//! what it carries; the hard ceiling caps both. the one funnel every count passes through - the
-	//! menu's steppers and the server's resolve both read it, so the two cannot disagree.
+	//! An m_iMax wins, else one is implied; COUNT_HARD_CEILING caps both. The menu's steppers and the server
+	//! both ask this, so they cannot disagree.
 	int Ceiling()
 	{
 		int ceiling = m_iMax;
@@ -125,7 +119,6 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the row puts on a gun, empty for anything but an attachment.
 	ResourceName Mount()
 	{
 		if (!m_Attachment)
@@ -134,7 +127,7 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The mounts it fits, none for anything but an attachment. A cached array: read it, never write it.
+	//! A cached array: read it, never write it.
 	array<string> MountTypes()
 	{
 		return RK29_GunFacts.AttachTypesOf(Mount());
@@ -156,14 +149,12 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One legal count only, so it is stated rather than asked.
 	bool IsPinned()
 	{
 		return m_iMin == m_iMax && m_iMax > 0;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What it is pictured by. A gear set issues nothing itself and borrows a look.
 	ResourceName Picture()
 	{
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(m_Def);
@@ -173,8 +164,7 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The name players read. An item is named by what it issues before the row's own words, which
-	//! for ammunition say only "ball"; everything else puts the row's words first.
+	//! An item goes by what it issues before the row's own words, which for ammunition say only "ball".
 	string Label()
 	{
 		bool isItem = RK29_EntryItem.Cast(m_Def) != null;

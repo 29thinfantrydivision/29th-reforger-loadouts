@@ -1,12 +1,9 @@
 //------------------------------------------------------------------------------------------------
-//! The detail band: the open tile's entries, as a weapon panel, an exclusive list or counted rows.
-//! Holds three fold fields and the book indexing its stamped rows. The two writers are split by
-//! question: the tile column decides which group is open, through SetOpenGroup,
-//! SetSelectedWeaponGroup, ClearFold and ClearInnerFold; this panel decides how far it unfolds.
+//! The detail band: the open tile's entries, as a panel for a gun, garment or gear set, as a list to pick one
+//! from, or as counted rows. The tile column says which group is open, this panel what is unfolded in it.
 //------------------------------------------------------------------------------------------------
 class RK29_MenuDetailPanel : RK29_MenuPanel
 {
-
 	protected static const string WEAPON_HEADER = "CHANGE WEAPON";
 
 	protected ref RK29_MenuCountRows m_Counts = new RK29_MenuCountRows();
@@ -17,19 +14,17 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	protected string m_sShownPanel;
 	protected bool m_bScrollTopPending;
 
-	//! Group id the detail pane is showing; "" = closed.
+	//! "" = none, and the mannequin shows.
 	protected string m_sOpenGroup;
 
-	//! Weapon group the tile column is highlighting; "" = none. Its ammo and attachments are what
-	//! the detail pane is then showing.
+	//! The weapon tile that is lit, "" = none.
 	protected string m_sSelectedWeaponGroup;
 
-	//! While set, the weapon panel lists the weapon group's own entries instead of what the gun owns.
+	//! The gun, garment or gear set's own list is open, in place of what it brings.
 	protected bool m_bHostListOpen;
 
-	//! Which of the gun's choice groups is unfolded; "" = all folded. One id and not a set: the panel
-	//! asks one question at a time, so unfolding folds whatever was open, and ToggleHostList clears
-	//! this for the same reason.
+	//! The one list unfolded in the panel, "" = none. Also holds a version pick (RK29_MenuRowKit.VersionFoldId)
+	//! or a run of a load order (RK29_LoadOrder.RunPickId).
 	protected string m_sOpenAttachmentGroup;
 
 	override void Bind(notnull RK29_LoadoutMenu menu)
@@ -70,9 +65,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which group the band is showing, and which weapon the tile column is highlighting. Both are
-	//! the tile column's answer and reach here through the setters below; what this panel decides
-	//! for itself is the two inner folds.
 	string OpenGroup()
 	{
 		return m_sOpenGroup;
@@ -97,8 +89,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Fold everything the detail band had open. Three fields: every path that changes which panel is
-	//! showing has to put all three back, or a fold stays marked open on a panel that is gone.
 	void ClearFold()
 	{
 		m_sOpenGroup = "";
@@ -112,19 +102,12 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which section of the open panel is unfolded, set from outside for one case only: the tile
-	//! column's garment link, which opens a garment panel with the section it stands for already
-	//! unfolded. Landing folded would leave the player on a garment list with nothing saying why they
-	//! were sent - see RK29_MenuTileColumn.OnGarmentLinkClicked. Every other unfold is this panel's
-	//! own, through OnAttachmentGroupClicked.
 	void SetOpenAttachmentGroup(string groupId)
 	{
 		m_sOpenAttachmentGroup = groupId;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The two inner folds only, for a path changing what the open panel shows rather than closing
-	//! it.
 	void ClearInnerFold()
 	{
 		m_bHostListOpen = false;
@@ -153,8 +136,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		RK29_WidgetUtil.ClearChildren(m_wColDetail);
 		ForgetRows();
 
-		// nothing open: the band shows the soldier instead of 410 pixels of nothing. He is already
-		// dressed - DressMannequin runs on every offer change - so all that happens here is the reveal.
 		if (m_sOpenGroup == "")
 		{
 			SetDetailTitle("");
@@ -171,7 +152,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// a kit-level weapon group opens the weapon panel instead. The panel names itself, so no title.
+		// this panel names itself
 		if (g.m_sOwnerWeapon == "" && g.IsWeaponGroup())
 		{
 			SetDetailTitle("");
@@ -179,11 +160,8 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// a garment something seats on, or one with versions, opens as a panel rather than a list, for
-		// the same reason a gun does: what rides on it, and its version pick, are edited under it - a
-		// bare list folds the versions into one row and has nowhere to pick them. The panel names
-		// itself, so no title - unless all it holds is one garment's version pick, which carries no
-		// caption of its own.
+		// a panel and not a list, so that its versions and what sits on it can be picked. One that holds nothing
+		// but a version pick has no caption of its own, so that one gets the title
 		if (OpensAsGarmentPanel(g))
 		{
 			string title;
@@ -196,8 +174,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// a gear set opens as a panel for the same reason a gun does: its variant and its own groups
-		// are edited under it. The panel names itself, so no title.
 		if (g.IsGearSetPick())
 		{
 			SetDetailTitle("");
@@ -205,8 +181,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// a kit-level EXCLUSIVE group has nothing else naming it - its rows are bare answers under no
-		// caption of their own, so the band's title is what says which question they answer
+		// nothing else names these rows
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
 			SetDetailTitle(g.m_sDisplayName);
@@ -214,8 +189,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// No title over a COUNTED group: the header stamped right under it opens with the same display
-		// name, so a title band read "Medical" over "Medical".
+		// the header right under it has the same name
 		SetDetailTitle("");
 		StampCountedHeader(g);
 		m_Counts.Build(m_wColDetail, g);
@@ -241,9 +215,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The header over a counted group's rows: its name on the left, and - when it spends a budget -
-	//! that spend on the right beside the glyph naming the unit. One call, so the two sides cannot be
-	//! asked for separately and disagree.
 	protected void StampCountedHeader(notnull RK29_ResolvedGroup g)
 	{
 		RK29_EHeaderFlags flags;
@@ -253,8 +224,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An empty title takes the band away rather than leaving its 32 pixels standing empty - the
-	//! weapon panel names itself, so a blank title is the common case and not an accident.
 	protected void SetDetailTitle(string title)
 	{
 		if (m_wDetailTitle)
@@ -265,10 +234,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One weapon, whole: the gun as a tile that opens the weapon group's own entries and - while
-	//! that list is closed - every group this gun owns. The open list replaces the tile, and picking
-	//! any row folds it away again (OnDetailClicked). The owned groups fold the same way in
-	//! StampOwnedChoice and share the one-open rule: unfolding either folds the other.
+	//! The gun's tile and everything the gun brings, or the open list of guns in their place.
 	protected void BuildWeaponPanel(notnull RK29_ResolvedGroup g)
 	{
 		if (m_bHostListOpen && g.RowCount() > 1)
@@ -278,9 +244,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// the same caption folded: the tile under it is the button that opens the list. A single-option
-		// group gets neither - the header would promise a choice that does not exist, and the tile was a
-		// button that did nothing. The panel then opens straight onto what the gun owns.
+		// with one answer there is nothing to change, so neither caption nor tile
 		if (g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
@@ -290,8 +254,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		StampVersionChoice(g);
 
-		// keyed by the weapon ID this group currently resolves to, so a pick swap re-parents the panel
-		// without touching the selection
 		string weaponId = m_Edit.GunOf(g);
 		if (weaponId == "")
 			return;
@@ -310,13 +272,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One garment, whole - BuildWeaponPanel's mirror, and deliberately the same three moves: the
-	//! garment as a tile that opens its own list, then every group seating on it. A helmet with night
-	//! vision under it is a gun with an optic under it; nothing about the fold differs, so the fold is
-	//! the same one, and StampOwnedChoice stamps the sections unchanged.
-	//!
-	//! Keyed by the loadout slot rather than by the garment, unlike the weapon panel's weapon id: a
-	//! group seats on whatever is worn in the slot, so swapping the helmet re-parents nothing.
+	//! As BuildWeaponPanel, but by slot: what sits on a garment stays when the garment is swapped.
 	protected void BuildGarmentPanel(notnull RK29_ResolvedGroup g)
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
@@ -328,8 +284,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			return;
 		}
 
-		// a slot offering one garment gets neither caption nor tile, exactly as a gun with one answer
-		// does: the panel then opens straight onto what seats on it, which is the only question left
 		if (g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, caption);
@@ -342,10 +296,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One gear set, whole - BuildGarmentPanel's three moves again: the set as a tile that opens its
-	//! own list, then what the picked set brings: the variant choice, then each of its groups in the
-	//! order the set lists them - by id off the definition, not by a walk of the offer, so the order
-	//! is the author's. A fixed row (min = max) reads as a plain line in any of them.
+	//! As BuildWeaponPanel: the set's tile, its variant, then its groups in the order the set's definition has.
 	protected void BuildGearSetPanel(notnull RK29_ResolvedGroup g)
 	{
 		string caption = "CHANGE " + RK29_MenuRowKit.Upper(g.m_sDisplayName);
@@ -380,7 +331,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		gearSet.CollectGroupIds(ids, false);
 		foreach (string id : ids)
 		{
-			// not offered - capped away by the variant or the kit, or nothing for this faction
+			// not offered: the variant, the kit or the side rules it out
 			RK29_ResolvedGroup setGroup = m_Edit.Group(id);
 			if (!setGroup || setGroup.m_sOwnerGearSet != chosen.m_sId)
 				continue;
@@ -392,22 +343,15 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 				continue;
 			}
 
-			// unlike a gun's single-answer seat, shown: here it is something the set issues, and
-			// the panel is the one place that lists what that is
+			// with one answer too, unlike a gun's part: this is the only place that lists what the set issues
 			if (setGroup.AnswerCount() > 0)
 				StampOwnedChoice(setGroup);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything seating on the garment worn in this slot, in offer order. StampOwnedGroups' mirror,
-	//! minus its three buckets: a garment slot holds seats and nothing else.
-	//!
-	//! The suppression differs by one term, and that term is the feature. A seat the worn garment
-	//! cannot take has every row blocked, so SelectableCount reads 1 - under the usual two - and the
-	//! plain test would drop the section from exactly the panel where the garment that would unblock
-	//! it is being chosen. BlockedByHost is what keeps it on screen; see there for why a weapon seat
-	//! never hits this.
+	//! A part the garment refuses stays on screen with every row blocked: this is the panel where the garment
+	//! that would take it is picked.
 	protected void StampHostedGroups(string garmentSlot)
 	{
 		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
@@ -423,11 +367,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One folded tile, of two kinds: the weapon group's, which opens the list of guns, and an
-	//! attachment group's, which unfolds that seat's answers in place. Both carry "+N more" - a tile
-	//! picturing one answer says nothing about being a button. Only stamped while the fold is closed,
-	//! so neither carries a highlight. A bare seat reads "None" with no picture, and the magnified
-	//! badge and zoom text stand in for the list this tile replaces.
+	//! The tile of a closed list: its current answer, and "+N more" to say that it opens.
 	protected void StampFoldTile(notnull RK29_ResolvedGroup g, string label, ResourceName prefab,
 		RK29_EMenuRowKind kind, bool magnifiedBadge, bool showZoom)
 	{
@@ -437,8 +377,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		RK29_MenuRowRef stamped = RK29_MenuRowRef.Of(g.m_sId);
 
-		// the answer the label names, whichever caller wrote the label - except a seat the garment
-		// refuses, whose label names no answer at all
+		// the label of a part the garment refuses is the reason, not an answer
 		if (!g.IsRefusedByHost())
 			ShowEntryMarks(row, m_Edit.Answer(g));
 
@@ -456,11 +395,8 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything one weapon owns, in panel order: its attachment-flavoured seats first, then any
-	//! other single choice the gun makes - so no group in the offer is unreachable - then its counted
-	//! groups. one walk, three buckets. An EXCLUSIVE group with one answer is not shown, and the
-	//! synthesized loaded-magazine group is never a section: it is each count row's LOADED toggle.
-	//! Sections come out in offer order, which RK29_KitSetup.m_aSectionOrder decides.
+	//! The gun's parts, then its other pick-one groups, then its counted ones, each in the offer's order. The
+	//! loaded magazine has no section: it is the LOADED mark on the count rows.
 	protected void StampOwnedGroups(string weaponId)
 	{
 		array<RK29_ResolvedGroup> seats = {};
@@ -481,7 +417,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			if (g.m_bLoaded)
 				continue;
 
-			// an attachment another pick rules out stays in sight, greyed with its reason
+			// a part another pick rules out stays, grayed with its reason
 			bool ruledOut = g.IsAttachmentGroup() && g.HasBlockedEntry();
 			if (g.AnswerCount() < 2 && !ruledOut)
 				continue;
@@ -506,10 +442,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One EXCLUSIVE group a gun or a garment owns: its caption, then either the folded tile naming
-	//! what that seat currently holds or - for the single group m_sOpenAttachmentGroup names - the
-	//! flat list of its answers. The optic seat gets a caption like every other, rather than
-	//! sectioning itself into 1X and magnified under a caption over a caption.
 	protected void StampOwnedChoice(notnull RK29_ResolvedGroup g)
 	{
 		RK29_MenuRowKit.StampHeader(m_wColDetail, g.m_sDisplayName);
@@ -522,11 +454,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		RK29_ResolvedEntry chosen = m_Edit.Answer(g);
 
-		// A seat the worn garment cannot take stays folded and says so on the tile. "None" would be a
-		// lie of the ordinary kind - it reports a choice the player declined, where what happened is
-		// that the helmet cannot carry one - and unfolding four greyed rows to explain it spends the
-		// panel's height on an answer the tile above already contains. The list is still one click
-		// away for anyone who wants to see what the other helmet buys.
+		// "None" would say the player chose none, where the garment cannot take one
 		string label = m_Edit.AnswerText(g);
 		if (g.IsRefusedByHost())
 			label = RK29_MenuWords.HostIncompatibleOf(m_Edit.Groups(), g);
@@ -603,13 +531,10 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The bare answer, where the group allows one: the same tile as the answers, minus the picture.
-	//! A shorter row here read as a heading rather than a choice.
+	//! As tall as the other answers: a shorter row read as a heading.
 	protected void StampNoneRow(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry current)
 	{
-		// NoneAllowed, not the authored flag: a rule that withheld the bare answer takes the row
-		// away rather than greying it. There is no entry behind it to carry a culprit, so a greyed
-		// row could not say who blocked it - and a row that ignores a click has to say why
+		// a None withheld by a rule is left out, not grayed: no entry stands behind it to say what blocked it
 		if (!g.NoneAllowed())
 			return;
 
@@ -619,7 +544,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		RK29_MenuRowRef stamped = RK29_MenuRowRef.Of(g.m_sId);
 
-		// an empty-slot glyph: a name over a blank picture box reads as a picture that failed to load
+		// an empty picture box reads as a picture that failed to load
 		Widget noneIcon = noneRow.FindAnyWidget("RowNoneIcon");
 		if (noneIcon)
 			noneIcon.SetVisible(true);
@@ -631,8 +556,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One answer of an EXCLUSIVE group, as the same compact tile the weapon column uses. Returns the
-	//! stamped row for a caller with something to say on it - the optics sections' magnified badge.
+	//! `label` "" = the entry's own.
 	protected Widget StampEntryRow(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		RK29_ResolvedEntry current, string label = "")
 	{
@@ -645,9 +569,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		RK29_MenuRowRef stamped = RK29_MenuRowRef.Of(g.m_sId, e.m_sId);
 
-		// a row of the optic seat says what its glass does in its bottom-left corner. The badge only said
-		// which family a scope belongs to, and a 6x fixed and a 3-12x variable badge identically. Read
-		// off the prefab, so it is right for glass nobody has written a line of config about.
 		if (g.m_bIsOpticsPoint)
 			RK29_MenuRowKit.ShowZoomText(row, e.Picture());
 
@@ -656,7 +577,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		RK29_MenuRowKit.FillPreview(row, e.Picture());
 		RK29_MenuRowKit.FillGearSetIcon(row, e);
 
-		// before the blocked return: a greyed row still wears its marks
+		// before the return: a grayed row keeps its marks
 		ShowEntryMarks(row, e);
 
 		if (e.m_bBlocked)
@@ -672,10 +593,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The caption above a counted group - its name only. The three budget numbers come back in
-	//! outSupply because they sit on the opposite side of the header line, inside the supply zone.
-	//! Whether a row can be stepped is said on the row by its padlock - a group can hold a pinned
-	//! entry and an adjustable one at once - so this answers the flags as well as the words.
+	//! outSupply is null for a group without a budget.
 	protected string CountedHeaderCaption(notnull RK29_ResolvedGroup g,
 		out RK29_EHeaderFlags outFlags, out RK29_HeaderSupply outSupply)
 	{
@@ -694,10 +612,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A folded group's tile: that group unfolds in place and everything else on the panel folds, the
-	//! weapon list included. Nothing is picked, so only the detail column moves. Set rather than
-	//! toggled - the tile exists only while the group is folded, and picking any row of the list it
-	//! opened is what folds it again, in OnDetailClicked.
 	protected void OnAttachmentGroupClicked(notnull RK29_MenuRowRef stamped)
 	{
 		if (stamped.m_bVersions)
@@ -714,10 +628,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Unfolds this weapon group's entries in place, and folds them away again; nothing is picked, so
-	//! only the detail column moves. Whatever group of the gun was unfolded folds with it either way
-	//! round: opening cannot leave a seat of the old gun standing open, and closing must not leave
-	//! one seat marked open on a panel that is going back to showing every seat folded.
 	protected void ToggleHostList()
 	{
 		m_bHostListOpen = !m_bHostListOpen;
@@ -728,8 +638,6 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	//------------------------------------------------------------------------------------------------
 	protected void OnDetailClicked(notnull RK29_MenuRowRef stamped)
 	{
-		// a pick folds the panel back up whichever list it came out of: the panel then shows what the
-		// newly chosen gun owns, and the answer just chosen is read on its own folded tile
 		ClearInnerFold();
 
 		string groupId = stamped.m_sGroup;
@@ -737,19 +645,9 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 
 		m_Edit.Pick(groupId, entryId);
 
-		// A garment pick is its own confirmation: one answer, and the thing worth looking at next is
-		// the soldier wearing it - so the group closes and BuildDetail brings the mannequin back. A
-		// seat on a gun does not close: the panel it would close is the weapon's own. Counted groups
-		// stay open: a number is edited.
-		//
-		// A garment something seats on, or one with versions, is a panel and not a bare list, so it
-		// follows the gun instead:
-		// closing it would take away the section the pick just changed. Swapping to the helmet that
-		// takes night vision has to leave that section standing - it is the whole point of the swap -
-		// and a pick inside the section is read on its own folded tile, the way a gun's is.
-		//
-		// Face paint closes like a bare garment, and needs it more: its rows carry no picture, so the
-		// soldier is the only place the answer can be seen.
+		// a garment or face paint is best judged on the soldier, so its list closes and the mannequin comes back.
+		// A garment with a panel stays open, as a gun does: the pick may be what lets it take a part. A counted
+		// group stays open because its numbers are still being edited
 		RK29_ResolvedGroup picked = m_Edit.Group(groupId);
 		if (picked && (picked.IsClothingGroup() || picked.IsGarmentAttachmentGroup())
 			&& !RK29_MenuRowKit.SlotHostsAttachment(m_Edit.Groups(), GarmentSlotOf(picked))
@@ -762,9 +660,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The loadout slot a worn group answers for, from either side of it: the slot a clothing group
-	//! dresses, or the slot of the garment an attachment seats on. Both name the same panel, which is
-	//! what lets one test decide whether a pick closes it.
+	//! The slot a garment fills, or the slot of the garment a part sits on.
 	protected string GarmentSlotOf(notnull RK29_ResolvedGroup g)
 	{
 		if (g.IsClothingGroup())

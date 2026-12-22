@@ -1,8 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! What one stamped row's click means; AttachHandler and AttachClickHandler name one and
-//! RK29_LoadoutMenu.OnRowClicked dispatches on it - except COUNT_EDIT and PRESET_SAVE_EDIT, the two
-//! edit boxes, which are dispatched from RK29_LoadoutRowHandler.OnChange on commit and never reach
-//! OnRowClicked.
+//! What a click on a row means.
 enum RK29_EMenuRowKind
 {
 	CLASS_ROW,
@@ -11,10 +8,10 @@ enum RK29_EMenuRowKind
 	COUNT_MINUS,
 	COUNT_PLUS,
 
-	//! The gun on a weapon panel, the garment on a garment panel: unfolds that group's entries.
+	//! The gun, garment or gear set of the open panel: opens its own list.
 	HOST_FOLD,
 
-	//! Seats this row's magazine in the gun.
+	//! Makes this the magazine the gun starts with.
 	LOADED_TOGGLE,
 	ATTACHMENT_FOLD,
 	PRESET_STANDARD,
@@ -28,7 +25,7 @@ enum RK29_EMenuRowKind
 	TAB_LOADOUT,
 	TAB_APPEARANCE,
 
-	//! A garment attachment in the tile column: goes to the garment it seats on.
+	//! A garment's part in the tile column: goes to that garment.
 	GARMENT_LINK,
 	LOAD_ORDER_SWITCH,
 	RUN_ADD,
@@ -36,40 +33,32 @@ enum RK29_EMenuRowKind
 }
 
 //------------------------------------------------------------------------------------------------
-//! What a stamped caption carries besides its words. Both marks are authored hidden on
-//! HEADER_LAYOUT - the glyph and the SizeLayout reserving its width - so a header that asks for
-//! neither pays for neither.
+//! What a caption carries after its words, hidden in the layout until asked for.
 enum RK29_EHeaderFlags
 {
 	NONE = 0,
 
-	//! the supplies glyph after the words - turns a budget caption's "4/5" into four of five supplies
+	//! What a budget stands at, see RK29_HeaderSupply.
 	SUPPLY = 1,
 
-	//! padlock: the whole group or gun offers nothing adjustable. The per-row padlocks inside a
-	//! detail pane are a different statement about a different thing - see ShowPinnedLock.
+	//! Nothing behind the caption can be changed.
 	LOCK = 2
 }
 
 //------------------------------------------------------------------------------------------------
-//! The three numbers a budgeted caption carries: what the picks spend, between the bounds it is
-//! allowed to sit between. The spend keeps the supplies glyph beside it - the unit is what marks
-//! which of the three is the live number - and the bounds are annotations on it.
+//! What is spent of a budget, and the bounds it has to stay between.
 class RK29_HeaderSupply
 {
 	int m_iSpend;
 
-	//! 0 = no floor authored; the left bound and its pipe are left out entirely rather than shown
-	//! as a zero nobody has to reach
+	//! 0 = none, and nothing is drawn for it.
 	int m_iMin;
 
 	int m_iMax;
 }
 
 //------------------------------------------------------------------------------------------------
-//! Every row-stamping answer this menu's three columns share, and nothing that holds state: the
-//! layouts, the marks a row can wear, and the pure questions asked of a group or an entry. The row
-//! identity types live here too, because all three columns book rows with them.
+//! Makes rows and captions for all the menu's columns and puts the marks on them. Holds no state.
 //------------------------------------------------------------------------------------------------
 class RK29_MenuRowKit
 {
@@ -77,14 +66,12 @@ class RK29_MenuRowKit
 	protected static const ResourceName TILE_ROW_LAYOUT = "{AB29C0FFEEB21600}UI/KitSystem/RK29_TileRow.layout";
 	protected static const ResourceName HEADER_LAYOUT = "{AB29C0FFEEB21700}UI/KitSystem/RK29_Header.layout";
 
-	//! "claimed no body slot at all" - above every real slot index, so such a group sorts last.
+	//! For a group that claimed no body slot. Above every real slot, so that it sorts last.
 	protected static const int NO_SLOT = 9999;
 
 	protected static const string VERSION_FOLD_SUFFIX = "#versions";
 
-	//! The ink a budgeted caption's bounds are written in, and the three weights BoundAlpha picks
-	//! between. The faintest is still a number to be read at a glance, not a watermark - a bound
-	//! nobody can make out is a bound that may as well not be drawn.
+	//! The gray of a budget's bounds, and how strongly BoundAlpha draws them.
 	protected static const int BOUND_INK_R = 189;
 	protected static const int BOUND_INK_G = 189;
 	protected static const int BOUND_INK_B = 188;
@@ -92,21 +79,15 @@ class RK29_MenuRowKit
 	protected static const int BOUND_ALPHA_NEAR = 209;
 	protected static const int BOUND_ALPHA_FAR = 158;
 
-	//! What a group costs under its caption while it is holding nothing: less than half the 64 the
-	//! empty plate there used to take. Row.layout is authored 40 and its root SizeLayout authors
-	//! AllowHeightOverride, so it is told this instead.
 	protected static const float SLIM_ROW_HEIGHT = 28.0;
 
 	static const float STEP_LIT = 1.0;
 
-	//! LOADED_DIM is "not seated" on a LOADED
-	//! mark that is not the chambered row.
+	//! On the LOADED mark of a row the gun does not start with.
 	static const float LOADED_DIM = 0.5;
 
 	//------------------------------------------------------------------------------------------------
-	//! Row.layout reserves fixed-width columns for the magnified tally and the value even while their
-	//! contents are hidden, which starves the name and clips long kit names. No stamped row uses
-	//! them.
+	//! These columns keep their width while what is in them is hidden, which cuts long kit names off.
 	static void TrimRowColumns(notnull Widget row)
 	{
 		Widget magCol = row.FindAnyWidget("RowMagCol");
@@ -119,9 +100,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The opening every tile in this menu shares. The five stampers diverge immediately afterwards
-	//! and are not folded past this point. Null where the row could not be created, and every caller
-	//! must stop there: a booked index with no row behind it is a click routed into a hole.
+	//! Null where the row could not be made: attach nothing then.
 	static Widget StampTile(Widget parent, string label)
 	{
 		Widget row = GetGame().GetWorkspace().CreateWidgets(TILE_ROW_LAYOUT, parent);
@@ -143,19 +122,8 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A caption above the rows it introduces: no button, and no bookkeeping slot to route a click
-	//! to. What marks it wears besides its words is said by the flags - see RK29_EHeaderFlags.
-	//!
-	//! The SUPPLY flag opens the header's right-hand zone: the spend with the supplies glyph beside
-	//! it, walled off by pipes from the bounds either side; the section's name keeps the left.
-	//! KitHeader's HeightOverride keeps the larger type from growing the header, so it has to fit
-	//! 26 pixels. `supply` is ignored without the flag, and the flag without it stamps nothing.
-	//! Answers the caption's HOVER TARGET so a section that wants to say more can hang a tip on it,
-	//! null when nothing was stamped; every other caller ignores it. The target is HeaderButton and
-	//! not the row: only a ButtonWidget answers the cursor here. Layout and text widgets raise no
-	//! mouse enter at all, and neither does a transparent image - both were tried. Every hover tip
-	//! in this menu that works is on a button (RK29_TraitRow and RK29_PresetRow both wrap their
-	//! content in one), which is why HEADER_LAYOUT now wraps its line the same way.
+	//! `supply` and its flag only work together. Answers the caption's button, for a hover tip: layout and text
+	//! widgets and transparent images raise no mouse enter.
 	static Widget StampHeader(Widget parent, string caption,
 		RK29_EHeaderFlags flags = RK29_EHeaderFlags.NONE, RK29_HeaderSupply supply = null)
 	{
@@ -168,8 +136,7 @@ class RK29_MenuRowKit
 
 		RK29_WidgetUtil.SetText(row, "HeaderText", caption);
 
-		// the zone is the one thing authored hidden - what is inside it rides its visibility, so the
-		// glyph and the numbers cannot come up half-drawn on a header that asked for neither
+		// showing the zone shows everything in it
 		if ((flags & RK29_EHeaderFlags.SUPPLY) && supply)
 		{
 			Widget zone = row.FindAnyWidget("HeaderSupplyZone");
@@ -202,13 +169,8 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The budgeted caption's numbers: the spend in full white beside its glyph, each bound drawn as
-	//! loudly as it is currently relevant. A floor the picks have not reached is the one thing that
-	//! refuses an Apply, so it goes red and stays red - the spend never does, because the spend is
-	//! not what is wrong.
-	//!
-	//! The left bound and its pipe stay hidden on a group with no floor: it reads "4 [glyph] | 5",
-	//! which is what the caption said before any of this existed.
+	//! A minimum not reached is red, because it is what refuses an Apply. Without one its number and line are
+	//! hidden.
 	protected static void StampSupplyNumbers(notnull Widget row, notnull RK29_HeaderSupply supply)
 	{
 		RK29_WidgetUtil.SetText(row, "HeaderTotal", supply.m_iSpend.ToString());
@@ -235,10 +197,8 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How loudly a bound is drawn: full while the spend stands on it, a step down while it is
-	//! within a quarter of the budget, faint beyond that - but never faint enough to have to be
-	//! hunted for. Three steps rather than a ramp, so a stepper press either changes the look or
-	//! leaves it alone; a number crawling through a gradient shimmers on every press.
+	//! The nearer the spend is to a bound, the stronger the bound is drawn. In three steps: a gradual change
+	//! shimmers on every press.
 	protected static int BoundAlpha(int spend, int bound, int budget)
 	{
 		int distance = Math.AbsInt(spend - bound);
@@ -275,9 +235,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! string.ToUpper mutates in place and answers the new length rather than the string, so a copy
-	//! is shouted and the copy comes back - vanilla makes the same move in
-	//! ActionsManagerComponent:62.
+	//! ToUpper changes the string in place and answers its length.
 	static string Upper(string text)
 	{
 		string shouted = text;
@@ -286,17 +244,13 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An entry naming something this faction does not field loses the picture's whole column rather
-	//! than holding 30px open for a render that is never coming.
 	static void StampChipPreview(notnull Widget chip, ResourceName prefab)
 	{
 		FillPreviewSlot(chip, "ChipPreviewSize", "ChipPreview", prefab);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One layout-authored preview slot filled from a prefab: the wrapper reserving its width and the
-	//! ItemPreviewWidget inside it. An empty prefab, or no preview manager, takes the wrapper away
-	//! rather than leave it holding a column open. CountRow authors both hidden, SummaryChip visible.
+	//! The wrapper holds the width of the column, so it is hidden where there is no picture.
 	protected static void FillPreviewSlot(notnull Widget host, string boxName, string previewName,
 		ResourceName prefab)
 	{
@@ -318,9 +272,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The tile row's own preview, filled from a prefab. RowPreview is authored on TILE_ROW_LAYOUT
-	//! alone, and it has no wrapper to take away: an empty prefab leaves the row as it stands rather
-	//! than blanking it, which is why this is not FillPreviewSlot.
+	//! An empty prefab changes nothing: this preview has no wrapper to hide.
 	static void FillPreview(notnull Widget row, ResourceName prefab)
 	{
 		if (prefab == ResourceName.Empty)
@@ -336,9 +288,8 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gear set or gear-set variant pictured by an imageset icon rather than a prefab render. It
-	//! borrows the tile row's None glyph - the one image widget in the preview box - so a set with an
-	//! icon prefab, which FillPreview already drew, and every other entry are left alone.
+	//! For a gear set or variant with an icon and no icon prefab. Uses the None glyph, the one image in the
+	//! tile's picture box.
 	static void FillGearSetIcon(notnull Widget row, RK29_ResolvedEntry e)
 	{
 		if (!e)
@@ -371,8 +322,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The same TileRow slot pointed at a live local entity: what lets a tile picture a gun with
-	//! things hanging off it.
+	//! The entity as it stands, parts and all.
 	static void FillPreviewEntity(notnull Widget row, notnull IEntity entity)
 	{
 		ItemPreviewWidget rowPreview = ItemPreviewWidget.Cast(row.FindAnyWidget("RowPreview"));
@@ -385,9 +335,6 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Only the two folded tiles ever show the hint: a row of an open list is one of the answers
-	//! being counted, not a door onto them. A count below one shows nothing rather than "+0 more".
-	//! RowMoreHint is authored on TILE_ROW_LAYOUT and RK29_RunRow.layout only.
 	static void ShowMoreHint(notnull Widget row, int count)
 	{
 		if (count < 1)
@@ -408,23 +355,15 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether anything seats on the garment worn in this loadout slot - a helmet with a night vision
-	//! group over it. True for a group blocked by the worn garment too, which is the whole point: it
-	//! is what makes that slot's tile open a panel and what puts the blocked section in it.
-	//!
-	//! One question asked from both sides - the tile column's open rule and the detail panel's
-	//! routing - so a slot cannot advertise a panel that comes up empty, or hold one that never opens.
+	//! Whether anything sits on this slot's garment, parts it refuses included. The tile and the panel both ask
+	//! this, so that no tile opens an empty panel.
 	static bool SlotHostsAttachment(array<ref RK29_ResolvedGroup> offer, string garmentSlot)
 	{
 		return HostedAttachmentOn(offer, garmentSlot) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first group seating on the garment worn in this loadout slot, or null. Answers
-	//! SlotHostsAttachment, and stands in as the thing to open for a slot whose own garment is block
-	//! clothing: there is no host section to open the attachment under, so the attachment is opened
-	//! directly. A section listing every hosted group walks the offer itself -
-	//! RK29_MenuDetailPanel.StampHostedGroups - rather than asking this repeatedly.
+	//! The first of them, or null. The tile opens it directly where the slot has no garment group.
 	static RK29_ResolvedGroup HostedAttachmentOn(array<ref RK29_ResolvedGroup> offer, string garmentSlot)
 	{
 		if (!offer || garmentSlot == "")
@@ -443,18 +382,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a group currently amounts to, as one line under its own caption: the state on the right,
-	//! where a budget header puts its total. What an empty group is stamped with in place of the
-	//! 64-pixel plate it had nothing to put in - flares nobody took cost 92 pixels to say nothing,
-	//! where a caption and this cost 54. The caption stays a caption, stamped by the caller: a column
-	//! whose section names sometimes lead and sometimes sit inside a row reads as two lists.
-	//!
-	//! The name clip is left standing and empty on purpose. It is the Fill that pushes the note over
-	//! to the right - hiding it would drop the note back against the left edge, under the caption's
-	//! first word.
-	//!
-	//! Null where the row could not be created, and every caller must stop there: a booked index with
-	//! no row behind it is a click routed into a hole.
+	//! A low row with a note at its right end. The empty name stays, as it is what pushes the note over.
 	static Widget StampSlimRow(Widget parent, string note)
 	{
 		if (!parent)
@@ -484,8 +412,6 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! TileRow authors the glyph hidden and every tile in this menu is that layout, so this one path
-	//! is the only thing that ever turns it on.
 	static void ShowMagnifiedBadge(notnull Widget row, string glyph)
 	{
 		Widget icon = row.FindAnyWidget(glyph);
@@ -494,11 +420,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What one optic's glass does, in the tile's bottom-left corner. RowCornerValue is an overlay on
-	//! the frame, not a cell of the line, which is what keeps it off the marquee'd name and out of
-	//! the value column the "+3 more" hint holds. Never suppressed, unlike the badge:
-	//! m_bMagnifiedExempt is a doctrine switch and cannot make a 12x scope stop magnifying. Tile rows
-	//! only - RowCornerValue is authored on TILE_ROW_LAYOUT and nowhere else.
+	//! Shown for an exempt sight too: m_bMagnifiedExempt is about the rules, not about what the glass does.
 	static void ShowZoomText(notnull Widget row, ResourceName optic)
 	{
 		TextWidget corner = TextWidget.Cast(row.FindAnyWidget("RowCornerValue"));
@@ -510,13 +432,8 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A blocked row is on screen to be read, not used: the layout authors hover tint, focus and
-	//! click sounds onto every row button, so a greyed row would still light amber, take the focus
-	//! ring and click audibly with nothing listening. The loaded chip is hidden too - the stamp that
-	//! would have dimmed it never runs for a blocked row.
-	//! It spans two layouts on purpose: RowButton is Row/TileRow/PresetRow's, while BtnMinus,
-	//! BtnPlus, BtnLoaded and LoadedBox are CountRow's - a row answers for the names it has and the
-	//! rest miss harmlessly, so both kinds of blocked row are muted by this one call.
+	//! The layouts give every button a hover tint, a focus ring and sounds, which a grayed row would keep. Works
+	//! for any row layout: a button it does not have is passed over.
 	static void MuteRowButtons(notnull Widget row)
 	{
 		array<string> buttons = {"RowButton", "BtnMinus", "BtnPlus", "BtnLoaded"};
@@ -535,7 +452,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Asked rather than assumed: a button whose plate is out of its reach carries no such effect.
+	//! Whether the button itself shows and hides its plate.
 	static bool ButtonOwnsPlate(notnull SCR_ModularButtonComponent comp)
 	{
 		foreach (SCR_ButtonEffectBase effect : comp.GetAllEffects())
@@ -548,9 +465,7 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The item's own render on a count row, in the narrow column CountRow reserves for it. A
-	//! magazine row does not get one - its ammo glyphs already picture it, so StampCountRowPicture
-	//! passes the empty prefab, which FillPreviewSlot answers by hiding the whole 40px wrapper.
+	//! An empty prefab hides the column.
 	static void StampItemPreview(notnull Widget row, ResourceName prefab)
 	{
 		FillPreviewSlot(row, "RowItemPreviewSize", "RowItemPreview", prefab);

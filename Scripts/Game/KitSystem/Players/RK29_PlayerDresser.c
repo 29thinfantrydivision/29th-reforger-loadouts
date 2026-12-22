@@ -19,14 +19,12 @@ class RK29_PendingApply
 //------------------------------------------------------------------------------------------------
 class RK29_PlayerDresser
 {
-	//! Ceiling on the hands-free wait, not the sequencer - the wait ends on the condition. Past it
-	//! the apply is cancelled, never forced: a long reload outlasts it. The client has already
-	//! waited the same length before asking, so this only trips on what the server learns late.
+	//! Past this the apply is cancelled, never forced: a long reload outlasts it. The client has already
+	//! waited as long before asking, so this trips only on what the server learns late.
 	protected static const float HANDS_SETTLE_TIMEOUT_MS = 3000;
 
-	//! First slot index a kit never claims on Character_Base: ClaimSlot hands out 0-2 only; the
-	//! grenade slot and the hand-weapon slot both sit at 3, the throwable slot at 4. Vanilla's
-	//! restore draws only slotIdx < 3.
+	//! Kits use slots 0 to 2. On Character_Base the grenade and hand-weapon slots are 3, the throwable slot
+	//! 4.
 	protected static const int FIRST_THROWABLE_SLOT = 3;
 
 	protected RK29_KitManager m_Manager;
@@ -44,7 +42,6 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Queue the re-dress of a living body, remembering what its owner has to be put back to.
 	void Queue_S(int playerId, notnull SCR_ChimeraCharacter character,
 		notnull RK29_PlayerSelection sel, notnull RK29_ResolvedKit resolved)
 	{
@@ -62,9 +59,8 @@ class RK29_PlayerDresser
 		pending.m_fDeadline = GetGame().GetWorld().GetWorldTime() + HANDS_SETTLE_TIMEOUT_MS;
 		RememberDrawn(pending, ctrl);
 
-		// Preround a re-kit hands out a clean body too; once the round is live it is not a free heal.
-		// At once, because healing does not touch the hands. An incapacitated player it just stood up
-		// must not be put back down by the stance they lay in
+		// once the round is live a re-kit is no free heal. Healing does not touch the hands, so it need not
+		// wait; a player it stands up must not be put back down by the stance they lay in
 		if (m_Manager.Phase().IsPreround())
 		{
 			bool wasDown = ctrl.GetLifeState() == ECharacterLifeState.INCAPACITATED;
@@ -76,7 +72,6 @@ class RK29_PlayerDresser
 			}
 		}
 
-		// hands are usually already free, so the wait normally applies on this same tick
 		state.m_Pending = pending;
 		ApplyWhenHandsFree_S(pending);
 	}
@@ -99,7 +94,6 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Dress a body that just arrived from the Current Kit row, bare of any kit.
 	void DressOnSpawn_S(int playerId, IEntity body, string factionKey)
 	{
 		RK29_PlayerSelection sel;
@@ -132,10 +126,9 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every spawn retires an apply still waiting on the last body. A body that came from a kit's own
-	//! row keeps its gear as authored and only takes that kit's qualifications and face paint, which
-	//! the config owns. One from the Current Kit row that was not dressed is not a bare side body, and
-	//! stamping it would strip its qualifications.
+	//! Every spawn cancels an apply still waiting on the last body. A body from a kit's own row keeps its
+	//! gear and takes only that kit's traits and face paint. A Current Kit body that was not dressed is left
+	//! alone: this would strip its traits.
 	void OnSpawned_S(int playerId, IEntity body)
 	{
 		RK29_PlayerKitState state = m_Manager.Players().StateOf(playerId);
@@ -158,11 +151,9 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Ask the owner to draw the fresh body's primary at possession. Not done on the server: in-hands
-	//! is controller state the owning client rebuilds when it takes the body, so a server equip in
-	//! the spawn pass never held on a dedicated server. Vanilla needs neither because its prefabs
-	//! carry a weapon in slot 0 with DefaultWeaponIndex 0, so every machine's engine arms the body
-	//! at init; our body is the side's BaseLoadout with slot 0 empty.
+	//! Asks the owner to draw the primary. An equip on the server never held on a dedicated server: the
+	//! owning client rebuilds its hands when it takes the body. Vanilla needs no draw because its prefabs
+	//! carry a weapon in slot 0; our body has that slot empty.
 	protected void RequestSpawnDraw_S(int playerId, notnull IEntity body, notnull RK29_KitStruct kit)
 	{
 		SCR_ChimeraCharacter spawnChar = SCR_ChimeraCharacter.Cast(body);
@@ -183,12 +174,9 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Slot 0 is the primary by kit-config convention. Same slot fallback vanilla's
-	//! ApplyCharacterDataLoadoutString uses when the saved slot is gone. Gun slots only:
-	//! GetWeaponsSlots lists the grenade and throwable slots too, and Character_Base declares them
-	//! BEFORE the gun slots, so without the index test a kit with no gun would draw a grenade
-	//! (vanilla's own restore filters the same way, SCR_PlayerArsenalLoadout: slotIdx < 3). With a
-	//! kit, only the slots its guns claimed: a full pack can park an item in an empty one.
+	//! The gun in slot 0, else the first one found. The grenade and throwable slots are listed too, before
+	//! the guns, so they are skipped by index. With a kit, only the slots its guns took count: a full pack
+	//! can park an item in an empty one.
 	protected static IEntity PrimaryWeaponOf(notnull CharacterControllerComponent ctrl, RK29_KitStruct kit)
 	{
 		BaseWeaponManagerComponent wm = ctrl.GetWeaponManagerComponent();
@@ -217,18 +205,16 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Strip a body only once its hands are free, by vanilla's rule (RK29_Hands.IsBusy) - an
-	//! item change cannot be interrupted. The owner drives its own commands and the server learns of
-	//! them late, so the client waits on the same rule before asking and this is the backstop: it
-	//! normally passes on the first tick. Re-scheduled one frame at a time: Remove() is keyed by
-	//! function, so a repeating call cancelled for one player would cancel the rest.
-	//! Unconfirmed fix: adopted on vanilla's rule, aimed at the still-open launcher-swap bug.
+	//! An item change cannot be interrupted, so the strip waits for free hands. The client waited too, so
+	//! this normally passes at once. Re-armed one frame at a time: Remove() goes by function, so cancelling a
+	//! repeating call would cancel every player's. Unconfirmed fix, aimed at the launcher-swap bug, which is
+	//! still open.
 	protected void ApplyWhenHandsFree_S(RK29_PendingApply pending)
 	{
 		if (!pending)
 			return;
 
-		// a newer apply, a respawn or a disconnect has moved on, and only the newer apply owns the entry
+		// a newer apply has its own m_Pending: clear only ours
 		RK29_PlayerKitState state = m_Manager.Players().StateOf(pending.m_iPlayerId);
 		if (state.m_iApplyGen != pending.m_iGen)
 		{
@@ -244,8 +230,7 @@ class RK29_PlayerDresser
 			return;
 		}
 
-		// a gadget still in the hands counts as busy: it is engine-attached where the strip
-		// cannot see it, so applying over it leaves the old compass beside the one the kit brings
+		// the strip cannot see a gadget in the hand, which would stay beside the kit's own
 		CharacterControllerComponent ctrl = character.GetCharacterController();
 		bool busy = RK29_Hands.IsBusy(character) || ctrl.IsGadgetInHands()
 			|| ctrl.IsWeaponADS();
@@ -258,7 +243,6 @@ class RK29_PlayerDresser
 		state.m_Pending = null;
 		if (busy)
 		{
-			// the body is untouched, bar the preround heal, which ran at request time
 			Print(string.Format("[RK29] kit apply cancelled - hands never came free on the server"
 				+ " (player %1)", pending.m_iPlayerId), LogLevel.WARNING);
 			SCR_PlayerController pc = RK29_KitManager.PlayerControllerOf(pending.m_iPlayerId);
@@ -271,16 +255,12 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The re-dress itself. Everything here is ordered after the apply: the announcement must
-	//! never precede the gear, and the gadget manager only learns of the radio once it is
-	//! inserted.
+	//! The radio is tuned after the apply: the gadget manager knows it only once it is inserted.
 	protected void ApplyPending_S(notnull RK29_PendingApply pending,
 		notnull SCR_ChimeraCharacter character)
 	{
-		// a body Place refuses (no storage manager) was neither stripped nor dressed, so there is
-		// nothing to announce or re-tune - but Apply_S emptied the hands before asking, so the
-		// restore below still runs: the old weapon is intact and goes back into the hand. Place
-		// has already logged the refusal
+		// a body Place refuses (no storage manager) was neither stripped nor dressed, but Apply_S had already
+		// emptied its hands, so the restore below still runs
 		array<ResourceName> droppedItems;
 		bool applied = RK29_KitApply.Apply_S(character, pending.m_Resolved, droppedItems,
 			pending.m_iPlayerId);
@@ -288,8 +268,6 @@ class RK29_PlayerDresser
 		{
 			NotifyDropped_S(pending.m_iPlayerId, droppedItems);
 
-			// mid-round the re-kit is announced rather than refused, and only for a body that got
-			// dressed; the phase is read here because that is the moment the gear changed
 			if (m_Manager.Phase().IsPreround())
 				LogApplied_S(pending.m_iPlayerId, pending.m_Selection.m_Kit.m_sName, "re-kit");
 			else
@@ -298,8 +276,7 @@ class RK29_PlayerDresser
 				SCR_NotificationsComponent.SendToEveryone(ENotification.RK29_LIVE_REKIT, pending.m_iPlayerId);
 			}
 
-			// the radio the dress just spawned sits on its authored channel and vanilla re-tunes
-			// nothing acquired later. The spawn path needs none of this - see RK29_GroupsManager.c
+			// vanilla tunes no radio acquired after the spawn
 			SCR_GroupsManagerComponent groups = SCR_GroupsManagerComponent.GetInstance();
 			if (groups)
 				groups.RK29_TuneToGroupFrequency_S(pending.m_iPlayerId, character);
@@ -316,19 +293,14 @@ class RK29_PlayerDresser
 					dressed),
 				RplIdOf(character));
 
-		// even when Place refused the body: the request itself was good, and a spawn dresses from it
+		// even when Place refused the body: the request itself was good, and the next spawn dresses from it
 		m_Manager.Players().Commit_S(pending.m_iPlayerId, pending.m_Selection);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the owner draws after a live re-kit: the weapon now in the slot that was drawn, else -
-	//! when the new kit seats nothing in a GUN slot that was drawn (launcher drawn, re-kit to a
-	//! kit without one) - the primary, the same fallback the spawn path takes. An invalid id is
-	//! what the owner answers with a deliberate unarmed state. It is reserved for a hand that held
-	//! no weapon slot (-1: empty, a raised gadget) and for a held throwable the new kit does not
-	//! carry: a grenade in hand reports its own slot, not -1, and putting a rifle into a hand that
-	//! was holding a grenade is not a restore. Throwable-ness travels as a flag because the
-	//! grenade slot and the hand-weapon slot share index 3 on Character_Base.
+	//! The weapon now in the slot that was drawn, else the primary if that was a gun slot. An invalid id
+	//! makes the owner go unarmed: for a hand that held no weapon (-1), or a throwable the new kit does not
+	//! carry. heldThrowable is needed because the grenade and hand-weapon slots share index 3.
 	protected static RplId DrawTargetAfterApply(notnull SCR_ChimeraCharacter character, int heldSlot,
 		bool heldThrowable, RK29_KitStruct kit)
 	{
@@ -361,10 +333,7 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Network id of the weapon now in `slotIndex`, so the client waits for that entity rather
-	//! than for a slot to look occupied: the previous weapon may not be reaped client-side yet,
-	//! and the same prefab handed back is indistinguishable by name. `throwable` picks which of
-	//! the two slots sharing an index is meant (grenade vs hand-weapon, both 3).
+	//! By id: on the owner the old weapon may still be there, and the same prefab given back looks the same.
 	protected static RplId WeaponRplIdInSlot(notnull SCR_ChimeraCharacter character, int slotIndex,
 		bool throwable)
 	{
@@ -384,7 +353,7 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The two vanilla grenade slot classes derive from WeaponSlotComponent directly, so both casts.
+	//! Vanilla's two grenade slot classes each derive from WeaponSlotComponent directly, hence both casts.
 	protected static bool IsThrowableSlot(notnull WeaponSlotComponent slot)
 	{
 		return CharacterGrenadeSlotComponent.Cast(slot) != null
@@ -392,7 +361,6 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The one line each successful apply to a player's body leaves in the server log.
 	protected static void LogApplied_S(int playerId, string kitName, string context)
 	{
 		Print(string.Format("[RK29] kit '%1' applied to %2 (player %3, %4)", kitName,
@@ -401,9 +369,6 @@ class RK29_PlayerDresser
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One item per line, as for every list of gear the player is shown - the menu's
-	//! overflow tip reads the same way. Same prefab dropped N times folds to "Nx Name" so the
-	//! hint stays one line per item rather than one per copy.
 	protected static void NotifyDropped_S(int playerId, array<ResourceName> droppedItems)
 	{
 		if (!droppedItems || droppedItems.IsEmpty())

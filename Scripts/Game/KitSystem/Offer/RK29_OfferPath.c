@@ -4,9 +4,8 @@
 class RK29_OfferPath
 {
 	//------------------------------------------------------------------------------------------------
-	//! Four spellings, one grammar: "group", "group/entry", "weapon:group", "weapon:group/entry" -
-	//! ':' is the weapon axis, any of RK29_GunNames, '/' the entry axis, and an empty weaponId means "any weapon". Parsed
-	//! weapon-first because a group id may not contain ':' but an entry id might.
+	//! "group", "group/entry", "weapon:group" or "weapon:group/entry". The weapon is any name in
+	//! RK29_GunNames, and an empty weaponId means any weapon.
 	static void SplitTarget(string path, out string weaponId, out string groupId, out string entryId)
 	{
 		weaponId = "";
@@ -39,10 +38,8 @@ class RK29_OfferPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! FindGroup with the weapon axis honoured; an empty weaponId matches any owner. A target
-	//! may also name a garment type a clothing slot takes, or a list an override added to another:
-	//! the group holding it answers. The group's own id still wins. Public because the menu's
-	//! exclusion note must land on the same group EnforceExclusions will block.
+	//! A target may also name a garment type a slot takes, or a list an override added to another: the group
+	//! holding it answers, unless a group has that id itself. The menu's exclusion note asks this too.
 	static RK29_ResolvedGroup FindGroupOwnedBy(notnull array<ref RK29_ResolvedGroup> groups,
 		string weaponId, string id)
 	{
@@ -66,10 +63,7 @@ class RK29_OfferPath
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether an exclusion path reaches this entry of the group FindGroupOwnedBy answered for it. The
-	//! group's own id reaches every entry; a type's or an added list's id reaches only what came from
-	//! it, so one family in a wider slot is blocked without its siblings. Public because the menu's
-	//! note must name the same rows EnforceExclusions blocks.
+	//! The group's own id reaches every entry; the id of a type or an added list only what came from it.
 	static bool TargetReaches(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		string groupId, string entryId)
 	{

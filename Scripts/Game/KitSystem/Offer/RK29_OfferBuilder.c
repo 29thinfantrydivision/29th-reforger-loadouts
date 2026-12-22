@@ -1,68 +1,11 @@
 //------------------------------------------------------------------------------------------------
-//! Builds what a kit offers for a set of picks. BuildFor lists every pass, in the order they must run.
+//! Builds what a kit offers for a set of picks. The passes in BuildFor and FinalisePasses depend on their
+//! order.
 //------------------------------------------------------------------------------------------------
 class RK29_OfferBuilder
 {
-	//============================================================================================
-	// Offer
-	//============================================================================================
-
 	//------------------------------------------------------------------------------------------------
-	//! The groups a kit offers. Override runs over the kit-level set before weapons are chosen and
-	//! again once weapon-owned groups are in: a step can only reach a group already in the offer.
-	//!
-	//! The pipeline is stated here and nowhere else - the passes below carry no numbering of their
-	//! own. Call order:
-	//!   CollectKitLevelGroups -> CollectOverrideAdds -> ApplyContents -> ApplyOverrides
-	//!   -> EnforceExclusions (weapon targets only) -> PullWeaponOwnedGroups
-	//!   -> PullGearSetOwnedGroups -> FinalisePasses
-	//!   (ApplyOverrides, SettleShedFloors, EnforceAttachmentLegality, EnforceWornAreas,
-	//!   EnforceGarmentSlots, EnforceGearRules, EnforceExclusions (the rest), EnforceWornAreas,
-	//!   OfferLoadedSelectors, DropEmptyGroups, SortOfferByPlace).
-	//!
-	//! Content from a mod this session does not run is not a pass: ResolveGroup never copies an
-	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
-	//! so overrides and exclusions naming it find nothing and do nothing. Gear with a tag that is off
-	//! for this kit is left out the same way (IsEntryWithheld). A group left with no entry by either
-	//! is not offered (IsWhollyShed); SettleShedFloors is the one pass that
-	//! answers for what was shed.
-	//!
-	//! What each kind of pass may do:
-	//!   Add - ApplyContents puts rows into the kit's own groups, and a gear set's variant into that
-	//!     set's (AddToGroup), never into a gun's; OfferStandardPart puts the gun's own part into its
-	//!     attachment group.
-	//!   Remove - PruneUnmountable drops entries (only over a weapon's attachment groups, in
-	//!     OfferWeaponReferencedGroups); DropEmptyGroups drops whole groups; ApplyContents drops entries, from the
-	//!     kit's own groups, a gun's attachment groups and a gear set's variant pick, and a variant from
-	//!     its set's. Nothing else removes anything.
-	//!   Mark only - EnforceAttachmentLegality, EnforceWornAreas and EnforceGarmentSlots set
-	//!     m_bBlocked and leave the row on screen; EnforceGearRules and EnforceExclusions do the same for the gear rules and the kit's own rulings and stamp
-	//!     m_aExcludes on the rows that cause them.
-	//!   Reorder - PutDonorsLast wherever entries arrive (entries), SortOfferByPlace last (groups).
-	//!
-	//! Substitution rewrites each group reference - to what override says it draws from, or to nothing
-	//! at all - before that group is resolved, so a swapped-in group is screened exactly as the
-	//! authored one would have been. The numeric adjustments cannot move up to join it: they name
-	//! entries, and which entries exist is not settled until the prunes have run.
-	//!
-	//! The ApplyOverrides before PullWeaponOwnedGroups is deliberate: it settles the amounts the kit
-	//! starts on, which an exclusion of a weapon may count. It is idempotent, which is why
-	//! FinalisePasses runs it again over the widened offer.
-	//! An exclusion that blocks a WEAPON runs before the pull: blocked after it,
-	//! the gun's ammo would already be in the offer and the substitute would spawn without any.
-	//! Such an exclusion can only be triggered by a kit-level group - the lint refuses the other kind.
-	//!
-	//! DeriveSeatTypes runs four times on purpose, once after each point that changes a group's
-	//! entries: end of ResolveGroup, in PruneUnmountable after the prune, in OfferStandardPart after
-	//! the gun's own part is put in, and after BlockIllegalEntries.
-	//!
-	//! Emptiness is judged once, late, at DropEmptyGroups.
-	//!
-	//! Loaded selectors are synthesized once, late, and directly beside their ammo group, so no row
-	//! can offer to chamber a round a later pass took away.
-	//!
-	//! Defaults are not a pass - DefaultEntry walks m_aEntries when asked, so an entry the owning
-	//! weapon refuses is gone before anything can resolve to it.
+	//! The specialty is answered first, since it decides which kit file the rest is built from.
 	static RK29_KitOffer Build(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks)
 	{
@@ -110,7 +53,8 @@ class RK29_OfferBuilder
 
 		CollectOwnGroups(ctx, groups);
 
-		// an exclusion that rules a WEAPON out: the pull below must not see it - see the header
+		// before the pull: blocked after it, the gun's ammunition would already be in the offer. Only one of
+		// the kit's own lists can trigger such an exclusion
 		RK29_ExclusionBlocks.EnforceExclusions(groups, picks, ctx.m_Kit, true);
 
 		RK29_GunOffer.PullWeaponOwnedGroups(ctx, picks, groups);
@@ -122,7 +66,8 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's own lists with its overrides applied, before any gun or gear set brings more.
+	//! The kit's own lists with its overrides applied, before any gun or gear set brings more. The amounts
+	//! are settled this early because an exclusion of a weapon may count them.
 	static void CollectOwnGroups(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -140,8 +85,7 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A duplicate id keeps its first appearance: Apply walks the array, so a second copy would be
-	//! issued twice while every by-id reader saw only the first.
+	//! A repeated id keeps the first: the apply walks the array and would issue the second copy too.
 	protected static void TryInsertGroup(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups, notnull RK29_ChoiceGroup def)
 	{
@@ -156,8 +100,8 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the composition states: its weapon and clothing slots, then the lists it names. Every id,
-	//! a slot's included, goes through substitution.
+	//! Every id, a slot's included, goes through substitution before its group is resolved, so that a
+	//! swapped-in group is screened like any other.
 	protected static void CollectKitLevelGroups(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -168,7 +112,6 @@ class RK29_OfferBuilder
 		ctx.m_Kit.CollectSlots(slots);
 		foreach (RK29_ChoiceGroup slot : slots)
 		{
-			// parked before anything is asked of it: a shelved slot owes no id
 			if (!slot.m_bEnabled)
 				continue;
 			if (slot.m_sId == "")
@@ -213,8 +156,7 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the kit's overrides bring in, last of the kit-level groups, so an override-added
-	//! group never out-ranks one the composition listed itself.
+	//! Last of the kit's own lists, so that an added group never ranks above one the kit names itself.
 	protected static void CollectOverrideAdds(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -233,8 +175,9 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The passes over a whole offer, in this order and no other. Build's header states the
-	//! order and why ApplyOverrides repeats here.
+	//! ApplyOverrides runs again for the groups guns and gear sets brought. EnforceWornAreas runs again
+	//! because an exclusion may have changed which garment is worn. DropEmptyGroups is the one place
+	//! emptiness is judged, after everything that removes a row.
 	protected static void FinalisePasses(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
@@ -251,13 +194,11 @@ class RK29_OfferBuilder
 		SortOfferByPlace(outGroups);
 	}
 
-	//! The specialty pick's id, also in RK29_KitSetup.m_aSectionOrder.
+	//! Also in RK29_KitSetup.m_aSectionOrder.
 	static const string SPECIALTY_GROUP = "specialty";
 
 	//------------------------------------------------------------------------------------------------
-	//! The only place m_iPlace is honoured for the offer. Stable by construction (a group moves only
-	//! past a strictly greater place): a synthesized "<id>_loaded" selector sits directly after its
-	//! ammo group, and an unstable sort would part them.
+	//! Has to be stable: a loaded selector sits right after its ammo group, and both have the same place.
 	static void SortOfferByPlace(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		for (int i = 1, n = groups.Count(); i < n; i++)
@@ -277,13 +218,9 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A BUDGETED floor is authored against every row the group holds, and the authored defaults
-	//! must reach it or every fresh kit is refused (the lint holds the authoring to that). Rows shed
-	//! as unloaded take their share of the defaults with them, so the floor comes down to what the
-	//! surviving defaults spend - never further, and only on a group that shed something: a floor
-	//! the full authoring cannot reach is the lint's to report, not this pass's to hide. After the
-	//! overrides, whose budget adjusts would otherwise put it back; before the exclusions, so a
-	//! ruling blocking a row cannot lower it.
+	//! Rows that were left out take their default spend with them, so the minimum comes down to what the rest
+	//! spend, or every fresh kit would be refused. After the overrides, which would put it back; before the
+	//! exclusions, so that a blocked row cannot lower it.
 	protected static void SettleShedFloors(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
@@ -300,7 +237,6 @@ class RK29_OfferBuilder
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A group with nothing left in it is not offered.
 	protected static void DropEmptyGroups(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		for (int i = groups.Count() - 1; i >= 0; i--)
@@ -311,11 +247,8 @@ class RK29_OfferBuilder
 				groups.RemoveOrdered(i);
 				continue;
 			}
-			// an entry-less worn-slot group that allows None is not empty: None is its whole offer,
-			// and applying it clears the slot the body prefab would otherwise dress.
-			// m_bAllowEmpty as AUTHORED, not NoneAllowed(): such a group exists to state that the
-			// slot goes empty, and a rule withholding its only answer is a config error the lint
-			// names - dropping the group here would silently leave the slot dressed
+			// a worn slot that only allows None stays: applying None clears what the body prefab wears. Not
+			// NoneAllowed(): with None blocked, dropping the group would silently leave the slot dressed
 			if (g.m_aEntries.IsEmpty() && !(g.m_sWornSlot != "" && g.m_bAllowEmpty))
 				groups.RemoveOrdered(i);
 		}

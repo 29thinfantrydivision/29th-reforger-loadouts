@@ -4,14 +4,7 @@
 class RK29_KitIssue
 {
 	//------------------------------------------------------------------------------------------------
-	//! The offer's answers laid over a copy of `base`, the kit as its file composes it. A null or
-	//! empty offer leaves the copy as it is.
-	//!
-	//! Every attachment order carries a seat probe, never mounted and never carried: FindSeatFor answers which
-	//! seat this group's contents would take, which is what still points at a seat on a None. A
-	//! prefab, not a slot-type string, because one string cannot carry both a group's seat and its
-	//! optics identity - the SMAW's MBS sits in RHS's AttachmentMBS, which descends from no optics
-	//! class, so a group declaring "AttachmentOptics" could never empty it.
+	//! Lays the offer's answers over a copy of `base`. A null or empty offer leaves the gear as it is.
 	static RK29_ResolvedKit Resolve(notnull RK29_KitStruct base, RK29_KitOffer offer)
 	{
 		RK29_ResolvedKit resolved = new RK29_ResolvedKit();
@@ -24,7 +17,7 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Guns first, since what a gun brings binds to its slot; then one group at a time.
+	//! Guns first, since what a gun brings binds to its slot.
 	protected static void Issue(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer)
 	{
 		RK29_KitStruct kit = resolved.m_Kit;
@@ -36,11 +29,10 @@ class RK29_KitIssue
 
 		foreach (RK29_ResolvedGroup g : offer.m_aGroups)
 		{
-			// a pick that only decides which other groups are here issues nothing itself
+			// these only decide which other groups are here
 			if (!g || g.IsWeaponGroup() || g.IsGearSetGroup() || g.IsSpecialtyGroup())
 				continue;
 
-			// a group owned by a weapon that did not make it into the kit offers nothing
 			if (g.m_sOwnerWeapon != "" && !offer.Claims().m_mSlotOfGun.Contains(g.m_sOwnerWeapon))
 				continue;
 
@@ -126,8 +118,7 @@ class RK29_KitIssue
 		RK29_ResolvedEntry chosen = RK29_GroupAnswer.ExclusiveAnswer(g, offer.m_aPicks);
 		if (!chosen)
 		{
-			// None on a worn slot is a decision, not an absence: the slot is cleared, or the body
-			// prefab's own garment would stay on under a picker that says None
+			// None clears a slot an earlier group may have filled
 			if (g.m_sWornSlot != "")
 				kit.m_mClothing.Remove(g.m_sWornSlot);
 			return;
@@ -143,8 +134,7 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A COUNTED or BUDGETED group's counts, issued as cargo. The group states totals, so what
-	//! starts in the gun comes off them: a kit that says seven magazines fields seven, one loaded.
+	//! The counts are totals, so what starts in the gun comes off them: seven means six and one loaded.
 	protected static void ApplyCountedItemGroup(notnull RK29_ResolvedKit resolved,
 		notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
@@ -180,8 +170,7 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which row of `g` the gun starts loaded from, -1 for none. The selector is shared by every pool
-	//! on the chamber, so only the pool that holds the row gives a round up.
+	//! -1 for none. Every pool on a chamber shares one selector, so only the one with the row gives a round.
 	protected static int SeatedRow(notnull RK29_KitOffer offer, notnull RK29_ResolvedGroup g)
 	{
 		RK29_ResolvedGroup selector = RK29_LoadedChamber.LoadedSiblingOf(offer.m_aGroups, g);
@@ -201,8 +190,8 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gun that loads itself: its loader says how many of the picked rounds go in, and its Seat
-	//! puts them there. The arithmetic stays here, so a loader can only move rounds the player picked.
+	//! The player's load order, or else the loader, says which rounds go into the gun. They come off the
+	//! counts here, so only rounds the player picked are loaded.
 	protected static void HandToLoader(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer,
 		notnull RK29_ResolvedGroup g, notnull RK29_WeaponLoader loader, int seated, notnull array<int> counts)
 	{
@@ -238,9 +227,8 @@ class RK29_KitIssue
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One resolved entry as an emit row, shared by the counted and exclusive paths. The slot comes
-	//! from the group for a clothing or garment-attachment group; an equipment entry carries its
-	//! own. The maps are not interchangeable - a garment routed to m_mEquipment simply never appears.
+	//! A clothing or garment-attachment group names the slot, an equipment entry its own. The three slot maps
+	//! are not interchangeable: a garment sent to m_mEquipment never appears.
 	protected static RK29_WeaponAmmo RowFor(notnull RK29_ResolvedEntry entry, int count,
 		notnull RK29_ResolvedGroup g, notnull RK29_KitSetup setup)
 	{

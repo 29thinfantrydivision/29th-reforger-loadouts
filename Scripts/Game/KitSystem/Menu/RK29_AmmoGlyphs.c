@@ -73,7 +73,6 @@ class RK29_AmmoGlyphs
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! TraitIcons is authored on RK29_CountRow.layout and RK29_RunRow.layout.
 	static void Stamp(notnull Widget row, int flags)
 	{
 		Widget box = row.FindAnyWidget("TraitIcons");
@@ -97,7 +96,7 @@ class RK29_AmmoGlyphs
 			if (!icon)
 				continue;
 
-			// the size after the picture, as SCR_VisualisedBallisticConfig.ShowAmmoType does
+			// size after the picture, as SCR_VisualisedBallisticConfig.ShowAmmoType does
 			icon.LoadImageFromSet(0, IMAGESET, quad);
 			icon.SetSize(ICON_SIZE, ICON_SIZE);
 		}

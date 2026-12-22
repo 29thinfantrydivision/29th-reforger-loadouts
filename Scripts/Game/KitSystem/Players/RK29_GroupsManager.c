@@ -1,17 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! SCR_GroupsManagerComponent changes: the group-creation gates the 29th lifts, game-made squads
-//! born as 29th Squads, and the radio tune a live re-kit asks for. The three gate overrides always
-//! pass, and their signatures - like CreateNewPlayableGroup's - are verbatim from the 1.x API: if a
-//! patch changes one, the override silently becomes a new method and the vanilla behaviour
-//! returns. The admin master switch (SetNewGroupsAllowed) is deliberately left alone.
-//!
-//! Radio: vanilla tunes only at spawn, via TunePlayersFrequency (GetOnPlayerSpawned) and
-//! TuneAgentsRadio (group.GetOnAgentAdded - reads as an AI path but fires for players too). Both
-//! write the first RADIO gadget's GetTransceiver(0) server-side; neither touches a second
-//! transceiver or RADIO_BACKPACK, so a manpack keeps its authored channels. Nothing re-tunes a
-//! radio that arrives later - SCR_VONAutoTune's hook is a no-op, it inserts a method name the
-//! class does not define - so a re-kit must ask explicitly. Spawns need nothing: OnLoadoutSpawned
-//! runs before m_OnPlayerSpawned.Invoke().
+//! Lifts vanilla's limits on creating squads (SetNewGroupsAllowed still applies), gives squads the game makes
+//! the 29th size, and tunes radios after a live re-kit. If a game update changes an overridden signature, the
+//! override silently becomes a new method and vanilla's behavior is back.
 //------------------------------------------------------------------------------------------------
 modded class SCR_GroupsManagerComponent
 {
@@ -28,19 +18,16 @@ modded class SCR_GroupsManagerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Reporting "all full" drops the "previous group of this type must be over half full" gate.
+	//! True drops the rule that the previous squad of this type must be over half full.
 	override bool AreAllGroupsMajorityFull(SCR_EGroupRole groupRole, notnull Faction faction)
 	{
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Squads the game makes on its own (joining a faction with no free squad, the all-full
-	//! fallback, a kick, CSI's remove-from-squad) arrive with role NONE or the faction's default
-	//! role and never get a preset applied, so they keep PlayableGroup.et's 6. Give NONE the
-	//! faction's default role (ASSAULT, the 29th Squad, unless a faction config says otherwise)
-	//! and that role's preset size; name and description stay vanilla's. A player-created squad
-	//! applies its full preset right after this (RpcAsk_CreateGroupWithData), same size.
+	//! Squads the game makes itself (no free squad, a kick) never get a preset applied and would keep the 6
+	//! slots of PlayableGroup.et, so they get the default role and its preset's size here. A player's squad
+	//! applies its whole preset right after this (RpcAsk_CreateGroupWithData).
 	override SCR_AIGroup CreateNewPlayableGroup(Faction faction, SCR_EGroupRole groupRole = SCR_EGroupRole.NONE)
 	{
 		SCR_Faction scrFaction = SCR_Faction.Cast(faction);
@@ -66,9 +53,10 @@ modded class SCR_GroupsManagerComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Vanilla's own method rather than a copy of it, so a re-kit and a spawn cannot drift apart.
-	//! Authority only. Either tune switch being on is enough - both spawn paths write the same
-	//! transceiver the same way - but a scenario that turned group tuning off keeps it off.
+	//! Server only. Vanilla tunes a radio only at spawn and on joining a group, so a re-kit has to ask.
+	//! SCR_VONAutoTune does not help: its entries hook names a method that does not exist. Only the first
+	//! transceiver of the first RADIO gadget is tuned, so a manpack keeps its channels. A spawn needs
+	//! nothing: the kit is on before vanilla tunes.
 	void RK29_TuneToGroupFrequency_S(int playerId, IEntity body)
 	{
 		if (IsProxy() || !body)

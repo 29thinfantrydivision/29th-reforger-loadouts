@@ -4,10 +4,9 @@
 class RK29_FacePaint
 {
 	//------------------------------------------------------------------------------------------------
-	//! The kit decides the face on every apply: NONE washes any Headcamo head (what ACE Facepaint
-	//! swaps to) back to the plain face, a pattern paints a face not already wearing it. Heads
-	//! resolve by reverse lookup in the faction's visual identities, so no script names the optional
-	//! mod. `preview` is the mannequins: a local body, quiet, no SetIdentity.
+	//! NONE turns a painted head back into the plain one. Painted heads are looked up in the faction's visual
+	//! identities, so no script names the optional mod they come from (ACE Facepaint). `preview` is for a
+	//! local body: quiet, and no SetIdentity.
 	static void Apply(notnull IEntity character, RK29_EFacePaint pattern, bool preview)
 	{
 		CharacterIdentityComponent identityComp = CharacterIdentityComponent.Cast(
@@ -88,14 +87,13 @@ class RK29_FacePaint
 		if (preview)
 			return;
 
-		// SetIdentity is the documented replicating call; CommitChanges alone is not promised to
-		// reach proxies mid-life. Same sequence as ACE Facepaint's own apply.
+		// SetIdentity is the documented replicating call; CommitChanges alone is not promised to reach
+		// proxies mid-life
 		identityComp.SetIdentity(identityComp.GetIdentity());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! GetHeadCamo past the end of the list answers the FIRST entry again, never empty - so the walk
-	//! stops on a repeat, not on an empty answer alone.
+	//! Past its end GetHeadCamo answers the first entry again, never empty, so stop on a repeat too.
 	protected static void CamoHeadsOf(notnull VisualIdentity candidate, notnull array<ResourceName> outCamos)
 	{
 		for (int i = 0; i < 16; i++)

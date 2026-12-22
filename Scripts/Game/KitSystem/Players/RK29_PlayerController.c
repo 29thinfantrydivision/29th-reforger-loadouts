@@ -1,39 +1,31 @@
 //------------------------------------------------------------------------------------------------
-//! Client -> server kit request bridge.
+//! Carries kit requests to the server, and restores the owner's stance and drawn weapon after a kit lands.
 //------------------------------------------------------------------------------------------------
 modded class SCR_PlayerController
 {
-	//! How long to keep trying once the draw is actionable. Later than this and the player has
-	//! drawn it.
+	//! How long to keep trying once the draw is possible. Later than this and the player has drawn it.
 	protected static const float RK29_RESTORE_TIMEOUT_MS = 1000;
 
-	//! Outer cap on a spawn draw waiting to become actionable, so an aborted spawn does not poll
-	//! forever.
+	//! Longest a spawn draw waits to become possible, so an aborted spawn does not poll forever.
 	protected static const float RK29_SPAWN_DRAW_CAP_MS = 30000;
 
-	//! Gap between equip attempts. TryEquipRightHandItem can refuse and only says so in a return
-	//! value, so every attempt is checked next tick against what is in the hand and re-issued.
+	//! TryEquipRightHandItem can refuse, so each draw is checked against the hand and tried again.
 	protected static const float RK29_EQUIP_RETRY_MS = 250;
 
 	protected static const int RK29_POLL_MS = 50;
 
-	//! Longest /kittag line the server reads.
 	protected static const int RK29_TAG_LINE_MAX_CHARS = 128;
 
-	//! Longest kit name a request may carry - the longest authored is ~30 characters. Over it the
-	//! request is dropped unread, so a hostile name never reaches a log line.
+	//! A longer name is dropped unread, so a hostile one never reaches a log line.
 	protected static const int RK29_KIT_NAME_MAX_CHARS = 128;
 
-	//! Longest a request waits for the ADS blend-out before going anyway.
 	protected static const float RK29_ADS_OUT_CAP_MS = 1500;
 
-	//! Longest a request waits for the hands to come free. Past it the request is cancelled, never
-	//! forced: a long reload outlasts it, and stripping a gun mid-reload is what this wait prevents.
-	//! The server cancels the same way on its own HANDS_SETTLE_TIMEOUT_MS.
+	//! Past this the request is cancelled, never forced: deleting a gun mid-reload is what the wait prevents.
+	//! The server waits as long (HANDS_SETTLE_TIMEOUT_MS).
 	protected static const float RK29_HANDS_FREE_CAP_MS = 3000;
 
-	//! How long busy hands hold a request before the waiting notification is sent, so an item change
-	//! that ends a tick later does not log one.
+	//! Hands busy for less than this send no notification.
 	protected static const float RK29_WAIT_NOTIFY_MS = 250;
 
 	protected string m_RK29_SendKitName;
@@ -45,8 +37,7 @@ modded class SCR_PlayerController
 	protected float  m_RK29_SendQueuedAt;
 	protected bool   m_RK29_SendNotified;
 
-	//! The body a waiting request is about. The server dresses whatever is controlled when it
-	//! arrives, so a request that outlives its body - GM possession, place-for-player - is dropped.
+	//! The server dresses whatever body is controlled on arrival, so a request for another body is dropped.
 	protected IEntity m_RK29_SendBody;
 
 	protected int   m_RK29_DrawStance;
@@ -57,41 +48,27 @@ modded class SCR_PlayerController
 	protected float m_RK29_DrawDeadline;
 	protected float m_RK29_DrawNextTry;
 
-	//! A spawn draw skips the stance restore and the stale-graph re-seat, and anchors at
-	//! possession.
+	//! A spawn draw has no stance to restore and no deleted weapon to clear from the hand.
 	protected bool  m_RK29_DrawIsSpawn;
 
-	//! True from the start for re-kits; false for a spawn draw until the body is ours and the
-	//! weapon has replicated in.
+	//! False for a spawn draw until the body is ours and the weapon has replicated.
 	protected bool  m_RK29_DrawAnchored;
 
-	//! Absolute give-up for a spawn draw that never becomes actionable.
 	protected float m_RK29_DrawHardDeadline;
 
-	//! Only ever read to log a draw that needed more than the first try.
 	protected int   m_RK29_DrawAttempts;
 	protected float m_RK29_DrawArmedAt;
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit request: the kit name and the picks as RK29_ChoicePicks' encoded string
-	//! ("group=entry:count;..."). A held gadget is put away before asking: a gadget in the hand
-	//! is engine-attached rather than stored, so the server's strip cannot see it and the player
-	//! ends up with two compasses. Straight to the controller, not
-	//! SCR_GadgetManagerComponent.RemoveHeldGadget() - the manager has no skip-animation entry
-	//! point, so it would play a putaway after apply. Same pair vanilla uses in StartLoitering;
-	//! the manager stays in sync through m_OnGadgetStateChangedInvoker.
-	//! The request then waits on this client until the hands are free (RK29_Hands.IsBusy):
-	//! the owner sees its own reload or item change the frame it starts, the server only later.
-	//! Hands still busy at the cap cancel it, unsent.
+	//! Waits until the hands are free: this client sees its own reload or item change at once, the server
+	//! only later.
 	void RK29_RequestKit(string kitName, string choices)
 	{
 		RK29_QueueSend(kitName, choices, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One pending send at a time, request or seed: a newer one replaces whatever is waiting, which
-	//! is right both ways - a request outranks a seed, and a seed means the side changed under a
-	//! waiting request that the server would now refuse.
+	//! One request waits at a time, and a newer request or seed replaces it.
 	protected void RK29_QueueSend(string kitName, string choices, bool isSeed)
 	{
 		GetGame().GetCallqueue().Remove(RK29_PollSendKit);
@@ -107,20 +84,20 @@ modded class SCR_PlayerController
 		m_RK29_SendDeadline = now + RK29_HANDS_FREE_CAP_MS;
 		m_RK29_SendBody = GetControlledEntity();
 
-		// before anything on the body can change: the saved quick bar waits for NEW copies only
+		// before anything on the body changes: the saved quick bar waits for new copies only
 		RK29_QuickBarRestore.NoteRequest(m_RK29_SendBody);
 
 		CharacterControllerComponent ctrl = RK29_ControlledCtrl();
 		if (ctrl && ctrl.IsWeaponADS())
 		{
-			// the ADS camera is anchored to the weapon for the whole blend-out, so the strip must
-			// not delete it until the blend has run: IsWeaponADS() off, then GetADSTime() more
+			// the camera stays on the weapon until IsWeaponADS() is off and GetADSTime() has passed, so the
+			// server must not delete the weapon sooner
 			ctrl.SetWeaponADSInput(false);
 			ctrl.SetWeaponADS(false);
 			m_RK29_SendAdsDeadline = now + RK29_ADS_OUT_CAP_MS;
 		}
 
-		// before the wait rather than at the send: the wait must never be waiting on the gadget
+		// before the wait, not at the send: the wait must never be waiting on the gadget
 		if (ctrl)
 			RK29_PutAwayGadget(ctrl);
 
@@ -165,7 +142,6 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! True while the request should hold: the ADS blend-out has not run yet, or the hands are busy.
 	protected bool RK29_SendWaiting(float now)
 	{
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(GetControlledEntity());
@@ -194,6 +170,9 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A gadget in the hand is attached, not stored, so the server's strip cannot see it and the player would
+	//! end up with two. Not SCR_GadgetManagerComponent.RemoveHeldGadget(): it cannot skip the animation,
+	//! which would then play after the kit is on.
 	protected void RK29_PutAwayGadget(notnull CharacterControllerComponent ctrl)
 	{
 		if (!ctrl.IsGadgetInHands())
@@ -209,7 +188,6 @@ modded class SCR_PlayerController
 		CharacterControllerComponent ctrl = RK29_ControlledCtrl();
 		if (ctrl)
 		{
-			// still (or again) aiming once the wait is over: drop it instantly and go
 			if (ctrl.IsWeaponADS())
 			{
 				ctrl.SetWeaponADSInput(false);
@@ -249,9 +227,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Once per request, and only for busy hands: the ADS blend-out alone is over before anyone could
-	//! read it, so this stays unarmed and the next poll asks again. A feed entry cannot be taken
-	//! back, so it stays up for its own duration even after the kit lands.
+	//! Only for busy hands: the aim blend-out alone is over before anyone could read it.
 	protected void RK29_ShowApplyWaiting()
 	{
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(GetControlledEntity());
@@ -266,7 +242,6 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Both cancels say the same thing: whichever side gave up, nothing on the body changed.
 	protected void RK29_ShowApplyCancelled()
 	{
 		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.ACTION_FAILED);
@@ -283,9 +258,8 @@ modded class SCR_PlayerController
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
 	protected void RK29_RpcDo_ApplyCancelled()
 	{
-		// no RK29_QuickBarRestore.ForgetRequest here: this cancel names no request, and it can land
-		// after the NEXT one took its snapshot. A stale snapshot is harmless - every later arm on
-		// this body follows a request that replaces it.
+		// no RK29_QuickBarRestore.ForgetRequest here: this cancel names no request and can arrive after the
+		// next one took its snapshot. A stale snapshot is harmless, the next request replaces it
 		RK29_ShowApplyCancelled();
 	}
 
@@ -296,27 +270,20 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit the server settled on and the picks it settled it with, so the deploy row resolves
-	//! the same.
 	void RK29_NotifyKitSaved_S(string kitName, string picksWire)
 	{
 		Rpc(RK29_RpcDo_KitSaved, kitName, picksWire);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Ask the owning client to restore its state after a live re-kit. Re-kit only - once the
-	//! client owns the body it holds authority over its own item commands. `characterId` is the
-	//! body the request is about: for a few frames after a respawn the client still drives the
-	//! previous body.
+	//! characterId is needed: for a few frames after a respawn the client still controls the previous body.
 	void RK29_NotifyRestoreState_S(int stance, float dynStance, RplId weaponId, RplId characterId)
 	{
 		Rpc(RK29_RpcDo_RestoreState, stance, dynStance, weaponId, characterId);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Ask the owning client to draw the primary of the body a spawn just dressed - the only
-	//! machine whose draw sticks, see RK29_PlayerDresser.RequestSpawnDraw_S. The give-up window is
-	//! anchored at possession, not here.
+	//! Asks the owner to draw the new body's primary: see RK29_PlayerDresser.RequestSpawnDraw_S.
 	void RK29_NotifySpawnDraw_S(RplId weaponId, RplId characterId)
 	{
 		Rpc(RK29_RpcDo_SpawnDraw, weaponId, characterId);
@@ -340,8 +307,7 @@ modded class SCR_PlayerController
 		m_RK29_DrawDeadline     = m_RK29_DrawArmedAt + RK29_RESTORE_TIMEOUT_MS;
 		m_RK29_DrawHardDeadline = m_RK29_DrawDeadline;
 
-		// state lives on the controller, not in callqueue arguments, so a second request
-		// supersedes the first
+		// kept on the controller, not in callqueue arguments, so a second request replaces the first
 		GetGame().GetCallqueue().Remove(RK29_PollRestore);
 		GetGame().GetCallqueue().CallLater(RK29_PollRestore, RK29_POLL_MS, true);
 	}
@@ -367,8 +333,6 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Wait for the named body, then keep asking until the weapon is in the hand. The stance is
-	//! restored as soon as that body arrives, since it does not depend on the weapon.
 	protected void RK29_PollRestore()
 	{
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(GetControlledEntity());
@@ -378,10 +342,8 @@ modded class SCR_PlayerController
 
 		if (ctrl)
 		{
-			// A spawn draw anchors its patience here, not at the request: the RPC can precede a
-			// first spawn's world stream by many seconds, and until then the player is on the
-			// deploy fade. Measuring from the request is what sank the original owner-side spawn
-			// draw.
+			// a spawn draw's time starts here: on a first spawn the RPC can come many seconds before the
+			// world has streamed in
 			if (!m_RK29_DrawAnchored)
 			{
 				bool weaponHere = Replication.FindItem(m_RK29_DrawWeaponId) != null;
@@ -394,8 +356,7 @@ modded class SCR_PlayerController
 				}
 			}
 
-			// a seated body keeps the seat's pose and refuses stance commands; skipped rather
-			// than deferred, since TryDraw ends the whole request on the same condition
+			// a seat keeps its own pose and refuses stance changes
 			if (!m_RK29_DrawStanceDone && !character.IsInVehicle())
 			{
 				m_RK29_DrawStanceDone = true;
@@ -417,11 +378,8 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Ran out of patience. `ctrl` is null when the named body never became ours on this client -
-	//! one of the three cases the log lines tell apart. A re-kit re-seats the hand empty because
-	//! the strip deleted the weapon the graph still points at, but only while the hand really is
-	//! empty, or this would strip a weapon the player drew themselves. A spawn draw skips it: a
-	//! fresh body's graph never held anything.
+	//! ctrl is null when the body never became ours. The hand is cleared because the animation graph still
+	//! points at the deleted weapon, but not when the player has drawn something.
 	protected void RK29_GiveUpDraw(CharacterControllerComponent ctrl)
 	{
 		if (!m_RK29_DrawIsSpawn && ctrl && !RK29_HeldWeapon(ctrl))
@@ -451,8 +409,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A poll still armed when this controller goes away would fire against a dead instance. The
-	//! destructor, as vanilla's task entities do: entities have no OnDelete hook.
+	//! Entities have no OnDelete hook, and a poll left armed would fire on a deleted controller.
 	void ~SCR_PlayerController()
 	{
 		ScriptCallQueue queue = GetGame().GetCallqueue();
@@ -464,8 +421,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The weapon entity in hands, or null. GetCurrentWeapon() returns the slot component for a
-	//! slotted weapon (WeaponSlotComponent extends BaseWeaponComponent) - unwrap before
+	//! GetCurrentWeapon() returns the slot component for a slotted weapon, so it is unwrapped before
 	//! comparing.
 	protected static IEntity RK29_HeldWeapon(CharacterControllerComponent ctrl)
 	{
@@ -485,8 +441,7 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Is this the body the request named? An invalid id means the server could not name one, in
-	//! which case whatever we are controlling has to do.
+	//! An invalid id means the server could not name the body, so any body will do.
 	protected bool RK29_IsRequestedBody(IEntity character)
 	{
 		if (!m_RK29_DrawCharacterId.IsValid())
@@ -515,29 +470,23 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One tick of the draw. Returns true when the request is finished with - drawn, refused for
-	//! a reason that will not change, or overtaken by the player.
-	//! Unconfirmed fix: the animation-free snap (and the give-up re-seat) was written for "weapon
-	//! stuck in a bad animation state after apply" and never watched succeed on a repro.
+	//! True when the request is over: drawn, impossible, or overtaken by the player. Unconfirmed fix: aimed
+	//! at "weapon stuck in a bad animation state after apply", never seen to work on a repro.
 	protected bool RK29_TryDraw(SCR_ChimeraCharacter character, CharacterControllerComponent ctrl)
 	{
-		// dead and unconscious do not un-become true while the request is alive; a vehicle can be
-		// dismounted, but an in-vehicle apply deliberately ends the draw
+		// a vehicle can be left again, but ending the draw there is deliberate
 		if (ctrl.IsDead() || ctrl.IsUnconscious() || character.IsInVehicle())
 			return true;
 
 		if (!m_RK29_DrawWeaponId.IsValid())
 		{
-			// not a no-op: the strip may have deleted the throwable that was held, leaving the
-			// graph on a stale item state - unless a weapon reached the hand meanwhile, when
-			// re-seating would strip it
+			// the strip may have deleted a held throwable, which leaves the animation graph on a stale item
 			if (!RK29_HeldWeapon(ctrl))
 				ctrl.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedDeliberate, true);
 			return true;
 		}
 
-		// the id the server named is the only acceptable target: the previous weapon may not have
-		// been reaped here yet, and the same prefab handed back is indistinguishable by slot
+		// by id: the old weapon may still exist here, and the same prefab given back looks the same
 		IEntity weapon;
 		RplComponent rpl = RplComponent.Cast(Replication.FindItem(m_RK29_DrawWeaponId));
 		if (rpl)
@@ -545,9 +494,7 @@ modded class SCR_PlayerController
 		if (!weapon)
 			return false; // still streaming in - keep waiting
 
-		// the in-hand check must go through the weapon manager: GetRightHandItem() documents
-		// itself null while the active item is a weapon, so comparing against it reads "not
-		// drawn" forever
+		// through the weapon manager: GetRightHandItem() is null while the active item is a weapon
 		if (RK29_HeldWeapon(ctrl) == weapon)
 			return true;
 
@@ -555,25 +502,22 @@ modded class SCR_PlayerController
 		if (now < m_RK29_DrawNextTry)
 			return false;
 
-		// racing an item change already in flight is the competing-change class that jams the
-		// graph
+		// a second item change on top of one in progress jams the animation graph
 		if (ctrl.IsChangingItem())
 			return false;
 
 		m_RK29_DrawNextTry = now + RK29_EQUIP_RETRY_MS;
 		m_RK29_DrawAttempts = m_RK29_DrawAttempts + 1;
 
-		// The weapon in hands was deleted out from under the animation graph. SelectWeapon()
-		// re-draws with the switching animation - a transition out of that stale state - and that
-		// is the one that sticks. TryEquipRightHandItem with swap snaps it in and re-seats the
-		// graph, the call vanilla uses in ApplyCharacterDataLoadoutString.
+		// The old weapon was deleted while the animation graph still pointed at it. SelectWeapon() plays the
+		// switch animation out of that state and gets stuck; this call with swap on skips it, as vanilla's
+		// ApplyCharacterDataLoadoutString does.
 		ctrl.TryEquipRightHandItem(weapon, EEquipItemType.EEquipTypeWeapon, true);
 
-		// always low ready: the weapon the player held no longer exists, so "restoring" a raised
-		// one means drawing a fresh one already aimed
+		// always lowered: the weapon the player had raised no longer exists
 		ctrl.SetWeaponRaised(false);
 
-		// not done: the return only says the equip was accepted - the next tick reads the hand
+		// the call only says the draw was accepted; the next poll reads the hand
 		return false;
 	}
 
@@ -583,14 +527,12 @@ modded class SCR_PlayerController
 	{
 		RK29_LocalStash.Mark(kitName, picksWire);
 
-		// Remembered across sessions, where the stash above is a session static. What the SERVER
-		// settled on, not what the menu asked for, and the same for an apply, a rejoin restore and
-		// a spawn seed - all three are "this is your kit now".
+		// what the server settled on, not what the menu asked for
 		RK29_KitLastUsedStore store = RK29_KitLastUsedStore.GetInstance();
 		if (store)
 			store.Mark(kitName, picksWire);
 
-		// after the stash: the restore reads which kit this is from it
+		// after the stash, which it reads
 		RK29_QuickBarRestore.OnKitSaved(this);
 	}
 
@@ -607,19 +549,15 @@ modded class SCR_PlayerController
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Offer the server what this client last wore on this side. Separate from RK29_RequestKit
-	//! because the two carry different authority: a request is the player asking now and always
-	//! wins, a seed is a profile file remembering and loses to anything the server already holds.
-	//! Usually there is no body yet and it goes at once; a GM moving a living player to the other
-	//! side is the exception, and the server re-dresses that body like a request - so it waits the
-	//! same way.
+	//! Loses to anything the server already holds, unlike a request. A Game Master moving a living player to
+	//! another side gets that body re-dressed, so it waits like a request.
 	void RK29_SeedKit(string kitName, string choices)
 	{
 		RK29_QueueSend(kitName, choices, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A /kittag switch, sent as typed: the server parses it, so it is parsed in one place.
+	//! Sent as typed: only the server parses it.
 	void RK29_AskKitTag(string line)
 	{
 		Rpc(RK29_RpcAsk_KitTag, line);

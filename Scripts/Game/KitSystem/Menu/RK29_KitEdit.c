@@ -88,7 +88,7 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The list itself is parked, not a copy: a reopen goes on with the same one.
+	//! The list itself, not a copy: a reopen goes on with the same one.
 	void Save()
 	{
 		RK29_Kit kit = Kit();
@@ -132,9 +132,6 @@ class RK29_KitEdit
 		RK29_ChoicePicks.ParsePicks(store.WireFor(kit.m_sName, status, presetName), m_aPicks);
 	}
 
-	//============================================================================================
-	// Asking
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
 	array<ref RK29_ResolvedGroup> Groups()
 	{
@@ -217,7 +214,6 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The id of the gun picked, "" for none.
 	string GunOf(notnull RK29_ResolvedGroup g)
 	{
 		RK29_ResolvedEntry e = Answer(g);
@@ -241,7 +237,7 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a one-answer group gives the kit, with its variant for a gear set: "BGM-71 TOW - Assistant".
+	//! For a gear set, with its variant: "BGM-71 TOW - Assistant".
 	string AnswerText(notnull RK29_ResolvedGroup g)
 	{
 		RK29_ResolvedEntry chosen = Answer(g);
@@ -283,12 +279,9 @@ class RK29_KitEdit
 		return RK29_SavedPicks.StandardWire(kit.m_SideKit, RK29_KitManager.CurrentSetup());
 	}
 
-	//============================================================================================
-	// Changing
-	//============================================================================================
 	//------------------------------------------------------------------------------------------------
-	//! One answer for the group. A real change of gear set or variant puts what it brings back at its
-	//! defaults, and a part put on a seat empties the other groups for that seat.
+	//! Replaces the group's picks. A new gear set or variant puts what it brings back at its defaults, and a
+	//! part put on a seat empties the other groups for that seat.
 	void Pick(string groupId, string entryId, int count = 1)
 	{
 		RK29_ResolvedGroup g = Group(groupId);
@@ -321,8 +314,8 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A set's groups keep their ids whichever variant is picked, so a Gunner's 3 pods would ride over to
-	//! the Assistant.
+	//! A set's groups have the same ids in every variant, so a Gunner's 3 pods would carry over to the
+	//! Assistant.
 	protected void DropGearSetPicks(notnull RK29_ResolvedGroup g)
 	{
 		array<string> cleared = {};
@@ -364,8 +357,8 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The magazine the gun starts with. One carried zero times, while others are carried, asks for an empty
-	//! gun; only this click can tell that from a count that went down later.
+	//! The magazine the gun starts with. Picking one carried zero times, while others are carried, asks for
+	//! an empty gun; only this click can tell that from a count that went down later.
 	void PickLoaded(notnull RK29_ResolvedGroup loaded, notnull RK29_ResolvedEntry e)
 	{
 		int count = 1;
@@ -377,7 +370,7 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Everything at once, from a saved kit; "" for the defaults. A new list: the old one may be parked.
+	//! "" for the defaults. A new list, because the old one may be parked in s_mSavedPicks.
 	void LoadWire(string wire)
 	{
 		m_aPicks = new array<ref RK29_ChoicePick>();
@@ -385,8 +378,7 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The offer again, after the picks moved: a gun brings its own groups. Picks it rules out are dropped,
-	//! and it was built with them, so then it is built once more.
+	//! Builds the offer from the picks, and once more when that offer ruled some of them out.
 	void Refresh()
 	{
 		Release();
@@ -408,9 +400,8 @@ class RK29_KitEdit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Dropped rather than kept: a vest coming back several picks later reads as the menu acting by itself.
-	//! Also how an outdated saved kit loads. Picks of a group not offered stay, so the other rifle's
-	//! ammunition comes back with it.
+	//! Dropped, not kept: a vest coming back several picks later looks like the menu acting by itself. Picks
+	//! of a group not offered stay, so the other rifle's ammunition comes back with it.
 	protected bool DropRuledOut()
 	{
 		bool changed = false;
@@ -430,8 +421,8 @@ class RK29_KitEdit
 			if (!g)
 				continue;
 
-			// a bare pick is an answer only where the group offers None - and only while a rule has
-			// not withheld it, or the wire would keep saying None while the kit issues the default
+			// None, where the group does not offer it: the wire would say None while the kit issues the
+			// default
 			if (pick.m_sEntry == "")
 			{
 				if (!g.NoneAllowed())
@@ -442,7 +433,7 @@ class RK29_KitEdit
 				continue;
 			}
 
-			// an entry the group no longer has (a catalog revision) goes the same way as a blocked one
+			// gone from the config, or blocked
 			RK29_ResolvedEntry e = g.FindEntry(pick.m_sEntry);
 			if (!e || e.m_bBlocked)
 			{
@@ -454,7 +445,6 @@ class RK29_KitEdit
 			if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 				continue;
 
-			// a count outside the entry's bounds is read clamped everywhere; write the clamp back
 			array<ref RK29_ChoicePick> single = {};
 			single.Insert(pick);
 			int bounded = RK29_GroupAnswer.PickedCount(g, e, single);
@@ -465,8 +455,7 @@ class RK29_KitEdit
 			}
 		}
 
-		// a BUDGETED group whose picks overspend is issued as its authored defaults wholesale
-		// (ResolveCounts); its picks go the same way so the wire says what the kit issues
+		// an overspent group is issued at its defaults (ResolveCounts), so the picks have to say the same
 		foreach (RK29_ResolvedGroup budgeted : m_aGroups)
 		{
 			if (!budgeted || budgeted.m_eKind != RK29_EChoiceKind.BUDGETED || budgeted.m_iBudget <= 0)

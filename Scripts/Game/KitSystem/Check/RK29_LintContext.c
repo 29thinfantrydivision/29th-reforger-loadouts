@@ -17,7 +17,7 @@ class RK29_LintContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The definition behind an element of a gear set: the catalog group a *Ref names, else itself.
+	//! The catalog group a *Ref names, else the group itself.
 	static RK29_ChoiceGroup DefinitionOf(notnull RK29_KitSetup setup, RK29_ChoiceGroup g)
 	{
 		if (!g)
@@ -48,7 +48,6 @@ class RK29_LintContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether two names in front of a list can mean one gun.
 	static bool SameGunAxis(notnull RK29_KitSetup setup, string a, string b)
 	{
 		if (a == b)
@@ -94,7 +93,6 @@ class RK29_LintContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the list of that id holds that entry for that side.
 	static bool DefinitionHolds(notnull RK29_ChoiceGroup def, string groupId,
 		string entryId, string factionKey)
 	{
@@ -147,8 +145,7 @@ class RK29_LintContext
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What to write instead of a name nothing has, for a setting that wants FIT_GUNS, FIT_ATTACHMENTS
-	//! or either.
+	//! What to write instead of a name nothing has. `wanted` is one of the FIT_ values.
 	static string WhyUnknown(notnull RK29_KitSetup setup, string name, int wanted)
 	{
 		string asList = RK29_GunNames.LIST + name;

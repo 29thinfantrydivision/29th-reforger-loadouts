@@ -4,7 +4,6 @@
 class RK29_GroupAnswer
 {
 	//------------------------------------------------------------------------------------------------
-	//! The pattern the face paint group answers with, NONE for the bare answer.
 	static RK29_EFacePaint FacePaintAnswer(notnull RK29_ResolvedGroup g,
 		array<ref RK29_ChoicePick> picks)
 	{
@@ -20,11 +19,8 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An EXCLUSIVE, weapon or attachment group's answer as the apply reads it: the pick, unless it
-	//! names a blocked entry (the kit has to agree with the greyed row the player was shown); else
-	//! the default; null for a deliberate None where the group allows one. NONE is an answer and
-	//! must be told apart from not having answered - PickedEntry returns null for both, and only the
-	//! pick itself can say which. Shared by the apply and by every pass that must agree with it.
+	//! The answer as the apply reads it: the pick unless it is blocked, else the default. Null for a
+	//! deliberate None where the group allows one.
 	static RK29_ResolvedEntry ExclusiveAnswer(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks)
 	{
 		RK29_ChoicePick bare = RK29_ChoicePicks.FindPick(picks, g.m_sId);
@@ -40,10 +36,8 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An EXCLUSIVE group is held by its answer, picked or defaulted. PickedCount is the wrong
-	//! question: an exclusive entry authors no default count, so with no pick yet made every gun
-	//! answered zero and the exclusion slept until the tile was touched. A weapon group answers
-	//! through ExclusiveAnswer, the same read the pull makes.
+	//! What an EXCLUSIVE group holds, picked or by default. Not PickedCount: an exclusive entry has no
+	//! default count, so an untouched group would answer zero and its exclusions would not fire.
 	static RK29_ResolvedEntry HeldAnswer(notnull RK29_ResolvedGroup g,
 		array<ref RK29_ChoicePick> picks)
 	{
@@ -53,8 +47,7 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! EXCLUSIVE resolution: the pick when it names a real entry, deliberate bare when the group
-	//! allows it, else the default. A pick naming a removed entry falls back to the default.
+	//! The pick even when it is blocked, else the default, null for a deliberate None. See ExclusiveAnswer.
 	static RK29_ResolvedEntry PickedEntry(notnull RK29_ResolvedGroup group, array<ref RK29_ChoicePick> picks)
 	{
 		RK29_ChoicePick pick = RK29_ChoicePicks.FindPick(picks, group.m_sId);
@@ -65,8 +58,7 @@ class RK29_GroupAnswer
 			RK29_ResolvedEntry e = group.FindEntry(pick.m_sEntry);
 			if (e)
 				return e;
-			// Trace, not a warning: hot path, and a stale pick is the ordinary consequence of an
-			// entry leaving the offer
+			// Trace, not a warning: this runs often, and a pick goes stale when its entry leaves the offer
 			RK29_Log.Trace(string.Format("[RK29] pick '%1/%2' is not offered - using the default",
 				group.m_sId, pick.m_sEntry));
 		}
@@ -74,13 +66,11 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! COUNTED/BUDGETED per-entry count: the pick clamped to the entry's bounds, else the authored
-	//! default. The ceiling is CeilingOf - an unset m_iMax implies one, never waives it.
+	//! The pick clamped to the entry's bounds, else its default.
 	static int PickedCount(notnull RK29_ResolvedGroup group, notnull RK29_ResolvedEntry entry,
 		array<ref RK29_ChoicePick> picks)
 	{
-		// Blocked is zero, said once here: the row shows nothing carried, the emit issues nothing,
-		// and an exclusion keyed on this entry sees nothing to fire on - which stops two exclusions looping
+		// zero, so nothing is issued and two exclusions cannot keep triggering each other
 		if (entry.m_bBlocked)
 			return 0;
 
@@ -128,8 +118,6 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What a group's picks cost against its budget - the one sum both sides use: the menu greys
-	//! the plus button on it, and ResolveCounts resets the group to defaults when it overruns.
 	static int SpendOf(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks)
 	{
 		int spend = 0;
@@ -142,11 +130,8 @@ class RK29_GroupAnswer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Per-entry counts, index-aligned to g.m_aEntries: each pick clamped to its entry's bounds, or
-	//! the authored defaults wholesale when a BUDGETED group's picks overspend. Shared so the ammo
-	//! group and its loaded-round selector cannot disagree about how many of a row is carried.
-	//! outOverspend is what the picks would have spent, 0 when within budget - reported rather than
-	//! logged because the same group is resolved twice per apply.
+	//! Index-aligned to g.m_aEntries: the picked counts, or every default when a BUDGETED group overspends.
+	//! outOverspend is then what the picks would have spent, else 0.
 	static void ResolveCounts(notnull RK29_ResolvedGroup g, array<ref RK29_ChoicePick> picks,
 		notnull array<int> outCounts, out int outOverspend)
 	{
@@ -167,8 +152,7 @@ class RK29_GroupAnswer
 
 		outOverspend = spend;
 
-		// through PickedCount with no picks, not the raw m_iDefault: the fallback must still honour
-		// blocked-is-zero and the ceiling, or an exclusion-blocked row would be issued anyway
+		// not the raw m_iDefault: PickedCount keeps a blocked row at zero and holds the ceiling
 		outCounts.Clear();
 		foreach (RK29_ResolvedEntry d : g.m_aEntries)
 		{

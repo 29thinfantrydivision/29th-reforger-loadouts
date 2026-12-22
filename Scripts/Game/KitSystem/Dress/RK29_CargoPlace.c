@@ -3,15 +3,14 @@
 //------------------------------------------------------------------------------------------------
 class RK29_CargoPlace
 {
-	//! What a container hangs on, said the way a preference list is authored ("bandages in the
-	//! uniform"). Wire values - the .conf preference lists spell these strings out.
+	//! What a container hangs on. The preference lists in the .conf files spell out these words.
 	static const string KIND_RIG = "rig";
 	static const string KIND_PACK = "pack";
 	static const string KIND_TROUSER = "trouser";
 	static const string KIND_UNIFORM = "uniform";
 	static const string KIND_OTHER = "other";
 
-	//! PreferenceRank of a place the preference list never named: after every listed one, still usable.
+	//! PreferenceRank of a place the list does not name: after every listed one, still usable.
 	static const int UNLISTED = 99;
 
 	BaseInventoryStorageComponent m_Storage;
@@ -49,8 +48,7 @@ class RK29_CargoPlace
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Outermost first, to pick between competing mounts: what hangs on the rig is visible and
-	//! reachable, what sits inside a jacket is neither.
+	//! Picks between mounts: what hangs on the rig can be reached, what sits inside a jacket cannot.
 	int LayerRank()
 	{
 		if (m_sKind == KIND_RIG)
@@ -65,8 +63,7 @@ class RK29_CargoPlace
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How well this place answers an authored preference list, lower is better. A word matches a
-	//! kind, a named slot (FlashlightSlot, Etool), or any part of the key.
+	//! Lower is better. A word matches a kind, a named slot (FlashlightSlot, Etool) or any part of the key.
 	int PreferenceRank(array<string> wanted)
 	{
 		if (!wanted)
@@ -81,8 +78,7 @@ class RK29_CargoPlace
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "suspenders/FlashlightSlot" pins the garment and the slot without the number in between, so it
-	//! means that mount and not the jacket's.
+	//! Every part must match, so "suspenders/FlashlightSlot" means that mount and not the jacket's.
 	protected bool IsNamedBy(string word)
 	{
 		array<string> parts = {};

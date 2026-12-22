@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! Preround team HUD: own-team kit counts + magnified tally. Client-side view only.
+//! The briefing HUD: how many of each kit the player's own side has, and how many carry magnified optics.
 //------------------------------------------------------------------------------------------------
-//! One row of the table: every kit of the side that shows this label, under the first one's icon.
+//! Every kit of the side with the same label, under the first one's icon.
 class RK29_HudLine
 {
 	RK29_Kit m_Kit;
@@ -31,28 +31,23 @@ class RK29_KitHud
 	protected Widget m_wHeaderRow;
 	protected bool m_bSubscribed;
 
-	//! False means the table on screen is stale or absent: the counts invoker rebuilds on every
-	//! change but cannot give the first paint after create, re-show, or a faction-less bail.
+	//! False when the table is stale or was never built. The counts invoker only fires when a count changes.
 	protected bool m_bRowsPainted;
 
-	//! The side the standing table was built for. A side change is invisible to the counts
-	//! invoker - the counts are the same arrays on both sides of it, so RK29_SetCounts_S takes
-	//! its equal-arrays early return and nothing fires - and the rows and title are filtered by
-	//! side. Without this compare a reassigned player reads the other team's table all briefing.
+	//! A change of side changes no count, so the counts invoker does not fire for it. Tick compares this.
 	protected string m_sPaintedFactionKey;
 	protected static bool s_bHiddenReported;
 	protected static bool s_bShownReported;
 	protected static bool s_bLayoutWarned;
 
 	//------------------------------------------------------------------------------------------------
-	//! Rebuilds every world - statics survive scenario changes, the callqueue does not.
+	//! Once per world: statics survive a scenario change, the call queue does not.
 	static void Boot()
 	{
 		if (System.IsConsoleApp())
 			return;
 
-		// take the outgoing tick and its counts subscription back first: that invoker belongs to the
-		// game mode and outlives this object, so one left standing is a dead HUD still rebuilding.
+		// the counts invoker belongs to the game mode and would keep calling the old HUD
 		if (s_Instance)
 		{
 			GetGame().GetCallqueue().Remove(s_Instance.Tick);
@@ -67,8 +62,6 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The clock and the show/hide. The table is not rebuilt here - the counts invoker does that;
-	//! the one rebuild it cannot give is the first paint after the HUD appears (m_bRowsPainted).
 	protected void Tick()
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -90,11 +83,10 @@ class RK29_KitHud
 
 		SubscribeCounts();
 
-		// visible before the rebuild, because Rebuild refuses to stamp into a hidden root
+		// Rebuild does nothing while the root is hidden
 		m_wRoot.SetVisible(true);
 		UpdateTimer(mgr);
 
-		// see m_sPaintedFactionKey - the one change the counts invoker cannot announce
 		if (RK29_KitHud.LocalFactionKey() != m_sPaintedFactionKey)
 			m_bRowsPainted = false;
 
@@ -113,8 +105,8 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Briefing countdown, hidden when the Round Timer addon is absent (remaining < 0). Split at the
-	//! colon into two fixed half-cells so the colon rides the centerline of the count column below.
+	//! Hidden without the Round Timer addon (remaining < 0). Minutes and seconds are separate cells, so the
+	//! colon stays on the center line of the count column.
 	protected void UpdateTimer(RK29_KitManager mgr)
 	{
 		if (!m_wTimerCell || !m_wTimerMin || !m_wTimerSec)
@@ -152,8 +144,7 @@ class RK29_KitHud
 		if (m_wRoot)
 			return;
 
-		// the HUD manager hands the layout the cursor-ignore flag and full-screen anchors; LOW is the
-		// layer read-only elements draw in. Absent for a world's first ticks, so a bare return retries.
+		// missing for a world's first ticks; the next Tick tries again
 		SCR_HUDManagerComponent hud = GetGame().GetHUDManager();
 		if (!hud)
 			return;
@@ -180,11 +171,9 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The layout's top edge (420 reference px) clears vanilla's VoN list with two speakers: chat 300 +
-	//! selected-channel row 40 + 32 per speaker. A third speaker overlaps, by owner ruling. A table too
-	//! tall for the space below rides up just far enough to keep its bottom on screen - covering
-	//! VoN beats losing rows. Measured, never estimated: a height of zero means not laid out yet,
-	//! so a rebuild's growth lands on the next tick.
+	//! The layout's top edge (420) clears vanilla's VoN list with two speakers: chat 300, selected channel
+	//! 40, 32 per speaker. A third overlaps by choice. A table too tall for the space moves up over VoN
+	//! instead of losing rows. A height of zero means not laid out yet; the next tick places it.
 	protected void PlaceBand()
 	{
 		if (!m_wBand)
@@ -207,7 +196,7 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Built from the row layout so the header glyphs cannot drift out of the columns below them.
+	//! The row layout, so the header icons line up with the columns.
 	protected void BuildHeaderRow()
 	{
 		if (!m_wHeaderRow)
@@ -218,7 +207,6 @@ class RK29_KitHud
 		if (!header)
 			return;
 
-		// a header is a label strip, not a row - shrink it or it eats a row's worth of height
 		SizeLayoutWidget headerSize = SizeLayoutWidget.Cast(header);
 		if (headerSize)
 			headerSize.SetHeightOverride(HEADER_ROW_HEIGHT);
@@ -260,7 +248,6 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Called on the outgoing instance when a world reboots - see Boot.
 	protected void Unsubscribe()
 	{
 		if (!m_bSubscribed)
@@ -274,8 +261,7 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Row order follows the side config's kit order, with anything unlisted appended in loadout
-	//! order; kits sharing a label sum into one row, whose icon is the first kit claiming that label.
+	//! Kits with the same label share a row.
 	protected void Rebuild()
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
@@ -292,7 +278,6 @@ class RK29_KitHud
 				RK29_Log.Trace("[RK29] HUD hidden - local player has no faction yet");
 			}
 			m_wRoot.SetVisible(false);
-			// nothing was stamped, so make the next tick repaint instead of trusting the standing table
 			m_bRowsPainted = false;
 			m_sPaintedFactionKey = "";
 			return;
@@ -361,7 +346,6 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A zero in the optics column is hidden - same judgement on the totals line as on a kit one.
 	protected Widget StampRow(WorkspaceWidget ws, Widget parent, string label, int alive,
 		int magnified)
 	{
@@ -394,8 +378,8 @@ class RK29_KitHud
 		if (!totals)
 			return;
 
-		// keeps the icon's space so "Total" starts on the same x as the kit names. Opacity, not
-		// visibility: a hidden widget leaves the layout, and an untextured ImageWidget draws white.
+		// keeps the icon's space, so "Total" lines up with the names. Opacity, because a hidden widget leaves
+		// the layout and an ImageWidget without a texture draws white
 		Widget totalIcon = totals.FindAnyWidget("RowIcon");
 		if (totalIcon)
 			totalIcon.SetOpacity(0);
@@ -410,7 +394,7 @@ class RK29_KitHud
 	{
 		Faction f = SCR_FactionManager.SGetLocalPlayerFaction();
 
-		// unreliable on clients - fall back to the controlled entity's affiliation
+		// unreliable on clients, so ask the controlled entity
 		if (!f)
 		{
 			PlayerController pc = GetGame().GetPlayerController();

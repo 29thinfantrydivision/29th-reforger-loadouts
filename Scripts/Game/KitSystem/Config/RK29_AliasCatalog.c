@@ -1,11 +1,9 @@
 //------------------------------------------------------------------------------------------------
-//! Item alias catalog - Configs/KitSystem/Catalogs/RK29_Aliases.conf. One name per item, resolved
-//! per faction, so a shared block or entry dresses both sides from a single row.
+//! One name per item, resolved per faction (Configs/KitSystem/Catalogs/RK29_Aliases.conf).
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! "Prefab.et - US, UK" for any entry carrying m_aFactionKeys + m_sPrefab. Vanilla's
-//! SCR_BaseContainerCustomTitleFields reads only strings and ResourceNames and prints an array as "x".
+//! Built here because vanilla's SCR_BaseContainerCustomTitleFields prints an array as "x".
 class RK29_FactionPrefabTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -60,8 +58,7 @@ class RK29_ItemAlias
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An entry naming the faction wins wherever it sits. One naming no faction is the fallback, so a
-	//! third faction inherits everything that is the same.
+	//! An entry naming the faction wins wherever it sits; one naming no faction is the fallback.
 	ResourceName PrefabFor(string factionKey)
 	{
 		if (!m_aPerFaction)

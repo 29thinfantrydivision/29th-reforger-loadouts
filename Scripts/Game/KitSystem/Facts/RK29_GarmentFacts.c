@@ -10,19 +10,15 @@ class RK29_GarmentFacts
 	protected static ref map<ResourceName, ref array<string>> s_mBarredAreaCache = new map<ResourceName, ref array<string>>();
 
 	//------------------------------------------------------------------------------------------------
-	//! Does this garment prefab offer that cloth slot to an attachment? Static, like every read
-	//! here: the slot list is authored, and RHS's runtime slot blocking touches velcro slots only.
+	//! Reading the prefab is enough: what RHS blocks at runtime is velcro slots only.
 	static bool GarmentOffersSlot(ResourceName garment, string slotName)
 	{
 		return EnabledClothSlotsOf(garment).Contains(slotName);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The cloth slots a garment prefab offers: every LoadoutSlotInfo under its cloth component that
-	//! is not disabled, provided the cloth-node storage an attachment is inserted into exists and
-	//! is on. Both halves matter - RHS's override of the vanilla PASGT declares the NVG slot and the
-	//! storage, each Enabled 0. An unstated flag is enabled: vanilla goggles slots state nothing.
-	//! Merged read, no ancestry walk. Empty for an unreadable prefab.
+	//! The slots that are not disabled, on a garment whose cloth-node storage exists and is on. RHS switches
+	//! off both on the vanilla PASGT. A slot that states nothing is enabled, as vanilla's goggles slots are.
 	static array<string> EnabledClothSlotsOf(ResourceName garment)
 	{
 		array<string> slots;
@@ -59,7 +55,7 @@ class RK29_GarmentFacts
 		if (!src)
 			return;
 
-		// the typename overload: RHS's helmet storage is a subclass of the engine's
+		// the typename overload also finds RHS's subclass of the storage
 		IEntityComponentSource nodes = SCR_BaseContainerTools.FindComponentSource(src, ClothNodeStorageComponent);
 		if (!nodes || !RK29_Prefabs.SourceEnabled(nodes))
 			return;
@@ -173,9 +169,8 @@ class RK29_GarmentFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the item's own storage holds in cm3, off its prefab; 0 for one without any. Right for
-	//! packs, which have one storage and state its size. NOT for vests: theirs is in the pouches on
-	//! them, and some of those state no size.
+	//! In cm3, 0 for no storage. Right for packs, which have one storage and state its size. Not for vests:
+	//! theirs is in the pouches on them, and some of those state no size.
 	static float StorageSizeOf(ResourceName prefab)
 	{
 		if (prefab == ResourceName.Empty)

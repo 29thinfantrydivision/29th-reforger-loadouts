@@ -1,18 +1,17 @@
 //------------------------------------------------------------------------------------------------
-//! One kit: identity from RK29_KitCapture, gear from RK29_KitCompose and RK29_KitIssue.
+//! One kit's identity and gear, as RK29_KitCapture, RK29_KitCompose and RK29_KitIssue fill it in.
 //------------------------------------------------------------------------------------------------
 
 class RK29_KitItemBatch
 {
-	//! Where it goes, best first, and what it gives way to - both its item type's (RK29_ItemType).
+	//! Where it goes, best first.
 	ref array<string> m_aPreferred;
 
-	//! How important this is when the kit does not fit: lower keeps its place, higher gives way to
-	//! it (RK29_CargoPlanner.PickVictim). Not an insertion order - the solver still places by fit.
+	//! Lower keeps its place, higher gives way (RK29_CargoPlanner.PickVictim). Not a packing order.
 	static const int KEEP_RANK_DEFAULT = 50;
 	int m_iKeepRank = KEEP_RANK_DEFAULT;
 
-	//! Never offered a named mount (RK29_ItemAlias.m_bCargoOnly).
+	//! Never put on a named mount (RK29_ItemAlias.m_bCargoOnly).
 	bool m_bCargoOnly;
 
 	ref array<ResourceName> m_aPrefabs = {};
@@ -21,39 +20,35 @@ class RK29_KitItemBatch
 //------------------------------------------------------------------------------------------------
 class RK29_KitStruct
 {
-	//! Matches m_sLoadoutName in GM29_Kits.conf - the identity key everywhere.
+	//! The kit's identity everywhere. Matches m_sLoadoutName in GM29_Kits.conf.
 	string m_sKitName;
 
 	string m_sFactionKey;
 
-	//! loadout slot name -> prefab (names for logs only; slots are type-gated at apply)
+	//! loadout slot name -> prefab
 	ref map<string, ResourceName> m_mClothing = new map<string, ResourceName>();
 
-	//! equipment storage slot name -> prefab (WristwatchSlot, BinocularSlot, ...)
+	//! equipment storage slot name -> prefab (WristwatchSlot, BinocularSlot)
 	ref map<string, ResourceName> m_mEquipment = new map<string, ResourceName>();
 
-	//! "<loadout slot>/<slot on that garment>" -> prefab (Hat/NVG), see GarmentSlotKey. Seated by
-	//! RK29_WornPass.DressGarmentAttachments after the garment itself is dressed.
+	//! "<loadout slot>/<slot on that garment>" -> prefab (Hat/NVG). An empty prefab takes off what is there.
 	ref map<string, ResourceName> m_mGarmentAttachments = new map<string, ResourceName>();
 
-	//! weapon slot index -> prefab, as RK29_WeaponClaims.ClaimSlot numbers them (0/1 rifles, 2 sidearm).
-	//! Grenades are never here: they are items, primed into the throwable slot by the apply pass.
+	//! weapon slot index -> prefab: 0 and 1 rifles, 2 the sidearm. Never grenades, which are items.
 	ref map<int, ResourceName> m_mWeapons = new map<int, ResourceName>();
 
 	ResourceName m_sPrimaryWeapon;
 
 	ref array<ref RK29_KitItemBatch> m_aItems = {};
 
-	//! Granted as character labels at apply. Composition-owned: a weapon choice never adds or
-	//! drops one.
+	//! Granted as character labels. From the composition and the specialty, never from a weapon choice.
 	ref array<RK29_ETrait> m_aTraits = {};
 
-	//! The face paint group's answer, written by RK29_KitIssue. NONE washes the face, and is
-	//! what a kit offering no pattern stays at.
+	//! NONE washes the face.
 	RK29_EFacePaint m_eFacePaint;
 
-	//! Instanced at capture, shared read-only. Do not store the BaseContainer instead -
-	//! containers die with their resource even behind a held ref Resource.
+	//! Shared, read only. Do not store the BaseContainer instead: it dies with its resource, even while a ref
+	//! Resource is held.
 	ref SCR_UIInfo m_UIInfo;
 
 	//------------------------------------------------------------------------------------------------
@@ -97,8 +92,6 @@ class RK29_KitStruct
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The m_mGarmentAttachments key. Slash-joined like every other two-part address here
-	//! ("group/entry"), so a second row for the same garment slot replaces the first.
 	static string GarmentSlotKey(string garmentSlot, string slot)
 	{
 		return garmentSlot + "/" + slot;
@@ -117,27 +110,25 @@ class RK29_KitStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! How many of one item a kit carries.
-//! Runtime DTO, not config - built only by RK29_KitIssue for
-//! RK29_KitCompose.EmitAmmo, so it carries no [Attribute]s.
+//! How many of one item a kit wears or carries. RK29_KitIssue builds it for RK29_KitCompose.EmitAmmo; it is
+//! never authored.
 class RK29_WeaponAmmo
 {
 	string m_sAlias;
 
-	//! Set only by a worn entry: the slot this row goes to instead of a container.
+	//! Set only on a worn row: the slot it goes to instead of a container.
 	string m_sSlot;
 
-	//! Which map that slot lives in - worn clothing, or the equipment slots (binoculars, watch).
+	//! m_sSlot is a clothing slot, not one of the equipment slots.
 	bool m_bClothing;
 
-	//! Set only by a garment-attachment group's row: the loadout slot of the garment m_sSlot is on,
-	//! which routes the row to the garment-attachment map instead of either of the two above.
+	//! Set only on a garment attachment: the loadout slot of the garment that m_sSlot is on.
 	string m_sGarmentSlot;
 
-	//! Literal prefab. Wins over the alias.
+	//! Wins over the alias.
 	ResourceName m_sPrefab;
 
-	//! The row's own item type, "" where an alias answers for it.
+	//! "" where the alias has the type.
 	string m_sType;
 
 	int m_iCount = 1;

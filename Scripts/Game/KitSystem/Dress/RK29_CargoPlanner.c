@@ -1,15 +1,11 @@
 //------------------------------------------------------------------------------------------------
-//! Packs what a kit carries into the clothes and rigs it wears.
-//!
-//! Items go in most constrained first, ties to the physically largest: the order is geometry, never
-//! importance. An item takes the best place that has room; else one thing in its way moves to another
-//! place; else something less important comes out, and gets one more try at the end without the right
-//! to displace. Only then is it a drop - unless a weapon slot the kit left empty can hold a weapon.
+//! Packs what a kit carries into the clothes and rigs it wears. Items with the fewest places go first, then
+//! the largest. One that finds no room has something moved aside for it, then displaces something less
+//! important, which gets one more try at the end.
 //------------------------------------------------------------------------------------------------
 class RK29_CargoPlanner
 {
-	//! Above this many of one item, "keep the stack together" stops outranking where the item is
-	//! supposed to live. Ammo is meant to be distributed; consumables are not.
+	//! The largest stack that looks for a place with room for all of it.
 	protected static const int COHESION_MAX_STACK = 3;
 
 	protected RK29_DressPass m_Pass;
@@ -29,7 +25,6 @@ class RK29_CargoPlanner
 	//! What fits nowhere lands in the pass's m_aDropped.
 	static void DressItems(notnull RK29_DressPass pass)
 	{
-		// one grenade rides the throwable slot instead of cargo, which frees a pouch
 		ResourceName primed = RK29_WeaponPass.PrimeGrenadeSlot(pass);
 
 		RK29_CargoPlanner planner = new RK29_CargoPlanner(pass);
@@ -44,7 +39,6 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What counts as a place is IsCargoStorage, shared with the strip that empties them.
 	protected void CollectPlaces()
 	{
 		map<string, string> garmentKind = new map<string, string>();
@@ -63,8 +57,8 @@ class RK29_CargoPlanner
 			if (!RK29_BodyStorages.IsCargoStorage(storage, m_Pass.m_Body))
 				continue;
 
-			// The Lifchik GL vest's grenade belt carries a storage the manager never registers: it
-			// accepts anything, shows nothing, and what spawns into it is gone by the next frame
+			// the Lifchik GL vest's grenade belt has a storage the manager never registers: it accepts
+			// anything, and what spawns into it is gone by the next frame
 			if (!managed.Contains(storage))
 			{
 				RK29_Log.Trace("[RK29] container skipped - not managed by the inventory: "
@@ -85,7 +79,7 @@ class RK29_CargoPlanner
 				continue;
 			}
 
-			// named typed slots (the ALICE flashlight strap, a scabbard mount), never a bag
+			// typed slots (the ALICE flashlight strap, a scabbard mount) are each a place of their own
 			for (int s = 0, sn = storage.GetSlotsCount(); s < sn; s++)
 			{
 				InventoryStorageSlot mount = storage.GetSlot(s);
@@ -99,9 +93,8 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Highest engine storage priority first, body order among equals. Pressing R walks the body the
-	//! same way and takes the first magazine that fits, so filling in this order leaves the magazines
-	//! listed last - the tracers - where the reload reaches them last.
+	//! Highest engine storage priority first. A reload walks the body the same way and takes the first
+	//! magazine that fits, so this leaves the magazines listed last, the tracers, for last.
 	protected void AddPlace(notnull RK29_CargoPlace place)
 	{
 		for (int i = 0, n = m_aPlaces.Count(); i < n; i++)
@@ -116,8 +109,8 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The five names are the body prefab's dress slots, as the kit authors them; a slot spelt any
-	//! other way degrades to OTHER, which costs the container its preference, not its use.
+	//! These are the body prefab's slot names. Any other spelling becomes OTHER, which costs the container
+	//! its preference, not its use.
 	protected static string KindOfDressSlot(string slotName)
 	{
 		if (slotName == "Vest" || slotName == "ArmoredVest")
@@ -132,13 +125,10 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A container inherits the kind of the garment it hangs on, so preferences can be written the
-	//! way people say them ("bandages in the uniform") instead of by filename.
 	protected static string KindOfContainer(notnull BaseInventoryStorageComponent storage,
 		notnull map<string, string> garmentKind)
 	{
-		// climb by containment, not by entity parent: everything worn is parented to the character,
-		// so a mag pouch only finds its vest by asking which storage holds it
+		// climb by storage, not by entity parent: everything worn is parented to the character
 		IEntity e = storage.GetOwner();
 		int guard = 0;
 		while (e && guard < 8)
@@ -161,7 +151,7 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every copy the kit carries but the one already in the throwable slot, and where each could go.
+	//! Every copy the kit carries, except the one already in the throwable slot.
 	protected void CollectItems(ResourceName primed)
 	{
 		bool primedSkipped = primed == ResourceName.Empty;
@@ -190,7 +180,6 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many different items each place takes: one means a dedicated home, none means dead weight.
 	protected void TraceHomes()
 	{
 		foreach (RK29_CargoPlace place : m_aPlaces)
@@ -219,7 +208,6 @@ class RK29_CargoPlanner
 				Drop(next, "dropped");
 		}
 
-		// the body is in its final shape now
 		foreach (RK29_CargoItem again : m_aDisplaced)
 		{
 			if (!again.m_Home && !PlaceOne(again, false))
@@ -228,8 +216,7 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Ranking the order by importance instead was tried and is exactly wrong: the fattest items are
-	//! authored last, and last in on a fragmented body is never in.
+	//! Do not order by importance: the largest items are listed last, when no place has room for them.
 	protected static void InsertInOrder(notnull array<RK29_CargoItem> order, notnull RK29_CargoItem item)
 	{
 		for (int i = 0, n = order.Count(); i < n; i++)
@@ -251,8 +238,8 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Puts the largest weapon among the cargo in a weapon slot the kit left empty, while anything is
-	//! dropped: what it leaves behind may hold what was.
+	//! Puts cargo weapons, the largest first, into weapon slots the kit left empty, while anything is
+	//! dropped: the room they leave may take it.
 	protected void HoldOverflowInWeaponSlots()
 	{
 		if (!m_Pass.m_Weapons || m_Pass.m_aDropped.IsEmpty())
@@ -326,15 +313,13 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! False means it goes nowhere.
 	protected bool PlaceOne(notnull RK29_CargoItem item, bool mayDisplace)
 	{
 		RK29_CargoPlace chosen = ChoosePlace(item);
 		if (!chosen)
 			chosen = MoveOneAside(item);
 
-		// Victims come from one place while it has any: room only adds up inside a single container,
-		// so a frag out of a pouch and a smoke out of the pack free two halves that fit nothing
+		// take from one place while it has anything to give: room in two containers does not add up
 		RK29_CargoPlace roomIn;
 		while (!chosen && mayDisplace)
 		{
@@ -374,8 +359,7 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The manager answers with the entity through replication, which a preview body has none of; the
-	//! place is searched for it then.
+	//! A spawn through the manager may not return its entity (RK29_DressPass.SpawnInto); look for it then.
 	protected void Settle(notnull RK29_CargoItem item, notnull RK29_CargoPlace place, ResourceName prefab,
 		IEntity spawned)
 	{
@@ -386,7 +370,7 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The copy no item accounts for yet. From the back, where the newest arrival sits.
+	//! The copy no item accounts for yet, searched from the back, where the newest one sits.
 	protected IEntity NewestIn(notnull RK29_CargoPlace place, ResourceName prefab)
 	{
 		array<IEntity> held = {};
@@ -434,8 +418,7 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What gives way to `item`: something strictly less important in a place it could use, the least
-	//! important first, then the last one in, so a stack is eaten from its tail.
+	//! Something less important than `item` in a place it could use: least important first, then newest.
 	protected RK29_CargoItem PickVictim(notnull RK29_CargoItem item, RK29_CargoPlace onlyIn)
 	{
 		RK29_CargoItem victim;
@@ -454,14 +437,11 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The best place with room for the item right now. ScoreOf has the rules; a full tie goes to the
-	//! earlier place.
 	protected RK29_CargoPlace ChoosePlace(notnull RK29_CargoItem item)
 	{
 		if (item.m_aFits.IsEmpty())
 			return null;
 
-		// how much of this item is still to come - a stack would rather live in one place
 		int remaining = 0;
 		foreach (RK29_CargoItem other : m_aItems)
 		{
@@ -470,7 +450,6 @@ class RK29_CargoPlanner
 		}
 		bool stacks = StacksTogether(item.m_sPrefab);
 
-		// a stack not started yet leans to the first place
 		RK29_CargoPlace home = m_mStackHome.Get(item.m_sPrefab);
 		if (!home)
 			home = m_aPlaces[0];
@@ -497,8 +476,8 @@ class RK29_CargoPlanner
 	protected array<int> ScoreOf(notnull RK29_CargoItem item, notnull RK29_CargoPlace place,
 		notnull RK29_CargoPlace home, bool stacks, int remaining)
 	{
-		// never strand a scarce item. A scarce one takes what it needs, or belt boxes would step aside
-		// for each other and end up in the pack
+		// leave scarce items their places. A scarce one ignores this, or belt boxes would step aside for each
+		// other and end up in the pack
 		int inTheWay = 0;
 		if (!item.IsScarce())
 		{
@@ -509,7 +488,7 @@ class RK29_CargoPlanner
 			}
 		}
 
-		// a mount is free capacity, not a matter of taste; between two, the outer layer wins
+		// a mount costs no cargo volume; between two, the outer one wins
 		int tier = 0;
 		int listed = 0;
 		int detail = place.LayerRank();
@@ -521,12 +500,10 @@ class RK29_CargoPlanner
 				listed = 1;
 		}
 
-		// join the rest of the stack
 		int cohesion = 1;
 		if (stacks && home == place)
 			cohesion = 0;
 
-		// start a small stack where all of it fits
 		int whole = 1;
 		if (stacks && remaining <= COHESION_MAX_STACK
 			&& place.m_Storage.GetEstimatedCountFitForResource(item.m_sPrefab) >= remaining)
@@ -548,14 +525,9 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a stack of this item wants to live in one container. Magazines are the one class whose
-	//! order survives the apply: pressing R walks the body by storage priority and loads the first
-	//! compatible magazine, so cohesion would let a small last-declared stack (the two tracers) claim
-	//! a fresh high-priority pouch and be first up the spout. Medical and gadgets still stack.
-	//! "Is this a magazine" is asked of the prefab (RK29_MagazineFacts.IsMagazine), never of where it is
-	//! filed: the SMAW's rounds live under Weapons/Magazines and the RPG's under Weapons/Ammo, so a
-	//! path test packs two launchers' rockets by opposite rules for a filesystem reason. An
-	//! unreadable prefab keeps the path answer rather than being declared not-a-magazine; cached.
+	//! Everything but magazines: a reload takes the first one that fits, by storage priority, so a small
+	//! stack listed last (the two tracers) could claim a high-priority pouch and be loaded first. For an
+	//! unreadable prefab the folder decides.
 	static bool StacksTogether(ResourceName item)
 	{
 		if (!RK29_Prefabs.PrefabReadable(item))
@@ -565,9 +537,8 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Before anything gives way: an item that fits nowhere may still fit once something smaller
-	//! leaves a place it did not need. Only what sits in the place itself is asked, never what is in a
-	//! pouch hung on it: putting that "back" in the vest is a move nobody asked for.
+	//! Moves one thing out of the way that did not need this place. Only what sits in the place itself is
+	//! tried, not what is in a pouch hung on it.
 	protected RK29_CargoPlace MoveOneAside(notnull RK29_CargoItem item)
 	{
 		foreach (RK29_CargoPlace place : item.m_aFits)
@@ -584,16 +555,10 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! True only when moving the occupant made room for the item; one that did not help goes back, or
-	//! the kit lands with its bandages in the ruck for an item that was dropped anyway.
-	//!
-	//! The occupant is re-issued, never moved: on the authority manager.TryInsertItemInStorage
-	//! answers that the order was accepted while the item is still in its place when the next line
-	//! asks, so a trial move there proves nothing. A delete and a spawn both land in the frame that
-	//! asks for them. No state is at stake, every item here was spawned by this pass.
-	//!
-	//! Only the first place that will take the occupant is tried: the room freed is the occupant's
-	//! own size whatever takes it, so no other can answer differently.
+	//! True only when moving the occupant made room; else it goes back. It is deleted and spawned again,
+	//! never moved: on the server TryInsertItemInStorage only says the order was accepted, and the item is
+	//! still in place when the next line asks. Only the first place that takes it is tried, because the room
+	//! it frees is the same wherever it goes.
 	protected bool TryMoveAside(notnull RK29_CargoItem item, notnull RK29_CargoPlace place, notnull IEntity occupant)
 	{
 		int homeSlot = place.m_iSlot;
@@ -605,7 +570,7 @@ class RK29_CargoPlanner
 				homeSlot = occupantItem.GetParentSlot().GetID();
 		}
 
-		// re-issuing needs the prefab, and an occupant that cannot name one must not be deleted
+		// without a prefab name it could not be spawned again, so it must not be deleted
 		ResourceName prefab = RK29_PrefabName.Of(occupant);
 		if (prefab == ResourceName.Empty)
 			return false;
@@ -626,7 +591,7 @@ class RK29_CargoPlanner
 				return true;
 			}
 
-			// neither away nor back home: left to the last retry rather than lost
+			// neither moved nor put back: leave it to the last retry
 			if (!Reissue(moved, prefab, place, homeSlot))
 			{
 				m_Pass.Note(string.Format("[RK29] eviction undo failed - %1 is off the body",

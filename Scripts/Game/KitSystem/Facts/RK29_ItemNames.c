@@ -1,7 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! In-game display names for item/weapon prefabs, read off the prefab container and cached.
-//! Localization keys (#AR-...) are translated here so callers can concatenate freely; the cache is
-//! cleared at every world start so a prefab edited between sessions is read again.
+//! In-game names of items and weapons, read off their prefabs, translated and cached.
 //------------------------------------------------------------------------------------------------
 class RK29_ItemNames
 {
@@ -32,8 +30,7 @@ class RK29_ItemNames
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Thin variant prefabs (e.g. Rifle_SVD_PSO) declare no name at their own level - walk the
-	//! prefab ancestry until one shows up.
+	//! A thin variant (Rifle_SVD_PSO) declares no name of its own, so its ancestors are asked too.
 	protected static string ReadName(ResourceName prefab)
 	{
 		Resource res = Resource.Load(prefab);
@@ -52,8 +49,8 @@ class RK29_ItemNames
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Items carry the name on InventoryItemComponent, weapons on their attachments storage - any
-	//! component with item Attributes counts.
+	//! Items have the name on InventoryItemComponent, weapons on their attachment storage, so any component
+	//! with item Attributes counts.
 	protected static string ReadNameFrom(IEntitySource src)
 	{
 		for (int i = 0, n = src.GetComponentCount(); i < n; i++)

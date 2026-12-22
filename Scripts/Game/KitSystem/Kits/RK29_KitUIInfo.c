@@ -1,8 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Per-kit role UIInfo, created and owned by its RK29_Kit and shared by every
-//! body wearing that kit - SetInfoInstance stores only a weak reference, so an instance nobody
-//! holds dies on the spot. Never mutated once built, so consumers may cache it. Every accessor a
-//! consumer calls must be overridden or it reads blank wrapper defaults.
+//! The UIInfo shared by every body in a kit, held by its RK29_Kit. Override every accessor a consumer calls,
+//! or it reads this class's blank defaults.
 //------------------------------------------------------------------------------------------------
 class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 {
@@ -137,17 +135,16 @@ class RK29_KitUIInfo : SCR_EditableEntityUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The three budget accessors must all be overridden or the editor budget sweep crashes:
-	//! SCR_EditableEntityUIInfo keeps its budget arrays private and materialises them from
-	//! attributes, so an instance built with new (as this one is) has NULL ones and MergeBudgetCosts
-	//! foreaches unguarded. Private means a subclass cannot fill them in.
+	//! Override all three budget accessors. SCR_EditableEntityUIInfo fills its private budget arrays from
+	//! attributes, so an instance made with new has null ones, and MergeBudgetCosts walks them unguarded and
+	//! crashes.
 	override bool GetEntityBudgetCost(out notnull array<ref SCR_EntityBudgetValue> outBudgets)
 	{
 		SCR_EditableEntityUIInfo d = RK29_EditableDelegate();
 		if (d)
 			return d.GetEntityBudgetCost(outBudgets);
 
-		// false means "cost me by entity type", which is what an unbudgeted role should read as
+		// false means "cost me by entity type"
 		return false;
 	}
 

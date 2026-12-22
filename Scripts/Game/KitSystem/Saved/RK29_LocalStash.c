@@ -1,16 +1,13 @@
 //------------------------------------------------------------------------------------------------
-//! What the server last told this client it applied, fed by the owner-only RK29_RpcDo_KitSaved.
-//! What players chose is server state, so RK29_PlayerKits.KitFor asked on a client always answers
-//! the side default. Not authoritative: it decides the deploy row's icon and name, which
-//! re-check it against the live offer, and the picks F4 opens with for that kit
-//! (RK29_KitEdit.Load), which only matches the kit name.
+//! The kit and picks the server last told this client it has (RK29_RpcDo_KitSaved). Choices live on the
+//! server, so RK29_PlayerKits.KitFor on a client only knows the side's default. Used by the deploy row and by
+//! what the F4 menu opens with; both check it first.
 //------------------------------------------------------------------------------------------------
 class RK29_LocalStash
 {
 	protected static string s_sKit;
 
-	//! Wire dialect, so the deploy row shows the chosen rifle and sight rather than the
-	//! kit's defaults.
+	//! As RK29_ChoicePicks.EncodePicks writes them.
 	protected static string s_sPicks;
 
 	//------------------------------------------------------------------------------------------------
@@ -19,8 +16,7 @@ class RK29_LocalStash
 		s_sKit = kitName;
 		s_sPicks = picksWire;
 
-		// next frame: this arrives inside an RPC handler, not the frame vanilla builds the list
-		// in
+		// next frame: this runs inside an RPC handler
 		GetGame().GetCallqueue().CallLater(RefreshDeployRow, 0, false);
 	}
 
@@ -37,23 +33,19 @@ class RK29_LocalStash
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Forget the last session's kit: a static outlives the world, so a restart inside the same
-	//! process would open its deploy row on whatever the previous session applied.
+	//! Statics outlive the world, so a restart in the same process would open on the last session's kit.
 	static void Clear()
 	{
 		s_sKit = "";
 		s_sPicks = "";
 
-		// the next-frame refresh Mark arms has no other disarm, and a world rebuild does not carry the
-		// callqueue over: one left armed would redraw the new session against the old kit
+		// a call still armed by Mark would redraw the new session's row
 		ScriptCallQueue queue = GetGame().GetCallqueue();
 		if (queue)
 			queue.Remove(RefreshDeployRow);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Redraw the deploy row against what was just applied. Vanilla builds the gallery on menu open,
-	//! faction change and group change only, and a row's icon is read once when its button is built.
 	protected static void RefreshDeployRow()
 	{
 		MenuManager mm = GetGame().GetMenuManager();
@@ -77,11 +69,10 @@ class RK29_LocalStash
 		if (!comp)
 			return;
 
-		// the row has to exist before anything can restamp it, and a first-ever apply is what
-		// makes Current Kit available
+		// first, because the refresh below writes on a row this builds
 		comp.RK29_RefreshLoadoutList();
 
-		// vanilla reads the loadout manager on its first line, unguarded
+		// vanilla uses the loadout manager unchecked
 		if (GetGame().GetLoadoutManager())
 			comp.RefreshLoadoutPreview();
 	}

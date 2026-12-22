@@ -4,7 +4,6 @@
 class RK29_StripPass
 {
 	//------------------------------------------------------------------------------------------------
-	//! Deletes every weapon-slot occupant, same-prefab weapons included (rationale in Place).
 	static void StripWeapons(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Weapons)
@@ -24,9 +23,7 @@ class RK29_StripPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The throwable slot is a CharacterGrenadeSlotComponent, not enumerated by the equipped-weapon
-	//! storage (proven empirically: a primed smoke survives every apply). Kits carry grenades as
-	//! items only and the dress primes one from cargo, so every occupant goes.
+	//! The equipped-weapon storage does not list the throwable slot, so StripWeapons misses it.
 	static void StripGrenadeSlots(notnull RK29_DressPass pass)
 	{
 		array<Managed> slots = {};
@@ -46,24 +43,18 @@ class RK29_StripPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One strip rule instead of per-category patches: walk every storage on the body and delete
-	//! every slot occupant, except storages another pass owns and occupants that are structure. No
-	//! item-category or slot-name knowledge - anything gear-like in a storage slot dies here and
-	//! DressX rebuilds from config. Skipped domains: garment slots, weapon slots, storages on
-	//! weapons, the managed equipment storage, medical/identity. Kept: containers and cloth pieces.
+	//! Empties every storage the cargo planner fills. Only what is built into a garment stays (IsBuiltIn).
 	static void StripStorages(notnull RK29_DressPass pass)
 	{
-		// entity-tree walk rather than manager.GetStorages(): the strip wants everything on the body,
-		// managed or not - an unmanaged storage (the Lifchik GL grenade belt) hides stray gear
+		// not manager.GetStorages(): it misses some, like the Lifchik GL grenade belt, and stray gear hides
+		// there
 		array<BaseInventoryStorageComponent> storages = {};
 		RK29_BodyStorages.CollectBodyStorages(pass.m_Body, storages);
 		foreach (BaseInventoryStorageComponent storage : storages)
 		{
-			// the whole skip list is IsCargoStorage - exactly the containers the cargo pass refills
 			if (!RK29_BodyStorages.IsCargoStorage(storage, pass.m_Body))
 				continue;
 
-			// collect first, delete after (RK29_DressPass.Doom)
 			for (int i = 0, n = storage.GetSlotsCount(); i < n; i++)
 			{
 				InventoryStorageSlot slot = storage.GetSlot(i);
@@ -72,10 +63,6 @@ class RK29_StripPass
 				IEntity occupant = slot.GetAttachedEntity();
 				if (!occupant)
 					continue;
-				// The keep rule, with no item-type taxonomy: an occupant is structure iff the
-				// slot's authored template spawned it and it is a container or a cloth piece.
-				// Authored non-structure - the bayonet a scabbard auto-spawns, vest canteens - is
-				// gear; BI's quirks (a shovel authored as clothing) cannot leak through.
 				if (RK29_BodyStorages.IsBuiltIn(slot, occupant))
 				{
 					RK29_Log.Trace("[RK29] kept(authored): " + RK29_PrefabName.FileOf(occupant) + " @ " + RK29_PrefabName.OwnerFileOf(storage) + "/" + slot.GetSourceName());
@@ -91,8 +78,7 @@ class RK29_StripPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Enforcement backstop: after the strip, any loose item still on the body is unwanted. Logs
-	//! where each survivor hid, then deletes it - what stops the stacking e-tool accumulating.
+	//! Deletes any loose item the strips could not reach, and logs where it was.
 	static void SweepRemaining(notnull RK29_DressPass pass)
 	{
 		array<IEntity> items = {};
@@ -105,21 +91,16 @@ class RK29_StripPass
 				continue; // a weapon owns its loaded mags/attachments
 
 			InventoryItemComponent iic = InventoryItemComponent.Cast(item.FindComponent(InventoryItemComponent));
-			// no InventoryItemComponent = not gear but cosmetic cloth on a garment's LoadoutSlotInfo
-			// - the ALICE AR vest's e-tool carrier. With no parent slot every keep rule below is
-			// unreachable for it, and it fell through: the AR lost the shovel pouch on every apply.
+			// without one it is cosmetic cloth, not gear, like the ALICE AR vest's e-tool carrier
 			if (!iic)
 				continue;
 
 			InventoryStorageSlot slot = iic.GetParentSlot();
 			if (!slot)
 				continue; // not slotted anywhere the inventory owns - leave it
-			// same keep rule as the strip: authored and structural
 			if (RK29_BodyStorages.IsBuiltIn(slot, item))
 				continue;
-			// Not IsCargoStorage: where that predicate refuses every storage the character entity
-			// owns, this pass wants most of them - the hands and the gadget slot are what nothing
-			// else clears (the auto-equipped compass). Only the named equipment domain is spared.
+			// not IsCargoStorage: this is the only pass that clears the hands and the gadget slot
 			BaseInventoryStorageComponent slotStorage = slot.GetStorage();
 			if (slotStorage)
 			{

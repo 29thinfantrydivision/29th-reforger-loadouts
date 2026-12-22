@@ -4,8 +4,8 @@
 class RK29_LintLists
 {
 	//------------------------------------------------------------------------------------------------
-	//! The resolver leaves out what does not load without a word, so this is the one place a mod left off the
-	//! server or a mistyped GUID shows. It also warms RK29_Prefabs, so no offer build pays the first loads.
+	//! The resolver leaves out what does not load without a word, so only this shows a missing mod or a
+	//! mistyped GUID. It also warms RK29_Prefabs for the first offer build.
 	static void ReportUnloadedContent(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;
@@ -68,7 +68,7 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Alias and weapon rows are answered by the catalogs. A switched-off row is offered to nobody, loaded or not.
+	//! Alias and weapon rows are answered by the catalogs.
 	protected static int ReportGroupIfUnloaded(RK29_ChoiceGroup g, string where,
 		notnull array<ResourceName> seen)
 	{
@@ -88,7 +88,6 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! 1 the first time an unloadable prefab is met, else 0.
 	protected static int ReportIfUnloaded(ResourceName prefab, string where,
 		notnull array<ResourceName> seen)
 	{
@@ -204,7 +203,7 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A sort that cannot read the rows would leave them as written without a word.
+	//! A sort that cannot read the rows leaves them as written without a word.
 	protected static void ComplainIfSortWrong(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || g.RefId() != "")
@@ -285,9 +284,6 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Faction keys are free text and a misspelt one fails silently - the entry is offered to
-	//! nobody, survivable with two factions and not with four. The known set is whatever the
-	//! rosters declare; an empty key means every faction.
 	protected static void ComplainIfUnknownFaction(RK29_ChoiceGroup g, notnull array<string> known,
 		string where)
 	{
@@ -364,8 +360,8 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The second copy is dropped in silence. Usually a child conf restating a row to change it: its rows join
-	//! the parent's, so what the author wants is an override. One id split by m_aFactionKeys is correct.
+	//! The second copy is dropped in silence. Usually a child conf restates a row to change it, but its rows
+	//! join the parent's: that takes an override. One id split by m_aFactionKeys is correct.
 	protected static void ComplainIfDuplicateEntries(RK29_ChoiceGroup g, string where)
 	{
 		if (!g || !g.m_aEntries)
@@ -420,9 +416,8 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Starts count against the budget, so a list can be over it before any pick, and then no row can be stepped,
-	//! or under its minimum, and then every fresh kit is refused. Per side, since rows can name sides. Not covered:
-	//! an override's m_aAdjust.
+	//! Starts count against the budget: over it no row can be stepped, under the minimum every fresh kit is
+	//! refused. Per side, since rows can name sides. An override's m_aAdjust is not covered.
 	protected static void ComplainIfBudgetUnworkable(notnull RK29_LintRun run, notnull RK29_LintList list)
 	{
 		string where = list.m_sWhere;
@@ -478,8 +473,6 @@ class RK29_LintLists
 				continue;
 			}
 
-			// against the clamped floor, so a group that already drew the pair complaint above is not
-			// measured against a number the runtime will never use
 			int floor = Math.MinInt(g.m_iBudgetMin, g.m_iBudget);
 			if (floor > 0 && spend < floor)
 				RK29_LintReport.Complain(string.Format("%1 group '%2' authors defaults spending %3"
@@ -517,7 +510,6 @@ class RK29_LintLists
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An item of no known type is packed by nothing: no container of its own.
 	static void VerifyItemTypes(notnull RK29_LintRun run)
 	{
 		RK29_KitSetup setup = run.m_Setup;

@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Things found by id, in the order their files list them. A repeated id stays in the list, for the
-//! checker to report, and the first one is the one found. Nothing is found under an empty id.
+//! Things found by id, in file order. A repeated id stays in the list for the checker to report, and the
+//! first one is found. Nothing is found under an empty id.
 //------------------------------------------------------------------------------------------------
 class RK29_Index<Class T>
 {

@@ -1,8 +1,7 @@
 //------------------------------------------------------------------------------------------------
-//! Soft Round Timer integration - reads the RT fields off the game mode by name, no dependency.
-//! A rename there silently drops to the config fallback (phase) or hides the countdown.
-//! PHASE_BRIEFING and PHASE_LIVE below mirror the Round Timer mod's own enum values, not just its
-//! names: reordering that enum there leaves every phase test here reading wrong and saying nothing.
+//! Reads the 29th Round Timer's fields off the game mode by name, so that mod is no dependency. A field
+//! renamed there falls back to m_bNoTimerOpen or hides the countdown; reordering its phase enum makes every
+//! phase test here wrong, silently.
 //------------------------------------------------------------------------------------------------
 class RK29_RoundTimerProbe
 {
@@ -10,7 +9,7 @@ class RK29_RoundTimerProbe
 	static const int PHASE_BRIEFING = 1;
 	static const int PHASE_LIVE     = 2;
 
-	//! What both phase questions answer without the timer mod. RK29_KitSetup.m_bNoTimerOpen.
+	//! What both phase questions answer without the timer mod (RK29_KitSetup.m_bNoTimerOpen).
 	bool m_bNoTimerOpen;
 
 	protected bool          m_bActive;
@@ -19,7 +18,7 @@ class RK29_RoundTimerProbe
 	protected BaseGameMode  m_GameMode;
 	protected int           m_iIdxPhase            = -1;
 
-	// countdown fields - optional on top of the phase; any missing just hides the HUD timer
+	// the countdown: any of these missing hides the HUD timer
 	protected int           m_iIdxStartTs          = -1;
 	protected int           m_iIdxDurationS        = -1;
 	protected int           m_iIdxPaused           = -1;
@@ -48,7 +47,6 @@ class RK29_RoundTimerProbe
 				m_iIdxPausedRemainingS = i;
 		}
 
-		// fields are type-level: one look at a live game mode settles it for this world
 		m_bResolved = true;
 		m_bActive = m_iIdxPhase >= 0;
 
@@ -62,7 +60,6 @@ class RK29_RoundTimerProbe
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Looks again only until there is a game mode to look at.
 	protected bool HasTimer()
 	{
 		if (!m_bResolved)
@@ -84,8 +81,7 @@ class RK29_RoundTimerProbe
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whole seconds left in the current phase, clamped to [0, duration]. -1 when the timer is
-	//! absent or a field failed to resolve or read - callers hide the countdown rather than lie.
+	//! Whole seconds left in the phase, -1 when they cannot be read.
 	int GetRemainingSeconds()
 	{
 		if (!HasTimer() || !m_GameMode)
@@ -128,7 +124,7 @@ class RK29_RoundTimerProbe
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Open whenever the round is not live. Timer absent = config fallback.
+	//! True whenever the round is not live, after its end included.
 	bool IsPreround()
 	{
 		if (!HasTimer())

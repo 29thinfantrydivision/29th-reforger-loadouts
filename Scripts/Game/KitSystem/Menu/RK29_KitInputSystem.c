@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Client world system owning the kit menu keybind. Registered in ChimeraSystemsConfig.conf.
+//! Registers the kit menu keybind. Client only, set up in ChimeraSystemsConfig.conf.
 //------------------------------------------------------------------------------------------------
 class RK29_KitInputSystem extends WorldSystem
 {
@@ -16,7 +16,7 @@ class RK29_KitInputSystem extends WorldSystem
 	//------------------------------------------------------------------------------------------------
 	override void OnInit()
 	{
-		// before any listener fires: put back user rebinds a mod-less session may have wiped
+		// before any listener fires
 		RK29_KeybindPrefs.RestoreOnce();
 		RK29_LoadoutMenu.RegisterListeners();
 	}

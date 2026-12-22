@@ -1,30 +1,22 @@
 //------------------------------------------------------------------------------------------------
-//! Dressing a preview body - the F4 menu's (RK29_MannequinView) and the deploy row's
-//! (RK29_LoadoutPreview). Both stand up their own body and take the one dress below, so the two
-//! screens cannot disagree about what a kit looks like. Everything is local:
-//! SpawnEntityPrefabLocal, nothing replicated, nothing in anyone's inventory.
+//! Dresses a preview body, for the loadout menu (RK29_MannequinView) and the deploy screen
+//! (RK29_LoadoutPreview). Everything is local: nothing is replicated or in anyone's inventory.
 //------------------------------------------------------------------------------------------------
 class RK29_MannequinDress
 {
 	//------------------------------------------------------------------------------------------------
-	//! The fully loaded dress: the body carries the whole kit, because the menu's weight row asks the
-	//! body (RK29_KitWeight.LiveTotal). Placement is handed whole to RK29_KitApply.Place, so the
-	//! menu's number and the inventory screen's agree by construction.
-	//!
-	//! The caller must stand a fresh body up for every dress. SelectPrimary binds the weapon to the
-	//! hand slot in a way the next strip cannot undo - the strip deletes the entity but never tells
-	//! the weapon manager, so DressWeapons is refused slot 0 and every later dress stands one gun
-	//! short with the weight row low by its mass. Emptying the hands with TryEquipRightHandItem,
-	//! dropping SelectPrimary and SetSlotWeapon(slot, null) were all tried and all failed on a body
-	//! nothing controls; the dependency is removed by respawning one level up. Do not try a fourth way.
+	//! Puts the whole kit on the body. Every call needs a freshly spawned body: SelectPrimary leaves a
+	//! binding the next strip cannot undo, so a second dress is refused slot 0 and stands there without its
+	//! primary. Emptying the hands with TryEquipRightHandItem, dropping SelectPrimary and SetSlotWeapon(slot,
+	//! null) were all tried and all failed.
 	static void ApplyLoaded(notnull IEntity body, notnull RK29_ResolvedKit resolved, string subject,
 		out array<ResourceName> outDropped = null)
 	{
 		RK29_KitStruct kit = resolved.m_Kit;
 		array<ResourceName> dropped;
 		outDropped = null;
-		// quiet, and local: the mannequin has no replication, so the inventory manager's requests go
-		// nowhere - the naked mannequin every non-host player saw. See RK29_DressPass.m_bLocal.
+		// quiet and local: the body has no replication, so the inventory manager's requests would go nowhere
+		// and leave it naked. See RK29_DressPass.m_bLocal
 		if (!RK29_KitApply.Place(body, resolved, dropped, true, true))
 		{
 			Print(string.Format("[RK29] %1: not a soldier - no inventory storage manager on the"
@@ -45,16 +37,12 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Silent unless the dress dropped items or a weapon did not seat; then what it put on the body,
-	//! counted off the body, with the live weight - the one figure that must match the player's own
-	//! inventory screen. Each weapon the kit names is asked for by its own slot: counts can coincide,
-	//! and a body one gun short reported "2/2 weapon(s)" for a week. WeaponAt reads by list position
-	//! while the dress writes by slot ID.
+	//! Prints only when something was dropped or a weapon did not seat. Each weapon is looked up in its own
+	//! slot, because a count alone can come out right with a gun missing.
 	protected static void ReportLoaded(string subject, notnull IEntity body,
 		notnull RK29_KitStruct kit, array<ResourceName> dropped)
 	{
-		// this loop's tally, never OccupiedSlots: that storage also holds the grenade, so it read
-		// one high - and a gun that failed to seat cancelled it out and the row read complete
+		// not OccupiedSlots: the weapon storage also holds the grenade
 		int weaponsWanted = 0;
 		int weaponsSeated = 0;
 		string missing;
@@ -94,7 +82,6 @@ class RK29_MannequinDress
 		if (anyDropped)
 			suffix = suffix + " | " + dropped.Count().ToString() + " DROPPED";
 
-		// the weight row is read off this body in the same frame and would be shown as whole
 		if (missing != "")
 			suffix = suffix + " | WEAPON NOT SEATED - the weight below is short by it:" + missing;
 
@@ -119,14 +106,8 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The weapon standing in one of the body's weapon slots, asked off the body: a held pointer into
-	//! a body that may be deleted and respawned is the one thing a caller must not keep. Body-slot
-	//! indices, the same space the kit's weapon map uses. Null for no weapon storage, for an
-	//! index outside it and for a slot this kit seats nothing in - all three read as "picture the
-	//! prefab instead".
-	//! It reads by list position while the dress writes by slot ID, coinciding on every body prefab
-	//! we field. A prefab separating them makes the weapon tiles picture the wrong gun; the fix is
-	//! to match on slot.GetID() here, not to change what dresses the body.
+	//! The weapon in this list position of the body's weapon storage, null for none. The dress writes by slot
+	//! ID; the two are the same on every body prefab we use. If one ever differs, match on slot.GetID() here.
 	static IEntity WeaponAt(notnull IEntity body, int slot)
 	{
 		EquipedWeaponStorageComponent weaponStorage = EquipedWeaponStorageComponent.Cast(
@@ -142,10 +123,6 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The garment worn in one loadout slot of the mannequin, live. WeaponAt's counterpart, and for
-	//! the same reason: a tile pointed at the entity rather than at the prefab pictures what is
-	//! hanging off it - the optic on the gun, the night vision on the helmet. The lookup is the
-	//! apply's own, so the picture cannot disagree with what was dressed.
 	static IEntity GarmentAt(notnull IEntity body, string slotName)
 	{
 		EquipedLoadoutStorageComponent loadoutStorage = EquipedLoadoutStorageComponent.Cast(
@@ -170,9 +147,8 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Nothing selects a weapon on a freshly built mannequin, so it stands there with the rifle slung.
-	//! It leaves a binding nothing reachable from script can clear, which is why every caller must
-	//! stand a fresh body up for each dress - see ApplyLoaded.
+	//! Without this the rifle stays slung. The binding it leaves cannot be cleared from script: see
+	//! ApplyLoaded.
 	protected static void SelectPrimary(notnull IEntity body, notnull IEntity primary)
 	{
 		BaseWeaponManagerComponent weaponManager = BaseWeaponManagerComponent.Cast(
@@ -193,9 +169,6 @@ class RK29_MannequinDress
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One line shape for both passes, or the deploy row's line and the loadout menu's drift apart.
-	//! `suffix` is whatever the caller knows and this does not - the live weight, drops, unseated
-	//! weapons - appended verbatim, with `level` for a caller whose news is bad.
 	protected static void Report(string subject, int dressed, int dressWanted, int armed,
 		int weaponsWanted, string unresolved, string suffix = "", LogLevel level = LogLevel.NORMAL)
 	{

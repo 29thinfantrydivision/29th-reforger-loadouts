@@ -1,13 +1,13 @@
 //------------------------------------------------------------------------------------------------
-//! Unit badges a choice entry can be marked with in the picker (RK29_EntryWeapon.m_eBadge).
-//! A mark, like Donor Only: it moves a gun down its list and stops nobody from taking it.
+//! Unit badges a gun can be marked with in the picker (RK29_EntryWeapon.m_eBadge). A badge moves the gun down
+//! its list and stops nobody from taking it.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! A new member needs a case in NameOf and in IconOf; until it has an icon its badge never shows.
+//! A new member needs a case in NameOf and in IconOf; without an icon its badge never shows.
 enum RK29_EBadge
 {
-	NONE,				//!< nothing - a fresh entry reads as unmarked
+	NONE,
 	SHARPSHOOTER_RIFLE
 }
 
@@ -18,7 +18,6 @@ class RK29_Badges
 		= "{AB29C0FFEE2B4D01}UI/Textures/KitSystem/29th_Badge_Sharpshooter_Rifle.edds";
 
 	//------------------------------------------------------------------------------------------------
-	//! The badge's own name, as the unit writes it: the hover tip and the config dropdown read this.
 	static string NameOf(RK29_EBadge badge)
 	{
 		switch (badge)
@@ -31,7 +30,6 @@ class RK29_Badges
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The m_eBadge dropdown, labelled by NameOf rather than the enum's shouting names.
 	static ParamEnumArray ParamEnums()
 	{
 		ParamEnumArray params = new ParamEnumArray();

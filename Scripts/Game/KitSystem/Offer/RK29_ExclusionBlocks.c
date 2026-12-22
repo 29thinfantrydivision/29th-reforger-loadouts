@@ -4,11 +4,9 @@
 class RK29_ExclusionBlocks
 {
 	//------------------------------------------------------------------------------------------------
-	//! The kit's own rulings. Two calls: `weaponTargets` true runs before the weapon pull and rules
-	//! on the WEAPON groups an exclusion names (kit-level, so present), false runs late, after the
-	//! attachment legality pass, and rules on the other groups it names - a thing that pass blocked
-	//! must not then satisfy an exclusion here. PickedCount answering zero for a blocked entry makes that true everywhere at once, and
-	//! is why two exclusions pointing at each other terminate. Array order is priority.
+	//! Runs twice: with weaponTargets for the weapon groups, before the guns bring theirs, and without for
+	//! the rest, after the attachment legality pass, so that what that pass blocked cannot trigger an
+	//! exclusion. Array order is priority.
 	static void EnforceExclusions(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, RK29_KitComposition comp, bool weaponTargets)
 	{
@@ -26,13 +24,13 @@ class RK29_ExclusionBlocks
 			if (!source)
 				continue;
 
-			// one a weapon brings is not in the offer before the pull and waits for the late call
+			// a group a weapon brings is not in the offer before the pull and waits for the late call
 			array<RK29_ResolvedGroup> targets = {};
 			CollectExclusionTargets(exclusion, groups, targets);
 			if (targets.IsEmpty())
 				continue;
 
-			// marked whether it fires or not: the warning is about what this choice would do
+			// marked whether it fires or not: the menu warns of what this choice would do
 			MarkExcludes(exclusion, source);
 			if (CountHeld(exclusion, source, picks) <= exclusion.m_iMoreThan)
 				continue;
@@ -54,7 +52,6 @@ class RK29_ExclusionBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The groups of this offer the exclusion names, each once.
 	static void CollectExclusionTargets(notnull RK29_Exclusion exclusion,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull array<RK29_ResolvedGroup> outTargets)
 	{
@@ -69,9 +66,8 @@ class RK29_ExclusionBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the exclusion takes this entry of one of its targets away, a null entry asking for
-	//! None. A bare "<group>" never names None: blocked, the group can still be left empty, and
-	//! kept, it has to be answered. Public so that the menu's note cannot disagree with the block.
+	//! A null entry asks for None. A bare "<group>" never means None: blocked, the group can still be left
+	//! empty; kept, it has to be answered. The menu's note asks this too.
 	static bool IsRuledOut(notnull RK29_Exclusion exclusion,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_ResolvedGroup target,
 		RK29_ResolvedEntry entry)
@@ -92,7 +88,6 @@ class RK29_ExclusionBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How much of what the exclusion watches the kit holds right now.
 	protected static int CountHeld(notnull RK29_Exclusion exclusion,
 		notnull RK29_ResolvedGroup source, array<ref RK29_ChoicePick> picks)
 	{
@@ -101,9 +96,7 @@ class RK29_ExclusionBlocks
 
 		if (whenEntry == RK29_EntryNone.ID)
 		{
-			// "the group is answering None". Asked of the same function the apply reads, so a
-			// rule and the kit can never disagree about what was answered. A withheld None
-			// makes the answer real, so this correctly stops firing.
+			// asked as the apply does; a blocked None makes the answer real, so this then stops firing
 			if (!RK29_GroupAnswer.ExclusiveAnswer(source, picks) && source.NoneAllowed())
 				return 1;
 			return 0;

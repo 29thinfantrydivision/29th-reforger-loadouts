@@ -8,10 +8,8 @@ class RK29_MagazineFacts
 	protected static ref map<ResourceName, string> s_mMagWellCache = new map<ResourceName, string>();
 
 	//------------------------------------------------------------------------------------------------
-	//! The well an item presents, not the wells a weapon accepts. Do not reuse WellsOf: both are
-	//! authored as a MagazineWell object, so a spare Launcher_M72A3 - itself a weapon - would hand
-	//! back its own muzzle's well and read as a rocket that chambers somewhere. The discriminator is
-	//! the owning component: an item presents its well from a magazine component (IsMagazineClass).
+	//! The well the item goes into, read off its magazine component. Not RK29_GunFacts.WellsOf: a spare M72
+	//! is itself a weapon, and that would answer with its own muzzle's well.
 	protected static string MagazineWellOf(ResourceName round)
 	{
 		string well;
@@ -34,7 +32,7 @@ class RK29_MagazineFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! inout, not out: the value is read on entry - a well already found stops the recursion.
+	//! inout, because the value is read on entry: a well already found stops the recursion.
 	protected static void CollectMagazineWell(BaseContainer c, inout string inoutWell, int depth)
 	{
 		if (!c || depth > 4 || inoutWell != "")
@@ -58,9 +56,8 @@ class RK29_MagazineFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where a round chambers, asked of the metal instead of authored: 5.56 matches the rifle's own
-	//! muzzle, 40mm matches the UGL seated in its M203 slot, and the M72's "rocket" is a whole
-	//! launcher with no magazine component, so it presents no well and chambers nowhere.
+	//! Which chamber of the weapon takes the round, found by its well. An M72 has no magazine component, so
+	//! it chambers nowhere.
 	static RK29_ELoadedSeat DeriveLoadedSeat(ResourceName weapon, ResourceName round)
 	{
 		if (weapon == ResourceName.Empty || round == ResourceName.Empty)
@@ -85,15 +82,8 @@ class RK29_MagazineFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Is this prefab a magazine - asked of its components, never of the folder it was filed in:
-	//! the SMAW's rounds sit under Weapons/Magazines and the RPG's under Weapons/Ammo, so a path
-	//! test packed two launchers' rockets by opposite rules (RK29_CargoPlanner.StacksTogether).
-	//!
-	//! One flat pass over the merged component list, never an ancestry walk. Matched on the base
-	//! class so a modded subclass of BaseMagazineComponent counts, spelling first because a class
-	//! the type system does not know resolves to no typename.
-	//!
-	//! FALSE for a prefab that cannot be read, which is why the caller asks PrefabReadable first.
+	//! Asked of its components, never of its folder: the SMAW's rounds are under Weapons/Magazines and the
+	//! RPG's under Weapons/Ammo. False for a prefab that cannot be read, so ask PrefabReadable first.
 	static bool IsMagazine(ResourceName prefab)
 	{
 		if (prefab == ResourceName.Empty)
@@ -127,7 +117,7 @@ class RK29_MagazineFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! MaxAmmo off a magazine prefab's own source, cached; 0 when it cannot be read.
+	//! 0 when it cannot be read.
 	static int MagazineCapacityOf(ResourceName magazine)
 	{
 		if (magazine == ResourceName.Empty)
@@ -158,10 +148,8 @@ class RK29_MagazineFacts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Prefab-source scanning reports the class a component was authored as, so the test has to be
-	//! the type system's rather than a name list. DO NOT test a magazine by exact class name
-	//! anywhere: Chungus shells are BCC_ShotgunMagazineComponent and 1.9 moves vanilla
-	//! magazines to SCR_MagazineComponent.
+	//! Never test for a magazine by exact class name: vanilla has MagazineComponent and
+	//! SCR_MagazineComponent, and Chungus shells are BCC_ShotgunMagazineComponent.
 	static bool IsMagazineClass(string className)
 	{
 		if (className == "MagazineComponent")

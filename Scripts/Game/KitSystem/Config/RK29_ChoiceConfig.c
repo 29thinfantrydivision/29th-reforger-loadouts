@@ -1,25 +1,18 @@
 //------------------------------------------------------------------------------------------------
-//! The choice model: groups and entries live flat in catalogs, referenced by id from compositions
-//! and weapon definitions. Per-kit variance never edits a shared definition - it goes through
-//! RK29_Override. A group declares its kind by its class; RK29_GroupResolver.ResolveGroup reads that
-//! once and downstream reads the marker it leaves, never the entries that survived filtering.
-//! Addressing is "group" / "group/entry", the same spelling in overrides, wire and validator output.
+//! The groups and entries a kit offers, defined in catalogs and named by id. What one kit changes goes
+//! through RK29_Override, never into the shared definition.
 //------------------------------------------------------------------------------------------------
 
-//! How a group constrains what may be taken from it.
 enum RK29_EChoiceKind
 {
-	//! Pick exactly one entry (an attachment point, the weapon of a slot).
 	EXCLUSIVE = 0,
-	//! Per-entry counts within each entry's min/max (ammo).
 	COUNTED = 1,
-	//! Per-entry counts, and the cost-weighted sum must fit m_iBudget (mines and demo).
+	//! Counts whose cost-weighted sum must fit m_iBudget.
 	BUDGETED = 2,
 }
 
 //------------------------------------------------------------------------------------------------
-//! How a list is put in order for the player. Donor rows are last in every one of these, and rows
-//! that tie keep their written order.
+//! How the menu sorts a list. Donor rows are always last; rows that tie keep their written order.
 enum RK29_ESort
 {
 	AS_WRITTEN,
@@ -44,7 +37,7 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 		if (source.Get("m_bDonorOnly", donorOnly) && donorOnly)
 			title = "(donor) " + title;
 
-		// Get leaves the local alone when the conf never mentions the flag - default must be true
+		// Get leaves the variable alone when the conf does not state the flag, so it starts at the default
 		bool enabled = true;
 		if (source.Get("m_bEnabled", enabled) && !enabled)
 			title = "(parked) " + title;
@@ -59,7 +52,6 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 		if (id != "")
 			return id;
 
-		// most specific first
 		string s;
 		if (source.Get("m_sAttachment", s) && s != "")
 			return s;
@@ -77,8 +69,6 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! What every choice shares. Quantities belong to countable payloads only, so an attachment entry
-//! never shows dead count fields.
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_ChoiceEntryBase
 {
@@ -91,12 +81,9 @@ class RK29_ChoiceEntryBase
 	[Attribute(desc: "Offer this entry only to the factions named (e.g. US) - how a shared role authors several factions' choices in one group. EMPTY = every faction. A LIST rather than one key so an entry two factions share is written once instead of copied per faction and left to drift; a default flag per faction is fine, filtering runs first", category: "29th")]
 	ref array<string> m_aFactionKeys;
 
-	// Dropped exactly where a wrong-faction entry is, before anything downstream can see it.
 	[Attribute("1", desc: "Offer this entry. Clear it to PARK the entry - it stays authored, with its numbers and its id, but resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	// Anyone may still take the entry: nothing reads this but the menu and
-	// RK29_ResolvedGroup.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
 
@@ -104,7 +91,6 @@ class RK29_ChoiceEntryBase
 	ref array<string> m_aTags;
 
 	//------------------------------------------------------------------------------------------------
-	//! What overrides, picks and the wire call this row.
 	string Id()
 	{
 		if (m_sId != "")
@@ -119,14 +105,13 @@ class RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The catalog gear this row hands out, null for a row that names none.
+	//! Null for a row that names no catalog gear.
 	RK29_GearDef Gear(notnull RK29_KitSetup setup)
 	{
 		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the row issues to this faction, empty where nothing states it.
 	ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
 	{
 		RK29_GearDef gear = Gear(setup);
@@ -136,14 +121,13 @@ class RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An empty list is everybody, not nobody.
+	//! An empty list is everybody.
 	bool ServesFaction(string factionKey)
 	{
 		return !m_aFactionKeys || m_aFactionKeys.IsEmpty() || m_aFactionKeys.Contains(factionKey);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether both rows could reach the same kit, which tells a real duplicate from a pair for two sides.
 	bool SharesFaction(notnull RK29_ChoiceEntryBase other)
 	{
 		if (!m_aFactionKeys || m_aFactionKeys.IsEmpty() || !other.m_aFactionKeys || other.m_aFactionKeys.IsEmpty())
@@ -159,7 +143,6 @@ class RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! An item taken in quantity. A literal prefab beats an item alias.
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryItem : RK29_ChoiceEntryBase
 {
@@ -169,8 +152,6 @@ class RK29_EntryItem : RK29_ChoiceEntryBase
 	[Attribute(desc: "Literal prefab. Wins over everything", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 
-	// A kit-level EXCLUSIVE item group is picked, not counted (RK29_KitIssue dispatches on kind),
-	// so these three are inert there; None on such a group is an RK29_EntryNone.
 	[Attribute("0", desc: "COUNTED/BUDGETED only (inert in EXCLUSIVE): fewest the player may take", category: "29th")]
 	int m_iMin;
 
@@ -218,15 +199,12 @@ class RK29_NoneEntryTitle : RK29_ChoiceEntryTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! Answering None is a deliberate pick, distinct from not having answered: RK29_KitIssue
-//! empties a worn slot only on the explicit bare pick, and dresses the default for an untouched
-//! group.
+//! Picking None is an answer. A group with no pick gets its default instead.
 [BaseContainerProps(), RK29_NoneEntryTitle()]
 class RK29_EntryNone : RK29_ChoiceEntryBase
 {
-	//! The None answer in paths and picks: "<group>/none". No offered row carries it - None is not a row
-	//! there, so a block against it sets RK29_ResolvedGroup.m_bNoneBlocked. Not to be confused with
-	//! "optics_none", which is a group.
+	//! "<group>/none" in paths and picks. None is not an offered row, so a block against it sets
+	//! RK29_ResolvedGroup.m_bNoneBlocked.
 	static const string ID = "none";
 
 	//------------------------------------------------------------------------------------------------
@@ -284,16 +262,12 @@ class RK29_EntryFacePaint : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! Where the round a group seats goes. A property of the group, not of where the group was
-//! authored - deriving it from inline-vs-referenced made one authored count mean two things and
-//! forced ten weapon definitions to copy their ammo blocks.
+//! Which chamber a group loads a round into.
 enum RK29_ELoadedSeat
 {
-	//! Counts are plain spares: no selector offered, nothing deducted.
+	//! The counts are all spares: no loaded round is offered or deducted.
 	NONE = 0,
-	//! The weapon's own chamber. The default, and why the attribute's defvalue is 1.
 	OWN_MUZZLE = 1,
-	//! The underbarrel launcher's chamber; the host rifle seats its own magazine from a second group.
 	UNDERBARREL = 2,
 }
 
@@ -314,7 +288,6 @@ class RK29_ChoiceGroupTitle : BaseContainerCustomTitle
 		else if (kind == RK29_EChoiceKind.BUDGETED)
 			title += " [budgeted]";
 
-		// Get leaves the local alone when the conf never mentions the flag - default must be true
 		bool enabled = true;
 		if (source.Get("m_bEnabled", enabled) && !enabled)
 			title = "(parked) " + title;
@@ -323,10 +296,8 @@ class RK29_ChoiceGroupTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! What every group shares. Abstract - author a concrete subclass; every list that holds groups is
-//! typed to one, so the bare class is unreachable from the Workbench tree. A conf naming it by hand
-//! would deserialize with none of the subclass fields and read as a group that lost its kind and
-//! budget rather than as an error.
+//! Abstract, author a subclass: a conf that names this class loads without the subclass fields and without an
+//! error.
 [BaseContainerProps(insertable: false), RK29_ChoiceGroupTitle()]
 class RK29_ChoiceGroup
 {
@@ -336,7 +307,6 @@ class RK29_ChoiceGroup
 	[Attribute(desc: "Section header in the picker. Empty = the id", category: "29th")]
 	string m_sDisplayName;
 
-	// A parked group is not a missing one: every reference to it resolves as absent, silently.
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
@@ -356,21 +326,19 @@ class RK29_ChoiceGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The catalog id this element points at, on a *Ref subclass. "" means the group is defined
-	//! right here, and every reader tells the two apart by this and nothing else.
+	//! The catalog id a *Ref subclass points at, "" for a group defined right here.
 	string RefId()
 	{
 		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Copies onto an offered group what only this class of list knows: its type, and what comes with it.
+	//! Copies onto an offered group what only this class of group knows.
 	void FillShape(notnull RK29_ResolvedGroup g)
 	{
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether rows of this catalog list may be added to that group.
 	bool Fits(notnull RK29_ResolvedGroup g)
 	{
 		return false;
@@ -378,10 +346,8 @@ class RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! An item the kit wears rather than carries. Subclasses RK29_EntryItem on purpose, so every
-//! RK29_EntryItem.Cast in the resolver and the menu keeps matching and no case is added for it.
-//! Only the destination differs, at exactly one place: RK29_KitCompose.EmitAmmo. A slot holds one
-//! thing, so author min/default/max as 1/1/1.
+//! An item worn instead of carried. It inherits RK29_EntryItem so that every RK29_EntryItem.Cast matches it;
+//! only RK29_KitCompose.EmitAmmo sends it elsewhere. A slot holds one thing: min, default and max are 1.
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryEquipment : RK29_EntryItem
 {
@@ -419,8 +385,6 @@ class RK29_EntryGarment : RK29_EntryItem
 }
 
 //------------------------------------------------------------------------------------------------
-//! Things taken in quantity. Entries are RK29_EntryItem; the two fields below are what makes a
-//! group countable and are inert on the other two group kinds.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_ItemGroup : RK29_ChoiceGroup
 {
@@ -451,12 +415,8 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! A slot on a garment the kit fills: RHS night vision seats in the NVG slot of the helmet's
-//! cloth-node storage, which no character slot can hold. The group
-//! states its slot once, entries are ordinary RK29_EntryItem, author it EXCLUSIVE. Only the
-//! destination differs from any other item row - RK29_KitCompose.EmitWornRow files the pick under
-//! the garment and RK29_WornPass.DressGarmentAttachments seats it once the garment is worn. A host
-//! without the slot enabled (the vanilla PASGT under RHS) greys every row: EnforceGarmentSlots.
+//! A slot on a garment, such as the NVG slot in an RHS helmet's cloth node, which no character slot can hold.
+//! Author it EXCLUSIVE. RK29_WornPass.DressGarmentAttachments fills it once the garment is worn.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 {
@@ -466,9 +426,6 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 	[Attribute(desc: "Slot ON that garment, by source name - NVG, BackVelcro, Rail_Right on an RHS helmet. Both names are required; the lint refuses a group missing either", category: "29th")]
 	string m_sSlot;
 
-	//! Off by default because the space is not free: the Loadout column is the kit's weapons and
-	//! gear, and one line per garment slot would crowd it out. A slot's own panel is always the
-	//! group's home whether this is set or not - see RK29_MenuTileColumn.StampGarmentLink.
 	[Attribute("0", desc: "Also name this group in the Loadout tab, as one line that navigates to the garment it seats on. Off = it appears only under that garment, on the Appearance tab. On is for things notable enough to belong beside the weapons - night vision, which a player who never opens Appearance would otherwise never learn exists - and not for every pouch on a rig", category: "29th")]
 	bool m_bSignpostInLoadout;
 
@@ -528,22 +485,13 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! A physical attachment point on a weapon, as an exclusive group. Whatever cannot mount on the
-//! owning weapon drops out at validation, so a broad group can be offered to a gun taking half.
-//!
-//! Author on a kit's weapon slot, RK29_WeaponSlot.m_aAttachments: the slot offers it on
-//! whichever gun is picked there. Only a weapon-owned group is capability-screened
-//! (PruneUnmountable reads the owning weapon's prefab and its fit rules), and an ownerless
-//! kit-level group is read downstream as the primary's - seated on weapon slot 0.
-//!
-//! There is no slot type here: the seat is derived from the mount types of the entries by
-//! RK29_GroupResolver.DeriveSeatTypes into RK29_ResolvedGroup.m_aSeatTypes. The fields below are
-//! author doctrine only.
+//! One attachment point on a gun, named on a kit's weapon slot. RK29_GunOffer.PruneUnmountable leaves out
+//! what the gun cannot mount, so a broad group is safe. A group no gun brings is not pruned and counts as
+//! slot 0's.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_AttachmentGroup : RK29_ChoiceGroup
 {
-	// No prefab can answer this: the SMAW's MBS seats in RHS's AttachmentMBS, which descends from
-	// no optics class, and is a sight all the same.
+	// No prefab says this: the SMAW's sight seats in RHS's AttachmentMBS, which inherits no optics class
 	[Attribute("0", desc: "This point holds SIGHTS: its picks badge as magnified, carry zoom text, sort first among the gun's attachment sections, feed the mannequin's preview sight, and count toward the squad magnified tally. DOCTRINE - the physical seat is derived from the entries and is never authored", category: "29th")]
 	bool m_bIsOpticsPoint;
 
@@ -578,8 +526,6 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! The entry title plus how many adjustments the variant makes - "assistant (2 changes)" - so the
-//! Workbench tree says which variant is the base and which differs without opening either.
 class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -604,9 +550,6 @@ class RK29_GearSetVariantTitle : RK29_ChoiceEntryTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! One way of carrying a gear set - the TOW gunner with the launcher, the assistant with the pods.
-//! States only how it differs from the gear set's groups, as adjustments over them. A variant
-//! that changes nothing is an id and a name.
 [BaseContainerProps(), RK29_GearSetVariantTitle()]
 class RK29_GearSetVariant : RK29_ChoiceEntryBase
 {
@@ -616,8 +559,6 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 	[Attribute(desc: "Icon name in that imageset", category: "29th")]
 	string m_sIconName;
 
-	// Both fenced by construction: RK29_GearSetOffer.OfferGearSetGroups hands these only the set's own
-	// groups, so a target outside them finds nothing. RK29_KitLint names such a target.
 	[Attribute(desc: "What this variant goes without, or has on top: the same blocks a kit's overrides hold, reaching ONLY this gear set's own groups. m_sGroup \"tow_items\" without \"launcher\" takes the launcher away from the Assistant. Runs before m_aAdjust", category: "29th")]
 	ref array<ref RK29_OverrideContents> m_aContents;
 
@@ -626,11 +567,8 @@ class RK29_GearSetVariant : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! A bundle the kit carries as a whole: ordinary item groups, and optionally the variants it is
-//! carried as. Picked in an RK29_GearSetGroup; the pick issues nothing of itself - its groups do,
-//! exactly as a weapon's ammo and attachment groups come along with the gun. The resolver offers
-//! each group under its own id (overrides and exclusions name them like any other group), plus
-//! "<set>_variant", the synthesized variant pick, where variants exist.
+//! A bundle carried whole. The pick issues nothing itself: the resolver offers each of its groups under the
+//! group's own id, plus the variant pick "<set>_variant" where the set has variants.
 [BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryGearSet : RK29_ChoiceEntryBase
 {
@@ -655,8 +593,6 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 	[Attribute("Role", desc: "Header over the variant list in the panel", category: "29th")]
 	string m_sVariantLabel;
 
-	//! The variant pick a set makes is called after the set; its own lists carry the ids their author
-	//! wrote, and only an unnamed one falls back to "<set>_items".
 	protected static const string VARIANT_SUFFIX = "_variant";
 	protected static const string ITEMS_SUFFIX = "_items";
 
@@ -667,8 +603,7 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The id one element of a set's group list is offered under: the catalog id a reference names,
-	//! else the authored id, else the fallback.
+	//! The id one group of a set is offered under: the one a reference names, else its own, else a fallback.
 	static string GroupIdOf(string setId, notnull RK29_ItemGroup authored)
 	{
 		string refId = authored.RefId();
@@ -680,10 +615,8 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Appends the ids of every group the set brings, read off the definition rather than the offer:
-	//! a group the picked variant took away is not offered, and its pick must still go.
-	//! Without the variant id it names only what a variant governs, which is what a variant switch
-	//! clears.
+	//! Read off the definition, not the offer: a group the picked variant took away still has a pick to
+	//! clear. Without the variant id, these are the groups a variant switch clears.
 	void CollectGroupIds(notnull array<string> outIds,
 		bool withVariant = true)
 	{
@@ -708,7 +641,7 @@ class RK29_EntryGearSet : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-//! The pick of one gear set. Always answers - no None - and its entries are RK29_EntryGearSet.
+//! The pick of one gear set. It allows no None, and its entries are RK29_EntryGearSet.
 [BaseContainerProps(), RK29_ChoiceGroupTitle()]
 class RK29_GearSetGroup : RK29_ChoiceGroup
 {
@@ -743,7 +676,6 @@ class RK29_FacePaintGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! Title for the by-id references: shows "<id> (catalog)".
 class RK29_GroupRefTitle : BaseContainerCustomTitle
 {
 	//------------------------------------------------------------------------------------------------
@@ -771,7 +703,6 @@ class RK29_ItemGroupRef : RK29_ItemGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! Choice group catalog - Configs/KitSystem/Catalogs/*.conf
 [BaseContainerProps(configRoot: true)]
 class RK29_ChoiceGroupCatalog : RK29_Catalog
 {
@@ -814,7 +745,7 @@ class RK29_ChoiceGroupCatalog : RK29_Catalog
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A *Ref is a gear set's way of naming a shared group. In a catalog it is an empty shell.
+	//! A *Ref is how a gear set names a shared group. In a catalog it is an empty shell.
 	protected void Add(notnull RK29_KitSetup setup, RK29_ChoiceGroup group, ResourceName source)
 	{
 		if (!group)

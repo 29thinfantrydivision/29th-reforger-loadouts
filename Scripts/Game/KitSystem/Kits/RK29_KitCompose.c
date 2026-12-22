@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Builds a kit from its composition file: name, traits and the guns of the body it was captured from.
-//! Clothes and items are choice groups; the resolver lands those through the Emit methods here.
+//! Gives a kit the UIInfo and traits its composition file states, and turns resolved rows into what it wears
+//! and carries.
 //------------------------------------------------------------------------------------------------
 class RK29_KitCompose
 {
@@ -16,21 +16,17 @@ class RK29_KitCompose
 			return false;
 		}
 
-		// the composition chain's statement wins over the captured body's
 		if (comp.m_UIInfo)
 			kit.m_UIInfo = comp.m_UIInfo;
 
 		AddTraits(comp, kit);
 
-		// Nothing else is seeded from the body: gear comes from the choice groups at resolve, and
-		// apply strips every garment and equipment slot first, so a slot no group answers ends up
-		// empty.
+		// no gear comes from the body: the choice groups give all of it, and the apply strips the rest
 		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Config alone - the captured prefab's own labels are the engine's business. NONE is the zero
-	//! value, so an unfilled row reads as one; RK29_LintRosters.VerifyKitLines names it.
+	//! NONE is the zero value, so an unfilled row reads as one.
 	static void AddTraits(notnull RK29_KitParts parts, notnull RK29_KitStruct kit)
 	{
 		if (!parts.m_aTraits)
@@ -44,11 +40,8 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An ammo list into item batches, and the choice path's only exit - every group's picks arrive
-	//! here through RK29_KitIssue - so placement is decided once.
-	//!
-	//! Where a row goes and what it gives way to is its item type's answer alone: the row's own type
-	//! (a row naming a prefab), else the alias's.
+	//! Every group's picks come through here. Where a carried row goes and what it gives way to is up to its
+	//! item type: the row's own when it names a prefab, else its alias's.
 	static void EmitAmmo(notnull RK29_KitStruct kit, array<ref RK29_WeaponAmmo> ammoList,
 		notnull RK29_KitSetup setup)
 	{
@@ -60,8 +53,6 @@ class RK29_KitCompose
 			if (!ammo)
 				continue;
 
-			// a worn row never becomes a batch and never reaches the placement solver - it goes
-			// straight to the slot map it named. One place turns a resolved row into kit content.
 			if (ammo.m_sSlot != "")
 				EmitWornRow(kit, ammo, setup);
 			else

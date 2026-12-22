@@ -4,31 +4,25 @@
 class RK29_Hands
 {
 	//------------------------------------------------------------------------------------------------
-	//! Is an item action in flight on this body. Vanilla's "is the character free" gates on moving an
-	//! item, minus everything about the destination storage: CanMoveItem's IsAnimationReady and
-	//! IsInventoryLocked, the weapon pickup's IsReloading, drop/unequip's IsChangingItem, and the
-	//! inventory refusing to open while getting in or out of a seat. IsPlayingGesture and IsUsingItem
-	//! are ours and stricter - vanilla counts a playing item gesture as ready because its inventory
-	//! op is that gesture's callback; ours is not. The held gadget and ADS are left to the callers: the
-	//! client clears both before asking, the server waits on them on top of this.
+	//! The tests vanilla makes before it moves an item, without those about the destination. IsUsingItem and
+	//! IsPlayingGesture are stricter than vanilla, whose own item move runs as the gesture's callback. The
+	//! callers handle a held gadget and aiming.
 	static bool IsBusy(notnull SCR_ChimeraCharacter character)
 	{
 		return BusyReason(character) != RK29_EHandsBusy.NONE;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! HandsBusy with its reason, for the player's notification. Reloading is asked first: a reload
-	//! can raise the item-change and gesture flags too, and it is the one players know.
+	//! Reloading first: a reload can raise the item-change and gesture flags too, and players know it.
 	static RK29_EHandsBusy BusyReason(notnull SCR_ChimeraCharacter character)
 	{
 		CharacterControllerComponent ctrl = character.GetCharacterController();
 		if (!ctrl)
 			return RK29_EHandsBusy.NONE;
 
-		// vanilla refuses a body that is not ALIVE all inventory, so its gates say nothing there, and
-		// a downed or dead re-kit is deliberate. IsUnconscious as well as the life state: the
-		// preround heal stands the body up the frame before this, and through the wake-up animation
-		// GetLifeState already answers ALIVE while IsUnconscious stays true
+		// vanilla refuses a body that is not ALIVE all inventory, and re-kitting a downed one is deliberate.
+		// Both tests are needed: after the preround heal GetLifeState says ALIVE while IsUnconscious stays
+		// true through the wake-up animation
 		if (ctrl.GetLifeState() != ECharacterLifeState.ALIVE || ctrl.IsUnconscious())
 			return RK29_EHandsBusy.NONE;
 

@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! One kit as it is played, for the config checker, and what it reaches: its lists, its guns and its gear sets.
+//! One kit as it is played, for the config checker: its lists, its guns and its gear sets.
 //------------------------------------------------------------------------------------------------
 class RK29_LintKit
 {
@@ -51,8 +51,6 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every gear set the kit can offer: those in the gear set lists it names, after substitution,
-	//! and those its overrides add.
 	void CollectGearSets(notnull array<RK29_EntryGearSet> outSets)
 	{
 		array<RK29_ChoiceGroup> groups = {};
@@ -80,8 +78,6 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a target names the variant pick a gear set synthesizes, for some set this kit can
-	//! offer. Such a group is in no catalog and no composition, like a gun's ammunition.
 	bool IsGearSetVariantGroup(string groupId)
 	{
 		array<RK29_EntryGearSet> sets = {};
@@ -96,8 +92,7 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The inline group a gear set this kit can offer writes under this id, else null. A set's
-	//! reference names a catalog group, which the catalog lookup answers for.
+	//! Null for a group a set only refers to: that one is in the catalog.
 	protected RK29_ChoiceGroup FindGearSetInlineGroup(string groupId)
 	{
 		array<RK29_EntryGearSet> sets = {};
@@ -117,7 +112,7 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the kit or a gear set it can pick has that list. A gun brings only magazines and attachments.
+	//! Guns are not asked: they bring only magazines and attachments.
 	bool BringsList(string listId)
 	{
 		array<string> ids = {};
@@ -167,9 +162,7 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The authored definition a target names: a catalog group, one of the kit's slots, or one a gear
-	//! set the kit can offer declares inline. All are legal targets. Null when the kit offers no such
-	//! group.
+	//! A catalog group, one of the kit's slots, or one a gear set writes inline. Null for none of these.
 	RK29_ChoiceGroup FindAuthoredGroup(string groupId)
 	{
 		RK29_ChoiceGroup found = m_Ctx.m_Setup.m_ChoiceGroups.Find(groupId);
@@ -191,9 +184,8 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a target names something this kit can offer under some pick: in its own lists, in what
-	//! any gun it fields brings, or in what any gear set it holds brings. True where content this
-	//! session does not run leaves the answer open.
+	//! Whether the kit can offer the target under some pick. True where content this session does not load
+	//! leaves it open.
 	bool Reaches(string path)
 	{
 		string weaponId, groupId, entryId;
@@ -232,7 +224,7 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Such a list is never offered, so nothing the kit resolves to tells it from one the kit lacks.
+	//! An unloaded list is never offered, so the offer cannot tell it from one the kit lacks.
 	protected bool IsListUnloaded(string groupId)
 	{
 		string factionKey = m_Ctx.m_sFactionKey;
@@ -300,8 +292,7 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the kit's m_aContents take that entry out of a list a gun or a gear set brings. Nothing
-	//! can be added to those, so the order of the changes does not matter.
+	//! Nothing can be added to a list a gun or gear set brings, so the order of the changes does not matter.
 	protected bool IsTakenOut(RK29_GunNames gun, string groupId,
 		string entryId)
 	{
@@ -349,7 +340,6 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the overrides' m_aContents put into lists, whichever side each entry is for.
 	protected static void CollectAddedEntries(notnull RK29_KitSetup setup,
 		notnull array<RK29_Override> overrides, notnull array<RK29_ChoiceEntryBase> outEntries)
 	{
@@ -414,10 +404,8 @@ class RK29_LintKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every group reference a kit can make, spelled the way an override target spells it: "group"
-	//! for a kit-level one, "weapon:group" for one a gun brings - the attachment lists of the slot
-	//! offering it. Not chased: a weapon slot a substitution itself
-	//! replaces.
+	//! Spelled as an override target: "group", or "weapon:group" for one a gun brings. Does not follow a
+	//! weapon slot that a substitution replaces.
 	void CollectGroupRefs(notnull array<string> outRefs)
 	{
 		array<string> weaponIds = {};

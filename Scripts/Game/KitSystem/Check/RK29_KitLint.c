@@ -1,13 +1,10 @@
 //------------------------------------------------------------------------------------------------
-//! Boot-time config sweep: everything that reads RK29_KitSetup.conf and its catalogs, looking for
-//! authoring mistakes the runtime would answer silently. Reads only, logs only, once, after
-//! the loader is done.
+//! Checks the config once at boot, after the loader is done, for mistakes the runtime would answer silently.
+//! Reads and logs only.
 //------------------------------------------------------------------------------------------------
 class RK29_KitLint
 {
 	//------------------------------------------------------------------------------------------------
-	//! Compositions and prefab reads come through the caches the *Facts classes and the offer
-	//! keep, so this costs loads the first offer build would pay anyway.
 	static void Run(notnull RK29_KitSetup setup)
 	{
 		RK29_LintReport.Begin();

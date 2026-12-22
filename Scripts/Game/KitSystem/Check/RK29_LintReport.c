@@ -3,7 +3,7 @@
 //------------------------------------------------------------------------------------------------
 class RK29_LintReport
 {
-	//! What this check of the config has said: a mistake several kits share is one line.
+	//! What was already said: a mistake several kits share is one line.
 	protected static ref set<string> s_Said = new set<string>();
 
 	//------------------------------------------------------------------------------------------------
@@ -24,7 +24,6 @@ class RK29_LintReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One complaint per id, naming the first reserved character found.
 	static void ComplainIfReserved(string what, string id, string reserved, string where)
 	{
 		for (int i = 0, n = reserved.Length(); i < n; i++)
@@ -56,7 +55,6 @@ class RK29_LintReport
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! For a list whose names have to differ.
 	static void ComplainIfTwice(string id, string place, notnull array<string> seen)
 	{
 		if (seen.Contains(id))
@@ -66,7 +64,7 @@ class RK29_LintReport
 }
 
 //------------------------------------------------------------------------------------------------
-//! Mistakes that are only mistakes where no kit gets anything out of them: one override serves several sides.
+//! Mistakes only where no kit gets anything out of them: one override serves several sides.
 class RK29_LintTally
 {
 	protected ref array<string> m_aHits = {};

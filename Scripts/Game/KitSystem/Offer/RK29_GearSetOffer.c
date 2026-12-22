@@ -4,13 +4,10 @@
 class RK29_GearSetOffer
 {
 	//------------------------------------------------------------------------------------------------
-	//! The groups each picked gear set brings, pulled beside the weapons' and for the same reason:
-	//! which variant and which groups exist depends on the pick. A set an override took out of the
-	//! list left in ApplyContents.
+	//! After the kit's own lists, because which variant and which groups there are depends on the pick.
 	static void PullGearSetOwnedGroups(notnull RK29_OfferContext ctx, array<ref RK29_ChoicePick> picks,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		// this pass only appends, so the groups before it stay put and what it adds is never walked
 		int kitLevelCount = outGroups.Count();
 		for (int i = 0; i < kitLevelCount; i++)
 		{
@@ -31,8 +28,7 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Stamps a group as one gear set's: owned by it, so it is edited in that set's panel and never
-	//! a tile of its own, and placed with the set's own group in the offer.
+	//! The group is then edited in that set's panel and is never a tile of its own.
 	protected static void OwnByGearSet(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedGroup host,
 		string setId, notnull RK29_EntryGearSet gearSet)
 	{
@@ -44,8 +40,7 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! TryInsertGroup's duplicate-id rule, said aloud: a second gear set group offering the same set,
-	//! or a set group id the kit already offers, would otherwise issue nothing silently.
+	//! A repeated id keeps the first, with a message: the second would issue nothing.
 	protected static void InsertGearSetGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
 		notnull RK29_ResolvedGroup g)
 	{
@@ -59,10 +54,8 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The variant pick, synthesized the way a loaded selector is - nothing authors it as a group -
-	//! and answered here, because the variant's overrides are read from the answer. The kit's
-	//! overrides reach it first for that reason: they may say which variant it starts on. Null when
-	//! the set has no variant left: it is carried as its groups say.
+	//! The kit's overrides reach the variant pick before it is answered, since they may say which variant it
+	//! starts on. Null when the set has no variant left.
 	protected static RK29_GearSetVariant OfferGearSetVariants(notnull RK29_OfferContext ctx,
 		notnull RK29_ResolvedGroup host, string setId, notnull RK29_EntryGearSet gearSet,
 		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -108,12 +101,8 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The set's own item groups, resolved like any kit-level group, then the picked variant's
-	//! changes laid over them. Layered catalog -> variant -> kit: the kit's overrides come after,
-	//! in FinalisePasses, exactly as for any other group.
-	//!
-	//! The variant's changes are handed these groups and nothing else, so a variant can never
-	//! reach outside its own set - nor its own variant pick, which is not in the list.
+	//! The picked variant's changes are handed this set's groups only, so they reach nothing else. The kit's
+	//! own overrides come later, in FinalisePasses, and win.
 	static void OfferGearSetGroups(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host, string setId,
 		notnull RK29_EntryGearSet gearSet, RK29_GearSetVariant variant,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -135,8 +124,6 @@ class RK29_GearSetOffer
 			if (g.IsWhollyShed())
 				continue;
 
-			// the lint names a missing id; the group is still issued, under the fallback the menu's
-			// reset and the lint both derive the same way
 			g.m_sId = RK29_EntryGearSet.GroupIdOf(setId, authored);
 			if (g.m_sDisplayName == "")
 				g.m_sDisplayName = g.m_sId;
@@ -170,8 +157,7 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The definition behind one element of a set's group list: itself, or the catalog item group a
-	//! reference names. Null, with a complaint, for a reference no catalog answers as an item group.
+	//! Null, with a complaint, for a reference no catalog answers as an item group.
 	protected static RK29_ItemGroup GearSetGroupDefOf(notnull RK29_OfferContext ctx, string setId,
 		notnull RK29_ItemGroup authored)
 	{
@@ -187,8 +173,6 @@ class RK29_GearSetOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The definition of a set offered by any gear set pick in this offer, by the set's id. Null when
-	//! no pick offers it.
 	static RK29_EntryGearSet GearSetDefIn(notnull array<ref RK29_ResolvedGroup> groups, string setId)
 	{
 		foreach (RK29_ResolvedGroup g : groups)

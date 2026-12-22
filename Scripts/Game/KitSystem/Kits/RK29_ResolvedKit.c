@@ -1,14 +1,13 @@
 //------------------------------------------------------------------------------------------------
-//! A kit settled for one list of picks: what is worn and carried, and what to do to each gun once it
-//! is on the body. RK29_KitIssue makes it, RK29_KitApply puts it on.
+//! A kit settled for one list of picks: what is worn and carried, and what to do to each gun once it is on
+//! the body.
 //------------------------------------------------------------------------------------------------
 class RK29_ResolvedKit
 {
 	ref RK29_KitStruct m_Kit;
 	ref array<ref RK29_AttachmentOrder> m_aOrders = {};
 
-	//! Weapon slot -> what that gun starts loaded with. A list, since a launcher under the barrel is
-	//! a second chamber on the same gun.
+	//! By weapon slot. A list, because a launcher under the barrel is a second chamber on the same gun.
 	ref map<int, ref array<ref RK29_LoadedPick>> m_mLoaded = new map<int, ref array<ref RK29_LoadedPick>>();
 
 	//------------------------------------------------------------------------------------------------
@@ -24,7 +23,7 @@ class RK29_ResolvedKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One loader order per chamber: a second pool feeding it would load it twice, the last Seat winning.
+	//! One loader order per chamber: a second group feeding it would load it twice.
 	bool HasLoaderOrder(int slot, bool underbarrel)
 	{
 		array<ref RK29_LoadedPick> forSlot = m_mLoaded.Get(slot);

@@ -6,18 +6,15 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 {
 	protected static const ResourceName COUNT_ROW_LAYOUT = "{AB29C0FFEEB21500}UI/KitSystem/RK29_CountRow.layout";
 
-	//! The layout's own grey: the seated row overwrites it with black and nothing else puts it back.
+	//! The gray the layout authors.
 	protected static const ref Color LOADED_IDLE = UIColors.NEUTRAL_ACTIVE_STANDBY;
 
-	//! The seated plate when the row it sits on issues NONE: the gun starts empty. Two ways in, and
-	//! the plate cannot tell them apart - the player marked this row while it was empty, or every row
-	//! feeding the chamber is at zero. Any other zero row loses the mark to a stocked one
-	//! (RK29_LoadedChamber.SeatedLoadedEntry), so this paint always means the chamber is empty and not
-	//! merely that this row is. See StampLoadedToggle.
+	//! The mark on a row the kit carries none of. RK29_LoadedChamber.SeatedLoadedEntry moves the mark off such a
+	//! row unless the player asked for an empty gun or carries nothing for it, so it always means the gun starts
+	//! empty.
 	protected static const ref Color LOADED_EMPTY = UIColors.WARNING;
 
-	//! No number in it on purpose: the glyph the tip panel draws after these words names the
-	//! currency that ran out, matching the section caption and the cost tip.
+	//! The hover tip draws the supplies icon after this.
 	protected static const string TIP_EXCEEDS_ALLOWED = "Exceeds allowed";
 
 	protected ref RK29_MenuLoadOrder m_LoadOrder = new RK29_MenuLoadOrder();
@@ -73,7 +70,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 		RK29_WidgetUtil.SetText(row, "RowName", e.Label());
 		StampCountRowPicture(row, e);
 
-		// before the blocked return: a greyed row still wears its marks
+		// before the return: a grayed row keeps its marks
 		ShowEntryMarks(row, e);
 
 		if (e.m_bBlocked)
@@ -90,7 +87,6 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 		bool pinned = e.IsPinned();
 		StampCountCell(row, current, pinned, stamped);
 
-		// on the number it is spent on, pinned or not
 		if (g.m_eKind == RK29_EChoiceKind.BUDGETED && g.m_iBudget > 0)
 			Tip(row.FindAnyWidget("RowCountSize"), RK29_MenuWords.CostTipOf(e), true);
 
@@ -104,12 +100,11 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 			StampCountSteppers(row, g, e, current, spend, stamped);
 		}
 
-		// survives the pin: which magazine the gun starts on is a separate choice
+		// on a pinned row too: which magazine the gun starts with is a separate choice
 		StampLoadedToggle(row, loadedGroup, isLoaded, current, stamped);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Each greyed at the bound it stands on and naming that bound on hover.
 	protected void StampCountSteppers(notnull Widget row, notnull RK29_ResolvedGroup g,
 		notnull RK29_ResolvedEntry e, int current, int spend, notnull RK29_MenuRowRef stamped)
 	{
@@ -121,7 +116,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 
 		Tip(row.FindAnyWidget("BtnMinus"), RK29_MenuWords.MinusTipOf(e));
 
-		// the row's own cap wins when both bind: raising the budget cannot help a row on its ceiling
+		// the row's own maximum first: a bigger budget would not help there
 		Widget plus = row.FindAnyWidget("BtnPlus");
 		if (current < e.Ceiling() && BudgetBlocksAdd(g, e, spend))
 			Tip(plus, TIP_EXCEEDS_ALLOWED, true);
@@ -130,7 +125,6 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Under its own cap, and - on a BUDGETED group - still inside the budget with this cost added.
 	protected static bool CanAddOne(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		int current, int spend)
 	{
@@ -141,10 +135,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether the supplies, rather than the row's own cap, are what stops one more. Split out of
-	//! CanAddOne so the greying and the tip explaining it read the same test: one test for both
-	//! reasons says "Max: 3" where the budget bound, sending the player after a cap that is not in
-	//! their way.
+	//! Apart from CanAddOne, so that the tip can name the bound that stops the row.
 	protected static bool BudgetBlocksAdd(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e,
 		int spend)
 	{
@@ -152,9 +143,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Takes a pinned row's two stepper columns away whole - the SizeLayout wrappers, not the buttons
-	//! inside them: hiding only the button leaves 60px of reserved nothing with the count in the
-	//! hole. Count rows only - BtnMinusSize and BtnPlusSize are RK29_CountRow.layout's alone.
+	//! The wrappers, not the buttons in them: with only the buttons hidden their width stays empty.
 	protected static void StripStepperColumns(notnull Widget row)
 	{
 		Widget minusCol = row.FindAnyWidget("BtnMinusSize");
@@ -167,23 +156,16 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The padlock on one count row, standing in the width StripStepperColumns just took back.
-	//! Per-row on purpose: one entry of a group can be fixed while the one under it is still stepped.
-	//! The top-level locks are a different mark in a different place - StampHeader's LOCK flag on the
-	//! caption. Only CountRow authors the pair.
+	//! For one row, as the next one may be adjustable. A group with nothing to change has its lock on the
+	//! caption.
 	protected static void ShowPinnedLock(notnull Widget row)
 	{
-		// the quad is authored on the widget; only the trait icons need LoadImageFromSet, because which
-		// quad they draw differs per row
 		RK29_WidgetUtil.RevealPair(row, "LockBox", "LockIcon", true);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The LOADED toggle on one counted row: lit on the entry the gun is seated with, dim on the
-	//! others, clickable while the loaded sibling has more than one answer. No sibling means no
-	//! toggle (see RK29_LoadedChamber.LoadedSiblingOf); a one-answer sibling lights but takes no handler. The count does not
-	//! gate the mark - which row wears it is SeatedLoadedEntry's answer, not this stamp's - it only
-	//! colors it, amber for a seated round the kit carries and red for a chamber with nothing left.
+	//! Lit on the entry the gun starts with. Without a loaded group there is no mark; with one answer in it, the
+	//! mark cannot be clicked.
 	protected void StampLoadedToggle(notnull Widget row, RK29_ResolvedGroup loadedGroup,
 		bool isLoaded, int count, notnull RK29_MenuRowRef stamped)
 	{
@@ -201,8 +183,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 
 		Light(row, isLoaded, "BtnLoaded", "LoadedBg");
 
-		// seated on a row held at zero means the whole chamber is dry - see LOADED_EMPTY. Only the
-		// red case is painted: the row is built fresh every stamp, with the layout's amber
+		// only this case is painted: the row is new, with the layout's amber
 		if (isLoaded && count <= 0)
 		{
 			ImageWidget plate = ImageWidget.Cast(row.FindAnyWidget("LoadedBg"));
@@ -210,7 +191,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 				plate.SetColor(LOADED_EMPTY);
 		}
 
-		// the layout's light grey on the seated row's orange plate is barely a word; black is what reads
+		// the layout's gray cannot be read on the lit plate
 		TextWidget mark = TextWidget.Cast(row.FindAnyWidget("LoadedMark"));
 		if (mark)
 		{
@@ -239,7 +220,7 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The bounds hold here because the server resets a whole kit whose picks go over a budget.
+	//! The bounds have to hold here: a group whose picks go over its budget is issued at its defaults.
 	protected void OnCountStep(notnull RK29_MenuRowRef stamped, int step)
 	{
 		RK29_ResolvedGroup g = m_Edit.Group(stamped.m_sGroup);
@@ -280,8 +261,6 @@ class RK29_MenuCountRows : RK29_MenuStepperPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The pick lands on the ammo group's loaded sibling, naming the entry this row is for; the
-	//! ordinary pick path rebuilds from there, which moves the mark onto the row just clicked.
 	protected void OnLoadedToggle(notnull RK29_MenuRowRef stamped)
 	{
 		RK29_ResolvedGroup g = m_Edit.Group(stamped.m_sGroup);

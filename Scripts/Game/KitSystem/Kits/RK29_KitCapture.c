@@ -1,8 +1,6 @@
 //------------------------------------------------------------------------------------------------
-//! Reads a kit's identity off its body prefab - the UIInfo the roster falls back on when the
-//! composition sets none. Nothing else: gear is config-owned (RK29_KitCompose, RK29_KitIssue).
-//! Entity sources present the fully merged view - inherited components enumerate and their values
-//! resolve - so one pass over the prefab layer sees everything; never walk the ancestry here.
+//! Reads a kit's UIInfo off its body prefab, for a composition that sets none. An entity source is already
+//! merged with what it inherits, so never walk the ancestry here.
 //------------------------------------------------------------------------------------------------
 class RK29_KitCapture
 {
@@ -36,7 +34,7 @@ class RK29_KitCapture
 			if (!comp || comp.GetClassName() != "SCR_EditableCharacterComponent")
 				continue;
 
-			// instance now, while res is alive - containers die with the resource
+			// instance now: containers die with their resource
 			BaseContainer infoSrc = comp.GetObject("m_UIInfo");
 			if (infoSrc)
 				kit.m_UIInfo = SCR_UIInfo.Cast(BaseContainerTools.CreateInstanceFromContainer(infoSrc));

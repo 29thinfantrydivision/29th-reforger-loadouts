@@ -1,6 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Reads the config files. The setup it hands back is complete: every catalog merged, every gun list
-//! and clothes list of every kit built. Nothing adds to it afterwards.
+//! Reads the config files. The setup it hands back is complete; nothing adds to it afterwards.
 //------------------------------------------------------------------------------------------------
 class RK29_ConfigLoader
 {
@@ -16,7 +15,7 @@ class RK29_ConfigLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A config file's root object, null when the file is missing or unreadable.
+	//! Null when the file is missing or unreadable.
 	static Managed LoadRoot(ResourceName source)
 	{
 		Resource loaded = Resource.Load(source);
@@ -91,7 +90,6 @@ class RK29_ConfigLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A missing file and a file of another kind both leave nothing to read.
 	protected static RK29_Catalog LoadCatalog(ResourceName source, typename kind, string label)
 	{
 		RK29_Catalog catalog = RK29_Catalog.Cast(LoadRoot(source));
@@ -103,7 +101,6 @@ class RK29_ConfigLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One row an attachment for all the sides that have it, in the order the catalog has the groups.
 	protected static void FillAttachmentLists(notnull RK29_KitSetup setup)
 	{
 		map<string, ref array<string>> sidesOfGroup = new map<string, ref array<string>>();
@@ -170,8 +167,7 @@ class RK29_ConfigLoader
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Read once per session. Shared by everyone who asks, so nothing may write to one or
-	//! to anything on it: a pass that needs to change something copies it first.
+	//! Read once per session and shared: copy it before changing anything on it.
 	static RK29_KitComposition LoadComposition(ResourceName res)
 	{
 		if (res == ResourceName.Empty)
