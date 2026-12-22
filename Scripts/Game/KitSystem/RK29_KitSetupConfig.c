@@ -5,17 +5,6 @@
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-[BaseContainerProps(), RK29_FactionPrefabTitle()]
-class RK29_WeaponFactionPrefab
-{
-	[Attribute(desc: "Factions that field this prefab under the id, e.g. US. A LIST so factions sharing a gun state it once. Exact match only - a faction no entry names gets the weapon's own m_sPrefab, and a faction named twice gets the first", category: "29th")]
-	ref array<string> m_aFactionKeys;
-
-	[Attribute(desc: "Prefab for those factions", params: "et", category: "29th")]
-	ResourceName m_sPrefab;
-}
-
-//------------------------------------------------------------------------------------------------
 //! The order here is the order guns are listed in. Configs store the name, so a type can be put in
 //! anywhere; keep the whole list under RK29_MenuDetailPanel.BADGE_GUNS.
 enum RK29_EGunType
@@ -50,11 +39,8 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "What kind of gun this is. Required: guns are listed by type, then by name, with badge guns and donor guns after the rest. The spares for a DISPOSABLE_LAUNCHER are more of the same launcher, so it needs no magazines", enums: ParamEnumArray.FromEnum(RK29_EGunType), category: "29th")]
 	RK29_EGunType m_eType;
 
-	[Attribute(desc: "Weapon prefab. Leave empty and use m_aPerFaction when each faction fields a different weapon under this id", params: "et", category: "29th")]
+	[Attribute(desc: "Weapon prefab. A gun that differs by side is one id per gun, and each roster names its own", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
-
-	[Attribute(desc: "Per-faction prefabs, for an id the sides field differently (sidearm)", category: "29th")]
-	ref array<ref RK29_WeaponFactionPrefab> m_aPerFaction;
 
 	[Attribute("magazines", desc: "What kind of item THIS GUN'S ammunition is, a name from RK29_ItemTypes.conf", category: "29th")]
 	string m_sAmmoType;
@@ -345,7 +331,6 @@ class RK29_KitSetup
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
 	protected ref map<string, RK29_GarmentDef> m_mGarmentIndex;
 	protected ref array<string> m_aOffAtStart;
-	protected ref map<string, ref array<RK29_TagExcept>> m_mTagExcepts;
 	// parts read off guns, which no catalog lists; these own their values
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
 	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
@@ -463,42 +448,6 @@ class RK29_KitSetup
 			}
 		}
 		return m_aOffAtStart;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	array<RK29_TagExcept> TagExceptsOf(string tag)
-	{
-		if (!m_mTagExcepts)
-		{
-			m_mTagExcepts = new map<string, ref array<RK29_TagExcept>>();
-			if (m_aTagDefs)
-			{
-				foreach (RK29_TagDef def : m_aTagDefs)
-				{
-					if (def && def.m_aExcept)
-						IndexExcepts(def);
-				}
-			}
-		}
-		return m_mTagExcepts.Get(tag);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void IndexExcepts(notnull RK29_TagDef def)
-	{
-		array<string> reached = {};
-		RK29_KitTags.Expand(this, def.m_sId, reached);
-		foreach (string tag : reached)
-		{
-			foreach (RK29_TagExcept except : def.m_aExcept)
-			{
-				if (!except)
-					continue;
-				if (!m_mTagExcepts.Contains(tag))
-					m_mTagExcepts.Set(tag, new array<RK29_TagExcept>());
-				m_mTagExcepts.Get(tag).Insert(except);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------

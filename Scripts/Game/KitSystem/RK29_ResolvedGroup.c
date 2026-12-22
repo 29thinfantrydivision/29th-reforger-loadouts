@@ -35,7 +35,6 @@ class RK29_ResolvedGroup
 	bool m_bNoneBlocked;     // a rule withheld that answer; m_bAllowEmpty stays as authored - ask NoneAllowed()
 	bool m_bIsOpticsPoint;   // attachment groups: this point holds sights - badge, zoom, tally
 	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
-	bool m_bCarryWhenUnfitted; // attachment groups: a None answer stows the item rather than dropping it
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
 	string m_sOwnerVersionOf;
 	string m_sOwnerType;
@@ -59,9 +58,8 @@ class RK29_ResolvedGroup
 	string m_sFitRule;
 	ref array<ref RK29_ResolvedEntry> m_aEntries = {};
 
-	//! Catalog groups this one absorbed through m_aIncludeGroups, by id. An override or exclusion addressed
-	//! to "back" must still reach the superset that swallowed it (back_at). Empty on a
-	//! group that includes nothing.
+	//! The garment types a clothing slot takes and the catalog lists an override added to this one, by
+	//! id. An override or exclusion naming one of them reaches the group holding it.
 	ref array<string> m_aIncludedGroups = {};
 
 	//! What the group starts on, best first; a name it does not hold is passed over.
@@ -156,7 +154,7 @@ class RK29_ResolvedGroup
 
 	//------------------------------------------------------------------------------------------------
 	//! DefaultEntry's fallback, exposed for callers that must name something where DefaultEntry
-	//! legitimately answers null (the bare seat whose bayonet is stowed rather than fitted).
+	//! legitimately answers null (a weapon slot left empty).
 	RK29_ResolvedEntry FirstUnblockedEntry()
 	{
 		foreach (RK29_ResolvedEntry e : m_aEntries)

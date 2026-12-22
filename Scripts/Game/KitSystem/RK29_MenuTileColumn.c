@@ -400,8 +400,8 @@ class RK29_MenuTileColumn
 		if (!setup)
 			return;
 
-		RK29_KitResolve.BuildWeaponSlotMap(m_Menu.Offer(), m_Menu.Picks(), setup, m_Menu.FactionKey(),
-			outSlots, null, true);
+		RK29_KitResolve.BuildWeaponSlotMap(m_Menu.Offer(), m_Menu.Picks(), setup, outSlots,
+			null, true);
 	}
 
 	//------------------------------------------------------------------------------------------------

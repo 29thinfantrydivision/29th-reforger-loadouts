@@ -34,7 +34,6 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 		else
 		{
 			AppendChange(source, "m_iBudget", "budget", changes);
-			AppendChange(source, "m_iBudgetMin", "budget min", changes);
 		}
 
 		title = target;
@@ -68,7 +67,7 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 
 //------------------------------------------------------------------------------------------------
 //! One targeted change to a group or entry a kit offers. -1 = leave that bound alone. The path
-//! decides which fields do anything: bare "group" reads only the two budget numbers,
+//! decides which fields do anything: bare "group" reads only the budget,
 //! "group/entry" only bounds.
 [BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
@@ -90,9 +89,6 @@ class RK29_OverrideAdjust
 
 	[Attribute("-1", desc: "GROUP targets: new budget for a BUDGETED group (-1 = keep)", category: "29th")]
 	int m_iBudget;
-
-	[Attribute("-1", desc: "GROUP targets: new spend floor for a BUDGETED group (-1 = keep, 0 = no floor). Clamped to the budget this kit ends up with", category: "29th")]
-	int m_iBudgetMin;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -226,13 +222,13 @@ class RK29_ExclusionTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_ExclusionTitle()]
 class RK29_Exclusion
 {
-	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun. Naming a group without an entry counts everything in it; naming a group merged into a wider one through m_aIncludeGroups counts only what that group contributed. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
+	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun. Naming a group without an entry counts everything in it; naming a garment type a clothing slot takes, or a list m_aContents added to another, counts only what came from it. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
 	string m_sWhen;
 
 	[Attribute("0", desc: "Fires when the count above EXCEEDS this. 0 = picked at all, which is the usual case; a number expresses \"more than four frags\" without a second kind of condition", category: "29th")]
 	int m_iOver;
 
-	[Attribute(desc: "What that rules out: \"group/entry\" for one option, or a bare \"group\" to rule out all of it. A group merged into a wider one through m_aIncludeGroups rules out only what it contributed - how a whole family is blocked without listing it, so a later addition to the family is covered. Same weapon-qualified form. The reserved entry \"group/none\" WITHHOLDS the bare answer, so a slot that may be left empty by some kits must be filled in this one; a bare \"group\" never takes None away, which is what makes FORCING None spellable as blocking everything else", category: "29th")]
+	[Attribute(desc: "What that rules out: \"group/entry\" for one option, or a bare \"group\" to rule out all of it. A garment type a clothing slot takes, or a list m_aContents added to another, rules out only what came from it - how a whole family is blocked without listing it, so a later addition to the family is covered. Same weapon-qualified form. The reserved entry \"group/none\" WITHHOLDS the bare answer, so a slot that may be left empty by some kits must be filled in this one; a bare \"group\" never takes None away, which is what makes FORCING None spellable as blocking everything else", category: "29th")]
 	string m_sBlock;
 
 	[Attribute(desc: "Use instead of m_sBlock to say what is LEFT: every list named here keeps only what is named, None included. \"list\" keeps all its entries but not None, \"list/entry\" keeps one, \"list/none\" keeps None; name a list more than once to keep several things. Whatever is added to those lists later is ruled out until it is named here. Lists not named are left alone", category: "29th")]

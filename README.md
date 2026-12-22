@@ -147,8 +147,7 @@ Everything a kit wears or carries is a choice, including fixed dress: a clothing
 is one the player cannot change. There are no fixed clothing or item lists.
 
 A pick-one group names what a kit starts on in `m_aDefaultList`, best first. The first entry the kit
-really has wins, so one list serves every side and the later names are the backups. Names from
-included groups come after its own, so a combined group only names what differs. Giving a side an
+really has wins, so one list serves every side and the later names are the backups. Giving a side an
 entry that is named before its own start changes what that side starts on. A gear set names its
 starting variant in `m_aVariantDefaultList`. Weapon and clothing slots start on the first thing listed
 unless told otherwise (below).
@@ -157,7 +156,7 @@ the part the spot starts on.
 
 No list uses order numbers. Each one in `RK29_Choices.conf` states how the menu sorts it in `m_eSort`:
 
-- `AS_WRITTEN`: the order of its entries in the file, then included lists, then what overrides add.
+- `AS_WRITTEN`: the order of its entries in the file, then what overrides add.
 - `NAME`: by the name the player reads. Clothing slots always use it, except packs.
 - `STORAGE`: the pack slot only, which always uses it: smallest first. The size comes from the pack's
   own prefab.
@@ -166,14 +165,13 @@ No list uses order numbers. Each one in `RK29_Choices.conf` states how the menu 
   of `RK29_EGunType`, then by name. Guns with a badge come after the others.
 
 Donor entries come last in every list, whatever its sort. Entries that tie keep the order of the file.
-A combined list's own setting sorts everything in it.
 
 Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
 bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.
 
 In a slot or a roster type, the word `none` in the list lets it be left empty. A list in
 `RK29_Choices.conf` holds an `RK29_EntryNone` instead, with `"none"` in `m_aDefaultList` when the kit
-starts that way. Including one list in another does not bring its None along.
+starts that way.
 
 ## Clothing slots
 
@@ -400,13 +398,7 @@ A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` k
 out of every kit until it is given back;
 `night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
 
-`m_aExcept` on a tag that starts off says who has its gear anyway: a side, a role, a gun, or any of
-them together. A gun can be one gun, a gun type (`pump_shotgun`) or a tag that holds gun types
-(`shotgun`), which reaches every gun of that kind, later ones included. An exception for a gun covers
-the gun, its versions, its ammunition and what fits on it. No tag has one at the moment. Written on a
-group, an exception reaches the tags inside. A tag can be switched to three states: on, off, or default, which
-is what the catalog says with its exceptions. On and off beat the exceptions wherever the switch is
-aimed: turning `ap` off for everybody takes it from the snipers too.
+A tag can be switched to three states: on, off, or default, which is what the catalog says.
 
 Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the night sights: the
 five 1PN93s and the 1P87 with the 1PN138, all AFRF. Neither vanilla nor RHS has a Cold War night
@@ -565,7 +557,7 @@ Chat commands:
 | `kitmenu` | Toggles the loadout menu (local, ungated, same as F4) |
 | `kittag remove <tag> [side] [role]` | Takes a gear tag away, e.g. `kittag remove anti_tank US rifleman`; `all` or nothing means every side or role. Admins and Game Masters only (anyone in Workbench) |
 | `kittag add <tag> [side] [role]` | Gives it back the same way |
-| `kittag default <tag> [side] [role]` | Puts it back to what the catalog says there, exceptions included |
+| `kittag default <tag> [side] [role]` | Puts it back to what the catalog says there |
 | `kittag reset` | Undoes every switch |
 | `kittag list` / `kittag tags` | What is switched now / every tag, side and role (local, ungated) |
 

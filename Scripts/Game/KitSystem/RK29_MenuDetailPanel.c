@@ -790,7 +790,7 @@ class RK29_MenuDetailPanel
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(e.m_sExcludes, weaponId, groupId, entryId);
 
-		// the resolver's lookup, not FindGroup: a target behind an include or a weapon prefix
+		// the resolver's lookup, not FindGroup: a target naming a garment type or a weapon prefix
 		// resolves there and nowhere else, and a note that misses it hides the warning glyph
 		RK29_ResolvedGroup target = RK29_KitResolve.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
 		if (!target)

@@ -792,10 +792,9 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		{
 			foreach (string leaf : leaves)
 			{
-				bool isOff = scope.m_Off.Contains(leaf);
-				if (isOff)
+				if (scope.m_Off.Contains(leaf))
 					off++;
-				if (!isOff || scope.m_Off.HasExceptGuns(leaf))
+				else
 					on++;
 			}
 		}

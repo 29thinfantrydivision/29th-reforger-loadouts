@@ -1549,7 +1549,7 @@ class RK29_KitManager
 
 				map<string, int> groupSlots = new map<string, int>();
 				RK29_KitResolve.BuildWeaponSlotMap(offer, sel.m_aPicks, m_Setup,
-					edited.m_sFactionKey, groupSlots, weaponIdSlots);
+					groupSlots, weaponIdSlots);
 			}
 		}
 

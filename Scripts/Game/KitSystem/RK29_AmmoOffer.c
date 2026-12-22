@@ -40,7 +40,7 @@ class RK29_AmmoOffer
 		if (gun.IsDisposable())
 			return;
 
-		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId, cls.m_sSideFactionKey);
+		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
 		if (prefab == ResourceName.Empty)
 			return;
 
@@ -71,7 +71,7 @@ class RK29_AmmoOffer
 		offer.m_Group.m_bEnabled = true;
 		offer.m_Group.m_aEntries = {};
 		if (gun.IsDisposable())
-			offer.AddSpare(setup, cls, gun);
+			offer.AddSpare(setup, gun);
 		else
 			offer.AddMagazines(setup, cls, gun);
 		if (offer.m_Group.m_aEntries.IsEmpty())
@@ -82,10 +82,9 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddSpare(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
-		notnull RK29_WeaponDef gun)
+	protected void AddSpare(notnull RK29_KitSetup setup, notnull RK29_WeaponDef gun)
 	{
-		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId, cls.m_sSideFactionKey);
+		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
 		if (prefab == ResourceName.Empty)
 			return;
 

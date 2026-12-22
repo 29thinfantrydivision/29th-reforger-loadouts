@@ -1225,12 +1225,12 @@ class RK29_MenuRowKit
 	//! One line per changed SECTION, not per item - a removed entry has no name left to give. Labels
 	//! are deduplicated; groups the offer no longer has fold into one count line.
 	static string ChangedSectionsOf(notnull array<ref RK29_ResolvedGroup> changed, int gone,
-		RK29_ClassSetup cls, RK29_KitSetup setup)
+		RK29_KitSetup setup)
 	{
 		array<string> lines = {};
 		foreach (RK29_ResolvedGroup g : changed)
 		{
-			string label = SectionLabelOf(g, cls, setup);
+			string label = SectionLabelOf(g, setup);
 			if (!lines.Contains(label))
 				lines.Insert(label);
 		}
@@ -1253,8 +1253,7 @@ class RK29_MenuRowKit
 	//------------------------------------------------------------------------------------------------
 	//! The group's own caption, with the owning gun's name in front for weapon-owned groups:
 	//! "Magazines" and "Optic" repeat across every gun a kit can carry.
-	protected static string SectionLabelOf(notnull RK29_ResolvedGroup g, RK29_ClassSetup cls,
-		RK29_KitSetup setup)
+	protected static string SectionLabelOf(notnull RK29_ResolvedGroup g, RK29_KitSetup setup)
 	{
 		string label = g.m_sDisplayName;
 		if (label == "")
@@ -1264,11 +1263,10 @@ class RK29_MenuRowKit
 		if (g.m_sOwnerGearSet != "")
 			return g.m_sOwnerGearSetLabel + " " + label;
 
-		if (g.m_sOwnerWeapon == "" || !cls || !setup)
+		if (g.m_sOwnerWeapon == "" || !setup)
 			return label;
 
-		string gun = RK29_ItemNames.Get(RK29_KitResolve.WeaponPrefabOfId(setup, g.m_sOwnerWeapon,
-			cls.m_sSideFactionKey));
+		string gun = RK29_ItemNames.Get(RK29_KitResolve.WeaponPrefabOfId(setup, g.m_sOwnerWeapon));
 		if (gun == "")
 			return label;
 

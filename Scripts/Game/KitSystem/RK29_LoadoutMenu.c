@@ -1327,7 +1327,7 @@ class RK29_LoadoutMenu
 		if (!setup)
 			return ResourceName.Empty;
 
-		return RK29_KitResolve.WeaponPrefabOfId(setup, w.m_sWeapon, m_sFactionKey);
+		return RK29_KitResolve.WeaponPrefabOfId(setup, w.m_sWeapon);
 	}
 
 	//------------------------------------------------------------------------------------------------

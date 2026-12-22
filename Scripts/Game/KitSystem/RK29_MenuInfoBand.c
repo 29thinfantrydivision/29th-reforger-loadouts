@@ -520,7 +520,7 @@ class RK29_MenuInfoBand
 			return 0;
 
 		if (counted > 0)
-			outSections = RK29_MenuRowKit.ChangedSectionsOf(changed, gone, cls, setup);
+			outSections = RK29_MenuRowKit.ChangedSectionsOf(changed, gone, setup);
 
 		m_mPresetStaleCache.Set(cacheKey, counted);
 		m_mPresetStaleTips.Set(cacheKey, outSections);

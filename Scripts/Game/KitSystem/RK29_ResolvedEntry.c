@@ -12,9 +12,8 @@ class RK29_ResolvedEntry
 	int m_iMax = -1;
 	int m_iCost = 1;
 
-	//! The catalog group this entry arrived through by m_aIncludeGroups; empty for the group's own. An
-	//! exclusion naming an included group's id reaches only these - RK29_KitResolve.TargetReaches. A
-	//! duplicate id keeps its first arrival's origin, so a later include cannot claim it.
+	//! The garment type or catalog list this entry came from; empty for the group's own. An exclusion
+	//! naming that type or list reaches only these - RK29_KitResolve.TargetReaches.
 	string m_sFromGroup;
 
 	//! Set by EnforceAttachmentLegality: the entry stays in the offer and on screen, marked rather

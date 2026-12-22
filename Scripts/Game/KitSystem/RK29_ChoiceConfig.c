@@ -238,16 +238,13 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a list that holds everything another one does, plus a few more, names it here instead of copying its entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aDefaultList. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
-	ref array<string> m_aIncludeGroups;
-
-	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
+	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
 	ref array<string> m_aDefaultList;
 
-	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries, included lists and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then included lists, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "How this list is sorted in the menu. It sorts everything in the list: its own entries and what overrides add. Donor entries always come last. AS_WRITTEN = the order of m_aEntries, then what overrides add. Where the whole list sits among the others is m_aSectionOrder in RK29_KitSetup.conf", enums: ParamEnumArray.FromEnum(RK29_ESort), category: "29th")]
 	RK29_ESort m_eSort;
 
 	//------------------------------------------------------------------------------------------------
@@ -336,9 +333,6 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 	// no optics class, and is a sight all the same.
 	[Attribute("0", desc: "This point holds SIGHTS: its picks badge as magnified, carry zoom text, sort first among the gun's attachment sections, feed the mannequin's preview sight, and count toward the squad magnified tally. DOCTRINE - the physical seat is derived from the entries and is never authored", category: "29th")]
 	bool m_bIsOpticsPoint;
-
-	[Attribute("0", desc: "Answering None STOWS the item instead of leaving it behind - a bayonet not fixed to the rifle is on the belt. Covers the deliberate None only: an item another pick makes unfittable (the suppressor blocking the bayonet) is dropped from the kit, not stowed. Do not set this on a point that is genuinely optional. Needs no capability check of its own: a weapon that cannot seat the thing loses this whole group to pruning, so there is nothing left to stow", category: "29th")]
-	bool m_bCarryWhenUnfitted;
 
 	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one class's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
