@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Per-kit role UIInfo, created and owned by RK29_KitManager (m_mKitInfos) and shared by every
+//! Per-kit role UIInfo, created and owned by its RK29_Kit and shared by every
 //! body wearing that kit - SetInfoInstance stores only a weak reference, so an instance nobody
 //! holds dies on the spot. Never mutated once built, so consumers may cache it. Every accessor a
 //! consumer calls must be overridden or it reads blank wrapper defaults.

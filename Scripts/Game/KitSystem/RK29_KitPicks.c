@@ -36,7 +36,7 @@ class RK29_LoadedPick
 //!
 //! m_sPrefab empty is an order to empty the seat - the only way a group removes anything, since
 //! mounting is additive. m_sProbe names that seat by a prefab whose mount types match it (a named
-//! attachment is its own probe); empty only on the KitManager's irons-only order, which has no
+//! attachment is its own probe); empty only on the irons-only order, which has no
 //! group behind it and falls back to "whatever sight is mounted".
 class RK29_AttachmentOrder
 {

@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! What the server last told this client it applied, fed by the owner-only RK29_RpcDo_KitSaved.
-//! The manager's m_mSelections is server state, so EffectiveKitFor asked on a client always
-//! answers the side default. Not authoritative: it decides the deploy row's icon and name, which
+//! What players chose is server state, so RK29_PlayerKits.KitFor asked on a client always answers
+//! the side default. Not authoritative: it decides the deploy row's icon and name, which
 //! re-check it against the live offer, and the picks F4 opens with for that kit
 //! (RK29_LoadoutMenu.LoadPicks), which only matches the kit name.
 //------------------------------------------------------------------------------------------------

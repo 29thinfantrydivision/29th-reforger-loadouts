@@ -13,7 +13,7 @@ modded class SCR_EditableCharacterComponent
 	[RplProp()]
 	protected bool m_bRK29_TraitsAuthoritative;
 
-	//! Index into RK29_KitManager's kit index space (KitNameAt), the space the counts use too. It rides
+	//! RK29_Kit.m_iIndex, the index the counts use too. It rides
 	//! the body because SetInfoInstance is a local call - every machine has to stamp for itself - and
 	//! an entity field cannot arrive later than the entity it describes. A proxy gets it two ways: in
 	//! the body's own snapshot when it streams in (RplLoad), and through onRplName when it changes
@@ -45,7 +45,7 @@ modded class SCR_EditableCharacterComponent
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)
-			mgr.StampEditableByIndex(this, m_iRK29_KitIndex);
+			mgr.Kits().Stamp(this, m_iRK29_KitIndex);
 	}
 
 	//------------------------------------------------------------------------------------------------

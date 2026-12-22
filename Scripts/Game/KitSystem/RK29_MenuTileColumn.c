@@ -124,8 +124,8 @@ class RK29_MenuTileColumn
 		if (!mgr)
 			return;
 
-		RK29_KitStruct kit = mgr.KitByName(sideKit.m_sKitName);
-		if (!kit || !kit.m_UIInfo)
+		RK29_Kit kit = mgr.Kits().Find(sideKit.m_sKitName);
+		if (!kit)
 			return;
 
 		ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowIcon"));

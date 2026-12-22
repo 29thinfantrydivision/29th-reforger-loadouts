@@ -93,6 +93,21 @@ modded class SCR_LoadoutManager
 	}
 
 	//------------------------------------------------------------------------------------------------
+	SCR_BasePlayerLoadout RK29_FindCurrentKitRow(string factionKey)
+	{
+		if (!m_aPlayerLoadouts)
+			return null;
+
+		foreach (SCR_BasePlayerLoadout entry : m_aPlayerLoadouts)
+		{
+			RK29_CurrentKitLoadout row = RK29_CurrentKitLoadout.Cast(entry);
+			if (row && row.GetFactionKey() == factionKey)
+				return row;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected GM29_KitLoadoutHolder LoadGM29Holder()
 	{
 		Managed root = RK29_ConfigLoader.LoadRoot(m_sGM29KitHolder);

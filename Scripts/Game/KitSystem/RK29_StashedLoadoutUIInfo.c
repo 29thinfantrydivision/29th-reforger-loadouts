@@ -8,12 +8,11 @@ class RK29_StashedLoadoutUIInfo
 	//------------------------------------------------------------------------------------------------
 	static SCR_EditableEntityUIInfo Resolve(SCR_BasePlayerLoadout loadout)
 	{
-		RK29_KitStruct kit = ResolveKit(loadout);
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!kit || !kit.m_UIInfo || !mgr)
+		RK29_Kit kit = ResolveKit(loadout);
+		if (!kit || !kit.m_Standard.m_UIInfo)
 			return null;
 
-		SCR_EditableEntityUIInfo info = mgr.KitInfo(kit);
+		SCR_EditableEntityUIInfo info = kit.Info();
 
 		// SCR_LoadoutButton.SetLoadout() does entityUIInfo.GetFaction().GetFactionColor() unguarded, so a
 		// UIInfo whose side this world does not have takes the deploy menu down the moment a row is
@@ -21,7 +20,7 @@ class RK29_StashedLoadoutUIInfo
 		if (!info.GetFaction())
 		{
 			Print(string.Format("[RK29] kit '%1' is on side '%2', which this world does not have -"
-				+ " falling back to the prefab icon", kit.m_sKitName, kit.m_sFactionKey),
+				+ " falling back to the prefab icon", kit.m_sName, kit.m_sFactionKey),
 				LogLevel.WARNING);
 			return null;
 		}
@@ -30,9 +29,9 @@ class RK29_StashedLoadoutUIInfo
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit behind a Current Kit row: the stash, or the side default. Resolved through the
-	//! manager rather than off the local stash, so an untouched row shows Rifleman.
-	protected static RK29_KitStruct ResolveKit(SCR_BasePlayerLoadout loadout)
+	//! The kit behind a Current Kit row: the one the server last said this player is on, else the side's
+	//! default.
+	protected static RK29_Kit ResolveKit(SCR_BasePlayerLoadout loadout)
 	{
 		RK29_CurrentKitLoadout currentKit = RK29_CurrentKitLoadout.Cast(loadout);
 		if (!currentKit)
@@ -46,20 +45,11 @@ class RK29_StashedLoadoutUIInfo
 		// what the server last applied wins, but only while it belongs to this row's side and is still
 		// offered: the mirror is not cleared on a side change, and the server re-seeds at spawn on this
 		// same test
-		string kitName = RK29_LocalStash.Kit();
-		if (kitName != "")
-		{
-			RK29_KitStruct stashed = mgr.KitByName(kitName);
-			if (stashed && stashed.m_sFactionKey == currentKit.GetFactionKey()
-				&& mgr.IsKitOffered(kitName))
-				return stashed;
-		}
+		RK29_Kit stashed = mgr.Kits().Find(RK29_LocalStash.Kit());
+		if (stashed && stashed.IsOffered() && stashed.m_sFactionKey == currentKit.GetFactionKey())
+			return stashed;
 
-		kitName = mgr.EffectiveKitFor(pc.GetPlayerId(), currentKit.GetFactionKey());
-		if (kitName == "")
-			return null;
-
-		return mgr.KitByName(kitName);
+		return mgr.Players().KitFor(pc.GetPlayerId(), currentKit.GetFactionKey());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -67,15 +57,15 @@ class RK29_StashedLoadoutUIInfo
 	//! row that is not a Current Kit one.
 	static RK29_ResolvedKit ResolvePreviewLoadout(SCR_BasePlayerLoadout loadout)
 	{
-		RK29_KitStruct kit = ResolveKit(loadout);
+		RK29_Kit kit = ResolveKit(loadout);
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (!kit || !mgr)
 			return null;
 
 		array<ref RK29_ChoicePick> picks = {};
-		if (RK29_LocalStash.Kit() == kit.m_sKitName)
+		if (RK29_LocalStash.Kit() == kit.m_sName)
 			RK29_ChoicePicks.ParsePicks(RK29_LocalStash.Picks(), picks);
-		return mgr.RK29_ResolvePreviewKit(kit.m_sKitName, picks);
+		return kit.Resolve(mgr.Setup(), picks);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -83,10 +73,10 @@ class RK29_StashedLoadoutUIInfo
 	//! every other row, which keeps its own name.
 	static string ResolveName(SCR_BasePlayerLoadout loadout)
 	{
-		RK29_KitStruct kit = ResolveKit(loadout);
+		RK29_Kit kit = ResolveKit(loadout);
 		if (!kit)
 			return "";
 
-		return RK29_KitHud.ShortKitName(kit.m_sKitName);
+		return kit.Label();
 	}
 }

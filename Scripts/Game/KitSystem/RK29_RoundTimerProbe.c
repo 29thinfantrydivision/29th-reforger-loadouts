@@ -10,6 +10,9 @@ class RK29_RoundTimerProbe
 	static const int PHASE_BRIEFING = 1;
 	static const int PHASE_LIVE     = 2;
 
+	//! What both phase questions answer without the timer mod. RK29_KitSetup.m_bNoTimerOpen.
+	bool m_bNoTimerOpen;
+
 	protected bool          m_bActive;
 	protected bool          m_bResolved;
 	protected bool          m_bReported;
@@ -59,17 +62,18 @@ class RK29_RoundTimerProbe
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Retries only until a game mode exists to inspect.
-	void EnsureProbed()
+	//! Looks again only until there is a game mode to look at.
+	protected bool HasTimer()
 	{
 		if (!m_bResolved)
 			Probe();
+		return m_bActive;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected int GetPhase()
 	{
-		if (!m_bActive || !m_GameMode)
+		if (!HasTimer() || !m_GameMode)
 			return PHASE_NONE;
 
 		typename t = m_GameMode.Type();
@@ -84,7 +88,7 @@ class RK29_RoundTimerProbe
 	//! absent or a field failed to resolve or read - callers hide the countdown rather than lie.
 	int GetRemainingSeconds()
 	{
-		if (!m_bActive || !m_GameMode)
+		if (!HasTimer() || !m_GameMode)
 			return -1;
 		if (m_iIdxStartTs < 0 || m_iIdxDurationS < 0 || m_iIdxPaused < 0 || m_iIdxPausedRemainingS < 0)
 			return -1;
@@ -125,18 +129,18 @@ class RK29_RoundTimerProbe
 
 	//------------------------------------------------------------------------------------------------
 	//! Open whenever the round is not live. Timer absent = config fallback.
-	bool IsPreround(bool noTimerOpen)
+	bool IsPreround()
 	{
-		if (!m_bActive)
-			return noTimerOpen;
+		if (!HasTimer())
+			return m_bNoTimerOpen;
 		return GetPhase() != PHASE_LIVE;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool IsBriefing(bool noTimerOpen)
+	bool IsBriefing()
 	{
-		if (!m_bActive)
-			return noTimerOpen;
+		if (!HasTimer())
+			return m_bNoTimerOpen;
 		return GetPhase() == PHASE_BRIEFING;
 	}
 }

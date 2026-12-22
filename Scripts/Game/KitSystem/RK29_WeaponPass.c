@@ -106,7 +106,7 @@ class RK29_WeaponPass
 	//! off the file name (a `Grenade_` prefix), which is vanilla's naming convention and not a rule:
 	//! a grenade named otherwise is still primed, just without the preference. It must not be
 	//! removed from the batches: the kit struct handed in can be a shared, session-lived object (the
-	//! boot-composed m_mKits entry), and editing it loses the kit a grenade on every later apply.
+	//! boot-composed RK29_Kit.m_Standard), and editing it loses the kit a grenade on every later apply.
 	static ResourceName PrimeGrenadeSlot(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Weapons)

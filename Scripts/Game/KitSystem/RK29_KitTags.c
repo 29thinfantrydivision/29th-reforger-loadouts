@@ -575,7 +575,7 @@ class RK29_KitTags
 
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)
-			mgr.OnTagsChanged();
+			mgr.Counts().Forget_S();
 
 		GM29_ModSettingsRegistry.RequestRefresh(RK29_TagSettingsPage.PAGE_ID);
 	}

@@ -11,13 +11,12 @@
 class RK29_CurrentKitLoadout : SCR_FactionPlayerLoadout
 {
 	//------------------------------------------------------------------------------------------------
-	//! Available whenever this side has any kit to give - EffectiveKitFor() answers "" only for a
-	//! side with no kits. Asked with our own faction key: a stash belongs to the side it was applied
-	//! on, which is what keeps the other side's row from answering with a kit it cannot spawn.
+	//! Available whenever this side has any kit to give. Asked with our own faction key, which keeps
+	//! the other side's row from answering with a kit it cannot spawn.
 	override bool IsLoadoutAvailable(int playerId)
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		return mgr && mgr.EffectiveKitFor(playerId, GetFactionKey()) != "";
+		return mgr && mgr.Players().KitFor(playerId, GetFactionKey());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -33,7 +32,7 @@ class RK29_CurrentKitLoadout : SCR_FactionPlayerLoadout
 		if (!pc)
 			return false;
 
-		return mgr.EffectiveKitFor(pc.GetPlayerId(), GetFactionKey()) != "";
+		return mgr.Players().KitFor(pc.GetPlayerId(), GetFactionKey()) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -62,18 +61,7 @@ class RK29_CurrentKitLoadout : SCR_FactionPlayerLoadout
 		super.OnLoadoutSpawned(pOwner, playerId);
 
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!mgr)
-			return;
-
-		// our own faction key: a first-deploy player has no stash to read a side off, and the row
-		// that was clicked is the only thing that knows which side they picked
-
-		// the warning below covers three causes - not the server, no body, or no kit under the
-		// stashed name. The fourth, a hard apply failure, names itself inside ApplyStashOnSpawn_S.
-		bool logged;
-		if (!mgr.ApplyStashOnSpawn_S(playerId, pOwner, GetFactionKey(), logged) && !logged)
-			Print(string.Format(
-				"[RK29] Current Kit spawned with no usable stash - body stays bare (player %1,"
-				+ " faction '%2')", playerId, GetFactionKey()), LogLevel.WARNING);
+		if (mgr)
+			mgr.Dresser().DressOnSpawn_S(playerId, pOwner, GetFactionKey());
 	}
 }

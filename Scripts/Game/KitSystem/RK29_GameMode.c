@@ -1,6 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Replicated kit counts on the GM game mode. Arrays are indexed by RK29_KitManager's kit index:
-//! the loadout-manager list first, then the picker-only kits appended past its end.
+//! Replicated kit counts on the GM game mode. Arrays are indexed by RK29_Kit.m_iIndex.
 //------------------------------------------------------------------------------------------------
 void RK29_OnCountsChangedMethod();
 typedef func RK29_OnCountsChangedMethod;

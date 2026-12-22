@@ -5,7 +5,7 @@
 //------------------------------------------------------------------------------------------------
 modded enum ENotification
 {
-	//! param1 = player id. Sent to everyone from RK29_KitManager.ApplyWhenHandsFree_S.
+	//! param1 = player id. Sent to everyone from RK29_PlayerDresser.ApplyPending_S.
 	RK29_LIVE_REKIT,
 
 	//! param1 = RK29_EHandsBusy. Local, from SCR_PlayerController.RK29_PollSendKit.

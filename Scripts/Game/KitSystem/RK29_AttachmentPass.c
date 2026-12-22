@@ -120,8 +120,8 @@ class RK29_AttachmentPass
 	//!    the point the group speaks for, and a probe on an empty seat evicts nothing. This rung is
 	//!    the only removal path a non-optic group has (seating only inserts, so a bayonet set to
 	//!    None came off nothing) and reaches seats a declared slot type cannot - RHS's AttachmentMBS.
-	//!  - neither: the weapon's sight seat, all an unqualified None can mean (the KitManager's
-	//!    irons-only order, the one with no group behind it). Limited to the AttachmentOptics
+	//!  - neither: the weapon's sight seat, all an unqualified None can mean (the irons-only
+	//!    order, the one with no group behind it). Limited to the AttachmentOptics
 	//!    hierarchy by OpticsSeatByType, so glass seated outside it stays on the gun - that weapon
 	//!    needs a group.
 	static InventoryStorageSlot SeatFor(notnull IEntity weapon, ResourceName attachment, ResourceName probe)

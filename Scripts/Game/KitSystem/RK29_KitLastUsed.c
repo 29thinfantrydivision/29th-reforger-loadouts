@@ -97,7 +97,7 @@ class RK29_KitLastUsedStore
 	//! saved kit answers to clear the record.
 	//!
 	//! An EMPTY wire is ignored, never read as "cleared": every player apply sends a full list, so an
-	//! empty echo only comes from the server seeding its own default (SeedDefaultSelection_S) - which
+	//! empty echo only comes from the server seeding its own default (SelectionForSpawn_S) - which
 	//! is exactly what happens when a remembered kit was NOT seeded, and must not erase the memory.
 	void Mark(string kitName, string picksWire)
 	{

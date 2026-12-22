@@ -315,7 +315,7 @@ modded class SCR_PlayerController
 
 	//------------------------------------------------------------------------------------------------
 	//! Ask the owning client to draw the primary of the body a spawn just dressed - the only
-	//! machine whose draw sticks, see RK29_KitManager.RequestSpawnDraw_S. The give-up window is
+	//! machine whose draw sticks, see RK29_PlayerDresser.RequestSpawnDraw_S. The give-up window is
 	//! anchored at possession, not here.
 	void RK29_NotifySpawnDraw_S(RplId weaponId, RplId characterId)
 	{
@@ -662,7 +662,7 @@ modded class SCR_PlayerController
 			Print("[RK29] kit seed dropped - manager never booted", LogLevel.ERROR);
 			return;
 		}
-		mgr.HandleKitSeed_S(GetPlayerId(), kitName, choices);
+		mgr.Players().Seed_S(GetPlayerId(), kitName, choices);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -684,6 +684,6 @@ modded class SCR_PlayerController
 			Print("[RK29] kit request dropped - manager never booted", LogLevel.ERROR);
 			return;
 		}
-		mgr.HandleKitRequest_S(GetPlayerId(), kitName, choices);
+		mgr.Players().Request_S(GetPlayerId(), kitName, choices);
 	}
 }

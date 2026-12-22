@@ -201,6 +201,14 @@ class RK29_KitApply
 
 		// RK29_SetTraits_S, not the vanilla setter: it marks the body kit-owned, without which a
 		// body could only ever gain traits. The kit index travels in the same bump as the labels.
-		editable.RK29_SetTraits_S(labels, RK29_KitManager.KitIndexOf(kit.m_sKitName));
+		int kitIndex = -1;
+		RK29_KitManager mgr = RK29_KitManager.GetInstance();
+		if (mgr)
+		{
+			RK29_Kit known = mgr.Kits().Find(kit.m_sKitName);
+			if (known)
+				kitIndex = known.m_iIndex;
+		}
+		editable.RK29_SetTraits_S(labels, kitIndex);
 	}
 }

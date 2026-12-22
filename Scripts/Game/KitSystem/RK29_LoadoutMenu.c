@@ -322,7 +322,7 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The local faction's kits, narrowed to the ones the manager offers this player. Reopening
+	//! The local faction's kits, the same ones the server serves a request for. Reopening
 	//! lands on the kit last edited rather than index 0 - the menu is a quick-tweak loop - and
 	//! falls back to the first, because a config change can take the remembered one away between
 	//! sessions.
@@ -336,11 +336,10 @@ class RK29_LoadoutMenu
 		}
 		m_sFactionKey = faction.GetFactionKey();
 
-		foreach (RK29_SideKit sideKit : mgr.Setup().m_Kits.m_aAll)
+		foreach (RK29_Kit kit : mgr.Kits().OfSide(m_sFactionKey))
 		{
-			if (!sideKit || sideKit.m_sKitName == "" || sideKit.FactionKey() != m_sFactionKey)
-				continue;
-			m_aKits.Insert(sideKit);
+			if (kit.IsOffered())
+				m_aKits.Insert(kit.m_SideKit);
 		}
 		if (m_aKits.IsEmpty())
 		{
@@ -348,8 +347,6 @@ class RK29_LoadoutMenu
 				m_sFactionKey), LogLevel.WARNING);
 			return false;
 		}
-		if (!FilterKitsToOffer(mgr))
-			return false;
 
 		m_iKitIndex = 0;
 		if (s_sLastKitName == "")
@@ -481,41 +478,6 @@ class RK29_LoadoutMenu
 				width = available;
 		}
 		dialogSize.SetWidthOverride(width);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Narrows the faction's kits to what the manager offers the side - the same answer
-	//! RK29_KitManager.HandleKitRequest_S validates a request against, so the menu cannot list a
-	//! kit the server would reject; kept as the menu's end of that one chokepoint. An empty offer
-	//! means "this side has no kits at all" (a dev world), so the unfiltered list stands and says so.
-	protected bool FilterKitsToOffer(notnull RK29_KitManager mgr)
-	{
-		array<string> offered = {};
-		mgr.GetOfferedKits(m_sFactionKey, offered);
-
-		if (offered.IsEmpty())
-		{
-			Print("[RK29] loadout menu: offer list is empty - listing every kit of "
-				+ m_sFactionKey, LogLevel.NORMAL);
-			return true;
-		}
-
-		// RemoveOrdered, not Remove: Remove is a swap-remove that drops the last element into the hole,
-		// and this list's order is the kit column
-		for (int i = m_aKits.Count() - 1; i >= 0; i--)
-		{
-			if (!offered.Contains(m_aKits[i].m_sKitName))
-				m_aKits.RemoveOrdered(i);
-		}
-
-		if (m_aKits.IsEmpty())
-		{
-			Print("[RK29] loadout menu: no kit is both offered and in the roster of faction "
-				+ m_sFactionKey, LogLevel.WARNING);
-			return false;
-		}
-
-		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1185,20 +1147,16 @@ class RK29_LoadoutMenu
 
 		RK29_SideKit sideKit = CurrentKit();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!sideKit || !mgr)
+		RK29_Kit kit;
+		if (sideKit && mgr)
+			kit = mgr.Kits().Find(sideKit.m_sKitName);
+		if (!kit)
 		{
 			m_Mannequin.ClearMannequin();
 			return;
 		}
 
-		RK29_ResolvedKit resolved = mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks);
-		if (!resolved)
-		{
-			Print(string.Format("[RK29] loadout menu: mannequin skipped - '%1' did not"
-				+ " resolve", sideKit.m_sKitName), LogLevel.WARNING);
-			m_Mannequin.ClearMannequin();
-			return;
-		}
+		RK29_ResolvedKit resolved = kit.Resolve(mgr.Setup(), m_aPicks);
 
 		// kept for the Appearance tab, which needs the resolved clothing rather than the offer
 		m_PreviewKit = resolved.m_Kit;

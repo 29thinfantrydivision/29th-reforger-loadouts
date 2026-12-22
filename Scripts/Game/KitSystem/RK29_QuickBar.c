@@ -150,12 +150,14 @@ class RK29_QuickBar
 		if (!mgr)
 			return false;
 
+		RK29_Kit kit = mgr.Kits().Find(kitName);
+		if (!kit)
+			return false;
+
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_ChoicePicks.ParsePicks(picksWire, picks);
 
-		RK29_ResolvedKit resolved = mgr.RK29_ResolvePreviewKit(kitName, picks);
-		if (!resolved)
-			return false;
+		RK29_ResolvedKit resolved = kit.Resolve(mgr.Setup(), picks);
 
 		map<string, int> carried = new map<string, int>();
 		CountKit(resolved.m_Kit, carried);

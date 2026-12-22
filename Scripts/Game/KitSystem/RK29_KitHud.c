@@ -66,7 +66,7 @@ class RK29_KitHud
 		if (!mgr)
 			return;
 
-		bool show = mgr.IsBriefing();
+		bool show = mgr.Phase().IsBriefing();
 		if (!show)
 		{
 			if (m_wRoot)
@@ -111,7 +111,7 @@ class RK29_KitHud
 		if (!m_wTimerCell || !m_wTimerMin || !m_wTimerSec)
 			return;
 
-		int remaining = mgr.GetPhaseRemainingSeconds();
+		int remaining = mgr.Phase().GetRemainingSeconds();
 		if (remaining < 0)
 		{
 			m_wTimerCell.SetVisible(false);
@@ -298,35 +298,25 @@ class RK29_KitHud
 		int totalAlive = 0;
 		int totalMag = 0;
 
+		array<string> labels = {};
+		map<string, RK29_Kit> kitOfLabel = new map<string, RK29_Kit>();
 		map<string, int> aliveByLabel = new map<string, int>();
 		map<string, int> magByLabel = new map<string, int>();
-		map<string, RK29_KitStruct> labelKits = new map<string, RK29_KitStruct>();
-		array<string> indexOrder = {};
-
-		int kitCount = mgr.KitCount();
-		for (int idx = 0; idx < kitCount; idx++)
+		foreach (RK29_Kit kit : mgr.Kits().OfSide(factionKey))
 		{
-			string kitName = mgr.KitNameAt(idx);
-			if (kitName == "")
-				continue;
-			RK29_KitStruct kit = mgr.KitByName(kitName);
-			if (!kit || kit.m_sFactionKey != factionKey)
-				continue;
-
-			int alive = gm.RK29_GetAliveCount(idx);
-			int mag = gm.RK29_GetMagnifiedCount(idx);
-			totalAlive += alive;
-			totalMag += mag;
-
-			string label = RK29_KitHud.ShortKitName(kitName);
-			if (!indexOrder.Contains(label))
+			string kitLabel = kit.Label();
+			if (!labels.Contains(kitLabel))
 			{
-				indexOrder.Insert(label);
-				labelKits.Set(label, kit);
+				labels.Insert(kitLabel);
+				kitOfLabel.Set(kitLabel, kit);
 			}
 
-			aliveByLabel.Set(label, aliveByLabel.Get(label) + alive);
-			magByLabel.Set(label, magByLabel.Get(label) + mag);
+			int kitAlive = gm.RK29_GetAliveCount(kit.m_iIndex);
+			int kitMag = gm.RK29_GetMagnifiedCount(kit.m_iIndex);
+			totalAlive += kitAlive;
+			totalMag += kitMag;
+			aliveByLabel.Set(kitLabel, aliveByLabel.Get(kitLabel) + kitAlive);
+			magByLabel.Set(kitLabel, magByLabel.Get(kitLabel) + kitMag);
 		}
 
 		if (m_wHeaderRow)
@@ -334,30 +324,6 @@ class RK29_KitHud
 			Widget headMagIcon = m_wHeaderRow.FindAnyWidget("RowMagIcon");
 			if (headMagIcon)
 				headMagIcon.SetVisible(totalMag > 0);
-		}
-
-		array<string> labels = {};
-		if (mgr.Setup())
-		{
-			foreach (RK29_SideKit sideKit : mgr.Setup().m_Kits.m_aAll)
-			{
-				if (!sideKit)
-					continue;
-				RK29_KitStruct kit = mgr.KitByName(sideKit.m_sKitName);
-				if (!kit || kit.m_sFactionKey != factionKey)
-					continue;
-				string label = RK29_KitHud.ShortKitName(sideKit.m_sKitName);
-				if (!labels.Contains(label))
-				{
-					labels.Insert(label);
-					labelKits.Set(label, kit);
-				}
-			}
-		}
-		foreach (string leftover : indexOrder)
-		{
-			if (!labels.Contains(leftover))
-				labels.Insert(leftover);
 		}
 
 		foreach (string label : labels)
@@ -372,7 +338,7 @@ class RK29_KitHud
 
 			ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowIcon"));
 			if (icon)
-				RK29_KitHud.SetKitIcon(labelKits.Get(label), icon);
+				RK29_KitHud.SetKitIcon(kitOfLabel.Get(label), icon);
 		}
 
 		StampFooterRow(ws, totalAlive, totalMag);
@@ -452,31 +418,14 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Config display name, else kit name with the "29th <FACTION> - " prefix cut.
-	static string ShortKitName(string kitName)
+	static void SetKitIcon(notnull RK29_Kit kit, ImageWidget icon)
 	{
-		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (mgr && mgr.Setup())
-		{
-			RK29_SideKit sideKit = mgr.Setup().m_Kits.Find(kitName);
-			if (sideKit && sideKit.m_sDisplayName != string.Empty)
-				return sideKit.m_sDisplayName;
-		}
-
-		int dash = kitName.IndexOf("- ");
-		if (dash >= 0)
-			return kitName.Substring(dash + 2, kitName.Length() - dash - 2);
-		return kitName;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static void SetKitIcon(RK29_KitStruct kit, ImageWidget icon)
-	{
-		if (!kit || !kit.m_UIInfo)
+		SCR_UIInfo info = kit.m_Standard.m_UIInfo;
+		if (!info)
 		{
 			icon.SetVisible(false);
 			return;
 		}
-		icon.SetVisible(kit.m_UIInfo.SetIconTo(icon));
+		icon.SetVisible(info.SetIconTo(icon));
 	}
 }
