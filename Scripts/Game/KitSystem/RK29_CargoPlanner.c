@@ -264,7 +264,7 @@ class RK29_CargoPlanner
 
 		while (!m_Pass.m_aDropped.IsEmpty())
 		{
-			RK29_CargoItem best;
+			RK29_CargoItem best = null;
 			int bestSlot = -1;
 			foreach (RK29_CargoItem item : m_aItems)
 			{
@@ -365,7 +365,7 @@ class RK29_CargoPlanner
 			return false;
 		}
 
-		Settle(item, chosen, spawned);
+		Settle(item, chosen, item.m_sPrefab, spawned);
 		item.m_iPlacedAs = m_iPlacedCount;
 		m_iPlacedCount++;
 		m_mStackHome.Set(item.m_sPrefab, chosen);
@@ -376,10 +376,11 @@ class RK29_CargoPlanner
 	//------------------------------------------------------------------------------------------------
 	//! The manager answers with the entity through replication, which a preview body has none of; the
 	//! place is searched for it then.
-	protected void Settle(notnull RK29_CargoItem item, notnull RK29_CargoPlace place, IEntity spawned)
+	protected void Settle(notnull RK29_CargoItem item, notnull RK29_CargoPlace place, ResourceName prefab,
+		IEntity spawned)
 	{
 		if (!spawned)
-			spawned = NewestIn(place, item.m_sPrefab);
+			spawned = NewestIn(place, prefab);
 		item.m_Entity = spawned;
 		item.m_Home = place;
 	}
@@ -516,7 +517,7 @@ class RK29_CargoPlanner
 		{
 			tier = 1;
 			detail = place.PreferenceRank(item.m_Batch.m_aPreferred);
-			if (detail == RK29_CargoPlace.UNLISTED)
+			if (detail >= RK29_CargoPlace.UNLISTED)
 				listed = 1;
 		}
 
@@ -651,7 +652,7 @@ class RK29_CargoPlanner
 		if (!m_Pass.SpawnInto(prefab, place.m_Storage, slotId, fresh))
 			return false;
 		if (moved)
-			Settle(moved, place, fresh);
+			Settle(moved, place, prefab, fresh);
 		return true;
 	}
 }
