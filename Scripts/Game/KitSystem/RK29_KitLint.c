@@ -1620,7 +1620,7 @@ class RK29_KitLint
 			return;
 		}
 
-		if (entryId == "" || SetGroupHasRow(setup, gearSet, groupId, entryId, adj.m_bDefault))
+		if (entryId == "" || SetGroupHasRow(setup, gearSet, groupId, entryId, false))
 			return;
 
 		Complain(string.Format("%1 adjusts '%2', but group '%3' has no row '%4' -"
@@ -2823,7 +2823,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! None has no bounds, so an adjust naming it does nothing unless it sets m_bDefault.
+	//! None has no bounds, so an adjust naming it does nothing.
 	protected static void ComplainIfAdjustTargetsNone(notnull RK29_ClassSetup cls, string path,
 		notnull array<string> said)
 	{
@@ -2832,16 +2832,9 @@ class RK29_KitLint
 		if (entryId != RK29_KitResolve.NONE_ENTRY)
 			return;
 
-		if (weaponId == "")
-			Complain(string.Format("kit '%1' adjusts '%2', but None has no"
-				+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
-				+ " m_aRemove in m_aContents",
-				cls.m_sKitName, path, groupId), said);
-		else
-			Complain(string.Format("kit '%1' adjusts '%2', but None has no"
-				+ " numbers to change - m_aContents cannot reach a gun's list, so to drop None from"
-				+ " '%3' swap the list with m_aSubstitute",
-				cls.m_sKitName, path, groupId), said);
+		Complain(string.Format("kit '%1' adjusts '%2', but None has no"
+			+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
+			+ " m_aRemove in m_aContents", cls.m_sKitName, path, groupId), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4180,11 +4173,12 @@ class RK29_KitLint
 						ComplainIfNoSuchGroup(setup, cls, adj.m_sTarget, "adjusts", said);
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_KitResolve.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
-						if (IsAmmoList(setup, adjGroup))
-							continue;
-						if (adj.m_bDefault)
-							ComplainIfNoneTargetIsWrong(setup, cls, adj.m_sTarget, "starts on", false, said);
-						else
+						if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(adjGroup))
+							|| IsGearSetVariantGroup(setup, cls, adjGroup))
+							Complain(string.Format("kit '%1' adjusts '%2', but that list has no amounts to"
+								+ " change - its start and what it holds are changed in m_aContents",
+								cls.m_sKitName, adj.m_sTarget), said);
+						else if (!IsAmmoList(setup, adjGroup))
 							ComplainIfAdjustTargetsNone(cls, adj.m_sTarget, said);
 					}
 				}
@@ -4201,7 +4195,7 @@ class RK29_KitLint
 			}
 		}
 		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 override target(s) name no group",
+			Print(string.Format("[RK29] config ERROR - %1 override target(s) that change nothing",
 				said.Count()), LogLevel.ERROR);
 	}
 
@@ -4311,8 +4305,7 @@ class RK29_KitLint
 					string what = string.Format("override '%1' adjusts '%2'", step.m_sId, adj.m_sTarget);
 					if (adj.m_iMax == 0)
 						Complain(what + " to a max of 0 - take the row out instead: m_aRemove in"
-							+ " m_aContents for a list the kit names, m_aSubstitute to another list"
-							+ " for a gun's", said);
+							+ " m_aContents, or for ammunition a magazine group without it", said);
 					TallyChange(what + NO_KIT_HAS_IT, KitReaches(setup, cls, own, subs, adj.m_sTarget),
 						hits, misses);
 				}
@@ -4410,7 +4403,9 @@ class RK29_KitLint
 					return true;
 
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
-				if (gearSet && weaponId == "" && GearSetReaches(setup, gearSet, groupId, entryId))
+				if (gearSet && weaponId == "" && GearSetReaches(setup, gearSet, groupId, entryId)
+					&& (groupId != RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId)
+					|| !IsTakenOut(setup, cls, null, groupId, entryId)))
 					return true;
 			}
 		}
@@ -4482,7 +4477,36 @@ class RK29_KitLint
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
 			if (g && g.m_bEnabled && DefinitionHolds(g, groupId, entryId, cls.m_sSideFactionKey))
-				return true;
+				return !IsTakenOut(setup, cls, setup.GunNames(gunId), groupId, entryId);
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether the kit's m_aContents take that entry out of a list a gun or a gear set brings. Nothing
+	//! can be added to those, so the order of the changes does not matter.
+	protected static bool IsTakenOut(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+		RK29_GunNames gun, string groupId, string entryId)
+	{
+		if (entryId == "")
+			return false;
+
+		array<RK29_Override> overrides = {};
+		RK29_KitResolve.CollectOverrides(cls, RK29_KitCompose.LoadComposition(cls.m_sComposition), setup,
+			overrides);
+		foreach (RK29_Override step : overrides)
+		{
+			if (!step.m_aContents)
+				continue;
+			foreach (RK29_OverrideContents change : step.m_aContents)
+			{
+				if (!change || !change.m_aRemove || !change.m_aRemove.Contains(entryId))
+					continue;
+				string weaponId, changedId, noEntry;
+				RK29_KitResolve.SplitTarget(change.m_sGroup, weaponId, changedId, noEntry);
+				if (changedId == groupId && noEntry == "" && RK29_KitResolve.TargetsWeapon(weaponId, gun))
+					return true;
+			}
 		}
 		return false;
 	}
@@ -4626,6 +4650,8 @@ class RK29_KitLint
 			array<ref RK29_ResolvedGroup> groups = {};
 			RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, groups);
 
+			array<RK29_OverrideContents> pulledChanges = {};
+			array<string> pulledSteps = {};
 			foreach (RK29_Override step : overrides)
 			{
 				if (!step.m_aContents)
@@ -4633,19 +4659,24 @@ class RK29_KitLint
 
 				foreach (RK29_OverrideContents change : step.m_aContents)
 				{
-					if (!change || ComplainIfContentsMalformed(change, step.m_sId, said))
+					if (!change || ComplainIfContentsMalformed(change, step.m_sId, said)
+						|| ComplainIfContentsTargetWrong(setup, change, step.m_sId, said))
 						continue;
 
 					RK29_ContentsResult result = RK29_KitResolve.ApplyContentsChange(change, setup,
 						withheld, cls.m_sSideFactionKey, groups);
-					ComplainIfCannotAdd(cls, change, step.m_sId, result, said);
-					TallyAdds(change, step.m_sId, result, hits, misses);
-					TallyRemovals(change, step.m_sId, result, hits, misses);
-					TallyStarts(change, step.m_sId, result, hits, misses, said);
+					if (result.m_Group)
+					{
+						TallyContents(cls, change, step.m_sId, result, hits, misses, said);
+						continue;
+					}
+					pulledChanges.Insert(change);
+					pulledSteps.Insert(step.m_sId);
 				}
 			}
 
-			ComplainIfStartAdjusted(overrides, groups, said);
+			VerifyPulledContents(setup, cls, pulledChanges, pulledSteps, groups, subs, hits, misses, said,
+				warned);
 			foreach (RK29_ResolvedGroup own : groups)
 				WarnIfStartless(cls, own, warned);
 			ComplainIfWornListEmpty(cls, groups, said);
@@ -4661,6 +4692,104 @@ class RK29_KitLint
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in what the kits' lists hold",
 				said.Count()), LogLevel.ERROR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The changes that named none of the kit's own lists, tried on what its guns and gear sets bring.
+	protected static void VerifyPulledContents(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+		notnull array<RK29_OverrideContents> changes, notnull array<string> stepIds,
+		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<RK29_OverrideSubstitute> subs,
+		notnull array<string> hits, notnull array<string> misses, notnull array<string> said,
+		notnull array<string> warned)
+	{
+		RK29_TagsOff withheld = new RK29_TagsOff();
+		map<string, ref array<ref RK29_ResolvedGroup>> listsOf
+			= new map<string, ref array<ref RK29_ResolvedGroup>>();
+		foreach (int i, RK29_OverrideContents change : changes)
+		{
+			string weaponId, groupId, entryId;
+			RK29_KitResolve.SplitTarget(change.m_sGroup, weaponId, groupId, entryId);
+			array<ref RK29_ResolvedGroup> lists = listsOf.Get(groupId);
+			if (!lists)
+			{
+				lists = {};
+				RK29_KitResolve.CollectPulledLists(groupId, kitLevel, setup, withheld, subs,
+					cls.m_sSideFactionKey, lists);
+				listsOf.Set(groupId, lists);
+			}
+
+			bool reached = false;
+			foreach (RK29_ResolvedGroup g : lists)
+			{
+				if (!RK29_KitResolve.TargetsWeapon(weaponId, g.m_OwnerNames))
+					continue;
+
+				reached = true;
+				bool keepsOwnPart = ComplainIfRemovesOwnPart(change, stepIds[i], g, said);
+				string startedOn = g.NamedStart();
+				array<ref RK29_ResolvedGroup> alone = {};
+				alone.Insert(g);
+				RK29_ContentsResult result = RK29_KitResolve.ApplyContentsChange(change, setup, withheld,
+					cls.m_sSideFactionKey, alone);
+				TallyContents(cls, change, stepIds[i], result, hits, misses, said);
+				if (!keepsOwnPart && startedOn != "" && g.NamedStart() == "")
+					WarnIfStartless(cls, g, warned);
+			}
+			if (reached)
+				continue;
+
+			RK29_ContentsResult nothing = new RK29_ContentsResult();
+			if (AnyPickUnloaded(kitLevel))
+			{
+				nothing.m_Group = new RK29_ResolvedGroup();
+				nothing.m_Group.m_bShed = true;
+				nothing.m_Group.m_bAllowEmpty = true;
+			}
+			TallyContents(cls, change, stepIds[i], nothing, hits, misses, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A gun or gear set this session does not run may be the one a change is for.
+	protected static bool AnyPickUnloaded(notnull array<ref RK29_ResolvedGroup> kitLevel)
+	{
+		foreach (RK29_ResolvedGroup g : kitLevel)
+		{
+			if (g && g.m_bShed && (g.IsWeaponGroup() || g.IsGearSetPick()))
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Only the part a gun comes with is flagged in an attachment list.
+	protected static bool ComplainIfRemovesOwnPart(notnull RK29_OverrideContents change, string stepId,
+		notnull RK29_ResolvedGroup g, notnull array<string> said)
+	{
+		if (!change.m_aRemove)
+			return false;
+
+		foreach (string goneId : change.m_aRemove)
+		{
+			RK29_ResolvedEntry e = g.FindEntry(goneId);
+			if (!e || !e.m_bDefault)
+				continue;
+			Complain(string.Format("override '%1' removes '%2' from %3, but gun '%4' comes with that"
+				+ " part, so it stays", stepId, goneId, ContentsWhere(change), g.m_sOwnerWeapon), said);
+			return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void TallyContents(notnull RK29_ClassSetup cls,
+		notnull RK29_OverrideContents change, string stepId, notnull RK29_ContentsResult result,
+		notnull array<string> hits, notnull array<string> misses, notnull array<string> said)
+	{
+		ComplainIfCannotAdd(cls, change, stepId, result, said);
+		TallyAdds(change, stepId, result, hits, misses);
+		TallyRemovals(change, stepId, result, hits, misses);
+		TallyStarts(change, stepId, result, hits, misses, said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4749,6 +4878,34 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static bool ComplainIfContentsTargetWrong(notnull RK29_KitSetup setup,
+		notnull RK29_OverrideContents change, string stepId, notnull array<string> said)
+	{
+		string place = string.Format("override '%1' changes %2", stepId, ContentsWhere(change));
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(change.m_sGroup, weaponId, groupId, entryId);
+		if (entryId != "")
+		{
+			Complain(place + ", but m_sGroup takes a whole list - name the entry in m_aRemove or"
+				+ " m_aDefaultList", said);
+			return true;
+		}
+		if (weaponId != "" && !NamesAGun(setup, weaponId))
+		{
+			Complain(string.Format("%1, but '%2' is not a gun's name: %3", place, weaponId,
+				WhyUnknown(setup, weaponId, FIT_GUNS)), said);
+			return true;
+		}
+		if (IsAmmoList(setup, groupId))
+		{
+			Complain(place + ", but a gun's ammunition is what its magazine groups say - give the role"
+				+ " others with m_aRoleChanges in the roster", said);
+			return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfCannotAdd(notnull RK29_ClassSetup cls,
 		notnull RK29_OverrideContents change, string stepId, notnull RK29_ContentsResult result,
 		notnull array<string> said)
@@ -4829,33 +4986,10 @@ class RK29_KitLint
 				Complain(place + " on '" + startId + "', but that is a list of amounts", said);
 
 			bool hit = g && (g.m_bShed || g.FindEntry(startId) != null);
+			// where a gun comes with a part, "none" is that part
 			if (g && startId == RK29_KitResolve.NONE_ENTRY)
-				hit = g.m_bAllowEmpty;
+				hit = g.m_bAllowEmpty || (g.IsAttachmentGroup() && RK29_KitResolve.HasFlaggedDefault(g));
 			TallyChange(place + " on '" + startId + "'" + NO_KIT_HAS_IT, hit, hits, misses);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfStartAdjusted(notnull array<RK29_Override> overrides,
-		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
-	{
-		foreach (RK29_Override step : overrides)
-		{
-			if (!step.m_aAdjust)
-				continue;
-
-			foreach (RK29_OverrideAdjust adj : step.m_aAdjust)
-			{
-				if (!adj || !adj.m_bDefault)
-					continue;
-
-				string weaponId, groupId, entryId;
-				RK29_KitResolve.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
-				if (RK29_KitResolve.FindGroupOwnedBy(groups, weaponId, groupId))
-					Complain(string.Format("override '%1' sets m_bDefault on '%2', one of the kit's own"
-						+ " lists - name it in m_aDefaultList under m_aContents instead", step.m_sId,
-						adj.m_sTarget), said);
-			}
 		}
 	}
 

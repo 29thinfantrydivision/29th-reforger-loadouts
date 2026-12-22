@@ -240,8 +240,28 @@ In a list of amounts an added entry brings its own counts.
 override takes the plain M5 out. In clothing slots an override or a rule can name a roster type instead of
 the slot, and then it reaches only what that type brought.
 
-It reaches the kit's own lists only. For a gun's attachments use `m_aSubstitute` and `m_aAdjust`; for
-its ammo `m_aAdjust`, or a role's own magazines in the roster (see **Ammunition**). `m_aAdjust`'s `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
+It also sets what a gun starts with. `m_sGroup "optics"` is the sight list of every gun in the kit, and a
+gun's name in front narrows it (see **Naming a gun**). This starts the M4A1 on an SU-230, or on an
+RCO where the first is switched off, and leaves the kit's other guns alone:
+
+```
+RK29_OverrideContents "{...}" {
+ m_sGroup "m4a1:optics"
+ m_aDefaultList {
+  "su230"
+  "ta31rco"
+ }
+}
+```
+
+`bayonets`, `muzzles`, `bipods` and `launcher_optics` work the same way, and so does `sniper_optics`,
+which snipers have instead of `optics`. A gun that takes none of the names keeps its usual start.
+`m_aRemove` takes a sight away from one kit, except a part the gun comes with. `m_aAdd` does not work here: a gun's attachments
+come from the groups in the side's roster.
+
+A gear set's variant goes by the set: `m_sGroup "tow_variant"`. A gun's ammunition, and the round it
+starts loaded with, come from its magazine groups, and a role gets others in the roster (see
+**Ammunition**). `m_aAdjust` only changes numbers: amounts and budgets. A gear
 set's variant has the same block for that set's own lists: the assistants go without the gun that way. Never set a max of 0 to take something away. The override needs a name
 that says why it is there.
 

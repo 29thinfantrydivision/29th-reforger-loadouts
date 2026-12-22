@@ -26,10 +26,6 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 			AppendChange(source, "m_iMin", "min", changes);
 			AppendChange(source, "m_iDefault", "default", changes);
 			AppendChange(source, "m_iMax", "max", changes);
-
-			bool isDefault = false;
-			if (source.Get("m_bDefault", isDefault) && isDefault)
-				changes.Insert("default pick");
 		}
 		else
 		{
@@ -72,7 +68,7 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
 {
-	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it, and the only form there was: every target authored before the weapon axis still means exactly what it always did. \"weapon:group\" - only the group that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list of RK29_FitRules.conf (list.front_sight_post:optics), which is how a kit carrying two optic-capable guns speaks to one of them. \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'", category: "29th")]
+	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it. \"weapon:group\" - only the group that comes with that gun, named by its id (m21:battle_rifle_ammo), a type or tag (tag.battle_rifle:battle_rifle_ammo) or a gun list of RK29_FitRules.conf (list.front_sight_post:rifle_ammo). \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'. Amounts only: attachment lists and gear set variants have none, and are changed in m_aContents", category: "29th")]
 	string m_sTarget;
 
 	[Attribute("-1", desc: "ENTRY targets: new min for the entry (-1 = keep)", category: "29th")]
@@ -83,9 +79,6 @@ class RK29_OverrideAdjust
 
 	[Attribute("-1", desc: "ENTRY targets: new max for the entry (-1 = keep). Never 0: to take an entry away, use m_aContents", category: "29th")]
 	int m_iMax;
-
-	[Attribute("0", desc: "ENTRY targets: make THIS entry the start, in a list that comes with a gun or a gear set: a gun's sight, the round it is loaded with, \"tow_variant/assistant\". \"group/none\" starts on None, where the list allows it. For one of the kit's own lists use m_aDefaultList in m_aContents", category: "29th")]
-	bool m_bDefault;
 
 	[Attribute("-1", desc: "GROUP targets: new budget for a BUDGETED group (-1 = keep)", category: "29th")]
 	int m_iBudget;
@@ -166,16 +159,16 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideContentsTitle()]
 class RK29_OverrideContents
 {
-	[Attribute(desc: "The list this changes, by its id, e.g. medical. A clothing slot goes by its name, e.g. Back. Only the kit's own lists: not a gun's ammo or attachments, not what a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
+	[Attribute(desc: "The list this changes, by its id, e.g. medical. A clothing slot goes by its name, e.g. Back. An attachment list, e.g. optics, is changed on every gun that has it, or on some with the gun in front: its id (m4a1:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.front_sight_post:optics). A gear set's variants go by the set, e.g. tow_variant. Not a gun's ammo, which its magazine groups decide, and not the other lists a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
 	string m_sGroup;
 
-	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. If the kit started on it, the next entry the list names in m_aDefaultList takes over, unless this says otherwise", category: "29th")]
+	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. The part a gun comes with cannot be taken out. If the kit started on it, the next entry the list names in m_aDefaultList takes over, unless this says otherwise", category: "29th")]
 	ref array<string> m_aRemove;
 
-	[Attribute(desc: "What to put in: \"list\" for everything in a catalog list, \"list/entry\" for one entry of it, or \"none\" to let the list go unanswered. A list's own None never comes along. Nothing added becomes what the kit starts on - say that with m_aDefaultList - but in a list of amounts each added entry starts at its own count", category: "29th")]
+	[Attribute(desc: "What to put in: \"list\" for everything in a catalog list, \"list/entry\" for one entry of it, or \"none\" to let the list go unanswered. Not for attachment lists: those are filled from the groups the side's roster names. A list's own None never comes along. Nothing added becomes what the kit starts on - say that with m_aDefaultList - but in a list of amounts each added entry starts at its own count", category: "29th")]
 	ref array<string> m_aAdd;
 
-	[Attribute(desc: "Entry ids the kit should start on, best first, \"none\" included. They go ahead of the ones the list names itself; the first one the kit has wins, so a shared override can name one per side. Leave empty to keep the start as it is", category: "29th")]
+	[Attribute(desc: "Entry ids the kit should start on, best first, \"none\" included. They go ahead of the ones the list names itself; the first one the kit has wins, so a shared override can name one per side. On a gun's attachments, the first one the gun can take. Leave empty to keep the start as it is", category: "29th")]
 	ref array<string> m_aDefaultList;
 }
 
@@ -253,7 +246,7 @@ class RK29_Override : RK29_OverrideStep
 	[Attribute(desc: "Group swaps - a weapon draws from a different group, or from none. Applied at group-build time, BEFORE the capability prune, so the replacement is screened against the owning weapon like any other offer", category: "29th")]
 	ref array<ref RK29_OverrideSubstitute> m_aSubstitute;
 
-	[Attribute(desc: "What one of the kit's own lists holds: entries taken out or put in. Runs before m_aAdjust whatever the step order, so an adjustment may name an entry added here", category: "29th")]
+	[Attribute(desc: "What a list holds and starts on: entries taken out or put in, and the start. Runs before m_aAdjust whatever the step order, so an adjustment may name an entry added here", category: "29th")]
 	ref array<ref RK29_OverrideContents> m_aContents;
 
 	[Attribute(desc: "Targeted bound/default changes", category: "29th")]
