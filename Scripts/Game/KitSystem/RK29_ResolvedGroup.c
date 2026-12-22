@@ -225,7 +225,7 @@ class RK29_ResolvedGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Do these two groups compete for one seat on one gun - optics_1x and optics_magnified over a
+	//! Do these two groups compete for one seat on one gun - two lists of sights over a
 	//! rifle's single rail - so seating out of one has to bare the other? Mount-compatible rather
 	//! than string-identical, tried both ways round through RK29_KitResolve.SharesSeatWithType.
 	bool SharesSeatWith(notnull RK29_ResolvedGroup other)

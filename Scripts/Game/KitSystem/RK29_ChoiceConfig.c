@@ -342,6 +342,30 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 
 	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one class's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
+
+	[Attribute("0", desc: "Also hold the sights each side names in its roster's m_aOptics, each side's for that side only", category: "29th")]
+	bool m_bRosterOptics;
+
+	//------------------------------------------------------------------------------------------------
+	void AddForSide(string factionKey, array<string> attachments)
+	{
+		if (!attachments)
+			return;
+
+		if (!m_aEntries)
+			m_aEntries = {};
+		foreach (string id : attachments)
+		{
+			if (id == "")
+				continue;
+			RK29_EntryAttachment made = new RK29_EntryAttachment();
+			made.m_sAttachment = id;
+			made.m_bEnabled = true;
+			made.m_aFactionKeys = {};
+			made.m_aFactionKeys.Insert(factionKey);
+			m_aEntries.Insert(made);
+		}
+	}
 }
 
 //------------------------------------------------------------------------------------------------

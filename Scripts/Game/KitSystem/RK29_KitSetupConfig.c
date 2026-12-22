@@ -134,6 +134,7 @@ class RK29_ClassSetup
 	ref array<ref RK29_SideGuns> m_aSideGuns;
 
 	ref array<ref RK29_SideClothes> m_aSideClothes;
+	ref array<string> m_aSideOptics;
 
 	ref array<string> m_aSideDefaultList;
 
@@ -196,6 +197,9 @@ class RK29_SideSetup
 
 	[Attribute(desc: "This side's clothes by type. A kit's clothing slots name the types they take", category: "29th")]
 	ref array<ref RK29_SideClothes> m_aClothes;
+
+	[Attribute(desc: "Sights this side has, ids from RK29_Attachments.conf. Every gun is offered the ones that fit it. Sniper and launcher sights are lists of their own in RK29_Choices.conf", category: "29th")]
+	ref array<string> m_aOptics;
 
 	[Attribute(desc: "Guns and garments this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first of the first type the slot takes", category: "29th")]
 	ref array<string> m_aDefaultList;

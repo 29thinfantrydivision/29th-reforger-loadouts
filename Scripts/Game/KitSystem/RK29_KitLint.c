@@ -488,6 +488,7 @@ class RK29_KitLint
 			heldBySide.Set(cls.m_sSideFactionKey, none);
 			ComplainIfSideGunsWrong(setup, cls, gunTypes, said);
 			ComplainIfSideClothesWrong(setup, cls, clothesTypes, said);
+			ComplainIfSideOpticsWrong(setup, cls, said);
 		}
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -533,6 +534,7 @@ class RK29_KitLint
 			if (!hits.Contains(miss))
 				Complain(miss, said);
 		}
+		ComplainIfRosterOpticsUnused(setup, said);
 
 		foreach (string gunType : gunTypes)
 		{
@@ -561,8 +563,8 @@ class RK29_KitLint
 		}
 
 		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns and clothes"
-				+ " and the slots that take them", said.Count()), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns, clothes and"
+				+ " sights, and the slots that take them", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -695,6 +697,47 @@ class RK29_KitLint
 
 			ComplainIfNoSuchGarment(setup, clothes.m_aGarments, place, said, true);
 			ComplainIfNoSuchGarment(setup, clothes.m_aDonorGarments, place, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfSideOpticsWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull array<string> said)
+	{
+		if (!cls.m_aSideOptics)
+			return;
+
+		array<string> seen = {};
+		foreach (string id : cls.m_aSideOptics)
+		{
+			string place = string.Format("side '%1' m_aOptics", cls.m_sSideFactionKey);
+			if (!setup.FindAttachmentDef(id))
+				Complain(string.Format("%1 names sight '%2', which is not in RK29_Attachments.conf", place,
+					id), said);
+			else if (seen.Contains(id))
+				Complain(string.Format("%1 names sight '%2' more than once", place, id), said);
+			seen.Insert(id);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfRosterOpticsUnused(notnull RK29_KitSetup setup,
+		notnull array<string> said)
+	{
+		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		{
+			RK29_AttachmentGroup sights = RK29_AttachmentGroup.Cast(g);
+			if (sights && sights.m_bEnabled && sights.m_bRosterOptics)
+				return;
+		}
+
+		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		{
+			if (!cls || !cls.m_aSideOptics || cls.m_aSideOptics.IsEmpty())
+				continue;
+			Complain("the rosters name sights, but no attachment list sets m_bRosterOptics, so no gun"
+				+ " is offered them", said);
+			return;
 		}
 	}
 

@@ -439,6 +439,7 @@ class RK29_KitManager
 	protected void MergeCatalogs()
 	{
 		array<ref Managed> catalogs = LoadCatalogs(m_Setup.m_aSideConfigs, RK29_SideSetup, "side");
+		array<ref Managed> sides = catalogs;
 		foreach (Managed sideRaw : catalogs)
 		{
 			RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
@@ -456,6 +457,7 @@ class RK29_KitManager
 				c.m_aSideOverrides = side.m_aOverrides;
 				c.m_aSideGuns = side.m_aGuns;
 				c.m_aSideClothes = side.m_aClothes;
+				c.m_aSideOptics = side.m_aOptics;
 				c.m_aSideDefaultList = side.m_aDefaultList;
 				m_Setup.m_aClasses.Insert(c);
 			}
@@ -569,6 +571,7 @@ class RK29_KitManager
 				m_Setup.m_aChoiceGroups.Insert(g);
 			}
 		}
+		AddRosterOptics(sides);
 
 		catalogs = LoadCatalogs(m_Setup.m_aOverrideConfigs, RK29_OverrideCatalog, "override");
 		foreach (Managed overrideRaw : catalogs)
@@ -658,6 +661,23 @@ class RK29_KitManager
 		MergeVersions(m_Setup.m_aGarmentVersionConfigs, m_Setup.m_aGarmentVersions, "garment version");
 		RK29_Versions.Stamp(m_Setup);
 		BuildSlots();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void AddRosterOptics(notnull array<ref Managed> sides)
+	{
+		foreach (RK29_ChoiceGroup g : m_Setup.m_aChoiceGroups)
+		{
+			RK29_AttachmentGroup sights = RK29_AttachmentGroup.Cast(g);
+			if (!sights || !sights.m_bRosterOptics)
+				continue;
+			foreach (Managed sideRaw : sides)
+			{
+				RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
+				if (side)
+					sights.AddForSide(side.m_sFactionKey, side.m_aOptics);
+			}
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

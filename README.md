@@ -96,7 +96,7 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists, guns, clothes + faction-wide facts
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists, guns, clothes, sights + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_AmmoLoads · RK29_FitRules · RK29_Overrides · RK29_Tags
                               RK29_Weapons
@@ -131,6 +131,10 @@ reaches every kit of that side that takes rifles. See **Weapon slots** below.
 
 Under the guns it holds the side's clothes the same way (`m_aClothes`): `packs`, `vests`, `hats`,
 `jackets`, `gloves` and so on. See **Clothing slots** below.
+
+Its sights are one plain list, `m_aOptics`, ids from `RK29_Attachments.conf`. They fill the `optics`
+attachment list for that side, and each gun is offered the ones that fit it. Sniper and launcher sights
+are still lists in `RK29_Choices.conf`.
 
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
@@ -250,7 +254,8 @@ override swaps it: the sniper turns `optics` into `sniper_optics`, and the rifle
 every battle rifle with `battle_rifle:optics` -> "", which the UK rifleman undoes for the L1A1 with
 `l1a1:optics` -> `optics`. The part before the colon is a gun id or a gun type.
 
-Only what physically fits a gun is offered, so a new sight goes into the list for its kind and needs
+Only what physically fits a gun is offered, so a new sight goes into the roster of each side that has it
+(a sniper or launcher sight into its list in `RK29_Choices.conf`) and needs
 no list of its own. A part that seats but does not belong on a gun is kept off it by a rule in
 `RK29_FitRules.conf`. Where the gun itself comes with a part on that spot, that part is what the kit
 starts on and there is no None, so a list never names a flash hider or iron sights. A spot with a
