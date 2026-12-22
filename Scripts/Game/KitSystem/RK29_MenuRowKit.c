@@ -904,7 +904,7 @@ class RK29_MenuRowKit
 	//! layouts author RowDonorBox hidden inside the right-hand padding of their line, so the bar
 	//! takes no width from anything. The tip hangs on the image: it is opaque, which is what lets it
 	//! raise an enter once it stops ignoring the cursor - the same move ShowExclusionWarning makes.
-	//! The colour is set here rather than trusted to the layout's authored one.
+	//! The color is set here rather than trusted to the layout's authored one.
 	static void ShowDonorBar(notnull Widget row, notnull RK29_HoverTip tip,
 		notnull array<ref RK29_HoverTipHandler> store)
 	{

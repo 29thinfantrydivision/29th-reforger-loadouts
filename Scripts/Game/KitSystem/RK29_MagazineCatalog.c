@@ -22,13 +22,13 @@ class RK29_MagazineTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-[BaseContainerProps(), BaseContainerCustomTitleField("m_sColour")]
-class RK29_MagazineColour
+[BaseContainerProps(), BaseContainerCustomTitleField("m_sColor")]
+class RK29_MagazineColor
 {
-	[Attribute(desc: "Name of the colour, e.g. tan. A gun whose m_sMagazineColour says the same is handed this one", category: "29th")]
-	string m_sColour;
+	[Attribute(desc: "Name of the color, e.g. tan. A gun whose m_sMagazineColor says the same is handed this one", category: "29th")]
+	string m_sColor;
 
-	[Attribute(desc: "The same magazine in this colour", params: "et", category: "29th")]
+	[Attribute(desc: "The same magazine in this color", params: "et", category: "29th")]
 	ResourceName m_sPrefab;
 }
 
@@ -54,8 +54,8 @@ class RK29_Magazine
 	[Attribute(desc: "Gear tags it has, names from RK29_Tags.conf, e.g. ap", category: "29th")]
 	ref array<string> m_aTags;
 
-	[Attribute(desc: "The same magazine in other colours, for the guns that ask for one in m_sMagazineColour. A colour missing here leaves such a gun with the magazine above", category: "29th")]
-	ref array<ref RK29_MagazineColour> m_aColours;
+	[Attribute(desc: "The same magazine in other colors, for the guns that ask for one in m_sMagazineColor. A color missing here leaves such a gun with the magazine above", category: "29th")]
+	ref array<ref RK29_MagazineColor> m_aColors;
 
 	[Attribute("1", desc: "Clear it to park this magazine: it stays written here and is never offered", category: "29th")]
 	bool m_bEnabled;
@@ -67,13 +67,13 @@ class RK29_Magazine
 	}
 
 	//------------------------------------------------------------------------------------------------
-	ResourceName PrefabIn(string colour)
+	ResourceName PrefabIn(string color)
 	{
-		if (colour == "" || !m_aColours)
+		if (color == "" || !m_aColors)
 			return m_sPrefab;
-		foreach (RK29_MagazineColour other : m_aColours)
+		foreach (RK29_MagazineColor other : m_aColors)
 		{
-			if (other && other.m_sColour == colour && other.m_sPrefab != ResourceName.Empty)
+			if (other && other.m_sColor == color && other.m_sPrefab != ResourceName.Empty)
 				return other.m_sPrefab;
 		}
 		return m_sPrefab;

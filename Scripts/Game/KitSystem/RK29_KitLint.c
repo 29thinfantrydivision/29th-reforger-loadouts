@@ -1741,13 +1741,13 @@ class RK29_KitLint
 				continue;
 			string magazineWhere = "magazine '" + magazine.m_sId + "'";
 			unloaded += ReportIfUnloaded(magazine.m_sPrefab, magazineWhere, seen);
-			if (!magazine.m_aColours)
+			if (!magazine.m_aColors)
 				continue;
-			foreach (RK29_MagazineColour painted : magazine.m_aColours)
+			foreach (RK29_MagazineColor painted : magazine.m_aColors)
 			{
 				if (painted)
 					unloaded += ReportIfUnloaded(painted.m_sPrefab, magazineWhere + " in "
-						+ painted.m_sColour, seen);
+						+ painted.m_sColor, seen);
 			}
 		}
 
@@ -3005,7 +3005,7 @@ class RK29_KitLint
 			if (magazine.m_iCountsAs < 1)
 				Complain(place + " counts for less than one", said);
 			ComplainIfNoSuchType(setup, magazine.m_sType, place, said);
-			ComplainIfColoursWrong(magazine, place, said);
+			ComplainIfColorsWrong(magazine, place, said);
 			if (!grouped.Contains(magazine.m_sId))
 				Warn(place + " is in no magazine group", said);
 		}
@@ -3140,22 +3140,22 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfColoursWrong(notnull RK29_Magazine magazine, string where,
+	protected static void ComplainIfColorsWrong(notnull RK29_Magazine magazine, string where,
 		notnull array<string> said)
 	{
-		if (!magazine.m_aColours)
+		if (!magazine.m_aColors)
 			return;
 
 		array<string> seen = {};
-		foreach (RK29_MagazineColour painted : magazine.m_aColours)
+		foreach (RK29_MagazineColor painted : magazine.m_aColors)
 		{
 			if (!painted)
 				continue;
-			if (painted.m_sColour == "" || painted.m_sPrefab == ResourceName.Empty)
-				Complain(where + " has a colour without a name or a prefab", said);
-			else if (seen.Contains(painted.m_sColour))
-				Complain(string.Format("%1 has the colour '%2' twice", where, painted.m_sColour), said);
-			seen.Insert(painted.m_sColour);
+			if (painted.m_sColor == "" || painted.m_sPrefab == ResourceName.Empty)
+				Complain(where + " has a color without a name or a prefab", said);
+			else if (seen.Contains(painted.m_sColor))
+				Complain(string.Format("%1 has the color '%2' twice", where, painted.m_sColor), said);
+			seen.Insert(painted.m_sColor);
 		}
 	}
 
@@ -3218,15 +3218,15 @@ class RK29_KitLint
 	protected static void ComplainIfGunAmmoWrong(notnull RK29_KitSetup setup,
 		notnull array<string> said)
 	{
-		array<string> colours = {};
+		array<string> colors = {};
 		foreach (RK29_Magazine magazine : setup.m_aMagazines)
 		{
-			if (!magazine || !magazine.m_aColours)
+			if (!magazine || !magazine.m_aColors)
 				continue;
-			foreach (RK29_MagazineColour painted : magazine.m_aColours)
+			foreach (RK29_MagazineColor painted : magazine.m_aColors)
 			{
-				if (painted && !colours.Contains(painted.m_sColour))
-					colours.Insert(painted.m_sColour);
+				if (painted && !colors.Contains(painted.m_sColor))
+					colors.Insert(painted.m_sColor);
 			}
 		}
 
@@ -3235,9 +3235,9 @@ class RK29_KitLint
 			if (!gun)
 				continue;
 			string place = "weapon '" + gun.m_sId + "'";
-			if (gun.m_sMagazineColour != "" && !colours.Contains(gun.m_sMagazineColour))
-				Complain(string.Format("%1 prefers magazine colour '%2', which no magazine has",
-					place, gun.m_sMagazineColour), said);
+			if (gun.m_sMagazineColor != "" && !colors.Contains(gun.m_sMagazineColor))
+				Complain(string.Format("%1 prefers magazine color '%2', which no magazine has",
+					place, gun.m_sMagazineColor), said);
 			if (gun.m_sAmmoRow != "" && !setup.FindAmmoRow(gun.m_sAmmoRow))
 				Complain(string.Format("%1 has the ammunition row '%2', which RK29_AmmoLoads.conf"
 					+ " does not have", place, gun.m_sAmmoRow), said);

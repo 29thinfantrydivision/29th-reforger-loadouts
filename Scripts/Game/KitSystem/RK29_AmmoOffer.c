@@ -119,7 +119,7 @@ class RK29_AmmoOffer
 				if (!magazine || !magazine.IsOffered() || held.Contains(id))
 					continue;
 				held.Insert(id);
-				AddEntry(id, magazine.PrefabIn(gun.m_sMagazineColour), magazine.m_sType,
+				AddEntry(id, magazine.PrefabIn(gun.m_sMagazineColor), magazine.m_sType,
 					Math.MaxInt(magazine.m_iCountsAs, 1), magazine.m_sDisplayName, magazine.m_aTags);
 			}
 		}

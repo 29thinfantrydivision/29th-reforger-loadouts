@@ -1481,7 +1481,7 @@ class RK29_MenuDetailPanel
 	//! others, clickable while the loaded sibling has more than one answer. No sibling means no
 	//! toggle (see RK29_KitResolve.LoadedSiblingOf); a one-answer sibling lights but takes no handler. The count does not
 	//! gate the mark - which row wears it is SeatedLoadedEntry's answer, not this stamp's - it only
-	//! colours it, amber for a seated round the kit carries and red for a chamber with nothing left.
+	//! colors it, amber for a seated round the kit carries and red for a chamber with nothing left.
 	protected void StampLoadedToggle(notnull Widget row, RK29_ResolvedGroup loadedGroup,
 		bool isLoaded, int count, int index)
 	{

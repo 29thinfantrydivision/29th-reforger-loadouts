@@ -212,11 +212,11 @@ most of these unnecessary, so it is left in two places:
 
 - In `RK29_Aliases.conf` one name stands for a different prefab per side: `compass` is a US, a Soviet or a
   British one. A line that names the side wins; the line without keys is for everyone else.
-- In `RK29_Choices.conf` it is on a row only some sides get, such as coloured smokes. A row without keys is for
+- In `RK29_Choices.conf` it is on a row only some sides get, such as colored smokes. A row without keys is for
   every side.
 
 Forgetting a side here is not an error. It gets the line without keys, and where there is none (the map, the
-radio, binoculars, coloured smokes, parade magazines) it goes without. Look through both files once. Then start the game, read the `[RK29] config` lines, and deploy as each kit.
+radio, binoculars, colored smokes, parade magazines) it goes without. Look through both files once. Then start the game, read the `[RK29] config` lines, and deploy as each kit.
 
 ## Clothing slots
 
@@ -511,8 +511,8 @@ A gun of type `DISPOSABLE_LAUNCHER` has no magazines and keeps the round it come
 of the same launcher, and `m_sAmmoRow` says how many. Leave that empty for one without spares, like the
 Stinger or the RPO-A.
 
-A magazine that also comes in other colours lists them under itself in `m_aColours`; a gun asks for one
-in `m_sMagazineColour` and gets the ordinary magazine where that colour is missing.
+A magazine that also comes in other colors lists them under itself in `m_aColors`; a gun asks for one
+in `m_sMagazineColor` and gets the ordinary magazine where that color is missing.
 
 | Load | Used by |
 | --- | --- |
@@ -557,7 +557,7 @@ magnified tally counts, and `donor` on a donor row. A catalog tag can hold other
 to any depth, and switching it reaches everything inside: `anti_tank` holds light and heavy;
 `machine_gun` holds `automatic_rifle` (magazine-fed) and `belt_fed` (light and general purpose);
 `emplaced_weapon` holds `emplaced_machine_gun` (M2, NSV), `guided_missile` (TOW, Kornet) and
-`mortar`; `smoke` holds `white_smoke` (the screening grenades' item type), `coloured_smoke` (the
+`mortar`; `smoke` holds `white_smoke` (the screening grenades' item type), `colored_smoke` (the
 signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `standalone_grenade_launcher` (the M79's gun type) and `underbarrel_launcher`; `shotgun`, `sight`,
 `suppressor` and `thermals` work the same way, and `sapper_explosive` holds `demolition` and

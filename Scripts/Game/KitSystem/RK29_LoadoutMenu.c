@@ -1173,7 +1173,7 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	//! Lights or unlights the amber plate that says a row is the picked one. The toggle is set on the
 	//! row's modular button rather than on the plate: the button's SCR_ButtonEffectVisibility shows
-	//! it, and the button then knows it is picked, which its colour effect needs. plateName is still
+	//! it, and the button then knows it is picked, which its color effect needs. plateName is still
 	//! load-bearing: a button effect only finds widgets under its own button, and a preset row's
 	//! RowBg sits outside RowButton so the highlight spans the delete glyph. The plate names in use:
 	//! RowBg on Row, TileRow and PresetRow rows, LoadedBg on a CountRow, and the two mode-tab plates

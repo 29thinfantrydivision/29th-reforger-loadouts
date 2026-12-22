@@ -44,7 +44,7 @@ class RK29_MenuTileColumn
 	protected static ref array<string> s_aWornSlots = {
 		"Hat", "Jacket", "ArmoredVest", "Vest", "Back", "HandWear", "Pants", "Boots"};
 	protected static ref array<string> s_aWornCaptions = {
-		"HELMET", "JACKET", "BODY ARMOUR", "VEST", "BACKPACK", "GLOVES", "TROUSERS", "BOOTS"};
+		"HELMET", "JACKET", "BODY ARMOR", "VEST", "BACKPACK", "GLOVES", "TROUSERS", "BOOTS"};
 
 	//! Not a ref: the menu owns this panel, and a reference back would be an unfreeable cycle.
 	protected RK29_LoadoutMenu m_Menu;

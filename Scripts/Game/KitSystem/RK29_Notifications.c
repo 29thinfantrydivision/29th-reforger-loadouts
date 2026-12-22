@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! The mod's entries in vanilla's notification feed. Text, icon and colour live in
+//! The mod's entries in vanilla's notification feed. Text, icon and color live in
 //! Configs/Notifications/Notifications.conf, which squats the vanilla config's GUID: a GUID'd
 //! object array under a bare brace merges with vanilla's list.
 //------------------------------------------------------------------------------------------------

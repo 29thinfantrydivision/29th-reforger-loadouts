@@ -57,7 +57,7 @@ class RK29_VersionFamily
 	[Attribute(desc: "The main one's own name in the pick, e.g. Standard. Empty = its usual picker label", category: "29th")]
 	string m_sMainName;
 
-	[Attribute(desc: "Heading over the version pick, e.g. Colour. Empty = Variant", category: "29th")]
+	[Attribute(desc: "Heading over the version pick, e.g. Color. Empty = Variant", category: "29th")]
 	string m_sHeading;
 
 	[Attribute(desc: "The other versions. The pick lists them in the list's own order, not this one. A version cannot have versions of its own", category: "29th")]

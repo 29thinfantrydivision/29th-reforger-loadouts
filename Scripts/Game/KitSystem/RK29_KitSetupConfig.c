@@ -45,8 +45,8 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "What kind of item a spare one is, a name from RK29_ItemTypes.conf. Only for a DISPOSABLE_LAUNCHER, whose spares are more of the same launcher: a magazine brings its own type", category: "29th")]
 	string m_sItemType;
 
-	[Attribute(desc: "Colour of magazine this gun prefers, one a magazine has in its m_aColours in RK29_Magazines.conf, e.g. tan to match its furniture. EMPTY = the ordinary magazines", category: "29th")]
-	string m_sMagazineColour;
+	[Attribute(desc: "Color of magazine this gun prefers, one a magazine has in its m_aColors in RK29_Magazines.conf, e.g. tan to match its furniture. EMPTY = the ordinary magazines", category: "29th")]
+	string m_sMagazineColor;
 
 	[Attribute(desc: "Which row of RK29_AmmoLoads.conf says how much ammunition a kit gets with this gun, e.g. rifle. EMPTY = none at all", category: "29th")]
 	string m_sAmmoRow;
