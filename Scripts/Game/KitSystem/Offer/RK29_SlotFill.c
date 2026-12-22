@@ -6,7 +6,7 @@ class RK29_SlotFill
 	{
 		foreach (RK29_ChoiceEntryBase e : made.m_aEntries)
 		{
-			if (e.Id() == id)
+			if (e && e.Id() == id)
 				return true;
 		}
 		return false;
