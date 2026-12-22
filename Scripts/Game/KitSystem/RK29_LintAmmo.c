@@ -40,14 +40,14 @@ class RK29_LintAmmo
 		notnull array<string> said)
 	{
 		array<string> grouped = {};
-		foreach (RK29_MagazineGroup magazines : setup.m_aMagazineGroups)
+		foreach (RK29_MagazineGroup magazines : setup.m_MagazineGroups.m_aAll)
 		{
 			if (magazines && magazines.m_aMagazines)
 				grouped.InsertAll(magazines.m_aMagazines);
 		}
 
 		array<string> seen = {};
-		foreach (RK29_Magazine magazine : setup.m_aMagazines)
+		foreach (RK29_Magazine magazine : setup.m_Magazines.m_aAll)
 		{
 			if (!magazine)
 				continue;
@@ -78,7 +78,7 @@ class RK29_LintAmmo
 		CollectNamedGroups(setup, named);
 
 		array<string> seen = {};
-		foreach (RK29_MagazineGroup magazines : setup.m_aMagazineGroups)
+		foreach (RK29_MagazineGroup magazines : setup.m_MagazineGroups.m_aAll)
 		{
 			if (!magazines)
 				continue;
@@ -87,7 +87,7 @@ class RK29_LintAmmo
 			if (seen.Contains(magazines.m_sId))
 				RK29_LintReport.Complain(place + " is written twice", said);
 			seen.Insert(magazines.m_sId);
-			if (magazines.m_sAmmoRow != "" && !setup.FindAmmoRow(magazines.m_sAmmoRow))
+			if (magazines.m_sAmmoRow != "" && !setup.m_AmmoRows.Find(magazines.m_sAmmoRow))
 				RK29_LintReport.Complain(string.Format("%1 has the ammunition row '%2', which RK29_AmmoLoads.conf does not"
 					+ " have", place, magazines.m_sAmmoRow), said);
 			ComplainIfGroupMagazinesWrong(setup, magazines, place, said);
@@ -99,11 +99,11 @@ class RK29_LintAmmo
 	//------------------------------------------------------------------------------------------------
 	protected static void CollectNamedGroups(notnull RK29_KitSetup setup, notnull array<string> outNamed)
 	{
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (!sideKit || !sideKit.m_aSideMagazines)
+			if (!sideKit || !sideKit.m_Side.m_aMagazines)
 				continue;
-			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
+			foreach (RK29_SideMagazines magazines : sideKit.m_Side.m_aMagazines)
 			{
 				if (!magazines)
 					continue;
@@ -111,7 +111,7 @@ class RK29_LintAmmo
 				CollectChangedGroups(magazines.m_aRoleChanges, outNamed);
 			}
 		}
-		foreach (RK29_MagazineList shared : setup.m_aMagazineLists)
+		foreach (RK29_MagazineList shared : setup.m_MagazineLists.m_aAll)
 		{
 			if (shared && shared.m_aGroups)
 				outNamed.InsertAll(shared.m_aGroups);
@@ -137,7 +137,7 @@ class RK29_LintAmmo
 		notnull array<string> said)
 	{
 		array<string> seen = {};
-		foreach (RK29_MagazineList shared : setup.m_aMagazineLists)
+		foreach (RK29_MagazineList shared : setup.m_MagazineLists.m_aAll)
 		{
 			if (!shared)
 				continue;
@@ -146,7 +146,7 @@ class RK29_LintAmmo
 			if (seen.Contains(shared.m_sId))
 				RK29_LintReport.Complain(place + " is written twice", said);
 			seen.Insert(shared.m_sId);
-			if (setup.FindMagazineGroup(shared.m_sId))
+			if (setup.m_MagazineGroups.Find(shared.m_sId))
 				RK29_LintReport.Complain(place + " has the name of a magazine group, so rosters cannot name that group", said);
 			if (!shared.m_aGroups || shared.m_aGroups.IsEmpty())
 			{
@@ -155,7 +155,7 @@ class RK29_LintAmmo
 			}
 			foreach (string id : shared.m_aGroups)
 			{
-				if (!setup.FindMagazineGroup(id))
+				if (!setup.m_MagazineGroups.Find(id))
 					RK29_LintReport.Complain(string.Format("%1 names group '%2', which the file does not have", place, id), said);
 			}
 		}
@@ -175,7 +175,7 @@ class RK29_LintAmmo
 		array<string> offered = {};
 		foreach (string id : magazines.m_aMagazines)
 		{
-			RK29_Magazine magazine = setup.FindMagazine(id);
+			RK29_Magazine magazine = setup.m_Magazines.Find(id);
 			if (!magazine)
 				RK29_LintReport.Complain(string.Format("%1 names magazine '%2', which the file does not have", place, id), said);
 			else if (held.Contains(id))
@@ -223,7 +223,7 @@ class RK29_LintAmmo
 		notnull array<string> outLoads, notnull array<string> said)
 	{
 		array<string> seenRows = {};
-		foreach (RK29_AmmoRow row : setup.m_aAmmoRows)
+		foreach (RK29_AmmoRow row : setup.m_AmmoRows.m_aAll)
 		{
 			if (!row)
 				continue;
@@ -232,7 +232,7 @@ class RK29_LintAmmo
 			if (seenRows.Contains(row.m_sId))
 				RK29_LintReport.Complain(place + " is written twice", said);
 			seenRows.Insert(row.m_sId);
-			if (setup.FindChoiceGroup(RK29_AmmoRow.GroupIdOf(row.m_sId)))
+			if (setup.m_ChoiceGroups.Find(RK29_AmmoRow.GroupIdOf(row.m_sId)))
 				RK29_LintReport.Complain(string.Format("%1 makes the list '%2', which a catalog also has", place,
 					RK29_AmmoRow.GroupIdOf(row.m_sId)), said);
 			if (!row.m_aCells || row.m_aCells.IsEmpty())
@@ -278,7 +278,7 @@ class RK29_LintAmmo
 		notnull array<string> said)
 	{
 		array<string> colors = {};
-		foreach (RK29_Magazine magazine : setup.m_aMagazines)
+		foreach (RK29_Magazine magazine : setup.m_Magazines.m_aAll)
 		{
 			if (!magazine || !magazine.m_aColors)
 				continue;
@@ -289,7 +289,7 @@ class RK29_LintAmmo
 			}
 		}
 
-		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef gun : setup.m_Weapons.m_aAll)
 		{
 			if (!gun)
 				continue;
@@ -297,7 +297,7 @@ class RK29_LintAmmo
 			if (gun.m_sMagazineColor != "" && !colors.Contains(gun.m_sMagazineColor))
 				RK29_LintReport.Complain(string.Format("%1 prefers magazine color '%2', which no magazine has",
 					place, gun.m_sMagazineColor), said);
-			if (gun.m_sAmmoRow != "" && !setup.FindAmmoRow(gun.m_sAmmoRow))
+			if (gun.m_sAmmoRow != "" && !setup.m_AmmoRows.Find(gun.m_sAmmoRow))
 				RK29_LintReport.Complain(string.Format("%1 has the ammunition row '%2', which RK29_AmmoLoads.conf"
 					+ " does not have", place, gun.m_sAmmoRow), said);
 		}
@@ -308,38 +308,38 @@ class RK29_LintAmmo
 		notnull array<string> handedOut, notnull array<string> said)
 	{
 		array<string> sides = {};
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (!sideKit || !sideKit.m_aSideMagazines || sides.Contains(sideKit.m_sSideFactionKey))
+			if (!sideKit || !sideKit.m_Side.m_aMagazines || sides.Contains(sideKit.FactionKey()))
 				continue;
-			sides.Insert(sideKit.m_sSideFactionKey);
+			sides.Insert(sideKit.FactionKey());
 
 			array<string> everyone = {};
-			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
+			foreach (RK29_SideMagazines magazines : sideKit.m_Side.m_aMagazines)
 			{
 				if (magazines)
 					setup.SpreadMagazines(magazines.m_sGroup, everyone);
 			}
 
-			string place = string.Format("side '%1' m_aMagazines", sideKit.m_sSideFactionKey);
+			string place = string.Format("side '%1' m_aMagazines", sideKit.FactionKey());
 			array<string> seen = {};
 			foreach (string id : everyone)
 			{
-				if (!setup.FindMagazineGroup(id))
+				if (!setup.m_MagazineGroups.Find(id))
 					RK29_LintReport.Complain(string.Format("%1 names '%2', which is no group or shared list of"
 						+ " RK29_Magazines.conf", place, id), said);
 				else if (seen.Contains(id))
 					RK29_LintReport.Complain(string.Format("%1 has group '%2' more than once, by name or in a shared list",
 						place, id), said);
-				else if (!setup.SharedListOf(id) && !handedOut.Contains(sideKit.m_sSideFactionKey + "|" + id))
+				else if (!setup.SharedListOf(id) && !handedOut.Contains(sideKit.FactionKey() + "|" + id))
 					RK29_LintReport.Warn(string.Format("%1 names group '%2', which no gun of this side is given", place, id), said);
 				seen.Insert(id);
 			}
 
-			foreach (RK29_SideMagazines changed : sideKit.m_aSideMagazines)
+			foreach (RK29_SideMagazines changed : sideKit.m_Side.m_aMagazines)
 			{
 				if (changed)
-					ComplainIfRoleMagazinesWrong(setup, sideKit.m_sSideFactionKey, changed,
+					ComplainIfRoleMagazinesWrong(setup, sideKit.FactionKey(), changed,
 						string.Format("%1 '%2'", place, changed.m_sGroup), everyone, handedOut, said);
 			}
 		}
@@ -357,7 +357,7 @@ class RK29_LintAmmo
 		{
 			if (!change)
 				continue;
-			if (change.m_eChange == RK29_EMagazineChange.REPLACE && setup.FindMagazineList(line.m_sGroup))
+			if (change.m_eChange == RK29_EMagazineChange.REPLACE && setup.m_MagazineLists.Find(line.m_sGroup))
 				RK29_LintReport.Complain(place + " is a shared list, and REPLACE would take all of it away - name the"
 					+ " group to replace on a line of its own", said);
 			if (change.m_sRole == "" && change.m_sGun == "")
@@ -369,7 +369,7 @@ class RK29_LintAmmo
 			else if (change.m_sGun != "" && !RK29_LintContext.NamesAGun(setup, change.m_sGun))
 				RK29_LintReport.Complain(string.Format("%1 names '%2', %3", place, change.m_sGun,
 					RK29_LintContext.WhyUnknown(setup, change.m_sGun, RK29_LintAttachments.FIT_GUNS)), said);
-			else if (!setup.FindMagazineGroup(change.m_sGroup))
+			else if (!setup.m_MagazineGroups.Find(change.m_sGroup))
 				RK29_LintReport.Complain(string.Format("%1 gives '%2' the group '%3', which is not in RK29_Magazines.conf",
 					place, change.Describe(), change.m_sGroup), said);
 			else if (change.m_eChange == RK29_EMagazineChange.APPEND && everyone.Contains(change.m_sGroup))
@@ -395,23 +395,23 @@ class RK29_LintAmmo
 		notnull array<RK29_MagazineGroup> given, notnull array<string> outHandedOut,
 		notnull array<string> said)
 	{
-		foreach (RK29_SideMagazines line : sideKit.m_aSideMagazines)
+		foreach (RK29_SideMagazines line : sideKit.m_Side.m_aMagazines)
 		{
 			if (!line)
 				continue;
 
 			array<RK29_RoleMagazines> deciding = {};
-			line.CollectDeciding(setup, RK29_KitTags.RoleOf(sideKit), gun.m_sId, deciding);
+			line.CollectDeciding(setup, sideKit.Role(), gun.m_sId, deciding);
 			if (RK29_SideMagazines.HasKind(deciding, RK29_EMagazineChange.REPLACE)
 				&& RK29_SideMagazines.HasKind(deciding, RK29_EMagazineChange.APPEND))
 				RK29_LintReport.Complain(string.Format("side '%1' m_aMagazines '%2' both replaces and appends for '%3' -"
-					+ " make them all REPLACE, or all APPEND to keep '%2'", sideKit.m_sSideFactionKey,
+					+ " make them all REPLACE, or all APPEND to keep '%2'", sideKit.FactionKey(),
 					line.m_sGroup, deciding[0].Describe()), said);
 
 			foreach (RK29_RoleMagazines change : deciding)
 			{
-				string handed = ChangeKey(sideKit.m_sSideFactionKey, line, change);
-				if (given.Contains(setup.FindMagazineGroup(change.m_sGroup)) && !outHandedOut.Contains(handed))
+				string handed = ChangeKey(sideKit.FactionKey(), line, change);
+				if (given.Contains(setup.m_MagazineGroups.Find(change.m_sGroup)) && !outHandedOut.Contains(handed))
 					outHandedOut.Insert(handed);
 			}
 		}
@@ -435,9 +435,9 @@ class RK29_LintAmmo
 		}
 		outAskedLoads.Insert(load);
 
-		string role = RK29_KitTags.RoleOf(sideKit);
+		string role = sideKit.Role();
 		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitTags.CollectOffIn(setup, null, sideKit.m_sSideFactionKey, role, withheld);
+		RK29_KitTags.CollectOffIn(setup, null, sideKit.FactionKey(), role, withheld);
 
 		array<ref RK29_ResolvedGroup> own = {};
 		RK29_OfferBuilder.CollectOwnGroups(ctx, own);
@@ -451,11 +451,11 @@ class RK29_LintAmmo
 				RK29_EntryWeapon entry = RK29_EntryWeapon.Cast(e.m_Def);
 				if (!entry)
 					continue;
-				RK29_WeaponDef gun = setup.FindWeaponDef(entry.m_sWeapon);
+				RK29_WeaponDef gun = setup.m_Weapons.Find(entry.m_sWeapon);
 				if (!gun)
 					continue;
 
-				string key = gun.m_sId + "|" + load + "|" + sideKit.m_sSideFactionKey + "|" + role;
+				string key = gun.m_sId + "|" + load + "|" + sideKit.FactionKey() + "|" + role;
 				if (!outChecked.Contains(key))
 				{
 					outChecked.Insert(key);
@@ -497,12 +497,12 @@ class RK29_LintAmmo
 		RK29_AmmoOffer.GroupsOf(setup, sideKit, gun, given);
 		foreach (RK29_MagazineGroup magazines : given)
 		{
-			string handed = sideKit.m_sSideFactionKey + "|" + magazines.m_sId;
+			string handed = sideKit.FactionKey() + "|" + magazines.m_sId;
 			if (!outHandedOut.Contains(handed))
 				outHandedOut.Insert(handed);
 			ComplainIfSharedOverlaps(setup, sideKit, gun, magazines, given, said);
 		}
-		if (sideKit.m_aSideMagazines)
+		if (sideKit.m_Side.m_aMagazines)
 			ComplainIfChangesMixed(setup, sideKit, gun, given, outHandedOut, said);
 
 		map<string, string> rowOf = new map<string, string>();
@@ -510,12 +510,12 @@ class RK29_LintAmmo
 		RK29_AmmoOffer.RowsOf(setup, sideKit, gun, rows);
 		foreach (string rowId : rows)
 		{
-			RK29_AmmoRow row = setup.FindAmmoRow(rowId);
+			RK29_AmmoRow row = setup.m_AmmoRows.Find(rowId);
 			if (!row)
 				continue;
 
 			string place = string.Format("weapon '%1' row '%2' load '%3' side '%4'", gun.m_sId, rowId,
-				load, sideKit.m_sSideFactionKey);
+				load, sideKit.FactionKey());
 			RK29_AmmoCell cell = row.CellFor(load);
 			if (!cell)
 			{
@@ -550,7 +550,7 @@ class RK29_LintAmmo
 			return;
 
 		array<string> forRoles = {};
-		foreach (RK29_SideMagazines line : sideKit.m_aSideMagazines)
+		foreach (RK29_SideMagazines line : sideKit.m_Side.m_aMagazines)
 		{
 			if (!line)
 				continue;
@@ -562,7 +562,7 @@ class RK29_LintAmmo
 			if (other != magazines && !forRoles.Contains(other.m_sId) && other.RowFor(gun) == magazines.RowFor(gun))
 				RK29_LintReport.Complain(string.Format("side '%1' weapon '%2' gets group '%3' from shared list '%4' and"
 					+ " group '%5' on top - take '%3' out of the shared list and name it in the rosters"
-					+ " that want it", sideKit.m_sSideFactionKey, gun.m_sId, magazines.m_sId, shared.m_sId,
+					+ " that want it", sideKit.FactionKey(), gun.m_sId, magazines.m_sId, shared.m_sId,
 					other.m_sId), said);
 		}
 	}

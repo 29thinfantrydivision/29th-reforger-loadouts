@@ -119,11 +119,20 @@ class RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What the row issues, empty where that cannot be told. Silent: the pass that reads an unknown id
-	//! complains about it.
+	//! The catalog gear this row hands out, null for a row that names none.
+	RK29_GearDef Gear(notnull RK29_KitSetup setup)
+	{
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the row issues to this faction, empty where nothing states it.
 	ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
 	{
-		return ResourceName.Empty;
+		RK29_GearDef gear = Gear(setup);
+		if (!gear)
+			return ResourceName.Empty;
+		return gear.Prefab();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -240,12 +249,9 @@ class RK29_EntryWeapon : RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	override RK29_GearDef Gear(notnull RK29_KitSetup setup)
 	{
-		RK29_WeaponDef def = setup.FindWeaponDef(m_sWeapon);
-		if (!def)
-			return ResourceName.Empty;
-		return def.m_sPrefab;
+		return setup.m_Weapons.Find(m_sWeapon);
 	}
 }
 
@@ -263,12 +269,9 @@ class RK29_EntryAttachment : RK29_ChoiceEntryBase
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
+	override RK29_GearDef Gear(notnull RK29_KitSetup setup)
 	{
-		RK29_AttachmentDef def = setup.FindAttachmentDef(m_sAttachment);
-		if (!def)
-			return ResourceName.Empty;
-		return def.m_sPrefab;
+		return setup.FindAttachmentDef(m_sAttachment);
 	}
 }
 
@@ -347,6 +350,12 @@ class RK29_ChoiceGroup
 	RK29_ESort m_eSort;
 
 	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! The catalog id this element points at, on a *Ref subclass. "" means the group is defined
 	//! right here, and every reader tells the two apart by this and nothing else.
 	string RefId()
@@ -394,12 +403,18 @@ class RK29_EntryGarment : RK29_EntryItem
 	}
 
 	//------------------------------------------------------------------------------------------------
+	override RK29_GearDef Gear(notnull RK29_KitSetup setup)
+	{
+		return setup.m_Garments.Find(m_sGarment);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override ResourceName PrefabFor(notnull RK29_KitSetup setup, string factionKey)
 	{
-		RK29_GarmentDef def = setup.FindGarmentDef(m_sGarment);
-		if (!def)
+		RK29_GearDef garment = Gear(setup);
+		if (!garment)
 			return ResourceName.Empty;
-		return def.m_sPrefab;
+		return garment.Prefab();
 	}
 }
 
@@ -758,7 +773,7 @@ class RK29_ItemGroupRef : RK29_ItemGroup
 //------------------------------------------------------------------------------------------------
 //! Choice group catalog - Configs/KitSystem/Catalogs/*.conf
 [BaseContainerProps(configRoot: true)]
-class RK29_ChoiceGroupCatalog
+class RK29_ChoiceGroupCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Item lists - carried items, counted or pick-one; a kit names them by id in its m_aItems", category: "29th")]
 	ref array<ref RK29_ItemGroup> m_aItems;
@@ -773,40 +788,48 @@ class RK29_ChoiceGroupCatalog
 	ref array<ref RK29_FacePaintGroup> m_aFacePaint;
 
 	//------------------------------------------------------------------------------------------------
-	//! Element-wise: array<ref Sub> is not assignable to array<Base>.
-	void Collect(notnull array<RK29_ChoiceGroup> outGroups)
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
 	{
+		// one loop a kind: an array of a subclass is not an array of its base
 		if (m_aItems)
 		{
 			foreach (RK29_ItemGroup g : m_aItems)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
+				Add(setup, g, source);
 		}
 		if (m_aGearSets)
 		{
 			foreach (RK29_GearSetGroup g : m_aGearSets)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
+				Add(setup, g, source);
 		}
 		if (m_aAttachments)
 		{
 			foreach (RK29_AttachmentGroup g : m_aAttachments)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
+				Add(setup, g, source);
 		}
 		if (m_aFacePaint)
 		{
 			foreach (RK29_FacePaintGroup g : m_aFacePaint)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
+				Add(setup, g, source);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A *Ref is a gear set's way of naming a shared group. In a catalog it is an empty shell.
+	protected void Add(notnull RK29_KitSetup setup, RK29_ChoiceGroup group, ResourceName source)
+	{
+		if (!group)
+			return;
+
+		string refId = group.RefId();
+		if (refId == "")
+		{
+			setup.m_ChoiceGroups.Add(group);
+			return;
+		}
+
+		Print(string.Format("[RK29] config ERROR - choice catalog %1 states a"
+			+ " reference to '%2'; a catalog holds DEFINITIONS only, so the entry is"
+			+ " skipped. Write the id in the m_aItems of the kit that wants the list",
+			source, refId), LogLevel.ERROR);
 	}
 }

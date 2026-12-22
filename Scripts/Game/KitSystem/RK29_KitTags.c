@@ -18,26 +18,46 @@ class RK29_TagDef
 	bool m_bShowInGmMenu;
 
 	//------------------------------------------------------------------------------------------------
-	void CollectInto(notnull array<ref RK29_TagDef> outDefs)
+	string Id()
 	{
-		outDefs.Insert(this);
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! This tag and every one inside it.
+	void AddTo(notnull RK29_Index<RK29_TagDef> tags)
+	{
+		tags.Add(this);
 		if (!m_aContains)
 			return;
 
 		foreach (RK29_TagDef inner : m_aContains)
 		{
 			if (inner)
-				inner.CollectInto(outDefs);
+				inner.AddTo(tags);
 		}
 	}
 }
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_TagCatalog
+class RK29_TagCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Tags", category: "29th")]
 	ref array<ref RK29_TagDef> m_aTags;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		if (!m_aTags)
+			return;
+
+		foreach (RK29_TagDef tag : m_aTags)
+		{
+			if (tag)
+				tag.AddTo(setup.m_Tags);
+		}
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -592,13 +612,13 @@ class RK29_KitTags
 
 		array<string> sides = {};
 		array<string> roles = {};
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (!sideKit)
 				continue;
-			if (sideKit.m_sSideFactionKey != "" && !sides.Contains(sideKit.m_sSideFactionKey))
-				sides.Insert(sideKit.m_sSideFactionKey);
-			string role = RoleOf(sideKit);
+			if (sideKit.FactionKey() != "" && !sides.Contains(sideKit.FactionKey()))
+				sides.Insert(sideKit.FactionKey());
+			string role = sideKit.Role();
 			if (role != "" && !roles.Contains(role))
 				roles.Insert(role);
 		}
@@ -689,7 +709,7 @@ class RK29_KitTags
 			return;
 
 		outTags.Insert(tag);
-		RK29_TagDef def = setup.FindTagDef(tag);
+		RK29_TagDef def = setup.m_Tags.Find(tag);
 		if (!def)
 			return;
 
@@ -717,7 +737,7 @@ class RK29_KitTags
 		notnull array<string> outTags)
 	{
 		AddAll(tags, outTags);
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
 			if (!def || outTags.Contains(def.m_sId))
 				continue;
@@ -737,7 +757,7 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	static bool IsKnown(notnull RK29_KitSetup setup, string tag)
 	{
-		return setup.FindTagDef(tag) != null || IsBuiltIn(setup, tag);
+		return setup.m_Tags.Find(tag) != null || IsBuiltIn(setup, tag);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -755,7 +775,7 @@ class RK29_KitTags
 	//! Every name a switch takes, catalog first.
 	protected static void AllTags(notnull RK29_KitSetup setup, notnull array<string> outTags)
 	{
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
 			if (def && def.m_sId != "" && !outTags.Contains(def.m_sId))
 				outTags.Insert(def.m_sId);
@@ -778,7 +798,7 @@ class RK29_KitTags
 				outTags.Insert(typeTag);
 		}
 
-		foreach (RK29_ItemType type : setup.m_aItemTypes)
+		foreach (RK29_ItemType type : setup.m_ItemTypes.m_aAll)
 		{
 			if (type && type.m_sId != "" && !outTags.Contains(type.m_sId))
 				outTags.Insert(type.m_sId);
@@ -791,34 +811,18 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
 	{
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
-		{
-			if (sideKit && sideKit.m_sSideFactionKey == factionKey)
-				return true;
-		}
-		return false;
+		return setup.m_Sides.Find(factionKey) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	static bool IsRole(notnull RK29_KitSetup setup, string role)
 	{
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (sideKit && RoleOf(sideKit) == role)
+			if (sideKit && sideKit.Role() == role)
 				return true;
 		}
 		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static string RoleOf(notnull RK29_SideKit sideKit)
-	{
-		if (sideKit.m_sComposition == ResourceName.Empty)
-			return "";
-		RK29_KitComposition comp = sideKit.Composition();
-		if (!comp)
-			return "";
-		return comp.m_sRole;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -831,30 +835,10 @@ class RK29_KitTags
 		if (e.m_bDonorOnly)
 			outTags.Insert(DONOR);
 
-		RK29_EntryWeapon weapon = RK29_EntryWeapon.Cast(e);
-		if (weapon)
+		RK29_GearDef gear = e.Gear(setup);
+		if (gear)
 		{
-			RK29_WeaponDef def = setup.FindWeaponDef(weapon.m_sWeapon);
-			if (def)
-				GunTagsOf(def, outTags);
-			return;
-		}
-
-		RK29_EntryAttachment att = RK29_EntryAttachment.Cast(e);
-		if (att)
-		{
-			RK29_AttachmentDef adef = setup.FindAttachmentDef(att.m_sAttachment);
-			if (adef)
-				AttachmentTagsOf(adef, g, outTags);
-			return;
-		}
-
-		RK29_EntryGarment garment = RK29_EntryGarment.Cast(e);
-		if (garment)
-		{
-			RK29_GarmentDef gdef = setup.FindGarmentDef(garment.m_sGarment);
-			if (gdef)
-				AddAll(gdef.m_aTags, outTags);
+			gear.CollectTags(g, outTags);
 			return;
 		}
 
@@ -864,30 +848,13 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void GunTagsOf(notnull RK29_WeaponDef def, notnull array<string> outTags)
-	{
-		if (def.m_eType != RK29_EGunType.NONE)
-			outTags.Insert(RK29_KitTags.GunTypeId(def.m_eType));
-		AddAll(def.m_aTags, outTags);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static void AttachmentTagsOf(notnull RK29_AttachmentDef def, RK29_ResolvedGroup g,
-		notnull array<string> outTags)
-	{
-		AddAll(def.m_aTags, outTags);
-		if (def.m_bMagnified && (!g || !g.m_bMagnifiedExempt))
-			outTags.Insert(MAGNIFIED);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The type by the precedence RK29_KitCompose.EmitCarriedRow packs by: the row's own beside a
 	//! prefab, else the item's.
 	protected static void ItemTagsOf(notnull RK29_KitSetup setup, notnull RK29_EntryItem item,
 		notnull array<string> outTags)
 	{
 		string typeId = item.m_sType;
-		RK29_ItemAlias alias = setup.FindAlias(item.m_sAlias);
+		RK29_ItemAlias alias = setup.m_Aliases.Find(item.m_sAlias);
 		if (alias)
 		{
 			AddAll(alias.m_aTags, outTags);
@@ -900,7 +867,7 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void AddAll(array<string> tags, notnull array<string> outTags)
+	static void AddAll(array<string> tags, notnull array<string> outTags)
 	{
 		if (!tags)
 			return;

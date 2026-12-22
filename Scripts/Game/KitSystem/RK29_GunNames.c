@@ -16,13 +16,13 @@ class RK29_GunNames
 	void RK29_GunNames(notnull RK29_KitSetup setup, string weaponId)
 	{
 		m_sId = weaponId;
-		RK29_WeaponDef def = setup.FindWeaponDef(weaponId);
+		RK29_WeaponDef def = setup.m_Weapons.Find(weaponId);
 		if (!def)
 			return;
 
 		m_sVersionOf = def.m_sVersionOf;
 		array<string> tags = {};
-		RK29_KitTags.GunTagsOf(def, tags);
+		def.CollectTags(null, tags);
 		array<string> reaching = {};
 		RK29_KitTags.CollectReaching(setup, tags, reaching);
 		foreach (string tag : reaching)

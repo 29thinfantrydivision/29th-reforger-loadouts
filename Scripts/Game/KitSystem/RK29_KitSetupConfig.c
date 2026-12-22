@@ -61,7 +61,7 @@ class RK29_WeaponDef : RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override string GearId()
+	override string Id()
 	{
 		return m_sId;
 	}
@@ -73,19 +73,33 @@ class RK29_WeaponDef : RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	override ResourceName Prefab()
 	{
-		return setup.FindWeaponDef(id);
+		return m_sPrefab;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void CollectTags(RK29_ResolvedGroup g, notnull array<string> outTags)
+	{
+		if (m_eType != RK29_EGunType.NONE)
+			outTags.Insert(RK29_KitTags.GunTypeId(m_eType));
+		super.CollectTags(g, outTags);
 	}
 }
 
 //------------------------------------------------------------------------------------------------
 //! Weapon catalog - Configs/KitSystem/Catalogs/RK29_Weapons.conf
 [BaseContainerProps(configRoot: true)]
-class RK29_WeaponCatalog
+class RK29_WeaponCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Weapon definitions", category: "29th")]
 	ref array<ref RK29_WeaponDef> m_aWeapons;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_Weapons.AddAll(m_aWeapons);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -104,37 +118,44 @@ class RK29_SideKit
 	[Attribute(desc: "This kit's composition. Left empty, the kit is not built", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
-	//! Everything below is stamped at load from the owning side config - the roster line names neither
-	//! its faction nor its body.
-	string m_sSideFactionKey;
-
-	ResourceName m_sSideBodyPrefab;
-
-	string m_sSideDefaultRole;
-
-	ref array<ref RK29_OverrideStep> m_aSideOverrides;
-
-	ref array<ref RK29_SideGuns> m_aSideGuns;
-
-	ref array<ref RK29_SideClothes> m_aSideClothes;
-	ref array<string> m_aSideAttachments;
-	ref array<ref RK29_SideMagazines> m_aSideMagazines;
-	ref map<string, ref array<string>> m_mMagazineGroups;
-
-	ref array<string> m_aSideDefaultList;
+	//! Set at load, never null: the roster this kit is in.
+	RK29_SideSetup m_Side;
 
 	protected ref array<ref RK29_SideKit> m_aBySpecialty = {};
 
 	//! Set on the rows BuildSpecialties makes, null on the ones a roster has.
 	RK29_Specialty m_Specialty;
 	protected ref RK29_KitComposition m_SpecialtyKit;
+	protected ref map<string, ref array<string>> m_mMagazineGroups = new map<string, ref array<string>>();
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sKitName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	string FactionKey()
+	{
+		return m_Side.m_sFactionKey;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The shared job, from the composition. "" for a kit with none.
+	string Role()
+	{
+		RK29_KitComposition comp = Composition();
+		if (!comp)
+			return "";
+		return comp.m_sRole;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	RK29_KitComposition Composition()
 	{
 		if (m_SpecialtyKit)
 			return m_SpecialtyKit;
-		return RK29_KitCompose.LoadComposition(m_sComposition);
+		return RK29_ConfigLoader.LoadComposition(m_sComposition);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -151,6 +172,7 @@ class RK29_SideKit
 				continue;
 			RK29_SideKit made = RK29_SideKit.Cast(Clone());
 			made.m_aBySpecialty = {};
+			made.m_mMagazineGroups = new map<string, ref array<string>>();
 			made.m_Specialty = specialty;
 			made.m_SpecialtyKit = comp.With(specialty);
 			m_aBySpecialty.Insert(made);
@@ -179,56 +201,35 @@ class RK29_SideKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_SideGuns FindSideGuns(string type)
+	//! The magazine groups a gun is offered from in this kit.
+	array<string> MagazineGroupsFor(notnull RK29_KitSetup setup, string gun)
 	{
-		if (!m_aSideGuns)
-			return null;
+		array<string> groups = m_mMagazineGroups.Get(gun);
+		if (groups)
+			return groups;
 
-		foreach (RK29_SideGuns guns : m_aSideGuns)
+		array<string> named = {};
+		if (m_Side.m_aMagazines)
 		{
-			if (guns && guns.m_sType == type)
-				return guns;
+			foreach (RK29_SideMagazines magazines : m_Side.m_aMagazines)
+			{
+				if (magazines)
+					magazines.AddFor(setup, Role(), gun, named);
+			}
 		}
-		return null;
-	}
 
-	//------------------------------------------------------------------------------------------------
-	protected RK29_SideClothes FindSideClothes(string type)
-	{
-		if (!m_aSideClothes)
-			return null;
-
-		foreach (RK29_SideClothes clothes : m_aSideClothes)
-		{
-			if (clothes && clothes.m_sType == type)
-				return clothes;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_SideClothes FindClothesFor(string type)
-	{
-		RK29_SideClothes clothes = FindSideClothes(type);
-		int cut = type.LastIndexOf("_");
-		if (clothes || cut < 1)
-			return clothes;
-		return FindSideClothes(type.Substring(0, cut));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A method rather than a plain field read, so a per-kit body override can come back in one
-	//! place if a body ever differs in something config cannot dress (an extra weapon slot).
-	ResourceName BodyPrefab()
-	{
-		return m_sSideBodyPrefab;
+		groups = {};
+		foreach (string id : named)
+			setup.SpreadMagazines(id, groups);
+		m_mMagazineGroups.Set(gun, groups);
+		return groups;
 	}
 }
 
 //------------------------------------------------------------------------------------------------
 //! One faction's kits - Configs/KitSystem/Rosters/RK29_Roster_*.conf
 [BaseContainerProps(configRoot: true)]
-class RK29_SideSetup
+class RK29_SideSetup : RK29_Catalog
 {
 	[Attribute(desc: "Faction key this file covers, e.g. US", category: "29th")]
 	string m_sFactionKey;
@@ -259,6 +260,66 @@ class RK29_SideSetup
 
 	[Attribute(desc: "This side's kits", category: "29th")]
 	ref array<ref RK29_SideKit> m_aKits;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sFactionKey;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_Sides.Add(this);
+		if (!m_aKits)
+			return;
+
+		foreach (RK29_SideKit sideKit : m_aKits)
+		{
+			if (!sideKit)
+				continue;
+			sideKit.m_Side = this;
+			setup.m_Kits.Add(sideKit);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SideGuns FindGuns(string type)
+	{
+		if (!m_aGuns)
+			return null;
+
+		foreach (RK29_SideGuns guns : m_aGuns)
+		{
+			if (guns && guns.m_sType == type)
+				return guns;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SideClothes FindClothes(string type)
+	{
+		RK29_SideClothes clothes = ClothesOfType(type);
+		int cut = type.LastIndexOf("_");
+		if (clothes || cut < 1)
+			return clothes;
+		return ClothesOfType(type.Substring(0, cut));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected RK29_SideClothes ClothesOfType(string type)
+	{
+		if (!m_aClothes)
+			return null;
+
+		foreach (RK29_SideClothes clothes : m_aClothes)
+		{
+			if (clothes && clothes.m_sType == type)
+				return clothes;
+		}
+		return null;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -325,98 +386,35 @@ class RK29_KitSetup
 	//! Added to the place of what sits above the guns: past RK29_MenuTileColumn.WEAPON_BAND.
 	protected static const int ABOVE_GUNS = -100;
 
-	//============================================================================================
-	// Runtime - merge destinations. RK29_KitManager.LoadSetup appends to these at boot, so
-	// authoring one here is a duplicate sitting ahead of the catalog's, not an override. Hidden
-	// (uiwidget None) rather than deleted so old data still deserializes - vanilla does the same
-	// with SCR_PowerPole.m_aSlots. Kept as ref arrays because LoadSetup null-guards them.
-	//============================================================================================
+	// What the files above hold, put together by RK29_ConfigLoader.
 
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aWeaponConfigs", category: "29th")]
-	ref array<ref RK29_WeaponDef> m_aWeaponDefs;
+	ref RK29_Index<RK29_SideSetup> m_Sides = new RK29_Index<RK29_SideSetup>();
+	ref RK29_Index<RK29_SideKit> m_Kits = new RK29_Index<RK29_SideKit>();
+	ref RK29_Index<RK29_ItemType> m_ItemTypes = new RK29_Index<RK29_ItemType>();
+	ref RK29_Index<RK29_ItemAlias> m_Aliases = new RK29_Index<RK29_ItemAlias>();
+	ref RK29_Index<RK29_MagazineList> m_MagazineLists = new RK29_Index<RK29_MagazineList>();
+	ref RK29_Index<RK29_MagazineGroup> m_MagazineGroups = new RK29_Index<RK29_MagazineGroup>();
+	ref RK29_Index<RK29_Magazine> m_Magazines = new RK29_Index<RK29_Magazine>();
+	ref RK29_Index<RK29_AmmoRow> m_AmmoRows = new RK29_Index<RK29_AmmoRow>();
+	ref RK29_Index<RK29_WeaponDef> m_Weapons = new RK29_Index<RK29_WeaponDef>();
+	ref RK29_Index<RK29_ChoiceGroup> m_ChoiceGroups = new RK29_Index<RK29_ChoiceGroup>();
+	ref RK29_Index<RK29_Override> m_Overrides = new RK29_Index<RK29_Override>();
+	ref RK29_Index<RK29_AttachmentSetList> m_AttachmentSetLists = new RK29_Index<RK29_AttachmentSetList>();
+	ref RK29_Index<RK29_AttachmentSet> m_AttachmentSets = new RK29_Index<RK29_AttachmentSet>();
+	ref RK29_Index<RK29_AttachmentDef> m_Attachments = new RK29_Index<RK29_AttachmentDef>();
+	ref RK29_Index<RK29_GarmentDef> m_Garments = new RK29_Index<RK29_GarmentDef>();
+	ref RK29_Index<RK29_TagDef> m_Tags = new RK29_Index<RK29_TagDef>();
+	ref RK29_Index<RK29_VersionFamily> m_WeaponVersions = new RK29_Index<RK29_VersionFamily>();
+	ref RK29_Index<RK29_VersionFamily> m_AttachmentVersions = new RK29_Index<RK29_VersionFamily>();
+	ref RK29_Index<RK29_VersionFamily> m_GarmentVersions = new RK29_Index<RK29_VersionFamily>();
+	ref RK29_Index<RK29_GearList> m_GearLists = new RK29_Index<RK29_GearList>();
+	ref RK29_Index<RK29_AttachmentRule> m_AttachmentRules = new RK29_Index<RK29_AttachmentRule>();
+	ref RK29_Index<RK29_GearRule> m_GearRules = new RK29_Index<RK29_GearRule>();
 
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aItemTypeConfigs", category: "29th")]
-	ref array<ref RK29_ItemType> m_aItemTypes;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAliasConfigs", category: "29th")]
-	ref array<ref RK29_ItemAlias> m_aAliases;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
-	ref array<ref RK29_MagazineList> m_aMagazineLists;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
-	ref array<ref RK29_MagazineGroup> m_aMagazineGroups;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
-	ref array<ref RK29_Magazine> m_aMagazines;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAmmoLoadConfigs", category: "29th")]
-	ref array<ref RK29_AmmoRow> m_aAmmoRows;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aSideConfigs", category: "29th")]
-	ref array<ref RK29_SideKit> m_aKits;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aChoiceConfigs", category: "29th")]
-	ref array<ref RK29_ChoiceGroup> m_aChoiceGroups;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
-	ref array<ref RK29_AttachmentSetList> m_aAttachmentSetLists;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
-	ref array<ref RK29_AttachmentSet> m_aAttachmentSets;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentConfigs", category: "29th")]
-	ref array<ref RK29_AttachmentDef> m_aAttachments;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentConfigs", category: "29th")]
-	ref array<ref RK29_GarmentDef> m_aGarments;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aWeaponVersionConfigs", category: "29th")]
-	ref array<ref RK29_VersionFamily> m_aWeaponVersions;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAttachmentVersionConfigs", category: "29th")]
-	ref array<ref RK29_VersionFamily> m_aAttachmentVersions;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aGarmentVersionConfigs", category: "29th")]
-	ref array<ref RK29_VersionFamily> m_aGarmentVersions;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aOverrideConfigs", category: "29th")]
-	ref array<ref RK29_Override> m_aOverrides;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aTagConfigs", category: "29th")]
-	ref array<ref RK29_TagDef> m_aTagDefs;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
-	ref array<ref RK29_GearList> m_aGearLists;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
-	ref array<ref RK29_AttachmentRule> m_aAttachmentRules;
-
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aFitRuleConfigs", category: "29th")]
-	ref array<ref RK29_GearRule> m_aGearRules;
-
-	//============================================================================================
-	// ID indices, built on first ask and never invalidated. Lazy is safe only because
-	// RK29_KitManager.LoadSetup finishes every catalog merge before any Find is asked and assigns
-	// a fresh RK29_KitSetup each call; nothing else appends to the runtime lists. First match wins
-	// - a duplicate id is ignored, not overwritten. Values are weak; the ref arrays above own them.
-	//============================================================================================
-
-	protected ref map<string, RK29_ChoiceGroup> m_mChoiceGroupIndex;
-	protected ref map<string, RK29_Override> m_mOverrideIndex;
-	protected ref map<string, RK29_AttachmentDef> m_mAttachmentIndex;
+	// worked out on first ask
 	protected ref map<string, RK29_AttachmentDef> m_mAttachmentByPrefab;
-	protected ref map<string, RK29_GarmentDef> m_mGarmentIndex;
+	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();    // parts guns come with that no catalog lists
 	protected ref array<string> m_aOffAtStart;
-	// parts read off guns, which no catalog lists; these own their values
-	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
-	protected ref map<string, RK29_SideKit> m_mKitsByName;
-	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
-	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
-	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
-	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
-	protected ref map<string, RK29_MagazineGroup> m_mMagazineGroupIndex;
-	protected ref map<string, RK29_Magazine> m_mMagazineIndex;
 	protected ref RK29_FitRuleIndex m_FitRules;
 	protected ref map<string, ref RK29_GunNames> m_mGunNames = new map<string, ref RK29_GunNames>();
 
@@ -445,60 +443,9 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_ChoiceGroup FindChoiceGroup(string id)
-	{
-		if (id == "" || !m_aChoiceGroups)
-			return null;
-
-		if (!m_mChoiceGroupIndex)
-		{
-			m_mChoiceGroupIndex = new map<string, RK29_ChoiceGroup>();
-			foreach (RK29_ChoiceGroup g : m_aChoiceGroups)
-			{
-				if (g && !m_mChoiceGroupIndex.Contains(g.m_sId))
-					m_mChoiceGroupIndex.Set(g.m_sId, g);
-			}
-		}
-
-		return m_mChoiceGroupIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_Override FindOverride(string id)
-	{
-		if (id == "" || !m_aOverrides)
-			return null;
-
-		if (!m_mOverrideIndex)
-		{
-			m_mOverrideIndex = new map<string, RK29_Override>();
-			foreach (RK29_Override p : m_aOverrides)
-			{
-				if (p && !m_mOverrideIndex.Contains(p.m_sId))
-					m_mOverrideIndex.Set(p.m_sId, p);
-			}
-		}
-
-		return m_mOverrideIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	RK29_AttachmentDef FindAttachmentDef(string id)
 	{
-		if (id == "" || !m_aAttachments)
-			return null;
-
-		if (!m_mAttachmentIndex)
-		{
-			m_mAttachmentIndex = new map<string, RK29_AttachmentDef>();
-			foreach (RK29_AttachmentDef def : m_aAttachments)
-			{
-				if (def && !m_mAttachmentIndex.Contains(def.m_sId))
-					m_mAttachmentIndex.Set(def.m_sId, def);
-			}
-		}
-
-		RK29_AttachmentDef found = m_mAttachmentIndex.Get(id);
+		RK29_AttachmentDef found = m_Attachments.Find(id);
 		if (found)
 			return found;
 		return m_mStandardParts.Get(id);
@@ -507,15 +454,15 @@ class RK29_KitSetup
 	//------------------------------------------------------------------------------------------------
 	RK29_AttachmentDef FindAttachmentByPrefab(ResourceName prefab)
 	{
-		if (prefab == ResourceName.Empty || !m_aAttachments)
+		if (prefab == ResourceName.Empty)
 			return null;
 
 		if (!m_mAttachmentByPrefab)
 		{
 			m_mAttachmentByPrefab = new map<string, RK29_AttachmentDef>();
-			foreach (RK29_AttachmentDef def : m_aAttachments)
+			foreach (RK29_AttachmentDef def : m_Attachments.m_aAll)
 			{
-				if (!def || def.m_sPrefab == ResourceName.Empty)
+				if (def.m_sPrefab == ResourceName.Empty)
 					continue;
 				string key = RK29_Prefabs.PrefabKey(def.m_sPrefab);
 				if (!m_mAttachmentByPrefab.Contains(key))
@@ -532,13 +479,10 @@ class RK29_KitSetup
 		if (!m_aOffAtStart)
 		{
 			m_aOffAtStart = {};
-			if (m_aTagDefs)
+			foreach (RK29_TagDef def : m_Tags.m_aAll)
 			{
-				foreach (RK29_TagDef def : m_aTagDefs)
-				{
-					if (def && def.m_bOffAtStart)
-						RK29_KitTags.Expand(this, def.m_sId, m_aOffAtStart);
-				}
+				if (def.m_bOffAtStart)
+					RK29_KitTags.Expand(this, def.m_sId, m_aOffAtStart);
 			}
 		}
 		return m_aOffAtStart;
@@ -563,34 +507,11 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! No empty-name guard: a kit authored with no kit name is findable by "".
-	RK29_SideKit FindKit(string kitName)
-	{
-		if (!m_aKits)
-			return null;
-
-		if (!m_mKitsByName)
-		{
-			m_mKitsByName = new map<string, RK29_SideKit>();
-			foreach (RK29_SideKit c : m_aKits)
-			{
-				if (c && !m_mKitsByName.Contains(c.m_sKitName))
-					m_mKitsByName.Set(c.m_sKitName, c);
-			}
-		}
-
-		return m_mKitsByName.Get(kitName);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	array<RK29_SideKit> KitsAsPlayed()
 	{
 		array<RK29_SideKit> played = {};
-		foreach (RK29_SideKit sideKit : m_aKits)
-		{
-			if (sideKit)
-				played.InsertAll(sideKit.AsPlayed());
-		}
+		foreach (RK29_SideKit sideKit : m_Kits.m_aAll)
+			played.InsertAll(sideKit.AsPlayed());
 		return played;
 	}
 
@@ -598,33 +519,33 @@ class RK29_KitSetup
 	//! The side's configured starting kit, "" when that side declared no role or has no kit of it.
 	string DefaultKitName(string factionKey)
 	{
-		if (!m_aKits)
-			return "";
-		foreach (RK29_SideKit c : m_aKits)
+		foreach (RK29_SideKit sideKit : m_Kits.m_aAll)
 		{
-			if (!c || c.m_sSideFactionKey != factionKey || c.m_sSideDefaultRole == "")
+			if (sideKit.FactionKey() != factionKey || sideKit.m_Side.m_sDefaultRole == "")
 				continue;
-			if (RK29_KitTags.RoleOf(c) == c.m_sSideDefaultRole)
-				return c.m_sKitName;
+			if (sideKit.Role() == sideKit.m_Side.m_sDefaultRole)
+				return sideKit.m_sKitName;
 		}
 		return "";
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_MagazineList FindMagazineList(string id)
+	//! The body this side spawns before its kit is on it - vanilla's BaseLoadout, dressed as a plain
+	//! soldier so a dedicated server's delay does not show a naked one.
+	ResourceName SideBody(string factionKey)
 	{
-		foreach (RK29_MagazineList shared : m_aMagazineLists)
+		foreach (RK29_SideSetup side : m_Sides.m_aAll)
 		{
-			if (shared.m_sId == id)
-				return shared;
+			if (side.m_sFactionKey == factionKey && side.m_sBodyPrefab != ResourceName.Empty)
+				return side.m_sBodyPrefab;
 		}
-		return null;
+		return ResourceName.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	RK29_MagazineList SharedListOf(string groupId)
 	{
-		foreach (RK29_MagazineList shared : m_aMagazineLists)
+		foreach (RK29_MagazineList shared : m_MagazineLists.m_aAll)
 		{
 			if (shared.m_aGroups && shared.m_aGroups.Contains(groupId))
 				return shared;
@@ -635,7 +556,7 @@ class RK29_KitSetup
 	//------------------------------------------------------------------------------------------------
 	void SpreadMagazines(string id, notnull array<string> outGroups)
 	{
-		RK29_MagazineList shared = FindMagazineList(id);
+		RK29_MagazineList shared = m_MagazineLists.Find(id);
 		if (!shared)
 			outGroups.Insert(id);
 		else if (shared.m_aGroups)
@@ -645,253 +566,17 @@ class RK29_KitSetup
 	//------------------------------------------------------------------------------------------------
 	void SpreadAttachments(string id, notnull array<string> outGroups)
 	{
-		foreach (RK29_AttachmentSetList shared : m_aAttachmentSetLists)
-		{
-			if (shared.m_sId != id)
-				continue;
-			if (shared.m_aGroups)
-				outGroups.InsertAll(shared.m_aGroups);
-			return;
-		}
-		outGroups.Insert(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_AttachmentSet FindAttachmentSet(string id)
-	{
-		foreach (RK29_AttachmentSet held : m_aAttachmentSets)
-		{
-			if (held.m_sId == id)
-				return held;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	array<string> MagazineGroupsOf(notnull RK29_SideKit sideKit, string gun)
-	{
-		if (!sideKit.m_mMagazineGroups)
-			sideKit.m_mMagazineGroups = new map<string, ref array<string>>();
-		if (sideKit.m_mMagazineGroups.Contains(gun))
-			return sideKit.m_mMagazineGroups.Get(gun);
-
-		array<string> named = {};
-		if (sideKit.m_aSideMagazines)
-		{
-			string role = RK29_KitTags.RoleOf(sideKit);
-			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
-			{
-				if (magazines)
-					magazines.AddFor(this, role, gun, named);
-			}
-		}
-
-		array<string> groups = {};
-		foreach (string id : named)
-		{
-			SpreadMagazines(id, groups);
-		}
-		sideKit.m_mMagazineGroups.Set(gun, groups);
-		return groups;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_MagazineGroup FindMagazineGroup(string id)
-	{
-		if (!m_mMagazineGroupIndex)
-		{
-			m_mMagazineGroupIndex = new map<string, RK29_MagazineGroup>();
-			foreach (RK29_MagazineGroup held : m_aMagazineGroups)
-			{
-				if (!m_mMagazineGroupIndex.Contains(held.m_sId))
-					m_mMagazineGroupIndex.Set(held.m_sId, held);
-			}
-		}
-
-		return m_mMagazineGroupIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_Magazine FindMagazine(string id)
-	{
-		if (!m_mMagazineIndex)
-		{
-			m_mMagazineIndex = new map<string, RK29_Magazine>();
-			foreach (RK29_Magazine held : m_aMagazines)
-			{
-				if (!m_mMagazineIndex.Contains(held.m_sId))
-					m_mMagazineIndex.Set(held.m_sId, held);
-			}
-		}
-
-		return m_mMagazineIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_AmmoRow FindAmmoRow(string id)
-	{
-		foreach (RK29_AmmoRow row : m_aAmmoRows)
-		{
-			if (row.m_sId == id)
-				return row;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_ItemType FindItemType(string id)
-	{
-		if (id == "" || !m_aItemTypes)
-			return null;
-
-		if (!m_mItemTypeIndex)
-		{
-			m_mItemTypeIndex = new map<string, RK29_ItemType>();
-			foreach (RK29_ItemType type : m_aItemTypes)
-			{
-				if (type && !m_mItemTypeIndex.Contains(type.m_sId))
-					m_mItemTypeIndex.Set(type.m_sId, type);
-			}
-		}
-
-		return m_mItemTypeIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_TagDef FindTagDef(string id)
-	{
-		if (id == "" || !m_aTagDefs)
-			return null;
-
-		if (!m_mTagDefIndex)
-		{
-			m_mTagDefIndex = new map<string, RK29_TagDef>();
-			foreach (RK29_TagDef def : m_aTagDefs)
-			{
-				if (def && !m_mTagDefIndex.Contains(def.m_sId))
-					m_mTagDefIndex.Set(def.m_sId, def);
-			}
-		}
-
-		return m_mTagDefIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The alias's own type, "" for an alias that is not there or states none.
-	string ResolveAliasType(string alias)
-	{
-		RK29_ItemAlias a = FindAlias(alias);
-		if (!a)
-			return "";
-		return a.m_sType;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Authored m_bCargoOnly, or false for an alias that is not there.
-	bool ResolveAliasCargoOnly(string alias)
-	{
-		RK29_ItemAlias a = FindAlias(alias);
-		return a && a.m_bCargoOnly;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_ItemAlias FindAlias(string alias)
-	{
-		if (!m_aAliases)
-			return null;
-
-		if (!m_mAliasIndex)
-		{
-			m_mAliasIndex = new map<string, RK29_ItemAlias>();
-			foreach (RK29_ItemAlias a : m_aAliases)
-			{
-				if (a && !m_mAliasIndex.Contains(a.m_sAlias))
-					m_mAliasIndex.Set(a.m_sAlias, a);
-			}
-		}
-
-		return m_mAliasIndex.Get(alias);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Alias -> prefab for a faction, falling back to an entry that names no faction.
-	//! Empty result = unresolved (caller logs).
-	ResourceName ResolveAlias(string alias, string factionKey)
-	{
-		RK29_ItemAlias a = FindAlias(alias);
-		if (!a || !a.m_aPerFaction)
-			return ResourceName.Empty;
-
-		// An exact faction entry wins wherever it sits; an entry naming no faction is the fallback,
-		// so a third faction inherits everything that is genuinely the same.
-		ResourceName factionless;
-		foreach (RK29_ItemAliasEntry e : a.m_aPerFaction)
-		{
-			if (!e || e.m_sPrefab == ResourceName.Empty)
-				continue;
-			if (NamesFaction(e.m_aFactionKeys, factionKey))
-				return e.m_sPrefab;
-			if (IsFactionless(e.m_aFactionKeys) && factionless == ResourceName.Empty)
-				factionless = e.m_sPrefab;
-		}
-		return factionless;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Exact naming only - an empty list is the fallback, not a match; see IsFactionless.
-	static bool NamesFaction(array<string> keys, string factionKey)
-	{
-		return keys && keys.Contains(factionKey);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool IsFactionless(array<string> keys)
-	{
-		return !keys || keys.IsEmpty();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_GarmentDef FindGarmentDef(string id)
-	{
-		if (id == "" || !m_aGarments)
-			return null;
-
-		if (!m_mGarmentIndex)
-		{
-			m_mGarmentIndex = new map<string, RK29_GarmentDef>();
-			foreach (RK29_GarmentDef def : m_aGarments)
-			{
-				if (def && !m_mGarmentIndex.Contains(def.m_sId))
-					m_mGarmentIndex.Set(def.m_sId, def);
-			}
-		}
-
-		return m_mGarmentIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_WeaponDef FindWeaponDef(string id)
-	{
-		if (id == "" || !m_aWeaponDefs)
-			return null;
-
-		if (!m_mWeaponDefIndex)
-		{
-			m_mWeaponDefIndex = new map<string, RK29_WeaponDef>();
-			foreach (RK29_WeaponDef def : m_aWeaponDefs)
-			{
-				if (def && !m_mWeaponDefIndex.Contains(def.m_sId))
-					m_mWeaponDefIndex.Set(def.m_sId, def);
-			}
-		}
-
-		return m_mWeaponDefIndex.Get(id);
+		RK29_AttachmentSetList shared = m_AttachmentSetLists.Find(id);
+		if (!shared)
+			outGroups.Insert(id);
+		else if (shared.m_aGroups)
+			outGroups.InsertAll(shared.m_aGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	ResourceName WeaponPrefab(string id)
 	{
-		RK29_WeaponDef def = FindWeaponDef(id);
+		RK29_WeaponDef def = m_Weapons.Find(id);
 		if (!def)
 		{
 			// Once, not Print: the menu runs this per weapon group on every pick
@@ -906,7 +591,7 @@ class RK29_KitSetup
 	//! The gun's own loader, or null for the standard loading steps (and for an ownerless group).
 	RK29_WeaponLoader LoaderOf(string weaponId)
 	{
-		RK29_WeaponDef def = FindWeaponDef(weaponId);
+		RK29_WeaponDef def = m_Weapons.Find(weaponId);
 		if (!def)
 			return null;
 		return def.m_Loader;
@@ -928,5 +613,15 @@ class RK29_KitSetup
 		if (place < 0)
 			place += ABOVE_GUNS;
 		return place;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An alias's prefab for a faction, empty when there is none.
+	ResourceName ResolveAlias(string alias, string factionKey)
+	{
+		RK29_ItemAlias found = m_Aliases.Find(alias);
+		if (!found)
+			return ResourceName.Empty;
+		return found.PrefabFor(factionKey);
 	}
 }

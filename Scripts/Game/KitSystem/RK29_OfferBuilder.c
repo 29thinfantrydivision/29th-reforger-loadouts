@@ -95,7 +95,7 @@ class RK29_OfferBuilder
 			made.m_sDisplayName = sideKit.m_Specialty.m_sDisplayName;
 			made.m_bEnabled = true;
 			made.m_Kit = sideKit;
-			g.m_aEntries.Insert(RK29_ResolvedEntry.Make(made, setup, sideKit.m_sSideFactionKey));
+			g.m_aEntries.Insert(RK29_ResolvedEntry.Make(made, setup, sideKit.FactionKey()));
 		}
 		return g;
 	}
@@ -201,7 +201,7 @@ class RK29_OfferBuilder
 	protected static void InsertCatalogGroup(notnull RK29_OfferContext ctx,
 		notnull array<ref RK29_ResolvedGroup> outGroups, string groupId, string namedBy)
 	{
-		RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(groupId);
+		RK29_ChoiceGroup def = ctx.m_Setup.m_ChoiceGroups.Find(groupId);
 		if (!def)
 		{
 			RK29_Log.Once(string.Format("[RK29] config ERROR - list '%1' named by %2 is not in any"

@@ -593,7 +593,7 @@ class RK29_MenuRowKit
 			if (!e || e.m_bBlocked)
 				continue;
 
-			string family = RK29_Versions.FamilyOf(setup, e);
+			string family = RK29_Versions.FamilyOf(e);
 			if (!families.Contains(family))
 				families.Insert(family);
 		}
@@ -622,13 +622,13 @@ class RK29_MenuRowKit
 		notnull array<RK29_ResolvedEntry> outVersions)
 	{
 		RK29_KitSetup setup = Setup();
-		string family = RK29_Versions.FamilyOf(setup, chosen);
+		string family = RK29_Versions.FamilyOf(chosen);
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
 			if (!e || (e.m_bBlocked && e != chosen))
 				continue;
 
-			if (RK29_Versions.FamilyOf(setup, e) == family)
+			if (RK29_Versions.FamilyOf(e) == family)
 				outVersions.Insert(e);
 		}
 	}
@@ -643,7 +643,7 @@ class RK29_MenuRowKit
 		if (e.m_bBlocked)
 			return 0;
 
-		if (RK29_Versions.IsMain(setup, e))
+		if (RK29_Versions.IsMain(e))
 			return 2;
 
 		return 1;
@@ -657,7 +657,7 @@ class RK29_MenuRowKit
 		array<RK29_ResolvedEntry> kept = {};
 		foreach (RK29_ResolvedEntry e : rows)
 		{
-			string family = RK29_Versions.FamilyOf(setup, e);
+			string family = RK29_Versions.FamilyOf(e);
 			int at;
 			if (!placed.Find(family, at))
 			{

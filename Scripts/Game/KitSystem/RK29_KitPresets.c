@@ -168,7 +168,7 @@ class RK29_KitPresetStorage
 		if (!setup)
 			return "";
 
-		RK29_SideKit sideKit = setup.FindKit(kitName);
+		RK29_SideKit sideKit = setup.m_Kits.Find(kitName);
 		foreach (RK29_KitPreset preset : m_aPresets)
 		{
 			if (preset && preset.m_sKitName == kitName && CanLoad(preset)
@@ -542,7 +542,7 @@ class RK29_KitPresetStorage
 		preset.m_sPicks = parts[2];
 		preset.m_sName = name;
 
-		RK29_SideKit sideKit = setup.FindKit(preset.m_sKitName);
+		RK29_SideKit sideKit = setup.m_Kits.Find(preset.m_sKitName);
 		if (preset.m_iFormat != V1_PICKS_FORMAT || !sideKit)
 		{
 			preset.m_sRaw = record;

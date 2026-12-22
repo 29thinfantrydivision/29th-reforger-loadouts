@@ -145,7 +145,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		notnull array<string> outIds, notnull array<string> outLabels)
 	{
 		array<string> contained = {};
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
 			if (!def || !def.m_aContains)
 				continue;
@@ -156,7 +156,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			}
 		}
 
-		foreach (RK29_TagDef root : setup.m_aTagDefs)
+		foreach (RK29_TagDef root : setup.m_Tags.m_aAll)
 		{
 			if (root && root.m_sId != "" && !contained.Contains(root.m_sId))
 				ListTag(setup, rules, root, "", showAll, switched, scopes, outIds, outLabels);
@@ -434,7 +434,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 
 		array<string> groups = {};
 		array<int> sizes = {};
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
 			if (!def || def.m_sId == "" || !IsGroup(def))
 				continue;
@@ -496,7 +496,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 			int same = FindSame(rules, lineOf, member, like);
 			if (same >= 0)
 				outMatches.Insert(same);
-			else if (like.m_eState == RK29_ETagState.DEFAULT && (headed || IsGroup(setup.FindTagDef(member)))
+			else if (like.m_eState == RK29_ETagState.DEFAULT && (headed || IsGroup(setup.m_Tags.Find(member)))
 				&& !rules.IsSwitchedIn(member, like.m_sFactionKey, like.m_sRole))
 				continue;
 			else if (!everywhere || RK29_KitTags.StateAtStart(setup, member) != like.m_eState)
@@ -813,7 +813,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		RK29_KitTags.Expand(setup, tag, reached);
 		foreach (string t : reached)
 		{
-			RK29_TagDef def = setup.FindTagDef(t);
+			RK29_TagDef def = setup.m_Tags.Find(t);
 			if (!def || !IsGroup(def))
 				outLeaves.Insert(t);
 		}
@@ -881,13 +881,13 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	protected static void CollectKitScopes(notnull RK29_KitSetup setup, notnull array<string> outSides,
 		notnull array<string> outRoles)
 	{
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (!sideKit)
 				continue;
 
-			string side = sideKit.m_sSideFactionKey;
-			string role = RK29_KitTags.RoleOf(sideKit);
+			string side = sideKit.FactionKey();
+			string role = sideKit.Role();
 			bool known = false;
 			foreach (int i, string seenSide : outSides)
 			{

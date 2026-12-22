@@ -9,7 +9,7 @@ class RK29_LintClothes
 		array<string> said = {};
 		array<string> ruleIds = {};
 		RK29_FitRuleIndex index = setup.FitRules();
-		foreach (RK29_GearRule gearRule : setup.m_aGearRules)
+		foreach (RK29_GearRule gearRule : setup.m_GearRules.m_aAll)
 		{
 			if (!gearRule)
 				continue;
@@ -28,7 +28,7 @@ class RK29_LintClothes
 				continue;
 			foreach (string garmentId : gearRule.m_aGear)
 			{
-				if (!setup.FindGarmentDef(garmentId))
+				if (!setup.m_Garments.Find(garmentId))
 					RK29_LintReport.Complain(string.Format("%1 names '%2', which is no garment", where, garmentId), said);
 			}
 		}
@@ -141,15 +141,15 @@ class RK29_LintClothes
 	static void ComplainIfSideClothesWrong(notnull RK29_KitSetup setup,
 		notnull RK29_SideKit sideKit, notnull array<string> outTypes, notnull array<string> said)
 	{
-		if (!sideKit.m_aSideClothes)
+		if (!sideKit.m_Side.m_aClothes)
 			return;
 
 		array<string> own = {};
-		foreach (RK29_SideClothes clothes : sideKit.m_aSideClothes)
+		foreach (RK29_SideClothes clothes : sideKit.m_Side.m_aClothes)
 		{
 			if (!clothes)
 				continue;
-			string place = string.Format("side '%1' clothes type '%2'", sideKit.m_sSideFactionKey,
+			string place = string.Format("side '%1' clothes type '%2'", sideKit.FactionKey(),
 				clothes.m_sType);
 			if (clothes.m_sType == "")
 				RK29_LintReport.Complain(place + " has no m_sType, so no slot can ask for it", said);
@@ -175,7 +175,7 @@ class RK29_LintClothes
 		{
 			if (id == RK29_EntryNone.ID && noneAllowed)
 				continue;
-			if (!setup.FindGarmentDef(id))
+			if (!setup.m_Garments.Find(id))
 				RK29_LintReport.Complain(string.Format("%1 names garment '%2', which is not in RK29_Garments.conf", place,
 					id), said);
 		}
@@ -304,7 +304,7 @@ class RK29_LintClothes
 				if (!worn)
 					RK29_LintReport.Complain(place + " names a garment in a list nobody wears - garment rows belong"
 						+ " in garment-attachment lists, what is worn in the roster's m_aClothes", said);
-				else if (!setup.FindGarmentDef(garment.m_sGarment))
+				else if (!setup.m_Garments.Find(garment.m_sGarment))
 					RK29_LintReport.Complain(string.Format("%1 names the garment '%2', which RK29_Garments.conf does"
 						+ " not have", place, garment.m_sGarment), said);
 

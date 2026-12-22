@@ -7,12 +7,14 @@ class RK29_GearDef
 
 	string m_sVersionOf;
 
+	RK29_GearDef m_Main;    // the gear m_sVersionOf names, null for a main one
+
 	string m_sVersionName;
 
 	string m_sVersionHeading;
 
 	//------------------------------------------------------------------------------------------------
-	string GearId()
+	string Id()
 	{
 		return "";
 	}
@@ -24,15 +26,22 @@ class RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	ResourceName Prefab()
 	{
-		return null;
+		return ResourceName.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	string AuthoredName()
 	{
 		return "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Every tag this gear brings to a row in list `g`, null for a row in no list.
+	void CollectTags(RK29_ResolvedGroup g, notnull array<string> outTags)
+	{
+		RK29_KitTags.AddAll(m_aTags, outTags);
 	}
 }
 
@@ -62,11 +71,17 @@ class RK29_VersionFamily
 
 	[Attribute(desc: "The other versions. The pick lists them in the list's own order, not this one. A version cannot have versions of its own", category: "29th")]
 	ref array<ref RK29_Version> m_aVersions;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sMain;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_VersionCatalog
+class RK29_VersionCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Version families of one kind of gear - guns in the weapon versions file, attachments in the attachment one, garments in the garment one", category: "29th")]
 	ref array<ref RK29_VersionFamily> m_aFamilies;
@@ -82,9 +97,9 @@ class RK29_Versions
 	{
 		switch (kind)
 		{
-			case "weapon":		return setup.FindWeaponDef(id);
+			case "weapon":		return setup.m_Weapons.Find(id);
 			case "attachment":	return setup.FindAttachmentDef(id);
-			case "garment":		return setup.FindGarmentDef(id);
+			case "garment":		return setup.m_Garments.Find(id);
 		}
 
 		return null;
@@ -93,9 +108,9 @@ class RK29_Versions
 	//------------------------------------------------------------------------------------------------
 	static void Stamp(notnull RK29_KitSetup setup)
 	{
-		StampKind(setup, setup.m_aWeaponVersions, "weapon");
-		StampKind(setup, setup.m_aAttachmentVersions, "attachment");
-		StampKind(setup, setup.m_aGarmentVersions, "garment");
+		StampKind(setup, setup.m_WeaponVersions.m_aAll, "weapon");
+		StampKind(setup, setup.m_AttachmentVersions.m_aAll, "attachment");
+		StampKind(setup, setup.m_GarmentVersions.m_aAll, "garment");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -130,64 +145,36 @@ class RK29_Versions
 					continue;
 
 				def.m_sVersionOf = family.m_sMain;
+				def.m_Main = main;
 				def.m_sVersionName = version.m_sName;
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_GearDef DefOf(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
+	static string FamilyOf(notnull RK29_ResolvedEntry e)
 	{
-		if (!setup)
-			return null;
-
-		RK29_EntryWeapon weapon = RK29_EntryWeapon.Cast(e.m_Def);
-		if (weapon)
-			return setup.FindWeaponDef(weapon.m_sWeapon);
-
-		if (RK29_EntryAttachment.Cast(e.m_Def))
-			return e.m_Attachment;
-
-		RK29_EntryGarment garment = RK29_EntryGarment.Cast(e.m_Def);
-		if (garment)
-			return setup.FindGarmentDef(garment.m_sGarment);
-
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static RK29_GearDef MainOf(notnull RK29_KitSetup setup, notnull RK29_GearDef def)
-	{
-		if (def.m_sVersionOf == "")
-			return def;
-
-		return def.FindOfKind(setup, def.m_sVersionOf);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static string FamilyOf(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
-	{
-		RK29_GearDef def = DefOf(setup, e);
+		RK29_GearDef def = e.m_Gear;
 		if (!def)
 			return "row:" + e.m_sId;
 
 		if (def.m_sVersionOf != "")
 			return def.GearKind() + ":" + def.m_sVersionOf;
 
-		return def.GearKind() + ":" + def.GearId();
+		return def.GearKind() + ":" + def.Id();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsMain(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
+	static bool IsMain(notnull RK29_ResolvedEntry e)
 	{
-		RK29_GearDef def = DefOf(setup, e);
+		RK29_GearDef def = e.m_Gear;
 		return def && def.m_sVersionOf == "";
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string NameOf(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
+	static string NameOf(notnull RK29_ResolvedEntry e)
 	{
-		RK29_GearDef def = DefOf(setup, e);
+		RK29_GearDef def = e.m_Gear;
 		if (!def)
 			return "";
 
@@ -195,12 +182,12 @@ class RK29_Versions
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string HeadingOf(RK29_KitSetup setup, notnull RK29_ResolvedEntry e)
+	static string HeadingOf(notnull RK29_ResolvedEntry e)
 	{
-		RK29_GearDef def = DefOf(setup, e);
-		RK29_GearDef main;
-		if (def)
-			main = MainOf(setup, def);
+		RK29_GearDef def = e.m_Gear;
+		RK29_GearDef main = def;
+		if (def && def.m_sVersionOf != "")
+			main = def.m_Main;
 
 		if (!main || main.m_sVersionHeading == "")
 			return DEFAULT_HEADING;

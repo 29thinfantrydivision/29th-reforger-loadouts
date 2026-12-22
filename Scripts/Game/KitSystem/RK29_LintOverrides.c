@@ -236,7 +236,7 @@ class RK29_LintOverrides
 							continue;
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_OfferPath.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
-						if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(adjGroup))
+						if (RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(adjGroup))
 							|| RK29_LintKit.IsGearSetVariantGroup(setup, sideKit, adjGroup))
 							RK29_LintReport.Complain(string.Format("kit '%1' adjusts '%2', but that list has no amounts to"
 								+ " change - its start and what it holds are changed in m_aContents",
@@ -249,7 +249,7 @@ class RK29_LintOverrides
 				{
 					foreach (string addId : p.m_aAddGroups)
 					{
-						if (addId == "" || setup.FindChoiceGroup(addId))
+						if (addId == "" || setup.m_ChoiceGroups.Find(addId))
 							continue;
 						RK29_LintReport.Complain(string.Format("kit '%1' override '%2' adds group"
 							+ " '%3', which is in no catalog", sideKit.m_sKitName, p.m_sId, addId), said);
@@ -444,16 +444,16 @@ class RK29_LintOverrides
 		array<string> said = {};
 		array<string> warned = {};
 		array<string> sides = {};
-		foreach (RK29_SideKit first : setup.m_aKits)
+		foreach (RK29_SideKit first : setup.m_Kits.m_aAll)
 		{
-			if (!first || !first.m_aSideOverrides || sides.Contains(first.m_sSideFactionKey))
+			if (!first || !first.m_Side.m_aOverrides || sides.Contains(first.FactionKey()))
 				continue;
-			sides.Insert(first.m_sSideFactionKey);
+			sides.Insert(first.FactionKey());
 
 			array<string> refs = {};
 			foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 			{
-				if (!sideKit || sideKit.m_sSideFactionKey != first.m_sSideFactionKey)
+				if (!sideKit || sideKit.FactionKey() != first.FactionKey())
 					continue;
 				RK29_KitComposition comp = sideKit.Composition();
 				if (comp)
@@ -461,8 +461,8 @@ class RK29_LintOverrides
 			}
 
 			array<RK29_Override> overrides = {};
-			RK29_OfferContext.CollectSteps(first.m_aSideOverrides, setup, overrides);
-			string place = "side '" + first.m_sSideFactionKey + "'";
+			RK29_OfferContext.CollectSteps(first.m_Side.m_aOverrides, setup, overrides);
+			string place = "side '" + first.FactionKey() + "'";
 			array<string> claimed = {};
 			foreach (RK29_Override step : overrides)
 			{
@@ -618,7 +618,7 @@ class RK29_LintOverrides
 		}
 
 		// Empty is the removal form, and is how "this weapon takes irons" is authored
-		if (sub.m_sReplaceWith != "" && !setup.FindChoiceGroup(sub.m_sReplaceWith))
+		if (sub.m_sReplaceWith != "" && !setup.m_ChoiceGroups.Find(sub.m_sReplaceWith))
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2' with '%3',"
 				+ " which is not in any catalog",
 				place, sub.m_sTarget, sub.m_sReplaceWith), said);

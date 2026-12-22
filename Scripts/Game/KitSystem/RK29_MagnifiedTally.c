@@ -20,7 +20,7 @@ class RK29_MagnifiedTally
 	//! outOffered says whether the kit offered anything to count at all, and EVERY caller that
 	//! keeps the answer must gate on it. False marks a nothing-to-count zero - no kit, no setup,
 	//! or an empty offer - which no cache may keep: an empty offer is also what a kit whose
-	//! composition failed to LOAD answers with, and RK29_KitCompose.LoadComposition caches
+	//! composition failed to LOAD answers with, and RK29_ConfigLoader.LoadComposition caches
 	//! successes only, so every other reader of that kit retries and would see a later success
 	//! while a frozen zero outlived the failure. True with a zero count is the honest "this kit
 	//! seats no magnified glass" and is kept like any other answer.

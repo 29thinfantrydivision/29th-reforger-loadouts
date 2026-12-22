@@ -184,7 +184,7 @@ class RK29_KitLastUsedStore
 			setup = mgr.Setup();
 		RK29_SideKit sideKit;
 		if (setup)
-			sideKit = setup.FindKit(kitName);
+			sideKit = setup.m_Kits.Find(kitName);
 
 		// no kit or setup is no answer, and no answer does not seed
 		outStatus = RK29_ELastUsedStatus.OUTDATED;

@@ -179,7 +179,7 @@ class RK29_GearSetOffer
 		if (refId == "")
 			return authored;
 
-		RK29_ItemGroup def = RK29_ItemGroup.Cast(ctx.m_Setup.FindChoiceGroup(refId));
+		RK29_ItemGroup def = RK29_ItemGroup.Cast(ctx.m_Setup.m_ChoiceGroups.Find(refId));
 		if (!def)
 			RK29_Log.Once(string.Format("[RK29] config ERROR - gear set '%1' names group '%2', which"
 				+ " is not an item group in any catalog", setId, refId), LogLevel.ERROR);

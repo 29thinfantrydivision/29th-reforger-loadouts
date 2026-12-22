@@ -16,7 +16,7 @@ class RK29_LintLists
 		array<ResourceName> seen = {};
 		int unloaded = 0;
 
-		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (!alias || !alias.m_aPerFaction)
 				continue;
@@ -27,7 +27,7 @@ class RK29_LintLists
 			}
 		}
 
-		foreach (RK29_Magazine magazine : setup.m_aMagazines)
+		foreach (RK29_Magazine magazine : setup.m_Magazines.m_aAll)
 		{
 			if (!magazine)
 				continue;
@@ -43,19 +43,19 @@ class RK29_LintLists
 			}
 		}
 
-		foreach (RK29_AttachmentDef adef : setup.m_aAttachments)
+		foreach (RK29_AttachmentDef adef : setup.m_Attachments.m_aAll)
 		{
 			if (adef)
 				unloaded += ReportIfUnloaded(adef.m_sPrefab, "attachment '" + adef.m_sId + "'", seen);
 		}
 
-		foreach (RK29_GarmentDef gdef : setup.m_aGarments)
+		foreach (RK29_GarmentDef gdef : setup.m_Garments.m_aAll)
 		{
 			if (gdef)
 				unloaded += ReportIfUnloaded(gdef.m_sPrefab, "garment '" + gdef.m_sId + "'", seen);
 		}
 
-		foreach (RK29_WeaponDef wdef : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef wdef : setup.m_Weapons.m_aAll)
 		{
 			if (wdef)
 				unloaded += ReportIfUnloaded(wdef.m_sPrefab, "weapon '" + wdef.m_sId + "'", seen);
@@ -184,7 +184,7 @@ class RK29_LintLists
 			ComplainIfStartWrong(g, where, said);
 		}
 
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
 		{
 			if (def && def.m_eType == RK29_EGunType.NONE)
 				RK29_LintReport.Complain("weapon '" + def.m_sId + "' has no m_eType, which says where it is listed", said);
@@ -230,7 +230,7 @@ class RK29_LintLists
 			return;
 		}
 
-		if (setup.FindChoiceGroup(RK29_KitSetup.GUN_SECTIONS))
+		if (setup.m_ChoiceGroups.Find(RK29_KitSetup.GUN_SECTIONS))
 			RK29_LintReport.Complain("a list has the id '" + RK29_KitSetup.GUN_SECTIONS
 				+ "', which m_aSectionOrder uses for the gun tiles", said);
 
@@ -365,10 +365,10 @@ class RK29_LintLists
 		notnull array<string> inlineWhere)
 	{
 		array<string> known = {};
-		foreach (RK29_SideKit c : setup.m_aKits)
+		foreach (RK29_SideKit c : setup.m_Kits.m_aAll)
 		{
-			if (c && c.m_sSideFactionKey != "" && !known.Contains(c.m_sSideFactionKey))
-				known.Insert(c.m_sSideFactionKey);
+			if (c && c.FactionKey() != "" && !known.Contains(c.FactionKey()))
+				known.Insert(c.FactionKey());
 		}
 		if (known.IsEmpty())
 			return;
@@ -382,7 +382,7 @@ class RK29_LintLists
 			ComplainIfUnknownFaction(g, known, where, said);
 		}
 
-		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (!alias || !alias.m_aPerFaction)
 				continue;
@@ -507,8 +507,8 @@ class RK29_LintLists
 					sides = {};
 					outSides.Set(groupId, sides);
 				}
-				if (!sides.Contains(sideKit.m_sSideFactionKey))
-					sides.Insert(sideKit.m_sSideFactionKey);
+				if (!sides.Contains(sideKit.FactionKey()))
+					sides.Insert(sideKit.FactionKey());
 			}
 		}
 	}
@@ -656,7 +656,7 @@ class RK29_LintLists
 	{
 		array<string> said = {};
 		array<string> seen = {};
-		foreach (RK29_ItemType type : setup.m_aItemTypes)
+		foreach (RK29_ItemType type : setup.m_ItemTypes.m_aAll)
 		{
 			if (type.m_sId == "" || seen.Contains(type.m_sId))
 				RK29_LintReport.Complain(string.Format("item type '%1' has no name, or one another"
@@ -667,13 +667,13 @@ class RK29_LintLists
 					type.m_sId), said);
 		}
 
-		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (alias.m_sType != "")
 				ComplainIfNoSuchType(setup, alias.m_sType, "item '" + alias.m_sAlias + "'", said);
 		}
 
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
 		{
 			if (def.IsDisposable())
 				ComplainIfNoSuchType(setup, def.m_sItemType, "weapon '" + def.m_sId + "'", said);
@@ -692,7 +692,7 @@ class RK29_LintLists
 	static void ComplainIfNoSuchType(notnull RK29_KitSetup setup, string typeId, string where,
 		notnull array<string> said)
 	{
-		if (!setup.FindItemType(typeId))
+		if (!setup.m_ItemTypes.Find(typeId))
 			RK29_LintReport.Complain(string.Format("%1 has the type '%2', which RK29_ItemTypes.conf"
 				+ " does not have", where, typeId), said);
 	}
@@ -728,7 +728,8 @@ class RK29_LintLists
 				RK29_LintReport.Complain(string.Format("%1 sets m_sType, which is only read beside"
 					+ " an m_sPrefab", rowWhere), said);
 
-			if (row.m_sAlias != "" && setup.ResolveAliasType(row.m_sAlias) == "")
+			RK29_ItemAlias carried = setup.m_Aliases.Find(row.m_sAlias);
+			if (row.m_sAlias != "" && (!carried || carried.m_sType == ""))
 				RK29_LintReport.Complain(string.Format("%1 carries item '%2', which has no m_sType",
 					rowWhere, row.m_sAlias), said);
 		}

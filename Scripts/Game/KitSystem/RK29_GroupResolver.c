@@ -58,7 +58,7 @@ class RK29_GroupResolver
 			return false;
 
 		array<string> tags = {};
-		RK29_KitTags.AttachmentTagsOf(def, g, tags);
+		def.CollectTags(g, tags);
 		return ctx.m_TagsOff.Withholds(tags);
 	}
 
@@ -87,7 +87,7 @@ class RK29_GroupResolver
 			return false;
 
 		bool listed = false;
-		foreach (RK29_ChoiceGroup def : ctx.m_Setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup def : ctx.m_Setup.m_ChoiceGroups.m_aAll)
 		{
 			RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(def);
 			if (!on || on.m_sSlot != slotOnGarment || !on.m_aEntries)

@@ -92,8 +92,6 @@ class RK29_KitManager
 	//! restore draws only slotIdx < 3.
 	protected static const int FIRST_THROWABLE_SLOT = 3;
 
-	static const ResourceName SETUP_CONF = "{AB29C0FFEEB20030}Configs/KitSystem/RK29_KitSetup.conf";
-
 	protected static ref RK29_KitManager s_Instance;
 
 	protected ref RK29_KitSetup m_Setup;
@@ -255,15 +253,26 @@ class RK29_KitManager
 	//------------------------------------------------------------------------------------------------
 	protected void Init(notnull array<ref SCR_BasePlayerLoadout> loadouts)
 	{
-		// Before LoadSetup: a cache that outlived the world would compose last session's files,
-		// and the boot lint LoadSetup runs would then report on them
-		RK29_KitCompose.ClearCaches();
+		// first: a cache that outlived the world would hand out last session's files
+		RK29_ConfigLoader.ClearCaches();
+		RK29_Prefabs.ClearCaches();
+		RK29_GunFacts.ClearCaches();
+		RK29_MagazineFacts.ClearCaches();
+		RK29_GarmentFacts.ClearCaches();
+		RK29_ZoomRange.ClearCaches();
 		RK29_KitApply.ClearCaches();
 		RK29_Log.ForgetOnce();
 		RK29_OfferCache.ForgetOffers();
 		RK29_ItemNames.ClearCache();
 
-		LoadSetup();
+		m_Setup = RK29_ConfigLoader.Load();
+		RK29_Log.s_bVerbose = m_Setup.m_bVerboseLogging;
+		if (RK29_Log.s_bVerbose)
+			Print("[RK29] verbose apply trace ENABLED - turn m_bVerboseLogging off before a live session", LogLevel.WARNING);
+
+		// the config sweeps are for whoever can act on them - the host's log, Workbench included
+		if (Replication.IsServer())
+			RK29_KitLint.Run(m_Setup);
 
 		foreach (int i, SCR_BasePlayerLoadout loadout : loadouts)
 		{
@@ -291,12 +300,12 @@ class RK29_KitManager
 
 		// Pass 2: kits with no loadout entry of their own. A deploy-menu row is how a kit gets
 		// spawned, not what makes it exist; every reader resolves through m_aIndexToKit.
-		foreach (RK29_SideKit pickerKit : m_Setup.m_aKits)
+		foreach (RK29_SideKit pickerKit : m_Setup.m_Kits.m_aAll)
 		{
 			if (!pickerKit || pickerKit.m_sKitName == "" || m_mKits.Contains(pickerKit.m_sKitName))
 				continue;
 
-			ResourceName body = pickerKit.BodyPrefab();
+			ResourceName body = pickerKit.m_Side.m_sBodyPrefab;
 			if (body == ResourceName.Empty)
 			{
 				Print(string.Format("[RK29] config ERROR - kit '%1' has no loadout entry and"
@@ -305,7 +314,7 @@ class RK29_KitManager
 				continue;
 			}
 
-			RK29_KitStruct standalone = BuildKit(pickerKit.m_sKitName, pickerKit.m_sSideFactionKey, body);
+			RK29_KitStruct standalone = BuildKit(pickerKit.m_sKitName, pickerKit.FactionKey(), body);
 			if (!standalone)
 				continue;
 
@@ -323,453 +332,6 @@ class RK29_KitManager
 		}
 
 		RK29_KitHud.Boot();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! One catalog .conf, instantiated, or null when the file is missing or unreadable.
-	protected Managed LoadCatalog(ResourceName res)
-	{
-		Resource loaded = Resource.Load(res);
-		if (!loaded.IsValid())
-			return null;
-
-		return BaseContainerTools.CreateInstanceFromContainer(loaded.GetResource().ToBaseContainer());
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every catalog of one kind, loaded and type-checked, with one warning per file that did not
-	//! answer - a missing file and a wrong root class both leave the merge nothing to read. The
-	//! array owns what it holds (array<ref Managed>); a plain one would let a fresh catalog die
-	//! first.
-	//! outSources, when asked for, is filled in lockstep with the returned list - an unreadable
-	//! source is in neither - so a caller can name the file a bad entry came from.
-	protected array<ref Managed> LoadCatalogs(array<ResourceName> sources, typename catalogType,
-		string label, array<ResourceName> outSources = null)
-	{
-		array<ref Managed> loaded = {};
-		if (!sources)
-			return loaded;
-
-		foreach (ResourceName res : sources)
-		{
-			Managed cat = LoadCatalog(res);
-			if (!cat || !cat.IsInherited(catalogType))
-			{
-				Print(string.Format("[RK29] %1 config missing/unreadable: %2",
-					label, res), LogLevel.WARNING);
-				continue;
-			}
-
-			loaded.Insert(cat);
-			if (outSources)
-				outSources.Insert(res);
-		}
-
-		return loaded;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void LoadSetup()
-	{
-		Resource res = Resource.Load(SETUP_CONF);
-		if (res.IsValid())
-			m_Setup = RK29_KitSetup.Cast(BaseContainerTools.CreateInstanceFromContainer(res.GetResource().ToBaseContainer()));
-
-		if (!m_Setup)
-		{
-			Print("[RK29] RK29_KitSetup.conf missing/unreadable - customization disabled, kits still counted", LogLevel.WARNING);
-			m_Setup = new RK29_KitSetup();
-		}
-
-		// every list the merge Inserts into must exist first; an unauthored array arrives null
-		if (!m_Setup.m_aKits)
-			m_Setup.m_aKits = {};
-		if (!m_Setup.m_aItemTypes)
-			m_Setup.m_aItemTypes = {};
-		if (!m_Setup.m_aAliases)
-			m_Setup.m_aAliases = {};
-		if (!m_Setup.m_aMagazineLists)
-			m_Setup.m_aMagazineLists = {};
-		if (!m_Setup.m_aMagazineGroups)
-			m_Setup.m_aMagazineGroups = {};
-		if (!m_Setup.m_aMagazines)
-			m_Setup.m_aMagazines = {};
-		if (!m_Setup.m_aAmmoRows)
-			m_Setup.m_aAmmoRows = {};
-		if (!m_Setup.m_aChoiceGroups)
-			m_Setup.m_aChoiceGroups = {};
-		if (!m_Setup.m_aAttachmentSetLists)
-			m_Setup.m_aAttachmentSetLists = {};
-		if (!m_Setup.m_aAttachmentSets)
-			m_Setup.m_aAttachmentSets = {};
-		if (!m_Setup.m_aAttachments)
-			m_Setup.m_aAttachments = {};
-		if (!m_Setup.m_aGarments)
-			m_Setup.m_aGarments = {};
-		if (!m_Setup.m_aWeaponVersions)
-			m_Setup.m_aWeaponVersions = {};
-		if (!m_Setup.m_aAttachmentVersions)
-			m_Setup.m_aAttachmentVersions = {};
-		if (!m_Setup.m_aGarmentVersions)
-			m_Setup.m_aGarmentVersions = {};
-		if (!m_Setup.m_aWeaponDefs)
-			m_Setup.m_aWeaponDefs = {};
-		if (!m_Setup.m_aOverrides)
-			m_Setup.m_aOverrides = {};
-		if (!m_Setup.m_aTagDefs)
-			m_Setup.m_aTagDefs = {};
-		if (!m_Setup.m_aGearLists)
-			m_Setup.m_aGearLists = {};
-		if (!m_Setup.m_aAttachmentRules)
-			m_Setup.m_aAttachmentRules = {};
-		if (!m_Setup.m_aGearRules)
-			m_Setup.m_aGearRules = {};
-
-		MergeCatalogs();
-
-		RK29_Log.s_bVerbose = m_Setup.m_bVerboseLogging;
-		if (RK29_Log.s_bVerbose)
-			Print("[RK29] verbose apply trace ENABLED - turn m_bVerboseLogging off before a live session", LogLevel.WARNING);
-
-		// the config sweeps are for whoever can act on them - the host's log, Workbench included
-		if (Replication.IsServer())
-			RK29_KitLint.Run(m_Setup);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Ten loops rather than one because Enforce cannot say "that field, of that type"
-	//! generically.
-	protected void MergeCatalogs()
-	{
-		array<ref Managed> catalogs = LoadCatalogs(m_Setup.m_aSideConfigs, RK29_SideSetup, "side");
-		array<ref Managed> sides = catalogs;
-		foreach (Managed sideRaw : catalogs)
-		{
-			RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
-			if (!side.m_aKits)
-				continue;
-			foreach (RK29_SideKit c : side.m_aKits)
-			{
-				if (!c)
-					continue;
-				// the flattened list loses which file a kit came from, and the second pass
-				// needs both
-				c.m_sSideFactionKey = side.m_sFactionKey;
-				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
-				c.m_sSideDefaultRole = side.m_sDefaultRole;
-				c.m_aSideOverrides = side.m_aOverrides;
-				c.m_aSideGuns = side.m_aGuns;
-				c.m_aSideClothes = side.m_aClothes;
-				c.m_aSideAttachments = side.m_aAttachments;
-				c.m_aSideMagazines = side.m_aMagazines;
-				c.m_aSideDefaultList = side.m_aDefaultList;
-				m_Setup.m_aKits.Insert(c);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aItemTypeConfigs, RK29_ItemTypeCatalog, "item type");
-		foreach (Managed typeRaw : catalogs)
-		{
-			RK29_ItemTypeCatalog tcat = RK29_ItemTypeCatalog.Cast(typeRaw);
-			if (!tcat.m_aItemTypes)
-				continue;
-			foreach (RK29_ItemType type : tcat.m_aItemTypes)
-			{
-				if (type)
-					m_Setup.m_aItemTypes.Insert(type);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aAliasConfigs, RK29_ItemAliasCatalog, "alias");
-		foreach (Managed aliasRaw : catalogs)
-		{
-			RK29_ItemAliasCatalog cat = RK29_ItemAliasCatalog.Cast(aliasRaw);
-			if (!cat.m_aAliases)
-				continue;
-			foreach (RK29_ItemAlias a : cat.m_aAliases)
-			{
-				if (a)
-					m_Setup.m_aAliases.Insert(a);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aMagazineConfigs, RK29_MagazineCatalog, "magazine");
-		foreach (Managed magRaw : catalogs)
-		{
-			RK29_MagazineCatalog mcat = RK29_MagazineCatalog.Cast(magRaw);
-			if (mcat.m_aSharedLists)
-			{
-				foreach (RK29_MagazineList magazineList : mcat.m_aSharedLists)
-				{
-					if (magazineList)
-						m_Setup.m_aMagazineLists.Insert(magazineList);
-				}
-			}
-			if (mcat.m_aMagazineGroups)
-			{
-				foreach (RK29_MagazineGroup magazineGroup : mcat.m_aMagazineGroups)
-				{
-					if (magazineGroup)
-						m_Setup.m_aMagazineGroups.Insert(magazineGroup);
-				}
-			}
-			if (!mcat.m_aMagazines)
-				continue;
-			foreach (RK29_Magazine magazine : mcat.m_aMagazines)
-			{
-				if (magazine)
-					m_Setup.m_aMagazines.Insert(magazine);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aAmmoLoadConfigs, RK29_AmmoLoadCatalog, "ammunition amount");
-		foreach (Managed loadRaw : catalogs)
-		{
-			RK29_AmmoLoadCatalog lcat = RK29_AmmoLoadCatalog.Cast(loadRaw);
-			if (!lcat.m_aAmmoRows)
-				continue;
-			foreach (RK29_AmmoRow row : lcat.m_aAmmoRows)
-			{
-				if (row)
-					m_Setup.m_aAmmoRows.Insert(row);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aWeaponConfigs, RK29_WeaponCatalog, "weapon");
-		foreach (Managed weaponRaw : catalogs)
-		{
-			RK29_WeaponCatalog wcat = RK29_WeaponCatalog.Cast(weaponRaw);
-			if (!wcat.m_aWeapons)
-				continue;
-			foreach (RK29_WeaponDef def : wcat.m_aWeapons)
-			{
-				if (def)
-					m_Setup.m_aWeaponDefs.Insert(def);
-			}
-		}
-
-		array<ResourceName> choiceSources = {};
-		catalogs = LoadCatalogs(m_Setup.m_aChoiceConfigs, RK29_ChoiceGroupCatalog, "choice group",
-			choiceSources);
-		foreach (int ci, Managed choiceRaw : catalogs)
-		{
-			RK29_ChoiceGroupCatalog ccat = RK29_ChoiceGroupCatalog.Cast(choiceRaw);
-			if (!ccat)
-				continue;
-			array<RK29_ChoiceGroup> groups = {};
-			ccat.Collect(groups);
-			foreach (RK29_ChoiceGroup g : groups)
-			{
-				// a *Ref is a gear set's way of naming a shared group. In a catalog it would insert an
-				// empty shell under no id at all, which FindChoiceGroup would then hand out in
-				// place of a real definition
-				string refId = g.RefId();
-				if (refId != "")
-				{
-					Print(string.Format("[RK29] config ERROR - choice catalog %1 states a"
-						+ " reference to '%2'; a catalog holds DEFINITIONS only, so the entry is"
-						+ " skipped. Write the id in the m_aItems of the kit that wants the list",
-						choiceSources[ci], refId), LogLevel.ERROR);
-					continue;
-				}
-				m_Setup.m_aChoiceGroups.Insert(g);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aOverrideConfigs, RK29_OverrideCatalog, "override");
-		foreach (Managed overrideRaw : catalogs)
-		{
-			RK29_OverrideCatalog pcat = RK29_OverrideCatalog.Cast(overrideRaw);
-			if (!pcat.m_aOverrides)
-				continue;
-			foreach (RK29_Override p : pcat.m_aOverrides)
-			{
-				if (p)
-					m_Setup.m_aOverrides.Insert(p);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aAttachmentConfigs, RK29_AttachmentCatalog, "attachment");
-		foreach (Managed attRaw : catalogs)
-		{
-			RK29_AttachmentCatalog acat = RK29_AttachmentCatalog.Cast(attRaw);
-			if (acat.m_aSharedLists)
-			{
-				foreach (RK29_AttachmentSetList setList : acat.m_aSharedLists)
-				{
-					if (setList)
-						m_Setup.m_aAttachmentSetLists.Insert(setList);
-				}
-			}
-			if (acat.m_aAttachmentGroups)
-			{
-				foreach (RK29_AttachmentSet given : acat.m_aAttachmentGroups)
-				{
-					if (given)
-						m_Setup.m_aAttachmentSets.Insert(given);
-				}
-			}
-			if (!acat.m_aAttachments)
-				continue;
-			foreach (RK29_AttachmentDef adef : acat.m_aAttachments)
-			{
-				if (adef)
-					m_Setup.m_aAttachments.Insert(adef);
-			}
-		}
-		FillAttachmentLists(sides);
-		FillGarmentLists(sides);
-
-		catalogs = LoadCatalogs(m_Setup.m_aGarmentConfigs, RK29_GarmentCatalog, "garment");
-		foreach (Managed garmentRaw : catalogs)
-		{
-			RK29_GarmentCatalog gcat = RK29_GarmentCatalog.Cast(garmentRaw);
-			if (!gcat.m_aGarments)
-				continue;
-			foreach (RK29_GarmentDef gdef : gcat.m_aGarments)
-			{
-				if (gdef)
-					m_Setup.m_aGarments.Insert(gdef);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aTagConfigs, RK29_TagCatalog, "tag");
-		foreach (Managed tagRaw : catalogs)
-		{
-			RK29_TagCatalog tagCat = RK29_TagCatalog.Cast(tagRaw);
-			if (!tagCat.m_aTags)
-				continue;
-			foreach (RK29_TagDef tagDef : tagCat.m_aTags)
-			{
-				if (tagDef)
-					tagDef.CollectInto(m_Setup.m_aTagDefs);
-			}
-		}
-
-		catalogs = LoadCatalogs(m_Setup.m_aFitRuleConfigs, RK29_FitRuleCatalog, "fit rule");
-		foreach (Managed fitRaw : catalogs)
-		{
-			RK29_FitRuleCatalog fitCat = RK29_FitRuleCatalog.Cast(fitRaw);
-			if (fitCat.m_aLists)
-			{
-				foreach (RK29_GearList gearList : fitCat.m_aLists)
-				{
-					if (gearList)
-						m_Setup.m_aGearLists.Insert(gearList);
-				}
-			}
-			if (fitCat.m_aAttachmentRules)
-			{
-				foreach (RK29_AttachmentRule attachmentRule : fitCat.m_aAttachmentRules)
-				{
-					if (attachmentRule)
-						m_Setup.m_aAttachmentRules.Insert(attachmentRule);
-				}
-			}
-			if (fitCat.m_aGearRules)
-			{
-				foreach (RK29_GearRule gearRule : fitCat.m_aGearRules)
-				{
-					if (gearRule)
-						m_Setup.m_aGearRules.Insert(gearRule);
-				}
-			}
-		}
-
-		MergeVersions(m_Setup.m_aWeaponVersionConfigs, m_Setup.m_aWeaponVersions, "weapon version");
-		MergeVersions(m_Setup.m_aAttachmentVersionConfigs, m_Setup.m_aAttachmentVersions,
-			"attachment version");
-		MergeVersions(m_Setup.m_aGarmentVersionConfigs, m_Setup.m_aGarmentVersions, "garment version");
-		RK29_Versions.Stamp(m_Setup);
-		BuildSlots();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! One row an attachment for all the sides that have it, in the order the catalog has the groups.
-	protected void FillAttachmentLists(notnull array<ref Managed> sides)
-	{
-		map<string, ref array<string>> sidesOfGroup = new map<string, ref array<string>>();
-		foreach (Managed sideRaw : sides)
-		{
-			RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
-			if (!side || !side.m_aAttachments)
-				continue;
-
-			array<string> groups = {};
-			foreach (string id : side.m_aAttachments)
-				m_Setup.SpreadAttachments(id, groups);
-			foreach (string groupId : groups)
-			{
-				array<string> having = sidesOfGroup.Get(groupId);
-				if (!having)
-				{
-					having = {};
-					sidesOfGroup.Set(groupId, having);
-				}
-				if (!having.Contains(side.m_sFactionKey))
-					having.Insert(side.m_sFactionKey);
-			}
-		}
-
-		foreach (RK29_AttachmentSet given : m_Setup.m_aAttachmentSets)
-		{
-			RK29_AttachmentGroup list = RK29_AttachmentGroup.Cast(m_Setup.FindChoiceGroup(given.m_sList));
-			array<string> factionKeys = sidesOfGroup.Get(given.m_sId);
-			if (list && factionKeys && given.m_aAttachments)
-				list.AddForSides(factionKeys, given.m_aAttachments);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void FillGarmentLists(notnull array<ref Managed> sides)
-	{
-		foreach (RK29_ChoiceGroup g : m_Setup.m_aChoiceGroups)
-		{
-			RK29_GarmentAttachmentGroup list = RK29_GarmentAttachmentGroup.Cast(g);
-			if (!list)
-				continue;
-
-			foreach (Managed sideRaw : sides)
-			{
-				RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
-				if (side && side.m_aClothes)
-					list.AddFromSide(side.m_sFactionKey, side.m_aClothes);
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void BuildSlots()
-	{
-		foreach (RK29_SideKit sideKit : m_Setup.m_aKits)
-		{
-			sideKit.BuildSpecialties();
-			foreach (RK29_SideKit played : sideKit.AsPlayed())
-			{
-				RK29_KitComposition comp = played.Composition();
-				if (comp)
-					comp.BuildSlots(played);
-			}
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void MergeVersions(array<ResourceName> sources, notnull array<ref RK29_VersionFamily> into,
-		string label)
-	{
-		array<ref Managed> catalogs = LoadCatalogs(sources, RK29_VersionCatalog, label);
-		foreach (Managed versionRaw : catalogs)
-		{
-			RK29_VersionCatalog versionCat = RK29_VersionCatalog.Cast(versionRaw);
-			if (!versionCat.m_aFamilies)
-				continue;
-
-			foreach (RK29_VersionFamily family : versionCat.m_aFamilies)
-			{
-				if (family)
-					into.Insert(family);
-			}
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -824,7 +386,7 @@ class RK29_KitManager
 			return;
 		}
 
-		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		RK29_SideKit sideKit = m_Setup.m_Kits.Find(kitName);
 
 		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(body);
@@ -1044,40 +606,24 @@ class RK29_KitManager
 
 		// a kit with a composition composes from config; a kit with none (a deploy-only row) is
 		// identity alone - nothing dresses from it
-		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		RK29_SideKit sideKit = m_Setup.m_Kits.Find(kitName);
 		if (!sideKit || sideKit.m_sComposition == ResourceName.Empty)
 			return kit;
 
-		RK29_KitStruct composed = RK29_KitCompose.Compose(sideKit, kit);
-		if (!composed)
+		if (!RK29_KitCompose.Compose(sideKit, kit))
 			return kit;
 
 		// the base is what the choice groups lay over; m_mKits keeps a separate copy resolved to
 		// its defaults, so no reader can reach in and edit the shared base
-		m_mKitsBase.Set(kitName, composed);
+		m_mKitsBase.Set(kitName, kit);
 
 		// choice groups at their defaults, so every m_mKits reader sees what a choiceless request
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
 		RK29_KitOffer offer = OfferFor(kitName, null);
 		if (Replication.IsServer())
 			RK29_LintClothes.VerifyWornStarts(sideKit, m_Setup);
-		RK29_ResolvedKit resolved = RK29_KitIssue.Resolve(composed, offer);
+		RK29_ResolvedKit resolved = RK29_KitIssue.Resolve(kit, offer);
 		return resolved.m_Kit;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The base body this side spawns - vanilla's BaseLoadout, dressed as a plain soldier so a
-	//! dedicated server's apply delay does not show a naked one. Config strips and re-dresses it.
-	ResourceName SideBody(string factionKey)
-	{
-		if (!m_Setup || !m_Setup.m_aKits)
-			return ResourceName.Empty;
-		foreach (RK29_SideKit c : m_Setup.m_aKits)
-		{
-			if (c && c.m_sSideFactionKey == factionKey && c.m_sSideBodyPrefab != ResourceName.Empty)
-				return c.m_sSideBodyPrefab;
-		}
-		return ResourceName.Empty;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1557,7 +1103,7 @@ class RK29_KitManager
 	//! Null for a kit no roster holds.
 	protected RK29_KitOffer OfferFor(string kitName, array<ref RK29_ChoicePick> picks)
 	{
-		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		RK29_SideKit sideKit = m_Setup.m_Kits.Find(kitName);
 		if (!sideKit)
 			return null;
 		return RK29_OfferBuilder.Build(sideKit, m_Setup, picks);
@@ -2047,7 +1593,7 @@ class RK29_KitManager
 	//! a miss with picks is the one case that still pays for an offer build.
 	protected int MagnifiedFor_S(int playerId, string kitName)
 	{
-		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		RK29_SideKit sideKit = m_Setup.m_Kits.Find(kitName);
 		if (!sideKit)
 			return 0;
 
@@ -2080,7 +1626,7 @@ class RK29_KitManager
 	//! wrong number on every screen in the briefing and nothing else in this mod would notice.
 	protected int VerifyMagnifiedFor_S(int playerId, string kitName)
 	{
-		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		RK29_SideKit sideKit = m_Setup.m_Kits.Find(kitName);
 		if (!sideKit)
 			return 0;
 
@@ -2233,7 +1779,7 @@ class RK29_KitManager
 			RK29_KitStruct kit = m_mKits.Get(kitName);
 			if (!kit || kit.m_sFactionKey != factionKey)
 				continue;
-			if (!m_Setup || !m_Setup.FindKit(kitName))
+			if (!m_Setup || !m_Setup.m_Kits.Find(kitName))
 				continue;
 			outKitNames.Insert(kitName);
 		}

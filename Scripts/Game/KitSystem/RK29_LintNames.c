@@ -11,7 +11,7 @@ class RK29_LintNames
 	{
 		array<string> said = {};
 		array<string> seen = {};
-		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
 		{
 			if (!def)
 				continue;
@@ -50,27 +50,27 @@ class RK29_LintNames
 		}
 
 		array<string> carried = {};
-		foreach (RK29_WeaponDef weapon : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef weapon : setup.m_Weapons.m_aAll)
 		{
 			if (weapon)
 				ComplainIfUnknownTags(setup, weapon.m_aTags, "gun '" + weapon.m_sId + "'", carried, said);
 		}
-		foreach (RK29_AttachmentDef att : setup.m_aAttachments)
+		foreach (RK29_AttachmentDef att : setup.m_Attachments.m_aAll)
 		{
 			if (att)
 				ComplainIfUnknownTags(setup, att.m_aTags, "attachment '" + att.m_sId + "'", carried, said);
 		}
-		foreach (RK29_GarmentDef garment : setup.m_aGarments)
+		foreach (RK29_GarmentDef garment : setup.m_Garments.m_aAll)
 		{
 			if (garment)
 				ComplainIfUnknownTags(setup, garment.m_aTags, "garment '" + garment.m_sId + "'", carried, said);
 		}
-		foreach (RK29_ItemAlias alias : setup.m_aAliases)
+		foreach (RK29_ItemAlias alias : setup.m_Aliases.m_aAll)
 		{
 			if (alias)
 				ComplainIfUnknownTags(setup, alias.m_aTags, "item '" + alias.m_sAlias + "'", carried, said);
 		}
-		foreach (RK29_Magazine magazine : setup.m_aMagazines)
+		foreach (RK29_Magazine magazine : setup.m_Magazines.m_aAll)
 		{
 			if (magazine)
 				ComplainIfUnknownTags(setup, magazine.m_aTags, "magazine '" + magazine.m_sId + "'",
@@ -84,7 +84,7 @@ class RK29_LintNames
 			ComplainIfRowTagsUnknown(setup, g, where, carried, said);
 		}
 
-		foreach (RK29_TagDef unused : setup.m_aTagDefs)
+		foreach (RK29_TagDef unused : setup.m_Tags.m_aAll)
 		{
 			if (!unused || carried.Contains(unused.m_sId) || RK29_KitTags.IsBuiltIn(setup, unused.m_sId))
 				continue;
@@ -95,11 +95,11 @@ class RK29_LintNames
 					+ " does nothing", unused.m_sId), said);
 		}
 
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (!sideKit || sideKit.m_sComposition == ResourceName.Empty)
 				continue;
-			string role = RK29_KitTags.RoleOf(sideKit);
+			string role = sideKit.Role();
 			if (role == "")
 				RK29_LintReport.Complain(string.Format("kit '%1' has no m_sRole, so no tag switch for a role"
 					+ " reaches it", sideKit.m_sKitName), said);
@@ -160,7 +160,7 @@ class RK29_LintNames
 		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (sideKit)
 				RK29_LintReport.ComplainIfReserved("kit name", sideKit.m_sKitName, "|", "roster", said);
@@ -205,9 +205,9 @@ class RK29_LintNames
 	static void VerifyVersions(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		VerifyVersionFamilies(setup, setup.m_aWeaponVersions, "weapon", said);
-		VerifyVersionFamilies(setup, setup.m_aAttachmentVersions, "attachment", said);
-		VerifyVersionFamilies(setup, setup.m_aGarmentVersions, "garment", said);
+		VerifyVersionFamilies(setup, setup.m_WeaponVersions.m_aAll, "weapon", said);
+		VerifyVersionFamilies(setup, setup.m_AttachmentVersions.m_aAll, "attachment", said);
+		VerifyVersionFamilies(setup, setup.m_GarmentVersions.m_aAll, "garment", said);
 	}
 
 	//------------------------------------------------------------------------------------------------

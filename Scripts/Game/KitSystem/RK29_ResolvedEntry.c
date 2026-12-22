@@ -16,7 +16,8 @@ class RK29_ResolvedEntry
 	bool m_bDefault;
 	ref RK29_ChoiceEntryBase m_Def;
 	ResourceName m_sPrefab;             // what it issues to this side, empty where nothing states it
-	RK29_AttachmentDef m_Attachment;    // the catalog's entry for it, null for anything but an attachment
+	RK29_GearDef m_Gear;                // the catalog gear it hands out, null for a row that names none
+	RK29_AttachmentDef m_Attachment;    // the same when that is an attachment, else null
 	int m_iMin;
 	int m_iDefault;
 	//! -1 = uncapped. Only ITEM entries copy a cap.
@@ -50,16 +51,9 @@ class RK29_ResolvedEntry
 		RK29_ResolvedEntry e = new RK29_ResolvedEntry();
 		e.m_sId = def.Id();
 		e.m_Def = def;
+		e.m_Gear = def.Gear(setup);
+		e.m_Attachment = RK29_AttachmentDef.Cast(e.m_Gear);
 		e.m_sPrefab = def.PrefabFor(setup, factionKey);
-
-		RK29_EntryAttachment attachment = RK29_EntryAttachment.Cast(def);
-		if (attachment)
-		{
-			string attachmentId = attachment.m_sAttachment;
-			if (attachmentId == "")
-				attachmentId = e.m_sId;
-			e.m_Attachment = setup.FindAttachmentDef(attachmentId);
-		}
 
 		RK29_SlotGarment worn = RK29_SlotGarment.Cast(def);
 		if (worn)

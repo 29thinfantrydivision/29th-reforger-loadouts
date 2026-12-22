@@ -63,7 +63,7 @@ class RK29_ChamberOrders
 			if (coveredSlots.Contains(slot))
 				continue;
 
-			RK29_WeaponDef gun = setup.FindWeaponDef(weaponId);
+			RK29_WeaponDef gun = setup.m_Weapons.Find(weaponId);
 			if (gun && gun.IsDisposable())
 				continue;
 

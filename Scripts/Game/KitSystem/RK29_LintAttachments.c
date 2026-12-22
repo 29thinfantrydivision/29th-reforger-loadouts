@@ -11,7 +11,7 @@ class RK29_LintAttachments
 		RK29_FitRuleIndex index = setup.FitRules();
 
 		array<string> listIds = {};
-		foreach (RK29_GearList list : setup.m_aGearLists)
+		foreach (RK29_GearList list : setup.m_GearLists.m_aAll)
 		{
 			if (!list)
 				continue;
@@ -27,7 +27,7 @@ class RK29_LintAttachments
 		}
 
 		array<string> ruleIds = {};
-		foreach (RK29_AttachmentRule attachmentRule : setup.m_aAttachmentRules)
+		foreach (RK29_AttachmentRule attachmentRule : setup.m_AttachmentRules.m_aAll)
 		{
 			if (!attachmentRule)
 				continue;
@@ -106,7 +106,7 @@ class RK29_LintAttachments
 	protected static bool FitsSomeGun(notnull RK29_KitSetup setup, notnull RK29_FitRuleIndex index,
 		notnull RK29_AttachmentDef def)
 	{
-		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef gun : setup.m_Weapons.m_aAll)
 		{
 			if (gun && index.RefusingRule(def, setup.GunNames(gun.m_sId)) == "")
 				return true;
@@ -122,7 +122,7 @@ class RK29_LintAttachments
 		array<string> used = {};
 		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
 		{
-			RK29_ChoiceGroup g = setup.FindChoiceGroup(groupId);
+			RK29_ChoiceGroup g = setup.m_ChoiceGroups.Find(groupId);
 			if (!g)
 				continue;
 			array<string> ids = {};
@@ -138,7 +138,7 @@ class RK29_LintAttachments
 			}
 		}
 
-		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef gun : setup.m_Weapons.m_aAll)
 		{
 			if (!gun || gun.m_sPrefab == ResourceName.Empty)
 				continue;
@@ -231,28 +231,28 @@ class RK29_LintAttachments
 		array<string> warned = {};
 		array<string> sides = {};
 		array<string> named = {};
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (!sideKit || sides.Contains(sideKit.m_sSideFactionKey))
+			if (!sideKit || sides.Contains(sideKit.FactionKey()))
 				continue;
-			sides.Insert(sideKit.m_sSideFactionKey);
-			if (!sideKit.m_aSideAttachments || sideKit.m_aSideAttachments.IsEmpty())
+			sides.Insert(sideKit.FactionKey());
+			if (!sideKit.m_Side.m_aAttachments || sideKit.m_Side.m_aAttachments.IsEmpty())
 			{
 				RK29_LintReport.Complain(string.Format("side '%1' names no attachment groups, so its guns get none - name"
-					+ " them in its roster's m_aAttachments", sideKit.m_sSideFactionKey), said);
+					+ " them in its roster's m_aAttachments", sideKit.FactionKey()), said);
 				continue;
 			}
 			ComplainIfSideAttachmentsWrong(setup, sideKit, named, said);
 		}
 		array<string> seenLists = {};
-		foreach (RK29_AttachmentSetList shared : setup.m_aAttachmentSetLists)
+		foreach (RK29_AttachmentSetList shared : setup.m_AttachmentSetLists.m_aAll)
 		{
 			string sharedPlace = "shared attachment list '" + shared.m_sId + "'";
 			RK29_LintReport.ComplainIfBadName(shared.m_sId, sharedPlace, said);
 			if (seenLists.Contains(shared.m_sId))
 				RK29_LintReport.Complain(sharedPlace + " is written twice", said);
 			seenLists.Insert(shared.m_sId);
-			if (setup.FindAttachmentSet(shared.m_sId))
+			if (setup.m_AttachmentSets.Find(shared.m_sId))
 				RK29_LintReport.Complain(sharedPlace + " has the name of an attachment group, so rosters cannot name that"
 					+ " group", said);
 			if (!named.Contains(shared.m_sId))
@@ -264,7 +264,7 @@ class RK29_LintAttachments
 			}
 			foreach (string groupId : shared.m_aGroups)
 			{
-				if (!setup.FindAttachmentSet(groupId))
+				if (!setup.m_AttachmentSets.Find(groupId))
 					RK29_LintReport.Complain(string.Format("%1 names group '%2', which RK29_Attachments.conf does not have",
 						sharedPlace, groupId), said);
 			}
@@ -272,14 +272,14 @@ class RK29_LintAttachments
 
 		array<string> seen = {};
 		array<string> grouped = {};
-		foreach (RK29_AttachmentSet given : setup.m_aAttachmentSets)
+		foreach (RK29_AttachmentSet given : setup.m_AttachmentSets.m_aAll)
 		{
 			string place = "attachment group '" + given.m_sId + "'";
 			RK29_LintReport.ComplainIfBadName(given.m_sId, place, said);
 			if (seen.Contains(given.m_sId))
 				RK29_LintReport.Complain(place + " is written twice", said);
 			seen.Insert(given.m_sId);
-			if (!RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(given.m_sList)))
+			if (!RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(given.m_sList)))
 				RK29_LintReport.Complain(string.Format("%1 goes into '%2', which is no attachment list of"
 					+ " RK29_Choices.conf", place, given.m_sList), said);
 			if (!named.Contains(given.m_sId))
@@ -297,7 +297,7 @@ class RK29_LintAttachments
 			}
 			grouped.InsertAll(given.m_aAttachments);
 		}
-		foreach (RK29_AttachmentDef def : setup.m_aAttachments)
+		foreach (RK29_AttachmentDef def : setup.m_Attachments.m_aAll)
 		{
 			if (!grouped.Contains(def.m_sId))
 				RK29_LintReport.Warn("attachment '" + def.m_sId + "' is in no attachment group", warned);
@@ -312,9 +312,9 @@ class RK29_LintAttachments
 	protected static void ComplainIfSideAttachmentsWrong(notnull RK29_KitSetup setup,
 		notnull RK29_SideKit sideKit, notnull array<string> outNamed, notnull array<string> said)
 	{
-		string place = string.Format("side '%1' m_aAttachments", sideKit.m_sSideFactionKey);
+		string place = string.Format("side '%1' m_aAttachments", sideKit.FactionKey());
 		array<string> groups = {};
-		foreach (string id : sideKit.m_aSideAttachments)
+		foreach (string id : sideKit.m_Side.m_aAttachments)
 			setup.SpreadAttachments(id, groups);
 
 		array<string> seen = {};
@@ -329,8 +329,8 @@ class RK29_LintAttachments
 			}
 			seen.Insert(groupId);
 
-			RK29_AttachmentSet given = setup.FindAttachmentSet(groupId);
-			if (!given && sideKit.m_aSideAttachments.Contains(groupId))
+			RK29_AttachmentSet given = setup.m_AttachmentSets.Find(groupId);
+			if (!given && sideKit.m_Side.m_aAttachments.Contains(groupId))
 				RK29_LintReport.Complain(string.Format("%1 names '%2', which is no group or shared list of"
 					+ " RK29_Attachments.conf", place, groupId), said);
 			if (!given || !given.m_aAttachments)
@@ -345,7 +345,7 @@ class RK29_LintAttachments
 			}
 		}
 		outNamed.InsertAll(groups);
-		outNamed.InsertAll(sideKit.m_aSideAttachments);
+		outNamed.InsertAll(sideKit.m_Side.m_aAttachments);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -355,12 +355,12 @@ class RK29_LintAttachments
 		array<string> offered = {};
 		foreach (string groupId, array<RK29_WeaponDef> guns : reach)
 		{
-			RK29_ChoiceGroup reached = setup.FindChoiceGroup(groupId);
+			RK29_ChoiceGroup reached = setup.m_ChoiceGroups.Find(groupId);
 			if (reached && !guns.IsEmpty())
 				CollectAttachmentIds(reached, offered);
 		}
 
-		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup g : setup.m_ChoiceGroups.m_aAll)
 		{
 			RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(g);
 			if (!att || !att.m_bEnabled)
@@ -385,7 +385,7 @@ class RK29_LintAttachments
 	protected static void AddAttachmentReach(notnull RK29_KitSetup setup, string groupId,
 		notnull RK29_WeaponDef wdef, notnull map<string, ref array<RK29_WeaponDef>> outReach)
 	{
-		RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(groupId));
+		RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(groupId));
 		if (!att || !att.m_bEnabled)
 			return;
 
@@ -422,7 +422,7 @@ class RK29_LintAttachments
 		array<string> warned = {};
 		foreach (string gid, array<RK29_WeaponDef> reached : reach)
 		{
-			RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
+			RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(gid));
 			array<string> ids = {};
 			CollectAttachmentIds(att, ids);
 			foreach (RK29_WeaponDef wdef : reached)
@@ -459,12 +459,12 @@ class RK29_LintAttachments
 		if (!groupIds)
 			return;
 
-		RK29_AttachmentGroup asked = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(exceptGroupId));
+		RK29_AttachmentGroup asked = RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(exceptGroupId));
 		foreach (string gid : groupIds)
 		{
 			if (gid == exceptGroupId || gid == replacedGroupId)
 				continue;
-			RK29_AttachmentGroup other = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(gid));
+			RK29_AttachmentGroup other = RK29_AttachmentGroup.Cast(setup.m_ChoiceGroups.Find(gid));
 			if (!other || !other.m_bEnabled)
 				continue;
 			if (asked && asked.m_bIsOpticsPoint && other.m_bIsOpticsPoint)

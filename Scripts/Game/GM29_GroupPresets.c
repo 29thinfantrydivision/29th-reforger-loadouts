@@ -46,14 +46,14 @@ modded class SCR_Faction
 		if (!m_aGroupRolePresetConfigs)
 			m_aGroupRolePresetConfigs = {};
 
-		Resource res = Resource.Load(m_sGM29GroupHolder);
-		if (!res.IsValid())
+		Managed root = RK29_ConfigLoader.LoadRoot(m_sGM29GroupHolder);
+		if (!root)
 		{
 			Print("[GM29Groups] group holder not found - check m_sGM29GroupHolder GUID", LogLevel.WARNING);
 			return;
 		}
 
-		GM29_GroupPresetHolder holder = GM29_GroupPresetHolder.Cast(BaseContainerTools.CreateInstanceFromContainer(res.GetResource().ToBaseContainer()));
+		GM29_GroupPresetHolder holder = GM29_GroupPresetHolder.Cast(root);
 		if (!holder || !holder.m_aGroupPresets)
 		{
 			Print("[GM29Groups] group holder empty or wrong root class", LogLevel.WARNING);

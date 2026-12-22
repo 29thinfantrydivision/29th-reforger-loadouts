@@ -21,7 +21,7 @@ class RK29_AttachmentDef : RK29_GearDef
 	bool m_bMagnified;
 
 	//------------------------------------------------------------------------------------------------
-	override string GearId()
+	override string Id()
 	{
 		return m_sId;
 	}
@@ -33,15 +33,23 @@ class RK29_AttachmentDef : RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	override ResourceName Prefab()
 	{
-		return setup.FindAttachmentDef(id);
+		return m_sPrefab;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override string AuthoredName()
 	{
 		return m_sDisplayName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void CollectTags(RK29_ResolvedGroup g, notnull array<string> outTags)
+	{
+		super.CollectTags(g, outTags);
+		if (m_bMagnified && (!g || !g.m_bMagnifiedExempt))
+			outTags.Insert(RK29_KitTags.MAGNIFIED);
 	}
 }
 
@@ -57,6 +65,12 @@ class RK29_AttachmentSet
 
 	[Attribute(desc: "Its attachments, ids from m_aAttachments below. Every gun is offered the ones that fit it. 1x sights and magnified sights go in groups of their own", category: "29th")]
 	ref array<string> m_aAttachments;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -68,11 +82,17 @@ class RK29_AttachmentSetList
 
 	[Attribute(desc: "Attachment groups that are the same on every side. A side without a gun they fit sees nothing of them", category: "29th")]
 	ref array<string> m_aGroups;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_AttachmentCatalog
+class RK29_AttachmentCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Lists of attachment groups a roster takes by one name", category: "29th")]
 	ref array<ref RK29_AttachmentSetList> m_aSharedLists;
@@ -82,4 +102,12 @@ class RK29_AttachmentCatalog
 
 	[Attribute(desc: "Every attachment the groups above name", category: "29th")]
 	ref array<ref RK29_AttachmentDef> m_aAttachments;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_AttachmentSetLists.AddAll(m_aSharedLists);
+		setup.m_AttachmentSets.AddAll(m_aAttachmentGroups);
+		setup.m_Attachments.AddAll(m_aAttachments);
+	}
 }

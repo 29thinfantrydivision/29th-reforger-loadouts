@@ -12,7 +12,7 @@ class RK29_GarmentDef : RK29_GearDef
 	string m_sDisplayName;
 
 	//------------------------------------------------------------------------------------------------
-	override string GearId()
+	override string Id()
 	{
 		return m_sId;
 	}
@@ -24,9 +24,9 @@ class RK29_GarmentDef : RK29_GearDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	override RK29_GearDef FindOfKind(notnull RK29_KitSetup setup, string id)
+	override ResourceName Prefab()
 	{
-		return setup.FindGarmentDef(id);
+		return m_sPrefab;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -38,8 +38,14 @@ class RK29_GarmentDef : RK29_GearDef
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_GarmentCatalog
+class RK29_GarmentCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Garment definitions", category: "29th")]
 	ref array<ref RK29_GarmentDef> m_aGarments;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_Garments.AddAll(m_aGarments);
+	}
 }

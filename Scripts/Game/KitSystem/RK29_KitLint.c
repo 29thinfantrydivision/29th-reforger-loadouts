@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! Boot-time config sweep: everything that reads RK29_KitSetup.conf and its catalogs, looking for
-//! authoring mistakes the runtime would answer silently. Reads only, logs only, once from
-//! LoadSetup.
+//! authoring mistakes the runtime would answer silently. Reads only, logs only, once, after
+//! the loader is done.
 //------------------------------------------------------------------------------------------------
 class RK29_KitLint
 {

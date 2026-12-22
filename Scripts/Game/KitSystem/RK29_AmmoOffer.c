@@ -26,7 +26,7 @@ class RK29_AmmoOffer
 		{
 			fittingRows.Insert(magazines.RowFor(gun));
 		}
-		foreach (RK29_AmmoRow row : setup.m_aAmmoRows)
+		foreach (RK29_AmmoRow row : setup.m_AmmoRows.m_aAll)
 		{
 			if (fittingRows.Contains(row.m_sId) && !outRows.Contains(row.m_sId))
 				outRows.Insert(row.m_sId);
@@ -44,9 +44,9 @@ class RK29_AmmoOffer
 		if (prefab == ResourceName.Empty)
 			return;
 
-		foreach (string id : setup.MagazineGroupsOf(sideKit, gun.m_sId))
+		foreach (string id : sideKit.MagazineGroupsFor(setup, gun.m_sId))
 		{
-			RK29_MagazineGroup magazines = setup.FindMagazineGroup(id);
+			RK29_MagazineGroup magazines = setup.m_MagazineGroups.Find(id);
 			if (magazines && !outGroups.Contains(magazines) && magazines.Fits(setup, prefab))
 				outGroups.Insert(magazines);
 		}
@@ -56,7 +56,7 @@ class RK29_AmmoOffer
 	static RK29_AmmoOffer Make(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef gun, string rowId, string load)
 	{
-		RK29_AmmoRow row = setup.FindAmmoRow(rowId);
+		RK29_AmmoRow row = setup.m_AmmoRows.Find(rowId);
 		if (!row)
 			return null;
 		RK29_AmmoCell cell = row.CellFor(load);
@@ -115,7 +115,7 @@ class RK29_AmmoOffer
 
 			foreach (string id : magazines.m_aMagazines)
 			{
-				RK29_Magazine magazine = setup.FindMagazine(id);
+				RK29_Magazine magazine = setup.m_Magazines.Find(id);
 				if (!magazine || !magazine.IsOffered() || held.Contains(id))
 					continue;
 				held.Insert(id);

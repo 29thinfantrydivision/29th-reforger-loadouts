@@ -18,13 +18,13 @@ class RK29_LintRosters
 		map<string, ref array<string>> heldBySide = new map<string, ref array<string>>();
 		map<ResourceName, string> sideOfFile = new map<ResourceName, string>();
 
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (!sideKit || sides.Contains(sideKit.m_sSideFactionKey))
+			if (!sideKit || sides.Contains(sideKit.FactionKey()))
 				continue;
-			sides.Insert(sideKit.m_sSideFactionKey);
+			sides.Insert(sideKit.FactionKey());
 			array<string> none = {};
-			heldBySide.Set(sideKit.m_sSideFactionKey, none);
+			heldBySide.Set(sideKit.FactionKey(), none);
 			ComplainIfSideGunsWrong(setup, sideKit, gunTypes, said);
 			RK29_LintClothes.ComplainIfSideClothesWrong(setup, sideKit, clothesTypes, said);
 		}
@@ -38,13 +38,13 @@ class RK29_LintRosters
 				continue;
 
 			string otherSide;
-			if (sideOfFile.Find(sideKit.m_sComposition, otherSide) && otherSide != sideKit.m_sSideFactionKey)
+			if (sideOfFile.Find(sideKit.m_sComposition, otherSide) && otherSide != sideKit.FactionKey())
 				RK29_LintReport.Complain(string.Format("kit file %1 is used by sides '%2' and '%3' - guns and clothes"
 					+ " come from the side's roster, so give each side its own file", sideKit.m_sComposition,
-					otherSide, sideKit.m_sSideFactionKey), said);
-			sideOfFile.Set(sideKit.m_sComposition, sideKit.m_sSideFactionKey);
+					otherSide, sideKit.FactionKey()), said);
+			sideOfFile.Set(sideKit.m_sComposition, sideKit.FactionKey());
 
-			array<string> held = heldBySide.Get(sideKit.m_sSideFactionKey);
+			array<string> held = heldBySide.Get(sideKit.FactionKey());
 			if (comp.m_aWeapons)
 			{
 				foreach (RK29_WeaponSlot slot : comp.m_aWeapons)
@@ -78,7 +78,7 @@ class RK29_LintRosters
 			if (!gunsTaken.Contains(gunType))
 				RK29_LintReport.Warn(string.Format("no weapon slot takes the roster gun type '%1'", gunType), warned);
 		}
-		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup g : setup.m_ChoiceGroups.m_aAll)
 		{
 			RK29_GarmentAttachmentGroup list = RK29_GarmentAttachmentGroup.Cast(g);
 			if (list && list.m_aTypes)
@@ -94,10 +94,10 @@ class RK29_LintRosters
 		foreach (string side : sides)
 		{
 			RK29_SideKit first = RK29_LintContext.FirstKitOf(setup, side);
-			if (!first || !first.m_aSideDefaultList)
+			if (!first || !first.m_Side.m_aDefaultList)
 				continue;
 			array<string> sideHolds = heldBySide.Get(side);
-			foreach (string startId : first.m_aSideDefaultList)
+			foreach (string startId : first.m_Side.m_aDefaultList)
 			{
 				if (!sideHolds.Contains(startId))
 					RK29_LintReport.Complain(string.Format("side '%1' starts on '%2', which none of its kits has", side,
@@ -114,15 +114,15 @@ class RK29_LintRosters
 	protected static void ComplainIfSideGunsWrong(notnull RK29_KitSetup setup,
 		notnull RK29_SideKit sideKit, notnull array<string> outTypes, notnull array<string> said)
 	{
-		if (!sideKit.m_aSideGuns)
+		if (!sideKit.m_Side.m_aGuns)
 			return;
 
 		array<string> own = {};
-		foreach (RK29_SideGuns guns : sideKit.m_aSideGuns)
+		foreach (RK29_SideGuns guns : sideKit.m_Side.m_aGuns)
 		{
 			if (!guns)
 				continue;
-			string place = string.Format("side '%1' gun type '%2'", sideKit.m_sSideFactionKey, guns.m_sType);
+			string place = string.Format("side '%1' gun type '%2'", sideKit.FactionKey(), guns.m_sType);
 			if (guns.m_sType == "")
 				RK29_LintReport.Complain(place + " has no m_sType, so no slot can ask for it", said);
 			else if (own.Contains(guns.m_sType))
@@ -168,7 +168,7 @@ class RK29_LintRosters
 		{
 			if (id == RK29_EntryNone.ID && noneAllowed)
 				continue;
-			if (!setup.FindWeaponDef(id))
+			if (!setup.m_Weapons.Find(id))
 				RK29_LintReport.Complain(string.Format("%1 names gun '%2', which is not in RK29_Weapons.conf", place, id),
 					said);
 		}
@@ -287,7 +287,7 @@ class RK29_LintRosters
 			foreach (string gid : named)
 			{
 				string useId = RK29_LintKit.SubstitutedOnGun(ctx, wdef, gid);
-				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(ctx.m_Setup.FindChoiceGroup(useId));
+				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(ctx.m_Setup.m_ChoiceGroups.Find(useId));
 				if (att && att.m_bEnabled && att.m_bIsOpticsPoint && !sights.Contains(useId))
 					sights.Insert(useId);
 			}
@@ -376,10 +376,10 @@ class RK29_LintRosters
 	static void VerifySpecialties(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		if (setup.FindChoiceGroup(RK29_OfferBuilder.SPECIALTY_GROUP))
+		if (setup.m_ChoiceGroups.Find(RK29_OfferBuilder.SPECIALTY_GROUP))
 			RK29_LintReport.Complain(string.Format("RK29_Choices.conf has a list called '%1', which is what the"
 				+ " specialty pick is called", RK29_OfferBuilder.SPECIALTY_GROUP), said);
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (!sideKit)
 				continue;
@@ -442,10 +442,10 @@ class RK29_LintRosters
 	static void VerifyDefaultKits(notnull RK29_KitSetup setup)
 	{
 		map<string, string> defaults = new map<string, string>();
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (sideKit && sideKit.m_sSideDefaultRole != "" && !defaults.Contains(sideKit.m_sSideFactionKey))
-				defaults.Set(sideKit.m_sSideFactionKey, sideKit.m_sSideDefaultRole);
+			if (sideKit && sideKit.m_Side.m_sDefaultRole != "" && !defaults.Contains(sideKit.FactionKey()))
+				defaults.Set(sideKit.FactionKey(), sideKit.m_Side.m_sDefaultRole);
 		}
 
 		array<string> said = {};
@@ -488,7 +488,7 @@ class RK29_LintRosters
 				if (!step.m_aAddGroups)
 					continue;
 				foreach (string addId : step.m_aAddGroups)
-					lists.Insert(setup.FindChoiceGroup(addId));
+					lists.Insert(setup.m_ChoiceGroups.Find(addId));
 			}
 
 			array<string> ids = {};
@@ -517,13 +517,13 @@ class RK29_LintRosters
 	{
 		array<string> said = {};
 		array<string> anySide = {};
-		foreach (RK29_SideKit any : setup.m_aKits)
+		foreach (RK29_SideKit any : setup.m_Kits.m_aAll)
 		{
 			if (any)
 				CollectSideRuleIds(setup, any, anySide);
 		}
 
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
 			if (!sideKit)
 				continue;
@@ -553,7 +553,7 @@ class RK29_LintRosters
 		notnull RK29_SideKit sideKit, notnull array<string> outIds)
 	{
 		array<RK29_Override> side = {};
-		RK29_OfferContext.CollectSteps(sideKit.m_aSideOverrides, setup, side);
+		RK29_OfferContext.CollectSteps(sideKit.m_Side.m_aOverrides, setup, side);
 		foreach (RK29_Override step : side)
 		{
 			if (step.m_sId != "" && !outIds.Contains(step.m_sId))

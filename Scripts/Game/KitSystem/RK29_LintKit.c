@@ -15,7 +15,7 @@ class RK29_LintKit
 		RK29_LintContext.CollectWeaponIds(slot, gunIds);
 		foreach (string gunId : gunIds)
 		{
-			RK29_WeaponDef wdef = ctx.m_Setup.FindWeaponDef(gunId);
+			RK29_WeaponDef wdef = ctx.m_Setup.m_Weapons.Find(gunId);
 			if (wdef && !outGuns.Contains(wdef))
 				outGuns.Insert(wdef);
 		}
@@ -116,7 +116,7 @@ class RK29_LintKit
 				continue;
 			RK29_ChoiceGroup slotDef = slot;
 			if (slotUseId != slot.m_sId)
-				slotDef = ctx.m_Setup.FindChoiceGroup(slotUseId);
+				slotDef = ctx.m_Setup.m_ChoiceGroups.Find(slotUseId);
 			if (slotDef)
 				outGroups.Insert(slotDef);
 		}
@@ -128,7 +128,7 @@ class RK29_LintKit
 			string useId;
 			if (!ctx.ListInstead(null, listId, useId))
 				continue;
-			RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(useId);
+			RK29_ChoiceGroup def = ctx.m_Setup.m_ChoiceGroups.Find(useId);
 			if (def)
 				outGroups.Insert(def);
 		}
@@ -141,7 +141,7 @@ class RK29_LintKit
 	static RK29_ChoiceGroup FindAuthoredGroup(notnull RK29_KitSetup setup,
 		notnull RK29_SideKit sideKit, string groupId)
 	{
-		RK29_ChoiceGroup found = setup.FindChoiceGroup(groupId);
+		RK29_ChoiceGroup found = setup.m_ChoiceGroups.Find(groupId);
 		if (found)
 			return found;
 
@@ -210,7 +210,7 @@ class RK29_LintKit
 	protected static bool IsListUnloaded(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		string groupId)
 	{
-		string factionKey = sideKit.m_sSideFactionKey;
+		string factionKey = sideKit.FactionKey();
 		RK29_ChoiceGroup def = FindAuthoredGroup(setup, sideKit, groupId);
 		if (!def || !def.m_aEntries)
 			return false;
@@ -244,7 +244,7 @@ class RK29_LintKit
 	protected static bool GunReaches(notnull RK29_OfferContext ctx, string gunId, array<string> slotKinds,
 		string groupId, string entryId)
 	{
-		RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(gunId);
+		RK29_WeaponDef def = ctx.m_Setup.m_Weapons.Find(gunId);
 		if (!def)
 			return false;
 
@@ -256,7 +256,7 @@ class RK29_LintKit
 			if (RK29_AmmoRow.GroupIdOf(row) != groupId)
 				continue;
 			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(ctx.m_Setup, ctx.m_SideKit, def, row, load);
-			if (offer && RK29_LintContext.DefinitionHolds(offer.m_Group, groupId, entryId, ctx.m_SideKit.m_sSideFactionKey))
+			if (offer && RK29_LintContext.DefinitionHolds(offer.m_Group, groupId, entryId, ctx.m_SideKit.FactionKey()))
 				return true;
 		}
 
@@ -267,8 +267,8 @@ class RK29_LintKit
 			string useId;
 			if (!ctx.ListInstead(ctx.m_Setup.GunNames(gunId), refId, useId))
 				continue;
-			RK29_ChoiceGroup g = ctx.m_Setup.FindChoiceGroup(useId);
-			if (g && g.m_bEnabled && RK29_LintContext.DefinitionHolds(g, groupId, entryId, ctx.m_SideKit.m_sSideFactionKey))
+			RK29_ChoiceGroup g = ctx.m_Setup.m_ChoiceGroups.Find(useId);
+			if (g && g.m_bEnabled && RK29_LintContext.DefinitionHolds(g, groupId, entryId, ctx.m_SideKit.FactionKey()))
 				return !IsTakenOut(ctx, ctx.m_Setup.GunNames(gunId), groupId, entryId);
 		}
 		return false;
@@ -342,7 +342,7 @@ class RK29_LintKit
 				{
 					string weaponId, listId, entryId;
 					RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
-					RK29_ChoiceGroup from = setup.FindChoiceGroup(listId);
+					RK29_ChoiceGroup from = setup.m_ChoiceGroups.Find(listId);
 					if (!from || !from.m_aEntries)
 						continue;
 
@@ -443,7 +443,7 @@ class RK29_LintKit
 
 		foreach (string wid : weaponIds)
 		{
-			RK29_WeaponDef wdef = setup.FindWeaponDef(wid);
+			RK29_WeaponDef wdef = setup.m_Weapons.Find(wid);
 			if (!wdef)
 				continue;
 

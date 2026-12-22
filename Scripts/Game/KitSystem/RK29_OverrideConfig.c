@@ -275,6 +275,12 @@ class RK29_Override : RK29_OverrideStep
 
 	[Attribute(desc: "Catalog choice groups this override ADDS to the kit's offer, by id - after the groups the composition states, same catalog lookup, same substitution grammar, and a duplicate id keeps the first appearance", category: "29th")]
 	ref array<string> m_aAddGroups;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -291,8 +297,14 @@ class RK29_OverrideRef : RK29_OverrideStep
 //! Override catalog - Configs/KitSystem/Catalogs/*.conf. Override steps a kit can name instead of
 //! copying. Referenced by ID: two library overrides sharing an m_sId make every reference ambiguous.
 [BaseContainerProps(configRoot: true)]
-class RK29_OverrideCatalog
+class RK29_OverrideCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Override steps any kit may name with an RK29_OverrideRef in its m_aOverrides", category: "29th")]
 	ref array<ref RK29_Override> m_aOverrides;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_Overrides.AddAll(m_aOverrides);
+	}
 }

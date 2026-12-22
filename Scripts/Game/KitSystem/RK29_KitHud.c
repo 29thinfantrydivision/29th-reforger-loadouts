@@ -337,9 +337,9 @@ class RK29_KitHud
 		}
 
 		array<string> labels = {};
-		if (mgr.Setup() && mgr.Setup().m_aKits)
+		if (mgr.Setup())
 		{
-			foreach (RK29_SideKit sideKit : mgr.Setup().m_aKits)
+			foreach (RK29_SideKit sideKit : mgr.Setup().m_Kits.m_aAll)
 			{
 				if (!sideKit)
 					continue;
@@ -458,7 +458,7 @@ class RK29_KitHud
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr && mgr.Setup())
 		{
-			RK29_SideKit sideKit = mgr.Setup().FindKit(kitName);
+			RK29_SideKit sideKit = mgr.Setup().m_Kits.Find(kitName);
 			if (sideKit && sideKit.m_sDisplayName != string.Empty)
 				return sideKit.m_sDisplayName;
 		}

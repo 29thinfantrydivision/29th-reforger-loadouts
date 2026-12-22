@@ -60,6 +60,12 @@ class RK29_AmmoRow
 	ref array<ref RK29_AmmoCell> m_aCells;
 
 	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	RK29_AmmoCell CellFor(string load)
 	{
 		if (!m_aCells)
@@ -87,8 +93,14 @@ class RK29_AmmoRow
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_AmmoLoadCatalog
+class RK29_AmmoLoadCatalog : RK29_Catalog
 {
 	[Attribute(desc: "The amounts, a row per kind of gun", category: "29th")]
 	ref array<ref RK29_AmmoRow> m_aAmmoRows;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_AmmoRows.AddAll(m_aAmmoRows);
+	}
 }

@@ -7,6 +7,12 @@ class RK29_GearList
 
 	[Attribute(desc: "Guns or attachment ids, never both, other lists of the same kind (list.low_mount_sights) and attachment groups of RK29_Attachments.conf (group.russian_rail_scopes). A gun goes by its id, or a type or tag (tag.carbine). A gun or attachment id covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
 	ref array<string> m_aMembers;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -24,6 +30,12 @@ class RK29_AttachmentRule
 
 	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is never offered on these guns. A gun missing from here keeps the gear, and nothing says so", category: "29th")]
 	ref array<string> m_aNotOn;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -38,11 +50,17 @@ class RK29_GearRule
 
 	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the garment can be worn with these guns and no others. A gun id covers its versions. Taking no gun at all from the list these guns are in leaves the garment free. A gun missing from here greys the garment out, which shows in the picker", category: "29th")]
 	ref array<string> m_aOnlyWith;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_FitRuleCatalog
+class RK29_FitRuleCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Named lists of guns or of attachments, for the rules", category: "29th")]
 	ref array<ref RK29_GearList> m_aLists;
@@ -52,6 +70,14 @@ class RK29_FitRuleCatalog
 
 	[Attribute(desc: "Which clothes can only be worn with certain guns, on every kit of every side. Every rule naming a garment must allow the gun. A rule greys the garment out in the picker, it never adds or removes a row, and it never looks at the side or the role", category: "29th")]
 	ref array<ref RK29_GearRule> m_aGearRules;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_GearLists.AddAll(m_aLists);
+		setup.m_AttachmentRules.AddAll(m_aAttachmentRules);
+		setup.m_GearRules.AddAll(m_aGearRules);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -87,15 +113,12 @@ class RK29_FitRuleIndex
 	//------------------------------------------------------------------------------------------------
 	void RK29_FitRuleIndex(notnull RK29_KitSetup setup)
 	{
-		if (setup.m_aGearLists)
+		foreach (RK29_GearList list : setup.m_GearLists.m_aAll)
 		{
-			foreach (RK29_GearList list : setup.m_aGearLists)
-			{
-				if (list && !m_mLists.Contains(RK29_GunNames.LIST + list.m_sId))
-					m_mLists.Set(RK29_GunNames.LIST + list.m_sId, list);
-			}
+			if (list && !m_mLists.Contains(RK29_GunNames.LIST + list.m_sId))
+				m_mLists.Set(RK29_GunNames.LIST + list.m_sId, list);
 		}
-		foreach (RK29_AttachmentSet given : setup.m_aAttachmentSets)
+		foreach (RK29_AttachmentSet given : setup.m_AttachmentSets.m_aAll)
 		{
 			RK29_GearList members = new RK29_GearList();
 			members.m_sId = given.m_sId;
@@ -104,21 +127,15 @@ class RK29_FitRuleIndex
 			if (!m_mLists.Contains(GROUP + given.m_sId))
 				m_mLists.Set(GROUP + given.m_sId, members);
 		}
-		if (setup.m_aAttachmentRules)
+		foreach (RK29_AttachmentRule attachmentRule : setup.m_AttachmentRules.m_aAll)
 		{
-			foreach (RK29_AttachmentRule attachmentRule : setup.m_aAttachmentRules)
-			{
-				if (attachmentRule)
-					IndexAttachmentRule(attachmentRule);
-			}
+			if (attachmentRule)
+				IndexAttachmentRule(attachmentRule);
 		}
-		if (setup.m_aGearRules)
+		foreach (RK29_GearRule gearRule : setup.m_GearRules.m_aAll)
 		{
-			foreach (RK29_GearRule gearRule : setup.m_aGearRules)
-			{
-				if (gearRule)
-					IndexGearRule(gearRule);
-			}
+			if (gearRule)
+				IndexGearRule(gearRule);
 		}
 	}
 

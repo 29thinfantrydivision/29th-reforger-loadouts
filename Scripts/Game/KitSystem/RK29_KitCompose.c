@@ -4,28 +4,17 @@
 //------------------------------------------------------------------------------------------------
 class RK29_KitCompose
 {
-	//! Read-only contract: the instance handed back is shared and lives for the session. Nothing may
-	//! write to a composition or to anything hanging off one - entries, choice groups, override steps,
-	//! UIInfo. A pass that needs to change one copies it first, as ResolveGroup does.
-	protected static ref map<ResourceName, ref RK29_KitComposition> s_mCompositionCache
-		= new map<ResourceName, ref RK29_KitComposition>();
-
 	//------------------------------------------------------------------------------------------------
-	static RK29_KitStruct Compose(notnull RK29_SideKit sideKit, notnull RK29_KitStruct captured)
+	static bool Compose(notnull RK29_SideKit sideKit, notnull RK29_KitStruct kit)
 	{
-		RK29_KitComposition comp = LoadComposition(sideKit.m_sComposition);
+		RK29_KitComposition comp = RK29_ConfigLoader.LoadComposition(sideKit.m_sComposition);
 		if (!comp)
 		{
 			Print(string.Format("[RK29] config ERROR - kit '%1' composes nothing: '%2' did not"
 				+ " load as an RK29_KitComposition - the kit is not built",
 				sideKit.m_sKitName, sideKit.m_sComposition), LogLevel.ERROR);
-			return null;
+			return false;
 		}
-
-		RK29_KitStruct kit = new RK29_KitStruct();
-		kit.m_sKitName    = captured.m_sKitName;
-		kit.m_sFactionKey = captured.m_sFactionKey;
-		kit.m_UIInfo      = captured.m_UIInfo;
 
 		// the composition chain's statement wins over the captured body's
 		if (comp.m_UIInfo)
@@ -36,7 +25,7 @@ class RK29_KitCompose
 		// Nothing else is seeded from the body: gear comes from the choice groups at resolve, and
 		// apply strips every garment and equipment slot first, so a slot no group answers ends up
 		// empty.
-		return kit;
+		return true;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -112,9 +101,14 @@ class RK29_KitCompose
 		bool cargoOnly = false;
 		if (round == ResourceName.Empty && ammo.m_sAlias != "")
 		{
-			round = setup.ResolveAlias(ammo.m_sAlias, kit.m_sFactionKey);
-			typeId = setup.ResolveAliasType(ammo.m_sAlias);
-			cargoOnly = setup.ResolveAliasCargoOnly(ammo.m_sAlias);
+			typeId = "";
+			RK29_ItemAlias alias = setup.m_Aliases.Find(ammo.m_sAlias);
+			if (alias)
+			{
+				round = alias.PrefabFor(kit.m_sFactionKey);
+				typeId = alias.m_sType;
+				cargoOnly = alias.m_bCargoOnly;
+			}
 			if (round == ResourceName.Empty)
 				Print(string.Format("[RK29] config ERROR - '%1' is not an item alias (%2)",
 					ammo.m_sAlias, kit.m_sKitName), LogLevel.ERROR);
@@ -129,7 +123,7 @@ class RK29_KitCompose
 
 		RK29_KitItemBatch batch = new RK29_KitItemBatch();
 
-		RK29_ItemType type = setup.FindItemType(typeId);
+		RK29_ItemType type = setup.m_ItemTypes.Find(typeId);
 		if (type)
 		{
 			batch.m_aPreferred = type.m_aPreferredContainers;
@@ -141,48 +135,5 @@ class RK29_KitCompose
 		for (int i = 0; i < rounds; i++)
 			batch.m_aPrefabs.Insert(round);
 		kit.m_aItems.Insert(batch);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Every cache declared at the head of this class - one left out composes last session's
-	//! configs while the author debugs the new ones.
-	static void ClearCaches()
-	{
-		RK29_GunFacts.ClearCaches();
-		RK29_MagazineFacts.ClearCaches();
-		RK29_Prefabs.ClearCaches();
-		RK29_ZoomRange.ClearCaches();
-		RK29_GarmentFacts.ClearCaches();
-		s_mCompositionCache.Clear();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Read once per session - see the read-only contract on s_mCompositionCache.
-	static RK29_KitComposition LoadComposition(ResourceName res)
-	{
-		if (res == ResourceName.Empty)
-			return null;
-
-		RK29_KitComposition cached;
-		if (s_mCompositionCache.Find(res, cached))
-			return cached;
-
-		Resource r = Resource.Load(res);
-		if (!r.IsValid())
-		{
-			Print(string.Format("[RK29] config ERROR - composition not found: %1",
-				res), LogLevel.ERROR);
-			return null;
-		}
-		RK29_KitComposition comp = RK29_KitComposition.Cast(BaseContainerTools.CreateInstanceFromContainer(r.GetResource().ToBaseContainer()));
-		if (!comp)
-		{
-			Print(string.Format("[RK29] config ERROR - not an RK29_KitComposition: %1",
-				res), LogLevel.ERROR);
-			return null;
-		}
-
-		s_mCompositionCache.Set(res, comp);
-		return comp;
 	}
 }

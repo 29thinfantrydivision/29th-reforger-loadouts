@@ -47,7 +47,7 @@ class RK29_CurrentKitLoadout : SCR_FactionPlayerLoadout
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr)
 		{
-			ResourceName body = mgr.SideBody(GetFactionKey());
+			ResourceName body = mgr.Setup().SideBody(GetFactionKey());
 			if (body != ResourceName.Empty)
 				return body;
 		}

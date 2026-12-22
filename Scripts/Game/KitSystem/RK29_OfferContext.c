@@ -18,7 +18,7 @@ class RK29_OfferContext
 	static RK29_OfferContext Of(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup)
 	{
 		RK29_OfferContext ctx = EveryTagOn(sideKit, setup);
-		RK29_KitTags.CollectOff(setup, ctx.m_sFactionKey, RK29_KitTags.RoleOf(sideKit), ctx.m_TagsOff);
+		RK29_KitTags.CollectOff(setup, ctx.m_sFactionKey, sideKit.Role(), ctx.m_TagsOff);
 		return ctx;
 	}
 
@@ -29,7 +29,7 @@ class RK29_OfferContext
 		ctx.m_Setup = setup;
 		ctx.m_SideKit = sideKit;
 		ctx.m_Kit = sideKit.Composition();
-		ctx.m_sFactionKey = sideKit.m_sSideFactionKey;
+		ctx.m_sFactionKey = sideKit.FactionKey();
 		if (ctx.m_Kit)
 			ctx.CollectOverrides();
 		return ctx;
@@ -49,7 +49,7 @@ class RK29_OfferContext
 	protected void CollectOverrides()
 	{
 		array<RK29_Override> side = {};
-		CollectSteps(m_SideKit.m_aSideOverrides, m_Setup, side);
+		CollectSteps(m_SideKit.m_Side.m_aOverrides, m_Setup, side);
 		foreach (RK29_Override step : side)
 		{
 			if (!m_Kit.m_aSideOptOuts || !m_Kit.m_aSideOptOuts.Contains(step.m_sId))
@@ -96,7 +96,7 @@ class RK29_OfferContext
 			if (!byName || byName.m_sOverride == "" || !setup)
 				continue;
 
-			RK29_Override shared = setup.FindOverride(byName.m_sOverride);
+			RK29_Override shared = setup.m_Overrides.Find(byName.m_sOverride);
 			if (shared)
 				outOverrides.Insert(shared);
 			else

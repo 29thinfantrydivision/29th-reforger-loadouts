@@ -17,7 +17,7 @@ class RK29_DressPass
 	protected ref array<IEntity> m_aDoomed = {};
 	protected ref array<InventoryStorageSlot> m_aDoomedSeats = {};
 
-	//! Whether this pass places into storage slots directly instead of through the inventory m_Manager.
+	//! Whether this pass places into storage slots directly instead of through the inventory manager.
 	//!
 	//! The manager's mutating calls (TrySpawnPrefabToStorage, TryInsertItemInStorage, TryDeleteItem)
 	//! are requests to the authority, addressed by replication id: the host runs them at once, a

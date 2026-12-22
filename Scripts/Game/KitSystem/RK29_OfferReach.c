@@ -35,7 +35,7 @@ class RK29_OfferReach
 			RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
 			if (!gun)
 				continue;
-			RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(gun.m_sWeapon);
+			RK29_WeaponDef def = ctx.m_Setup.m_Weapons.Find(gun.m_sWeapon);
 			if (!def)
 				continue;
 
@@ -92,7 +92,7 @@ class RK29_OfferReach
 	static void CollectPulledLists(notnull RK29_OfferContext ctx, string listId,
 		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		RK29_ChoiceGroup def = ctx.m_Setup.FindChoiceGroup(listId);
+		RK29_ChoiceGroup def = ctx.m_Setup.m_ChoiceGroups.Find(listId);
 		foreach (RK29_ResolvedGroup host : kitLevel)
 		{
 			if (!host || (!host.IsWeaponGroup() && !host.IsGearSetPick()))

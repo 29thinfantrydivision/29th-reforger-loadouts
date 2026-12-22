@@ -19,9 +19,9 @@ class RK29_LintContext
 	//------------------------------------------------------------------------------------------------
 	static RK29_SideKit FirstKitOf(notnull RK29_KitSetup setup, string side)
 	{
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (sideKit && sideKit.m_sSideFactionKey == side)
+			if (sideKit && sideKit.FactionKey() == side)
 				return sideKit;
 		}
 		return null;
@@ -34,7 +34,7 @@ class RK29_LintContext
 		if (!g)
 			return null;
 		if (g.RefId() != "")
-			return setup.FindChoiceGroup(g.RefId());
+			return setup.m_ChoiceGroups.Find(g.RefId());
 		return g;
 	}
 
@@ -78,7 +78,7 @@ class RK29_LintContext
 		notnull array<RK29_ChoiceGroup> outLists, notnull array<string> outHomes,
 		notnull array<string> outInlineWhere)
 	{
-		foreach (RK29_ChoiceGroup g : setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup g : setup.m_ChoiceGroups.m_aAll)
 		{
 			if (!g)
 				continue;
@@ -105,7 +105,7 @@ class RK29_LintContext
 	protected static void CollectInlineGroups(notnull RK29_KitSetup setup,
 		notnull array<RK29_ChoiceGroup> outGroups, notnull array<string> outWhere)
 	{
-		foreach (RK29_ChoiceGroup catalogGroup : setup.m_aChoiceGroups)
+		foreach (RK29_ChoiceGroup catalogGroup : setup.m_ChoiceGroups.m_aAll)
 			CollectGearSetInlineGroups(catalogGroup, outGroups, outWhere);
 	}
 
@@ -142,7 +142,7 @@ class RK29_LintContext
 		if (a == "" || b == "")
 			return false;
 
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
 		{
 			if (!def)
 				continue;
@@ -159,9 +159,9 @@ class RK29_LintContext
 		if (role == "")
 			return false;
 
-		foreach (RK29_SideKit sideKit : setup.m_aKits)
+		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{
-			if (sideKit && sideKit.m_sSideFactionKey == factionKey && RK29_KitTags.RoleOf(sideKit) == role)
+			if (sideKit && sideKit.FactionKey() == factionKey && sideKit.Role() == role)
 				return true;
 		}
 		return false;
@@ -173,7 +173,7 @@ class RK29_LintContext
 	//------------------------------------------------------------------------------------------------
 	static bool IsAmmoList(notnull RK29_KitSetup setup, string groupId)
 	{
-		foreach (RK29_AmmoRow row : setup.m_aAmmoRows)
+		foreach (RK29_AmmoRow row : setup.m_AmmoRows.m_aAll)
 		{
 			if (row && RK29_AmmoRow.GroupIdOf(row.m_sId) == groupId)
 				return true;
@@ -223,7 +223,7 @@ class RK29_LintContext
 	//------------------------------------------------------------------------------------------------
 	static bool NamesAGun(notnull RK29_KitSetup setup, string name)
 	{
-		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		foreach (RK29_WeaponDef def : setup.m_Weapons.m_aAll)
 		{
 			if (!def)
 				continue;

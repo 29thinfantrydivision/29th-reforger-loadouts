@@ -95,14 +95,14 @@ modded class SCR_LoadoutManager
 	//------------------------------------------------------------------------------------------------
 	protected GM29_KitLoadoutHolder LoadGM29Holder()
 	{
-		Resource res = Resource.Load(m_sGM29KitHolder);
-		if (!res.IsValid())
+		Managed root = RK29_ConfigLoader.LoadRoot(m_sGM29KitHolder);
+		if (!root)
 		{
 			Print("[GM29Kits] kit holder not found - check m_sGM29KitHolder GUID", LogLevel.WARNING);
 			return null;
 		}
 
-		GM29_KitLoadoutHolder holder = GM29_KitLoadoutHolder.Cast(BaseContainerTools.CreateInstanceFromContainer(res.GetResource().ToBaseContainer()));
+		GM29_KitLoadoutHolder holder = GM29_KitLoadoutHolder.Cast(root);
 		if (!holder || !holder.m_aLoadouts)
 		{
 			Print("[GM29Kits] kit holder empty or wrong root class", LogLevel.WARNING);

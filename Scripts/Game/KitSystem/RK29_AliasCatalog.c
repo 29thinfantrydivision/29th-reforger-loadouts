@@ -52,11 +52,46 @@ class RK29_ItemAlias
 
 	[Attribute(desc: "What kind of gear this is beyond its type, names from RK29_Tags.conf, e.g. heavy_anti_tank - a script can take tagged gear away from a side and a role. Its item type is a tag already", category: "29th")]
 	ref array<string> m_aTags;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sAlias;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An entry naming the faction wins wherever it sits. One naming no faction is the fallback, so a
+	//! third faction inherits everything that is the same.
+	ResourceName PrefabFor(string factionKey)
+	{
+		if (!m_aPerFaction)
+			return ResourceName.Empty;
+
+		ResourceName fallback;
+		foreach (RK29_ItemAliasEntry entry : m_aPerFaction)
+		{
+			if (!entry || entry.m_sPrefab == ResourceName.Empty)
+				continue;
+
+			bool forAll = !entry.m_aFactionKeys || entry.m_aFactionKeys.IsEmpty();
+			if (!forAll && entry.m_aFactionKeys.Contains(factionKey))
+				return entry.m_sPrefab;
+			if (forAll && fallback == ResourceName.Empty)
+				fallback = entry.m_sPrefab;
+		}
+		return fallback;
+	}
 }
 
 [BaseContainerProps(configRoot: true)]
-class RK29_ItemAliasCatalog
+class RK29_ItemAliasCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Aliases", category: "29th")]
 	ref array<ref RK29_ItemAlias> m_aAliases;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_Aliases.AddAll(m_aAliases);
+	}
 }

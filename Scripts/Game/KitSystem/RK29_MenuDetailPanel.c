@@ -584,7 +584,7 @@ class RK29_MenuDetailPanel
 			return;
 
 		RK29_MenuRowKit.StampHeader(m_wColDetail,
-			RK29_Versions.HeadingOf(RK29_MenuRowKit.Setup(), chosen));
+			RK29_Versions.HeadingOf(chosen));
 
 		if (m_sOpenAttachmentGroup == RK29_MenuRowKit.VersionFoldId(g.m_sId))
 		{
@@ -610,7 +610,7 @@ class RK29_MenuDetailPanel
 	//------------------------------------------------------------------------------------------------
 	protected string VersionLabelIn(notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
-		string name = RK29_Versions.NameOf(RK29_MenuRowKit.Setup(), e);
+		string name = RK29_Versions.NameOf(e);
 		if (name != "")
 			return name;
 
@@ -684,7 +684,7 @@ class RK29_MenuDetailPanel
 		if (!gun || !setup)
 			return 0;
 
-		RK29_WeaponDef def = setup.FindWeaponDef(gun.m_sWeapon);
+		RK29_WeaponDef def = setup.m_Weapons.Find(gun.m_sWeapon);
 		if (!def)
 			return 0;
 
@@ -1039,7 +1039,7 @@ class RK29_MenuDetailPanel
 		if (!setup)
 			return 0;
 
-		RK29_WeaponDef def = setup.FindWeaponDef(g.m_sOwnerWeapon);
+		RK29_WeaponDef def = setup.m_Weapons.Find(g.m_sOwnerWeapon);
 		if (!def)
 			return 0;
 

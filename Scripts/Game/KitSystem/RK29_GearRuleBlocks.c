@@ -33,7 +33,7 @@ class RK29_GearRuleBlocks
 		if (!worn)
 			return;
 
-		RK29_GarmentDef def = setup.FindGarmentDef(worn.m_sGarment);
+		RK29_GarmentDef def = setup.m_Garments.Find(worn.m_sGarment);
 		if (def)
 			setup.FitRules().CollectGarmentRules(def, outRules);
 	}

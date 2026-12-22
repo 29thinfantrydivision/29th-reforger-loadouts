@@ -24,7 +24,7 @@ class RK29_GunOffer
 			if (!weaponEntry)
 				continue;
 
-			RK29_WeaponDef def = ctx.m_Setup.FindWeaponDef(weaponEntry.m_sWeapon);
+			RK29_WeaponDef def = ctx.m_Setup.m_Weapons.Find(weaponEntry.m_sWeapon);
 			if (!def)
 				continue;
 
@@ -90,7 +90,7 @@ class RK29_GunOffer
 					+ " keeping the first", useId, ctx.m_SideKit.m_sKitName), LogLevel.WARNING);
 				continue;
 			}
-			RK29_ChoiceGroup gdef = ctx.m_Setup.FindChoiceGroup(useId);
+			RK29_ChoiceGroup gdef = ctx.m_Setup.m_ChoiceGroups.Find(useId);
 			if (!gdef)
 			{
 				RK29_Log.Once(string.Format("[RK29] config ERROR - choice group '%1' referenced by"

@@ -61,6 +61,12 @@ class RK29_Magazine
 	bool m_bEnabled;
 
 	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsOffered()
 	{
 		return m_bEnabled && m_sPrefab != ResourceName.Empty;
@@ -103,6 +109,12 @@ class RK29_MagazineGroup
 	string m_sAmmoRow;
 
 	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	string RowFor(notnull RK29_WeaponDef gun)
 	{
 		if (m_sAmmoRow != "")
@@ -118,7 +130,7 @@ class RK29_MagazineGroup
 
 		foreach (string id : m_aMagazines)
 		{
-			RK29_Magazine magazine = setup.FindMagazine(id);
+			RK29_Magazine magazine = setup.m_Magazines.Find(id);
 			if (magazine && magazine.IsOffered() && RK29_MagazineFacts.Accepts(weapon, magazine.m_sPrefab))
 				return true;
 		}
@@ -135,6 +147,12 @@ class RK29_MagazineList
 
 	[Attribute(desc: "Magazine groups that are the same on every side. A side without the gun sees nothing of them. A group a side has its own version of does not belong here", category: "29th")]
 	ref array<string> m_aGroups;
+
+	//------------------------------------------------------------------------------------------------
+	string Id()
+	{
+		return m_sId;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -285,7 +303,7 @@ class RK29_SideMagazines
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(configRoot: true)]
-class RK29_MagazineCatalog
+class RK29_MagazineCatalog : RK29_Catalog
 {
 	[Attribute(desc: "Lists of magazine groups a roster takes by one name", category: "29th")]
 	ref array<ref RK29_MagazineList> m_aSharedLists;
@@ -295,4 +313,12 @@ class RK29_MagazineCatalog
 
 	[Attribute(desc: "Every magazine the groups above name", category: "29th")]
 	ref array<ref RK29_Magazine> m_aMagazines;
+
+	//------------------------------------------------------------------------------------------------
+	override void MergeInto(notnull RK29_KitSetup setup, ResourceName source)
+	{
+		setup.m_MagazineLists.AddAll(m_aSharedLists);
+		setup.m_MagazineGroups.AddAll(m_aMagazineGroups);
+		setup.m_Magazines.AddAll(m_aMagazines);
+	}
 }

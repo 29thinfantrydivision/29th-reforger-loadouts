@@ -140,7 +140,7 @@ class RK29_OverrideVerbs
 
 		string weaponId, listId, entryId;
 		RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
-		RK29_ChoiceGroup from = ctx.m_Setup.FindChoiceGroup(listId);
+		RK29_ChoiceGroup from = ctx.m_Setup.m_ChoiceGroups.Find(listId);
 		if (weaponId != "" || !from)
 		{
 			result.m_aFaults.Insert("'" + what + "' names no catalog list");

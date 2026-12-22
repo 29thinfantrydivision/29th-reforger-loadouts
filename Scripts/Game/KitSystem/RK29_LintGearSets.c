@@ -64,7 +64,7 @@ class RK29_LintGearSets
 			ComplainIfVariantsWrong(setup, gearSet, place, ownIds, said);
 
 			string variantId = RK29_EntryGearSet.VariantIdOf(gearSet.m_sId);
-			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty() && setup.FindChoiceGroup(variantId))
+			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty() && setup.m_ChoiceGroups.Find(variantId))
 				RK29_LintReport.Warn(string.Format("%1: its variant pick '%2' is also a"
 					+ " catalog group id - rename the set", place, variantId), warned);
 		}
@@ -101,7 +101,7 @@ class RK29_LintGearSets
 			RK29_ItemGroup def = authored;
 			if (authored.RefId() != "")
 			{
-				def = RK29_ItemGroup.Cast(setup.FindChoiceGroup(authored.RefId()));
+				def = RK29_ItemGroup.Cast(setup.m_ChoiceGroups.Find(authored.RefId()));
 				if (!def)
 				{
 					RK29_LintReport.Complain(string.Format("%1 names group '%2', which is not an item"
@@ -144,7 +144,7 @@ class RK29_LintGearSets
 		}
 		inlineOwners.Insert(id, place);
 
-		if (setup.FindChoiceGroup(id))
+		if (setup.m_ChoiceGroups.Find(id))
 			RK29_LintReport.Complain(string.Format("%1 group '%2' shares its id with a catalog"
 				+ " group - name the catalog group with an RK29_ItemGroupRef, or rename this one",
 				place, id), said);
@@ -325,7 +325,7 @@ class RK29_LintGearSets
 			{
 				string weaponId, listId, entryId;
 				RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
-				if (what != RK29_EntryNone.ID && !setup.FindChoiceGroup(listId))
+				if (what != RK29_EntryNone.ID && !setup.m_ChoiceGroups.Find(listId))
 					RK29_LintReport.Complain(string.Format("%1 adds '%2', which names no catalog list", place, what), said);
 			}
 		}

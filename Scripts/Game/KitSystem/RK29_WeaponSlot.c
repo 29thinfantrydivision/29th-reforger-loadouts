@@ -115,7 +115,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 					RK29_SlotFill.AddNone(made);
 					continue;
 				}
-				RK29_SideGuns guns = sideKit.FindSideGuns(type);
+				RK29_SideGuns guns = sideKit.m_Side.FindGuns(type);
 				if (guns)
 					made.AddGuns(guns.m_aGuns, guns.m_aBadgeGuns, guns.m_aDonorGuns);
 			}
@@ -123,7 +123,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 		made.AddGuns(slot.m_aGuns, slot.m_aBadgeGuns, slot.m_aDonorGuns);
 
 		RK29_SlotFill.StartOn(made, slot.m_aDefaultList);
-		RK29_SlotFill.StartOn(made, sideKit.m_aSideDefaultList);
+		RK29_SlotFill.StartOn(made, sideKit.m_Side.m_aDefaultList);
 		RK29_SlotFill.StartOnFirst(made);
 		return made;
 	}

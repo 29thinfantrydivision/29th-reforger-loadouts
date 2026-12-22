@@ -336,9 +336,9 @@ class RK29_LoadoutMenu
 		}
 		m_sFactionKey = faction.GetFactionKey();
 
-		foreach (RK29_SideKit sideKit : mgr.Setup().m_aKits)
+		foreach (RK29_SideKit sideKit : mgr.Setup().m_Kits.m_aAll)
 		{
-			if (!sideKit || sideKit.m_sKitName == "" || sideKit.m_sSideFactionKey != m_sFactionKey)
+			if (!sideKit || sideKit.m_sKitName == "" || sideKit.FactionKey() != m_sFactionKey)
 				continue;
 			m_aKits.Insert(sideKit);
 		}
@@ -1205,7 +1205,7 @@ class RK29_LoadoutMenu
 
 		// a dress that could not stand a body up takes the old one away rather than leaving the previous
 		// kit's soldier for the tiles to picture and the weight row to state
-		m_Mannequin.DressLoaded(sideKit.BodyPrefab(), resolved,
+		m_Mannequin.DressLoaded(sideKit.m_Side.m_sBodyPrefab, resolved,
 			"mannequin '" + sideKit.m_sKitName + "'");
 	}
 
@@ -1263,9 +1263,8 @@ class RK29_LoadoutMenu
 		if (weapon != ResourceName.Empty)
 			return weapon;
 
-		RK29_AttachmentDef adef = AttachmentDefOf(e);
-		if (adef)
-			return adef.m_sPrefab;
+		if (e.m_Attachment)
+			return e.m_Attachment.m_sPrefab;
 
 		// a gear set issues nothing of itself; it is pictured by the prefab it borrows the look of
 		RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
@@ -1290,22 +1289,6 @@ class RK29_LoadoutMenu
 			return ResourceName.Empty;
 
 		return setup.WeaponPrefab(w.m_sWeapon);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The rule is the resolver's - by the payload id, and by the entry's own id for one whose
-	//! payload names nothing; see RK29_ResolvedEntry.Make for why reading the entry id alone
-	//! misses one. All this adds is the setup to ask it against.
-	protected RK29_AttachmentDef AttachmentDefOf(RK29_ResolvedEntry e)
-	{
-		if (!e)
-			return null;
-
-		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
-		if (!setup)
-			return null;
-
-		return e.m_Attachment;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1337,7 +1320,7 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	protected string DefinitionLabel(notnull RK29_ResolvedEntry e)
 	{
-		RK29_GearDef def = RK29_Versions.DefOf(RK29_MenuRowKit.Setup(), e);
+		RK29_GearDef def = e.m_Gear;
 		if (!def)
 			return "";
 
