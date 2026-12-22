@@ -1,6 +1,6 @@
 # 29th Infantry Division — Loadouts
 
-Kit system for the 29th ID's Arma Reforger server. Players pick a class, then weapons,
+Kit system for the 29th ID's Arma Reforger server. Players pick a kit, then weapons,
 ammunition, attachments and clothing from an in-game menu; the mod strips whatever they are
 wearing and re-dresses them from config. Kits are authored as **config compositions**, not
 character prefabs — nothing here requires opening a body prefab to change what a rifleman
@@ -14,7 +14,7 @@ carries.
 - **Factions:** US, USSR, UK (British Forces), FIA, IRR (Irregular — the faction itself lives in
   29th Game Master), USAF, AFRF and ION (RHS's modern US and Russian factions and its private
   military company, keys `RHS_USAF`, `RHS_AFRF` and `RHS_ION`, defined by RHS; RHS leaves ION
-  unplayable until a Game Master enables it) · **Classes:** 12 each, Parade included; IRR has 9 (no Leadership,
+  unplayable until a Game Master enables it) · **Kits:** 12 each, Parade included; IRR has 9 (no Leadership,
   Crewman or Pilot)
 - **Default kit** for a player who has not picked one: *Parade*, on every side (`m_sDefaultRole`
   in the roster)
@@ -97,7 +97,7 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<SIDE>    a side's classes, guns, clothes, attachments, magazines
+    Rosters/                  RK29_Roster_<SIDE>    a side's kits, guns, clothes, attachments, magazines
     Catalogs/                 what things are, each written once and named by id everywhere else
       RK29_Weapons, RK29_Garments, RK29_Aliases         guns, clothes, carried items
       RK29_Attachments, RK29_Magazines                  those two, and the groups sides take them in
@@ -189,12 +189,12 @@ ION is the newest side and a good one to copy. A side is made of these parts:
 2. **The body**, `Prefabs/Characters/Factions/.../29th_Character_<SIDE>_BaseLoadout.et`, a child of the
    faction's own base character. It gives the side its voice and identity. What it wears does not matter:
    the kit dresses it.
-3. **A kit file per class**, `Kits/<SIDE>/<side>_<role>.conf`, each a child of `Roles/role_<role>.conf`.
+3. **A kit file per role**, `Kits/<SIDE>/<side>_<role>.conf`, each a child of `Roles/role_<role>.conf`.
    Most need nothing but a preview picture. Parade is the exception: its file names the side's parade guns
-   and clothes. A class the side should not have gets no file.
+   and clothes. A role the side should not have gets no file.
 4. **The roster**, `Rosters/RK29_Roster_<SIDE>.conf`: the faction key, the body, the starting role, the
-   side's guns and clothes by type, its attachment and magazine groups, and the list of classes. Start from
-   the most similar side's roster. `m_sKitName` has to be new for every class, and can never change later.
+   side's guns and clothes by type, its attachment and magazine groups, and the list of kits (`m_aKits`). Start from
+   the most similar side's roster. `m_sKitName` has to be new for every kit, and can never change later.
    Name `common` in both group lists.
 5. **The entry point**: add the roster to `m_aSideConfigs` in `RK29_KitSetup.conf`.
 6. **The deploy menu**: a *Current Kit* row in `GM29_Kits.conf` with the body and the faction key, and the
@@ -216,7 +216,7 @@ most of these unnecessary, so it is left in two places:
   every side.
 
 Forgetting a side here is not an error. It gets the line without keys, and where there is none (the map, the
-radio, binoculars, coloured smokes, parade magazines) it goes without. Look through both files once. Then start the game, read the `[RK29] config` lines, and deploy as each class.
+radio, binoculars, coloured smokes, parade magazines) it goes without. Look through both files once. Then start the game, read the `[RK29] config` lines, and deploy as each kit.
 
 ## Clothing slots
 
@@ -724,18 +724,18 @@ rule or override on the main gun reaches its versions too (**Naming a gun**).
 
 ## Saved kits
 
-Players can save their picks as named kits (up to 12 per class) and load them from the kit
+Players can save their picks, up to 12 saved kits for each kit, and load them from the kit
 menu. They live client-side in the player's profile, never on the server:
 
 | File | Holds |
 | --- | --- |
-| `$profile:RK29_KitPresets_v2.json` | every saved kit, every class |
-| `$profile:RK29_KitLastUsed.json` | per class, the name of the saved kit last applied |
+| `$profile:RK29_KitPresets_v2.json` | every saved kit |
+| `$profile:RK29_KitLastUsed.json` | for each kit, the name of the saved kit last applied |
 
 A saved kit stores the full pick list, so a later config change cannot silently alter it; a kit
 the config has moved under since it was saved is flagged in the menu. On each session the last
-applied saved kit is seeded for that class, unless it was deleted, renamed or changed by the
-config, in which case the class starts at its Standard defaults. Kits built but never saved are
+applied saved kit is seeded for that kit, unless it was deleted, renamed or changed by the
+config, in which case the kit starts at its Standard defaults. Kits built but never saved are
 not remembered. The first run imports the old `RK29_KitPresets.json` once and leaves it untouched.
 
 ## Round phase
@@ -778,7 +778,7 @@ deliberate vest overrides this looks accidental — a Workbench duplicate from `
   `"29th Parade"`, same M21 + M9. The deploy menu's *29th TP - Recruit* and *29th TP -
   Training Staff* both spawn a parade soldier.
 
-The parade *kit* itself no longer depends on this prefab — it is a normal picker class
+The parade *kit* itself no longer depends on this prefab — it is a normal picker kit
 (`Kits/US/us_parade.conf`) and nothing in `Configs/` references the prefab any more. Fixing
 it means reparenting the two BCT bodies to the vanilla US base and either giving the parade
 prefab a fresh GUID or deleting it. Not done yet.

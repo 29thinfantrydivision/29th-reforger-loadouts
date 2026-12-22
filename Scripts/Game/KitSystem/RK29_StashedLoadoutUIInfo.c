@@ -87,7 +87,7 @@ class RK29_StashedLoadoutUIInfo
 			return false;
 
 		// the resolver answers with the kit as picked - the weapon option and the sight it carries -
-		// where the catalog copy only knows the class default
+		// where the catalog copy only knows the kit default
 		array<ref RK29_ChoicePick> picks = {};
 		if (RK29_LocalStash.Kit() == kit.m_sKitName)
 			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), picks);

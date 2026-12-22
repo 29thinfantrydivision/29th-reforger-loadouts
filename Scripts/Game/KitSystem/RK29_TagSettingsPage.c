@@ -881,13 +881,13 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	protected static void CollectKitScopes(notnull RK29_KitSetup setup, notnull array<string> outSides,
 		notnull array<string> outRoles)
 	{
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
 
-			string side = cls.m_sSideFactionKey;
-			string role = RK29_KitTags.RoleOf(cls);
+			string side = sideKit.m_sSideFactionKey;
+			string role = RK29_KitTags.RoleOf(sideKit);
 			bool known = false;
 			foreach (int i, string seenSide : outSides)
 			{

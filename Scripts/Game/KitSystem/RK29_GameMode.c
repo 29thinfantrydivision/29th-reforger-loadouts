@@ -187,7 +187,7 @@ modded class SCR_GameModeEditor
 	//! edited since is seeded edited, and one deleted since, or one today's config would answer
 	//! differently (RK29_KitLastUsedStore.WireFor), is not seeded at all. Fires on every side change, not only
 	//! the first, so switching sides seeds that side's kit rather than landing on bare defaults. The
-	//! SIDE DEFAULT and not the last class played: a session starts where the roster says it starts,
+	//! SIDE DEFAULT and not the last kit played: a session starts where the roster says it starts,
 	//! and only the personalisation of that kit is remembered.
 	//! Nothing is enforced here - the server serves this only if it holds nothing for the player.
 	protected void RK29_OnLocalFactionAssigned(SCR_PlayerFactionAffiliationComponent component,

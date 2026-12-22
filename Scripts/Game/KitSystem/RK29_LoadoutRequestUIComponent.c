@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! Deploy-menu row identity for "Current Kit" - icon and label - and the list rebuild that makes
 //! the row exist. Vanilla builds a row's icon from its resource prefab
-//! (SCR_EditableCharacterComponent m_UIInfo), which for a picker-only class is the side's shared
+//! (SCR_EditableCharacterComponent m_UIInfo), which for a picker-only kit is the side's shared
 //! body, so a stashed medic drew the rifleman's icon; the label is the loadout's name, so every
 //! kit read "Current Kit". Every other row is left to vanilla: its resource is its kit.
 //------------------------------------------------------------------------------------------------

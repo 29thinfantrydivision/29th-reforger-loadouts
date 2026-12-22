@@ -290,28 +290,28 @@ class RK29_KitManager
 			m_aIndexToKit[i] = kitName;
 		}
 
-		// Pass 2: classes with no loadout entry of their own. A deploy-menu row is how a kit gets
+		// Pass 2: kits with no loadout entry of their own. A deploy-menu row is how a kit gets
 		// spawned, not what makes it exist; every reader resolves through m_aIndexToKit.
-		foreach (RK29_ClassSetup cls2 : m_Setup.m_aClasses)
+		foreach (RK29_SideKit pickerKit : m_Setup.m_aKits)
 		{
-			if (!cls2 || cls2.m_sKitName == "" || m_mKits.Contains(cls2.m_sKitName))
+			if (!pickerKit || pickerKit.m_sKitName == "" || m_mKits.Contains(pickerKit.m_sKitName))
 				continue;
 
-			ResourceName body = cls2.BodyPrefab();
+			ResourceName body = pickerKit.BodyPrefab();
 			if (body == ResourceName.Empty)
 			{
-				Print(string.Format("[RK29] config ERROR - class '%1' has no loadout entry and"
+				Print(string.Format("[RK29] config ERROR - kit '%1' has no loadout entry and"
 					+ " no body prefab (set m_sBodyPrefab on its side config)",
-					cls2.m_sKitName), LogLevel.ERROR);
+					pickerKit.m_sKitName), LogLevel.ERROR);
 				continue;
 			}
 
-			RK29_KitStruct standalone = BuildKit(cls2.m_sKitName, cls2.m_sSideFactionKey, body);
+			RK29_KitStruct standalone = BuildKit(pickerKit.m_sKitName, pickerKit.m_sSideFactionKey, body);
 			if (!standalone)
 				continue;
 
-			m_mKits.Set(cls2.m_sKitName, standalone);
-			m_aIndexToKit.Insert(cls2.m_sKitName);
+			m_mKits.Set(pickerKit.m_sKitName, standalone);
+			m_aIndexToKit.Insert(pickerKit.m_sKitName);
 		}
 
 		// after both passes, because this reads the finished array
@@ -383,8 +383,8 @@ class RK29_KitManager
 		}
 
 		// every list the merge Inserts into must exist first; an unauthored array arrives null
-		if (!m_Setup.m_aClasses)
-			m_Setup.m_aClasses = {};
+		if (!m_Setup.m_aKits)
+			m_Setup.m_aKits = {};
 		if (!m_Setup.m_aItemTypes)
 			m_Setup.m_aItemTypes = {};
 		if (!m_Setup.m_aAliases)
@@ -447,13 +447,13 @@ class RK29_KitManager
 		foreach (Managed sideRaw : catalogs)
 		{
 			RK29_SideSetup side = RK29_SideSetup.Cast(sideRaw);
-			if (!side.m_aClasses)
+			if (!side.m_aKits)
 				continue;
-			foreach (RK29_ClassSetup c : side.m_aClasses)
+			foreach (RK29_SideKit c : side.m_aKits)
 			{
 				if (!c)
 					continue;
-				// the flattened list loses which file a class came from, and the second pass
+				// the flattened list loses which file a kit came from, and the second pass
 				// needs both
 				c.m_sSideFactionKey = side.m_sFactionKey;
 				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
@@ -464,7 +464,7 @@ class RK29_KitManager
 				c.m_aSideAttachments = side.m_aAttachments;
 				c.m_aSideMagazines = side.m_aMagazines;
 				c.m_aSideDefaultList = side.m_aDefaultList;
-				m_Setup.m_aClasses.Insert(c);
+				m_Setup.m_aKits.Insert(c);
 			}
 		}
 
@@ -742,10 +742,10 @@ class RK29_KitManager
 	//------------------------------------------------------------------------------------------------
 	protected void BuildSlots()
 	{
-		foreach (RK29_ClassSetup cls : m_Setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : m_Setup.m_aKits)
 		{
-			cls.BuildSpecialties();
-			foreach (RK29_ClassSetup played : cls.AsPlayed())
+			sideKit.BuildSpecialties();
+			foreach (RK29_SideKit played : sideKit.AsPlayed())
 			{
 				RK29_KitComposition comp = played.Composition();
 				if (comp)
@@ -825,7 +825,7 @@ class RK29_KitManager
 			return;
 		}
 
-		RK29_ClassSetup cls = m_Setup.FindClass(kitName);
+		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
 
 		IEntity body = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
 		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(body);
@@ -843,7 +843,7 @@ class RK29_KitManager
 		// otherwise is not one this server issues. Dropped rather than clamped: the player's own menu
 		// has already told them which group is short, and quietly issuing something else would put
 		// gear on the body that nobody chose
-		string shortGroup = RK29_KitResolve.FirstUnderMinGroup(cls, m_Setup, sel.m_aPicks);
+		string shortGroup = RK29_KitResolve.FirstUnderMinGroup(sideKit, m_Setup, sel.m_aPicks);
 		if (shortGroup != "")
 		{
 			Print(string.Format("[RK29] kit request refused - '%1' picks leave group '%2' under its"
@@ -855,7 +855,7 @@ class RK29_KitManager
 		RK29_KitStruct edited;
 		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
 		array<ref RK29_AttachmentOrder> orders;
-		ResolveSelection(kit, cls, sel, edited, loadedMags, orders);
+		ResolveSelection(kit, sideKit, sel, edited, loadedMags, orders);
 
 		// a living body commits when its re-dress runs, so an apply cancelled over busy hands, a
 		// death or a respawn during the wait leaves the old kit as the stash too
@@ -1041,21 +1041,21 @@ class RK29_KitManager
 	// ======================================================== kit building & the spawn path
 
 	//------------------------------------------------------------------------------------------------
-	//! Capture a body, then compose over it when the class says how. Shared by both boot passes,
-	//! so a roster-class kit is identical to a loadout one. Null = the body would not capture.
+	//! Capture a body, then compose over it when the kit says how. Shared by both boot passes,
+	//! so a picker-only kit is identical to a loadout one. Null = the body would not capture.
 	protected RK29_KitStruct BuildKit(string kitName, string factionKey, ResourceName body)
 	{
 		RK29_KitStruct kit = RK29_KitCapture.Capture(kitName, factionKey, body);
 		if (!kit)
 			return null;
 
-		// a class with a composition composes from config; a kit with none (a deploy-only row) is
+		// a kit with a composition composes from config; a kit with none (a deploy-only row) is
 		// identity alone - nothing dresses from it
-		RK29_ClassSetup cls = m_Setup.FindClass(kitName);
-		if (!cls || cls.m_sComposition == ResourceName.Empty)
+		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		if (!sideKit || sideKit.m_sComposition == ResourceName.Empty)
 			return kit;
 
-		RK29_KitStruct composed = RK29_KitCompose.Compose(cls, kit);
+		RK29_KitStruct composed = RK29_KitCompose.Compose(sideKit, kit);
 		if (!composed)
 			return kit;
 
@@ -1067,9 +1067,9 @@ class RK29_KitManager
 		// choice groups at their defaults, so every m_mKits reader sees what a choiceless request
 		// resolves. Orders and loaded magazines are dropped: boot has no body to seat them on.
 		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_KitResolve.BuildOffer(cls, m_Setup, null, offer);
+		RK29_KitResolve.BuildOffer(sideKit, m_Setup, null, offer);
 		if (Replication.IsServer())
-			RK29_KitLint.VerifyWornStarts(cls, m_Setup);
+			RK29_KitLint.VerifyWornStarts(sideKit, m_Setup);
 		if (!offer.IsEmpty())
 		{
 			map<int, ref array<ref RK29_LoadedPick>> defaultLoadedMags = new map<int, ref array<ref RK29_LoadedPick>>();
@@ -1087,9 +1087,9 @@ class RK29_KitManager
 	//! dedicated server's apply delay does not show a naked one. Config strips and re-dresses it.
 	ResourceName SideBody(string factionKey)
 	{
-		if (!m_Setup || !m_Setup.m_aClasses)
+		if (!m_Setup || !m_Setup.m_aKits)
 			return ResourceName.Empty;
-		foreach (RK29_ClassSetup c : m_Setup.m_aClasses)
+		foreach (RK29_SideKit c : m_Setup.m_aKits)
 		{
 			if (c && c.m_sSideFactionKey == factionKey && c.m_sSideBodyPrefab != ResourceName.Empty)
 				return c.m_sSideBodyPrefab;
@@ -1180,7 +1180,7 @@ class RK29_KitManager
 		RK29_KitStruct edited;
 		map<int, ref array<ref RK29_LoadedPick>> loadedMags;
 		array<ref RK29_AttachmentOrder> orders;
-		ResolveSelection(kit, m_Setup.FindClass(sel.m_sKitName), sel, edited, loadedMags, orders);
+		ResolveSelection(kit, m_Setup.FindKit(sel.m_sKitName), sel, edited, loadedMags, orders);
 
 		array<ResourceName> droppedItems;
 		if (!RK29_KitApply.Apply_S(body, edited, droppedItems, loadedMags, orders, playerId))
@@ -1581,7 +1581,7 @@ class RK29_KitManager
 	//! the gun whose definition owns the group; three parallel outputs could only speak about the
 	//! primary, which is why a SMAW in slot 1 never got its sight. resolvedOptic is for the
 	//! client preview only.
-	protected void ResolveSelection(RK29_KitStruct kit, RK29_ClassSetup cls, RK29_PlayerSelection sel,
+	protected void ResolveSelection(RK29_KitStruct kit, RK29_SideKit sideKit, RK29_PlayerSelection sel,
 		out RK29_KitStruct edited,
 		out map<int, ref array<ref RK29_LoadedPick>> loadedMags,
 		out array<ref RK29_AttachmentOrder> orders,
@@ -1601,9 +1601,9 @@ class RK29_KitManager
 		array<ref RK29_ResolvedGroup> offer = {};
 		// the claim Apply just made, asked again: the irons-only guarantee speaks per slot
 		map<string, int> weaponIdSlots = new map<string, int>();
-		if (cls)
+		if (sideKit)
 		{
-			RK29_KitResolve.BuildOffer(cls, m_Setup, sel.m_aPicks, offer);
+			RK29_KitResolve.BuildOffer(sideKit, m_Setup, sel.m_aPicks, offer);
 			if (!offer.IsEmpty())
 			{
 				RK29_KitResolve.Apply(edited, offer, sel.m_aPicks, m_Setup, loadedMags, orders,
@@ -1700,7 +1700,7 @@ class RK29_KitManager
 
 		map<int, ref array<ref RK29_LoadedPick>> resolvedMags;
 		array<ref RK29_AttachmentOrder> resolvedOrders;
-		ResolveSelection(kit, m_Setup.FindClass(kitName), sel, edited, resolvedMags, resolvedOrders,
+		ResolveSelection(kit, m_Setup.FindKit(kitName), sel, edited, resolvedMags, resolvedOrders,
 			previewOptic);
 		orders = resolvedOrders;
 		loadedMags = resolvedMags;
@@ -1993,7 +1993,7 @@ class RK29_KitManager
 	//------------------------------------------------------------------------------------------------
 	//! Loadout to record the player under after an apply: normally the faction's "Current Kit"
 	//! entry, which is what makes the stash survive a respawn. Without one the stock entry keeps
-	//! the class but loses the stash on death - loud, because the symptom shows up a death later.
+	//! the kit but loses the stash on death - loud, because the symptom shows up a death later.
 	protected string IdentityKitFor(string factionKey, string kitName)
 	{
 		string identityKit = CurrentKitLoadoutName(factionKey);
@@ -2170,8 +2170,8 @@ class RK29_KitManager
 	//! a miss with picks is the one case that still pays for an offer build.
 	protected int MagnifiedFor_S(int playerId, string kitName)
 	{
-		RK29_ClassSetup cls = m_Setup.FindClass(kitName);
-		if (!cls)
+		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		if (!sideKit)
 			return 0;
 
 		RK29_PlayerSelection owner = PicksOwnerFor(playerId, kitName);
@@ -2183,11 +2183,11 @@ class RK29_KitManager
 		int count;
 		bool offered;
 		if (HasPicks(owner))
-			count = RK29_KitResolve.MagnifiedCount(cls, m_Setup, owner.m_aPicks, offered);
+			count = RK29_KitResolve.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
 		else
-			count = RK29_KitResolve.StandardMagnifiedCount(cls, m_Setup, offered);
+			count = RK29_KitResolve.StandardMagnifiedCount(sideKit, m_Setup, offered);
 
-		// answered, but never STAMPED when the class offered nothing to count. A pick-less
+		// answered, but never STAMPED when the kit offered nothing to count. A pick-less
 		// player's stamp is a seeded selection that changes on nothing but a pick or a side swap,
 		// so a kept nothing-to-count zero would outlive whatever produced it - the whole briefing
 		// with VERIFY_MAGNIFIED_CACHE off, since only the sweep re-stamps a matching memo
@@ -2203,8 +2203,8 @@ class RK29_KitManager
 	//! wrong number on every screen in the briefing and nothing else in this mod would notice.
 	protected int VerifyMagnifiedFor_S(int playerId, string kitName)
 	{
-		RK29_ClassSetup cls = m_Setup.FindClass(kitName);
-		if (!cls)
+		RK29_SideKit sideKit = m_Setup.FindKit(kitName);
+		if (!sideKit)
 			return 0;
 
 		RK29_PlayerSelection owner = PicksOwnerFor(playerId, kitName);
@@ -2216,9 +2216,9 @@ class RK29_KitManager
 		int cachedStandard = -1;
 		bool offered;
 		if (hasPicks)
-			fresh = RK29_KitResolve.MagnifiedCount(cls, m_Setup, owner.m_aPicks, offered);
+			fresh = RK29_KitResolve.MagnifiedCount(sideKit, m_Setup, owner.m_aPicks, offered);
 		else
-			fresh = RK29_KitResolve.VerifyStandardMagnified(cls, m_Setup, cachedStandard, offered);
+			fresh = RK29_KitResolve.VerifyStandardMagnified(sideKit, m_Setup, cachedStandard, offered);
 
 		// a build that resolved nothing proves nothing: it convicts no layer and repairs none, so
 		// it reports nothing and leaves both as they stand rather than overwriting a good value
@@ -2343,10 +2343,10 @@ class RK29_KitManager
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Kits a side may take: every roster class on it, in loadout order. The one chokepoint the
+	//! Kits a side may take: every one in its roster, in loadout order. The one chokepoint the
 	//! request check, the deploy row, the default kit and the picker all read. Ordered through
-	//! m_aIndexToKit so the "first kit" fallback matches on every machine. A kit with no roster
-	//! class is deploy-only: in m_mKits for the counts and the stamp, out of the picker, and
+	//! m_aIndexToKit so the "first kit" fallback matches on every machine. A kit in no
+	//! roster is deploy-only: in m_mKits for the counts and the stamp, out of the picker, and
 	//! refused if requested.
 	int GetOfferedKits(string factionKey, notnull array<string> outKitNames)
 	{
@@ -2356,7 +2356,7 @@ class RK29_KitManager
 			RK29_KitStruct kit = m_mKits.Get(kitName);
 			if (!kit || kit.m_sFactionKey != factionKey)
 				continue;
-			if (!m_Setup || !m_Setup.FindClass(kitName))
+			if (!m_Setup || !m_Setup.FindKit(kitName))
 				continue;
 			outKitNames.Insert(kitName);
 		}

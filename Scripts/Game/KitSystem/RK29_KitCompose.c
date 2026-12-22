@@ -62,14 +62,14 @@ class RK29_KitCompose
 		= new map<ResourceName, ref RK29_KitComposition>();
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_KitStruct Compose(notnull RK29_ClassSetup cls, notnull RK29_KitStruct captured)
+	static RK29_KitStruct Compose(notnull RK29_SideKit sideKit, notnull RK29_KitStruct captured)
 	{
-		RK29_KitComposition comp = LoadComposition(cls.m_sComposition);
+		RK29_KitComposition comp = LoadComposition(sideKit.m_sComposition);
 		if (!comp)
 		{
-			Print(string.Format("[RK29] config ERROR - class '%1' composes nothing: '%2' did not"
+			Print(string.Format("[RK29] config ERROR - kit '%1' composes nothing: '%2' did not"
 				+ " load as an RK29_KitComposition - the kit is not built",
-				cls.m_sKitName, cls.m_sComposition), LogLevel.ERROR);
+				sideKit.m_sKitName, sideKit.m_sComposition), LogLevel.ERROR);
 			return null;
 		}
 
@@ -1120,9 +1120,9 @@ class RK29_KitCompose
 		BaseContainer well = container.GetObject("MagazineWell");
 		if (well)
 		{
-			string cls = well.GetClassName();
-			if (cls != "" && !wells.Contains(cls))
-				wells.Insert(cls);
+			string sideKit = well.GetClassName();
+			if (sideKit != "" && !wells.Contains(sideKit))
+				wells.Insert(sideKit);
 		}
 
 		BaseContainerList children = container.GetObjectArray("components");
@@ -1299,11 +1299,11 @@ class RK29_KitCompose
 		if (className == "MagazineComponent")
 			return true;
 
-		typename cls = className.ToType();
-		if (!cls)
+		typename sideKit = className.ToType();
+		if (!sideKit)
 			return false;
 
-		return cls.IsInherited(BaseMagazineComponent);
+		return sideKit.IsInherited(BaseMagazineComponent);
 	}
 
 	//------------------------------------------------------------------------------------------------

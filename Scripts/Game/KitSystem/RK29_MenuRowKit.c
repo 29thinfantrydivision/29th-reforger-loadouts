@@ -186,7 +186,7 @@ class RK29_MenuRowKit
 
 	//------------------------------------------------------------------------------------------------
 	//! Row.layout reserves fixed-width columns for the magnified tally and the value even while their
-	//! contents are hidden, which starves the name and clips long class names. No stamped row uses
+	//! contents are hidden, which starves the name and clips long kit names. No stamped row uses
 	//! them.
 	static void TrimRowColumns(notnull Widget row)
 	{
@@ -782,7 +782,7 @@ class RK29_MenuRowKit
 			}
 		}
 
-		// the loadout slot itself, for a class whose host slot is block clothing and so has no group
+		// the loadout slot itself, for a kit whose host slot is block clothing and so has no group
 		// to name. The words are worse ("a compatible Hat") but they are still true
 		if (hostLabel == "")
 			hostLabel = g.m_sGarmentSlot;

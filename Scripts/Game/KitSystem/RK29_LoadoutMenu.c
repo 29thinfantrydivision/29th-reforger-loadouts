@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! The loadout menu: the faction's classes, the chosen class's resolved groups as tiles, and the
+//! The loadout menu: the faction's kits, the chosen kit's resolved groups as tiles, and the
 //! open tile's entries. Every pick is local until Apply; the server re-validates its own offer.
 //! ESC arrives through the shared dialog but this menu answers first - see RetreatFromDetail. Row
 //! text that outgrows its cell side-scrolls, authored in the row layouts (clip +
@@ -49,8 +49,8 @@ class RK29_LoadoutMenu
 	protected bool m_bTornDown;
 	protected static ref RK29_LoadoutMenu s_Instance;
 
-	//! Kit name -> that class's last picks. Client-side, session-lifetime, so unapplied tweaks
-	//! survive a class switch; the server never reads it and re-validates whatever reaches the wire.
+	//! Kit name -> that kit's last picks. Client-side, session-lifetime, so unapplied tweaks
+	//! survive a kit switch; the server never reads it and re-validates whatever reaches the wire.
 	protected static ref map<string, ref array<ref RK29_ChoicePick>> s_mSavedPicks
 		= new map<string, ref array<ref RK29_ChoicePick>>();
 	protected static string s_sLastKitName;
@@ -83,11 +83,11 @@ class RK29_LoadoutMenu
 	protected ref RK29_MenuInfoBand m_Info = new RK29_MenuInfoBand();
 	protected string m_sFactionKey;
 
-	//! The local faction's classes, in setup order; m_iClassIndex addresses this list.
-	protected ref array<RK29_ClassSetup> m_aClasses = {};
-	protected int m_iClassIndex;
+	//! The local faction's kits, in setup order; m_iKitIndex addresses this list.
+	protected ref array<RK29_SideKit> m_aKits = {};
+	protected int m_iKitIndex;
 
-	//! Picks name groups of this offer: the array is swapped on a class change, the old one parked
+	//! Picks name groups of this offer: the array is swapped on a kit change, the old one parked
 	//! in s_mSavedPicks.
 	protected ref array<ref RK29_ChoicePick> m_aPicks = {};
 	protected ref array<ref RK29_ResolvedGroup> m_aOffer = {};
@@ -196,7 +196,7 @@ class RK29_LoadoutMenu
 	//! Re-checked while open: a changed body, a changed side, or dead with no deploy menu, closes the
 	//! menu. The round phase never does - a live re-kit is legal at any point, and a dead pick stashes
 	//! for the next body. The side check matters because a GM reassignment neither despawns the body
-	//! nor closes the deploy menu, and the classes here were resolved for the side at open: a Confirm
+	//! nor closes the deploy menu, and the kits here were resolved for the side at open: a Confirm
 	//! after the change is refused server-side without any feedback to the player.
 	protected void WatchRound()
 	{
@@ -236,7 +236,7 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Forget which class the menu last opened on - a static outlives the world.
+	//! Forget which kit the menu last opened on - a static outlives the world.
 	static void ForgetSession()
 	{
 		// A menu open when the world went away: its widgets and body died with the world, but the
@@ -294,7 +294,7 @@ class RK29_LoadoutMenu
 		if (!pc)
 			return false;
 
-		if (!ResolveClasses(mgr, pc))
+		if (!ResolveKits(mgr, pc))
 			return false;
 
 		LoadPicks();
@@ -307,8 +307,8 @@ class RK29_LoadoutMenu
 
 		RefreshAll(true);
 
-		RK29_Log.Trace(string.Format("[RK29] loadout menu: %1 class(es) for faction %2",
-			m_aClasses.Count(), m_sFactionKey));
+		RK29_Log.Trace(string.Format("[RK29] loadout menu: %1 kit(s) for faction %2",
+			m_aKits.Count(), m_sFactionKey));
 
 		m_BodyAtOpen = pc.GetControlledEntity();
 
@@ -322,11 +322,11 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The local faction's classes, narrowed to the ones the manager offers this player. Reopening
-	//! lands on the class last edited rather than index 0 - the menu is a quick-tweak loop - and
+	//! The local faction's kits, narrowed to the ones the manager offers this player. Reopening
+	//! lands on the kit last edited rather than index 0 - the menu is a quick-tweak loop - and
 	//! falls back to the first, because a config change can take the remembered one away between
 	//! sessions.
-	protected bool ResolveClasses(notnull RK29_KitManager mgr, notnull PlayerController pc)
+	protected bool ResolveKits(notnull RK29_KitManager mgr, notnull PlayerController pc)
 	{
 		Faction faction = SCR_FactionManager.SGetPlayerFaction(pc.GetPlayerId());
 		if (!faction)
@@ -336,30 +336,30 @@ class RK29_LoadoutMenu
 		}
 		m_sFactionKey = faction.GetFactionKey();
 
-		foreach (RK29_ClassSetup cls : mgr.Setup().m_aClasses)
+		foreach (RK29_SideKit sideKit : mgr.Setup().m_aKits)
 		{
-			if (!cls || cls.m_sKitName == "" || cls.m_sSideFactionKey != m_sFactionKey)
+			if (!sideKit || sideKit.m_sKitName == "" || sideKit.m_sSideFactionKey != m_sFactionKey)
 				continue;
-			m_aClasses.Insert(cls);
+			m_aKits.Insert(sideKit);
 		}
-		if (m_aClasses.IsEmpty())
+		if (m_aKits.IsEmpty())
 		{
-			Print(string.Format("[RK29] loadout menu: no migrated class found for faction %1",
+			Print(string.Format("[RK29] loadout menu: no kit found for faction %1",
 				m_sFactionKey), LogLevel.WARNING);
 			return false;
 		}
-		if (!FilterClassesToOffer(mgr))
+		if (!FilterKitsToOffer(mgr))
 			return false;
 
-		m_iClassIndex = 0;
+		m_iKitIndex = 0;
 		if (s_sLastKitName == "")
 			return true;
 
-		foreach (int i, RK29_ClassSetup remembered : m_aClasses)
+		foreach (int i, RK29_SideKit remembered : m_aKits)
 		{
 			if (remembered && remembered.m_sKitName == s_sLastKitName)
 			{
-				m_iClassIndex = i;
+				m_iKitIndex = i;
 				break;
 			}
 		}
@@ -397,7 +397,7 @@ class RK29_LoadoutMenu
 	//!
 	//! The four bands are sized in RK29_LoadoutMenu.layout and not here, so read them there before
 	//! changing anything below:
-	//!  - ColClasses  WidthOverride 240 - a class name beside its icon, and nothing longer.
+	//!  - ColKits  WidthOverride 240 - a kit name beside its icon, and nothing longer.
 	//!  - ColTiles    WidthOverride 311 - a 64-tall TileRow: render, name, spare-magazine count.
 	//!  - ColInfo     WidthOverride 230 - weight, traits and a preset name.
 	//!  - ColDetail   no width at all - the one fill band, which is therefore what gives when
@@ -434,7 +434,7 @@ class RK29_LoadoutMenu
 	//! theirs and own them from here.
 	protected void BindWidgets()
 	{
-		Widget colClasses = RK29_WidgetUtil.Require(m_wRoot, "ColClasses");
+		Widget colKits = RK29_WidgetUtil.Require(m_wRoot, "ColKits");
 		Widget colTiles = RK29_WidgetUtil.Require(m_wRoot, "ColTiles");
 		Widget colDetail = RK29_WidgetUtil.Require(m_wRoot, "ColDetail");
 		Widget colInfo = RK29_WidgetUtil.Require(m_wRoot, "ColInfo");
@@ -444,7 +444,7 @@ class RK29_LoadoutMenu
 		Widget detailTitleBand = RK29_WidgetUtil.Require(m_wRoot, "DetailTitleSize");
 		m_wApplyError = RK29_WidgetUtil.Require(m_wRoot, "ApplyError");
 
-		m_Tiles.Init(this, colClasses, colTiles);
+		m_Tiles.Init(this, colKits, colTiles);
 		m_Detail.Init(this, colDetail, detailScroll, detailTitle, detailTitleBand);
 		m_Info.Init(this, colInfo);
 
@@ -484,33 +484,33 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Narrows the faction's classes to what the manager offers the side - the same answer
+	//! Narrows the faction's kits to what the manager offers the side - the same answer
 	//! RK29_KitManager.HandleKitRequest_S validates a request against, so the menu cannot list a
-	//! class the server would reject; kept as the menu's end of that one chokepoint. An empty offer
+	//! kit the server would reject; kept as the menu's end of that one chokepoint. An empty offer
 	//! means "this side has no kits at all" (a dev world), so the unfiltered list stands and says so.
-	protected bool FilterClassesToOffer(notnull RK29_KitManager mgr)
+	protected bool FilterKitsToOffer(notnull RK29_KitManager mgr)
 	{
 		array<string> offered = {};
 		mgr.GetOfferedKits(m_sFactionKey, offered);
 
 		if (offered.IsEmpty())
 		{
-			Print("[RK29] loadout menu: offer list is empty - listing every class of "
+			Print("[RK29] loadout menu: offer list is empty - listing every kit of "
 				+ m_sFactionKey, LogLevel.NORMAL);
 			return true;
 		}
 
 		// RemoveOrdered, not Remove: Remove is a swap-remove that drops the last element into the hole,
-		// and this list's order is the class column
-		for (int i = m_aClasses.Count() - 1; i >= 0; i--)
+		// and this list's order is the kit column
+		for (int i = m_aKits.Count() - 1; i >= 0; i--)
 		{
-			if (!offered.Contains(m_aClasses[i].m_sKitName))
-				m_aClasses.RemoveOrdered(i);
+			if (!offered.Contains(m_aKits[i].m_sKitName))
+				m_aKits.RemoveOrdered(i);
 		}
 
-		if (m_aClasses.IsEmpty())
+		if (m_aKits.IsEmpty())
 		{
-			Print("[RK29] loadout menu: no offered kit has a migrated class on faction "
+			Print("[RK29] loadout menu: no kit is both offered and in the roster of faction "
 				+ m_sFactionKey, LogLevel.WARNING);
 			return false;
 		}
@@ -621,41 +621,41 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Parks the open class's picks under its kit name - the array goes in as it stands, so a reopen
-	//! resumes the same edits. Runs on a class switch and on close, which is why s_sLastKitName is
+	//! Parks the open kit's picks under its kit name - the array goes in as it stands, so a reopen
+	//! resumes the same edits. Runs on a kit switch and on close, which is why s_sLastKitName is
 	//! kept current here; Open() reads it back.
 	void SavePicks()
 	{
-		RK29_ClassSetup cls = CurrentClass();
-		if (!cls || cls.m_sKitName == "")
+		RK29_SideKit sideKit = CurrentKit();
+		if (!sideKit || sideKit.m_sKitName == "")
 			return;
 
-		s_mSavedPicks.Set(cls.m_sKitName, m_aPicks);
-		s_sLastKitName = cls.m_sKitName;
+		s_mSavedPicks.Set(sideKit.m_sKitName, m_aPicks);
+		s_sLastKitName = sideKit.m_sKitName;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Four tiers, most recent first: this session's unapplied edits, then the kit the server says
 	//! is worn (RK29_LocalStash - a rejoin inside the same scenario finds it again), then the saved
-	//! kit the class was last APPLIED from in any session, then the authored defaults. The third
+	//! kit last APPLIED on it in any session, then the authored defaults. The third
 	//! tier is why a player who saved a kit once does not rebuild it on a fresh server; a saved kit
 	//! deleted since falls through to the defaults, which is what the Standard row holds.
 	void LoadPicks()
 	{
 		m_aPicks = new array<ref RK29_ChoicePick>();
 
-		RK29_ClassSetup cls = CurrentClass();
-		if (!cls || cls.m_sKitName == "")
+		RK29_SideKit sideKit = CurrentKit();
+		if (!sideKit || sideKit.m_sKitName == "")
 			return;
 
 		array<ref RK29_ChoicePick> saved;
-		if (s_mSavedPicks.Find(cls.m_sKitName, saved) && saved)
+		if (s_mSavedPicks.Find(sideKit.m_sKitName, saved) && saved)
 		{
 			m_aPicks = saved;
 			return;
 		}
 
-		if (RK29_LocalStash.Kit() == cls.m_sKitName)
+		if (RK29_LocalStash.Kit() == sideKit.m_sKitName)
 		{
 			RK29_KitResolve.ParsePicks(RK29_LocalStash.Picks(), m_aPicks);
 			return;
@@ -670,7 +670,7 @@ class RK29_LoadoutMenu
 
 		RK29_ELastUsedStatus status;
 		string presetName;
-		RK29_KitResolve.ParsePicks(store.WireFor(cls.m_sKitName, status, presetName), m_aPicks);
+		RK29_KitResolve.ParsePicks(store.WireFor(sideKit.m_sKitName, status, presetName), m_aPicks);
 	}
 
 	//============================================================================================
@@ -679,23 +679,23 @@ class RK29_LoadoutMenu
 	//------------------------------------------------------------------------------------------------
 	//! Null for an index this column no longer has - a click routed from a handler whose row the
 	//! rebuild has already freed. Same shape as DetailRow, TileGroupAt and PresetName.
-	RK29_ClassSetup ClassAt(int index)
+	RK29_SideKit KitAt(int index)
 	{
-		if (index < 0 || index >= m_aClasses.Count())
+		if (index < 0 || index >= m_aKits.Count())
 			return null;
 
-		return m_aClasses[index];
+		return m_aKits[index];
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_ClassSetup CurrentClass()
+	RK29_SideKit CurrentKit()
 	{
-		return ClassAt(m_iClassIndex);
+		return KitAt(m_iKitIndex);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! What the three column panels reach the shell through, and the whole of it: the offer, the
-	//! picks and the open class live here, so a panel that wants one asks rather than keeping a
+	//! picks and the open kit live here, so a panel that wants one asks rather than keeping a
 	//! second copy that can drift.
 	array<ref RK29_ResolvedGroup> Offer()
 	{
@@ -726,28 +726,28 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What CurrentWire reads while this class stands at its authored defaults - the Standard row.
-	string StandardWire(RK29_ClassSetup cls)
+	//! What CurrentWire reads while this kit stands at its authored defaults - the Standard row.
+	string StandardWire(RK29_SideKit sideKit)
 	{
-		return RK29_KitResolve.StandardWire(cls, RK29_MenuRowKit.Setup());
+		return RK29_KitResolve.StandardWire(sideKit, RK29_MenuRowKit.Setup());
 	}
 
 	//------------------------------------------------------------------------------------------------
-	array<RK29_ClassSetup> Classes()
+	array<RK29_SideKit> Kits()
 	{
-		return m_aClasses;
+		return m_aKits;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	int ClassIndex()
+	int KitIndex()
 	{
-		return m_iClassIndex;
+		return m_iKitIndex;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void SetClassIndex(int index)
+	void SetKitIndex(int index)
 	{
-		m_iClassIndex = index;
+		m_iKitIndex = index;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -817,20 +817,20 @@ class RK29_LoadoutMenu
 	{
 		m_aOffer.Clear();
 
-		RK29_ClassSetup cls = CurrentClass();
-		if (!cls)
+		RK29_SideKit sideKit = CurrentKit();
+		if (!sideKit)
 			return;
 
 		RK29_KitSetup setup = RK29_MenuRowKit.Setup();
 		if (!setup)
 			return;
 
-		RK29_KitResolve.BuildOffer(cls, setup, m_aPicks, m_aOffer);
+		RK29_KitResolve.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
 		// a pick the offer ruled out is gone or bounded now, and the offer was built with it as it was
 		if (DropBlockedPicks())
 		{
 			m_aOffer.Clear();
-			RK29_KitResolve.BuildOffer(cls, setup, m_aPicks, m_aOffer);
+			RK29_KitResolve.BuildOffer(sideKit, setup, m_aPicks, m_aOffer);
 		}
 	}
 
@@ -927,7 +927,7 @@ class RK29_LoadoutMenu
 
 	//------------------------------------------------------------------------------------------------
 	//! The one preview resolve of a rebuild, at the head of the three flows that move the offer
-	//! (Open, AfterPickChanged, a class switch): the mannequin and the weight row otherwise ask for
+	//! (Open, AfterPickChanged, a kit switch): the mannequin and the weight row otherwise ask for
 	//! byte-identical answers in the same frame. False is handed on as null - the mannequin takes the
 	//! body away, the weight row stamps nothing. The preview optic is a second view of `orders`.
 	protected bool ResolvePreview(out RK29_KitStruct edited,
@@ -938,13 +938,13 @@ class RK29_LoadoutMenu
 		orders = null;
 		loadedMags = null;
 
-		RK29_ClassSetup cls = CurrentClass();
+		RK29_SideKit sideKit = CurrentKit();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!cls || !mgr)
+		if (!sideKit || !mgr)
 			return false;
 
 		ResourceName unusedOptic;
-		return mgr.RK29_ResolvePreviewKit(cls.m_sKitName, m_aPicks, edited, unusedOptic, orders,
+		return mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, unusedOptic, orders,
 			loadedMags);
 	}
 
@@ -953,10 +953,10 @@ class RK29_LoadoutMenu
 	//! load-bearing: the tiles picture the body's guns and the weight row weighs the body itself, so
 	//! the body must carry the new kit before either is stamped. one resolve feeds all three, and the
 	//! dress is the real placement pass, cargo and all (~14 ms), because a dressed-only body cannot
-	//! be weighed. A pick never moves the class column, but always the weight half.
+	//! be weighed. A pick never moves the kit column, but always the weight half.
 	//! Not every rebuild comes through here: a path that moves no pick may call BuildTiles and
 	//! BuildDetail alone - RetreatFromDetail, OnTileClicked and OnModeClicked all do.
-	void RefreshAll(bool rebuildClassColumn)
+	void RefreshAll(bool rebuildKitColumn)
 	{
 		// whatever the last press was refused for, the picks have moved since - the band is raised
 		// again by the next press if it is still true, and a stale refusal must not outlive the state
@@ -983,8 +983,8 @@ class RK29_LoadoutMenu
 
 		DressMannequin(preview, orders, loadedMags);
 
-		if (rebuildClassColumn)
-			m_Tiles.BuildClassColumn();
+		if (rebuildKitColumn)
+			m_Tiles.BuildKitColumn();
 
 		m_Tiles.BuildTiles();
 		m_Detail.BuildDetail();
@@ -1204,7 +1204,7 @@ class RK29_LoadoutMenu
 	// Mannequin
 	//============================================================================================
 	//------------------------------------------------------------------------------------------------
-	//! Re-dress the mannequin from the open class and the picks as they stand. Run on every offer
+	//! Re-dress the mannequin from the open kit and the picks as they stand. Run on every offer
 	//! change, before BuildTiles and BuildInfoPanel, and three readers depend on that order: the
 	//! weapon tiles read their guns off this body, the detail band draws him, the info band weighs
 	//! him. The body carries the whole kit, cargo included - DressLoaded runs RK29_KitApply.Place,
@@ -1217,9 +1217,9 @@ class RK29_LoadoutMenu
 		// kept for the Appearance tab, which needs the resolved clothing rather than the offer
 		m_PreviewKit = resolved;
 
-		RK29_ClassSetup cls = CurrentClass();
+		RK29_SideKit sideKit = CurrentKit();
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
-		if (!cls || !mgr)
+		if (!sideKit || !mgr)
 		{
 			m_Mannequin.ClearMannequin();
 			return;
@@ -1231,20 +1231,20 @@ class RK29_LoadoutMenu
 		if (!edited)
 		{
 			ResourceName unusedOptic;
-			if (!mgr.RK29_ResolvePreviewKit(cls.m_sKitName, m_aPicks, edited, unusedOptic, orders,
+			if (!mgr.RK29_ResolvePreviewKit(sideKit.m_sKitName, m_aPicks, edited, unusedOptic, orders,
 				loadedMags))
 			{
 				Print(string.Format("[RK29] loadout menu: mannequin skipped - '%1' did not"
-					+ " resolve", cls.m_sKitName), LogLevel.WARNING);
+					+ " resolve", sideKit.m_sKitName), LogLevel.WARNING);
 				m_Mannequin.ClearMannequin();
 				return;
 			}
 		}
 
 		// a dress that could not stand a body up takes the old one away rather than leaving the previous
-		// class's soldier for the tiles to picture and the weight row to state
-		m_Mannequin.DressLoaded(cls.BodyPrefab(), edited, loadedMags, orders,
-			"mannequin '" + cls.m_sKitName + "'");
+		// kit's soldier for the tiles to picture and the weight row to state
+		m_Mannequin.DressLoaded(sideKit.BodyPrefab(), edited, loadedMags, orders,
+			"mannequin '" + sideKit.m_sKitName + "'");
 	}
 
 	//============================================================================================
@@ -1502,7 +1502,7 @@ class RK29_LoadoutMenu
 		}
 		if (kind == RK29_EMenuRowKind.CLASS_ROW)
 		{
-			m_Tiles.OnClassClicked(index);
+			m_Tiles.OnKitClicked(index);
 			return;
 		}
 		if (kind == RK29_EMenuRowKind.TILE)
@@ -1719,7 +1719,7 @@ class RK29_LoadoutMenu
 	//! not carry. One item per line either way; a comma-joined list of six magazines is unreadable.
 	protected bool ApplyBlockers(notnull array<string> outReasons)
 	{
-		// by id: a class carrying two grenade launchers offers their grenades twice, and picks are keyed
+		// by id: a kit carrying two grenade launchers offers their grenades twice, and picks are keyed
 		// by group id, so both copies are the same shortfall said once
 		array<string> named = {};
 		foreach (RK29_ResolvedGroup g : m_aOffer)
@@ -1825,8 +1825,8 @@ class RK29_LoadoutMenu
 	//! Sends the picks and changes nothing locally - the menu stays open for another edit and apply.
 	protected void Confirm()
 	{
-		RK29_ClassSetup cls = CurrentClass();
-		if (!cls)
+		RK29_SideKit sideKit = CurrentKit();
+		if (!sideKit)
 			return;
 
 		SCR_PlayerController pc = SCR_PlayerController.Cast(GetGame().GetPlayerController());
@@ -1834,10 +1834,10 @@ class RK29_LoadoutMenu
 			return;
 
 		string wire = CurrentWire();
-		RK29_QuickBarRestore.NoteIntent(cls.m_sKitName, m_Info.ChosenPresetName(cls, wire));
-		pc.RK29_RequestKit(cls.m_sKitName, wire);
+		RK29_QuickBarRestore.NoteIntent(sideKit.m_sKitName, m_Info.ChosenPresetName(sideKit, wire));
+		pc.RK29_RequestKit(sideKit.m_sKitName, wire);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: applying '%1' picks='%2'",
-			cls.m_sKitName, wire));
+			sideKit.m_sKitName, wire));
 	}
 
 }

@@ -87,7 +87,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 	ref array<string> m_aAttachments = {};
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_SlotGuns Make(notnull RK29_WeaponSlot slot, notnull RK29_ClassSetup cls)
+	static RK29_SlotGuns Make(notnull RK29_WeaponSlot slot, notnull RK29_SideKit sideKit)
 	{
 		RK29_SlotGuns made = new RK29_SlotGuns();
 		made.m_sId = slot.m_sId;
@@ -108,7 +108,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 					RK29_SlotFill.AddNone(made);
 					continue;
 				}
-				RK29_SideGuns guns = cls.FindSideGuns(type);
+				RK29_SideGuns guns = sideKit.FindSideGuns(type);
 				if (guns)
 					made.AddGuns(guns.m_aGuns, guns.m_aBadgeGuns, guns.m_aDonorGuns);
 			}
@@ -116,7 +116,7 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 		made.AddGuns(slot.m_aGuns, slot.m_aBadgeGuns, slot.m_aDonorGuns);
 
 		RK29_SlotFill.StartOn(made, slot.m_aDefaultList);
-		RK29_SlotFill.StartOn(made, cls.m_aSideDefaultList);
+		RK29_SlotFill.StartOn(made, sideKit.m_aSideDefaultList);
 		RK29_SlotFill.StartOnFirst(made);
 		return made;
 	}

@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Saved kit presets: a player's own named pick sets, per class, in $profile:RK29_KitPresets_v2.json.
+//! Saved kit presets: a player's own named pick sets, per kit, in $profile:RK29_KitPresets_v2.json.
 //!
 //! DO NOT move this back into a ModuleGameSettings. The engine parses ReforgerGameSettings.conf
 //! once per script instance, and joining or leaving a modded server bounces the client through a
@@ -24,7 +24,7 @@
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! One saved pick set. Keyed by class as well as by name, because presets of every class share the
+//! One saved pick set. Keyed by kit as well as by name, because presets of every kit share the
 //! one flat array.
 //!
 //! m_iFormat is the record's dialect; anything but PICKS_FORMAT is refused a load by CanLoad, with
@@ -34,7 +34,7 @@ class RK29_KitPreset
 	//! trimmed and capped - see RK29_KitPresetStorage.Save
 	string m_sName;
 
-	//! A pick names a group of one class's offer and means nothing against another.
+	//! A pick names a group of one kit's offer and means nothing against another.
 	string m_sKitName;
 
 	//! exactly as RK29_KitResolve.EncodePicks wrote them
@@ -68,7 +68,7 @@ class RK29_KitPresetFile : JsonApiStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! The store itself: every saved preset, of every class, in one profile file.
+//! The store itself: every saved preset, of every kit, in one profile file.
 class RK29_KitPresetStorage
 {
 	//! Save order, and the order the section lists rows in.
@@ -94,7 +94,7 @@ class RK29_KitPresetStorage
 	//! Fields before the optional trailing "key=value" ones: format, kit, picks, escaped name.
 	protected static const int RECORD_FIELDS = 4;
 
-	//! Per class shown and savable. Capped because the section is stamped into the info band, which
+	//! Per kit shown and savable. Capped because the section is stamped into the info band, which
 	//! does not scroll; records past it (a text editor's doing) are kept but not listed.
 	static const int MAX_PER_KIT = 12;
 
@@ -122,7 +122,7 @@ class RK29_KitPresetStorage
 
 	//------------------------------------------------------------------------------------------------
 	//! Out-param holds the live objects, not copies, and is cleared first so a caller reusing one
-	//! array across two classes cannot accumulate. At most MAX_PER_KIT, the first saved.
+	//! array across two kits cannot accumulate. At most MAX_PER_KIT, the first saved.
 	void PresetsFor(string kitName, notnull array<RK29_KitPreset> outPresets)
 	{
 		outPresets.Clear();
@@ -148,7 +148,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Which saved kit of this class answers to these picks, "" when none does: one holding exactly
+	//! Which of this kit's saved kits answers to these picks, "" when none does: one holding exactly
 	//! this wire, or one whose re-expansion under today's config is this wire - the second is what
 	//! keeps an outdated kit's name when the player applies what it now loads as. Twins answer with
 	//! the first; either name seeds the same kit. A dialect this build cannot read is passed over.
@@ -168,11 +168,11 @@ class RK29_KitPresetStorage
 		if (!setup)
 			return "";
 
-		RK29_ClassSetup cls = setup.FindClass(kitName);
+		RK29_SideKit sideKit = setup.FindKit(kitName);
 		foreach (RK29_KitPreset preset : m_aPresets)
 		{
 			if (preset && preset.m_sKitName == kitName && CanLoad(preset)
-				&& RK29_KitResolve.CachedExpandedWire(cls, setup, preset.m_sPicks) == picksWire)
+				&& RK29_KitResolve.CachedExpandedWire(sideKit, setup, preset.m_sPicks) == picksWire)
 				return preset.m_sName;
 		}
 
@@ -275,10 +275,10 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Moves one preset to another place in ITS OWN class's list and persists immediately. newPos is
-	//! a position among that class's presets - what the band shows - not an index into the flat
-	//! array every class shares, and the two are not the same number: another class's presets sit
-	//! between them. So the walk is done in the kit's own indices, and every other class's records
+	//! Moves one preset to another place in ITS OWN kit's list and persists immediately. newPos is
+	//! a position among that kit's presets - what the band shows - not an index into the flat
+	//! array every kit shares, and the two are not the same number: another kit's presets sit
+	//! between them. So the walk is done in the kit's own indices, and every other kit's records
 	//! keep the array positions they had.
 	//!
 	//! RemoveOrdered then InsertAt, and the indices are re-read between the two: the removal shifts
@@ -328,7 +328,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Where one class's presets sit in the flat array, in list order. The bridge between the two
+	//! Where one kit's presets sit in the flat array, in list order. The bridge between the two
 	//! index spaces Reorder has to keep apart.
 	protected void KitIndices(string kitName, notnull array<int> outIndices)
 	{
@@ -389,7 +389,7 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! -1 when absent. Both keys matter: two classes may each hold a preset called "AT loadout".
+	//! -1 when absent. Both keys matter: two kits may each hold a preset called "AT loadout".
 	protected int IndexOf(string kitName, string name)
 	{
 		if (kitName == "" || name == "" || !EnsureLoaded())
@@ -515,7 +515,7 @@ class RK29_KitPresetStorage
 
 	//------------------------------------------------------------------------------------------------
 	//! v1 record "1|kitName|picks|name", name last and unescaped. Null for one that does not decode
-	//! (kept raw by the caller). One of another dialect, or of a class this config has no longer,
+	//! (kept raw by the caller). One of another dialect, or of a kit this config has no longer,
 	//! is carried raw rather than converted: it cannot be expanded, and it must not be lost.
 	//!
 	//! The overlay is what keeps a converted kit honest: expanding alone would bake today's fallback
@@ -542,8 +542,8 @@ class RK29_KitPresetStorage
 		preset.m_sPicks = parts[2];
 		preset.m_sName = name;
 
-		RK29_ClassSetup cls = setup.FindClass(preset.m_sKitName);
-		if (preset.m_iFormat != V1_PICKS_FORMAT || !cls)
+		RK29_SideKit sideKit = setup.FindKit(preset.m_sKitName);
+		if (preset.m_iFormat != V1_PICKS_FORMAT || !sideKit)
 		{
 			preset.m_sRaw = record;
 			return preset;
@@ -553,7 +553,7 @@ class RK29_KitPresetStorage
 		RK29_KitResolve.ParsePicks(preset.m_sPicks, old);
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		RK29_KitResolve.BuildOffer(cls, setup, old, offer);
+		RK29_KitResolve.BuildOffer(sideKit, setup, old, offer);
 
 		array<ref RK29_ChoicePick> full = {};
 		RK29_KitResolve.ExpandPicks(offer, old, full);

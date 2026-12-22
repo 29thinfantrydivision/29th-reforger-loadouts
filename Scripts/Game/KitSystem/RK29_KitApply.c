@@ -645,7 +645,7 @@ class RK29_KitApply
 	//------------------------------------------------------------------------------------------------
 	//! The kit's role qualifications as instance labels (vanilla reads these for the
 	//! qualified-personnel speed bonus). Written on every apply, empty list included, so a re-kit
-	//! never leaves the previous class's traits behind, and the write marks the body kit-owned
+	//! never leaves the previous kit's traits behind, and the write marks the body kit-owned
 	//! (RK29_CharacterLabels.c), which stops the prefab's own labels counting. Public because the
 	//! spawn path calls it alone, without the re-dress, for stock spawns.
 	static void ApplyTraits_S(notnull IEntity character, notnull RK29_KitStruct kit)

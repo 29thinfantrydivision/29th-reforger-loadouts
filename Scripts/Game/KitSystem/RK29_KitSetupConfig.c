@@ -1,7 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! Customization config (Configs/KitSystem/RK29_KitSetup.conf + Rosters/ + Catalogs/).
-//! A class row here is what makes a kit exist. A matching m_sLoadoutName in GM29_Kits.conf gives
-//! it a deploy-menu row too; without one it is a picker-only kit. No class row = no kit.
+//! A line in a roster is what makes a kit exist. A matching m_sLoadoutName in GM29_Kits.conf gives
+//! it a deploy-menu row too; without one it is a picker-only kit.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
@@ -29,7 +29,7 @@ enum RK29_EGunType
 
 //------------------------------------------------------------------------------------------------
 //! A weapon, defined once and referenced by id. Holds only what is true of the weapon everywhere -
-//! gear belongs to the class fielding it, since shared rifles would otherwise fight over dress.
+//! gear belongs to the kit fielding it, since shared rifles would otherwise fight over dress.
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_WeaponDef : RK29_GearDef
 {
@@ -89,11 +89,11 @@ class RK29_WeaponCatalog
 }
 
 //------------------------------------------------------------------------------------------------
-//! One class in a side's roster. A class row states no doctrine: optics come from the
+//! One kit in a side's roster. It states no doctrine: optics come from the
 //! m_bIsOpticsPoint groups its weapons offer, override from the composition's m_aOverrides, and the
 //! magnified exemption from the attachment group.
 [BaseContainerProps(), SCR_BaseContainerCustomTitleFields({"m_sDisplayName", "m_sKitName"}, "%1 - %2")]
-class RK29_ClassSetup
+class RK29_SideKit
 {
 	[Attribute(desc: "This kit's permanent id: saved kits are stored under it, so do not change it - change m_sDisplayName instead. Matching m_sLoadoutName in GM29_Kits.conf gives it a deploy-menu row of its own; with no match it is a picker-only kit - offered in the kit menu, spawned through the Current Kit row", category: "29th")]
 	string m_sKitName;
@@ -104,7 +104,7 @@ class RK29_ClassSetup
 	[Attribute(desc: "This kit's composition. Left empty, the kit is not built", params: "conf class=RK29_KitComposition", category: "29th")]
 	ResourceName m_sComposition;
 
-	//! Everything below is stamped at load from the owning side config - a class row names neither
+	//! Everything below is stamped at load from the owning side config - the roster line names neither
 	//! its faction nor its body.
 	string m_sSideFactionKey;
 
@@ -123,7 +123,7 @@ class RK29_ClassSetup
 
 	ref array<string> m_aSideDefaultList;
 
-	protected ref array<ref RK29_ClassSetup> m_aBySpecialty = {};
+	protected ref array<ref RK29_SideKit> m_aBySpecialty = {};
 
 	//! Set on the rows BuildSpecialties makes, null on the ones a roster has.
 	RK29_Specialty m_Specialty;
@@ -149,7 +149,7 @@ class RK29_ClassSetup
 		{
 			if (!specialty)
 				continue;
-			RK29_ClassSetup made = RK29_ClassSetup.Cast(Clone());
+			RK29_SideKit made = RK29_SideKit.Cast(Clone());
 			made.m_aBySpecialty = {};
 			made.m_Specialty = specialty;
 			made.m_SpecialtyKit = comp.With(specialty);
@@ -168,10 +168,10 @@ class RK29_ClassSetup
 
 	//------------------------------------------------------------------------------------------------
 	//! This kit once for each specialty, or itself when it has none.
-	array<RK29_ClassSetup> AsPlayed()
+	array<RK29_SideKit> AsPlayed()
 	{
-		array<RK29_ClassSetup> played = {};
-		foreach (RK29_ClassSetup made : m_aBySpecialty)
+		array<RK29_SideKit> played = {};
+		foreach (RK29_SideKit made : m_aBySpecialty)
 			played.Insert(made);
 		if (played.IsEmpty())
 			played.Insert(this);
@@ -217,7 +217,7 @@ class RK29_ClassSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A method rather than a plain field read, so a per-class body override can come back in one
+	//! A method rather than a plain field read, so a per-kit body override can come back in one
 	//! place if a body ever differs in something config cannot dress (an extra weapon slot).
 	ResourceName BodyPrefab()
 	{
@@ -226,14 +226,14 @@ class RK29_ClassSetup
 }
 
 //------------------------------------------------------------------------------------------------
-//! One faction's classes - Configs/KitSystem/Rosters/RK29_Roster_*.conf
+//! One faction's kits - Configs/KitSystem/Rosters/RK29_Roster_*.conf
 [BaseContainerProps(configRoot: true)]
 class RK29_SideSetup
 {
 	[Attribute(desc: "Faction key this file covers, e.g. US", category: "29th")]
 	string m_sFactionKey;
 
-	[Attribute(desc: "Body every class on this side spawns as. Faction identity - affiliation, voices, identity - lives here and config cannot dress it, which is the one thing that genuinely needs a prefab per side", params: "et", category: "29th")]
+	[Attribute(desc: "Body every kit on this side spawns as. Faction identity - affiliation, voices, identity - lives here and config cannot dress it, which is the one thing that genuinely needs a prefab per side", params: "et", category: "29th")]
 	ResourceName m_sBodyPrefab;
 
 	[Attribute(desc: "Role a player of this side starts on before they have ever picked a kit, an m_sRole, e.g. parade - what Current Kit spawns on a first deploy. The side's first kit of that role is the one. EMPTY, or a role this side has no kit for = the side's first kit", category: "29th")]
@@ -257,8 +257,8 @@ class RK29_SideSetup
 	[Attribute(desc: "Magazines this side has. Every gun is offered the ones that fit it", category: "29th")]
 	ref array<ref RK29_SideMagazines> m_aMagazines;
 
-	[Attribute(desc: "This side's classes", category: "29th")]
-	ref array<ref RK29_ClassSetup> m_aClasses;
+	[Attribute(desc: "This side's kits", category: "29th")]
+	ref array<ref RK29_SideKit> m_aKits;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -271,7 +271,7 @@ class RK29_KitSetup
 	[Attribute("0", desc: "1 = print the per-item apply trace (every strip, container weighing and placement). Debugging aid - leave off on a live server, a briefing would print thousands of lines", category: "29th")]
 	bool m_bVerboseLogging;
 
-	[Attribute(desc: "Per-side class configs (Rosters folder)", params: "conf", category: "29th")]
+	[Attribute(desc: "Per-side kit configs (Rosters folder)", params: "conf", category: "29th")]
 	ref array<ResourceName> m_aSideConfigs;
 
 	[Attribute(desc: "Item type catalogs (Catalogs folder)", params: "conf class=RK29_ItemTypeCatalog", category: "29th")]
@@ -348,7 +348,7 @@ class RK29_KitSetup
 	ref array<ref RK29_AmmoRow> m_aAmmoRows;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aSideConfigs", category: "29th")]
-	ref array<ref RK29_ClassSetup> m_aClasses;
+	ref array<ref RK29_SideKit> m_aKits;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aChoiceConfigs", category: "29th")]
 	ref array<ref RK29_ChoiceGroup> m_aChoiceGroups;
@@ -404,7 +404,7 @@ class RK29_KitSetup
 	protected ref array<string> m_aOffAtStart;
 	// parts read off guns, which no catalog lists; these own their values
 	protected ref map<string, ref RK29_AttachmentDef> m_mStandardParts = new map<string, ref RK29_AttachmentDef>();
-	protected ref map<string, RK29_ClassSetup> m_mClassIndex;
+	protected ref map<string, RK29_SideKit> m_mKitsByName;
 	protected ref map<string, RK29_ItemType> m_mItemTypeIndex;
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
@@ -557,33 +557,33 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! No empty-name guard: a class authored with no kit name is findable by "".
-	RK29_ClassSetup FindClass(string kitName)
+	//! No empty-name guard: a kit authored with no kit name is findable by "".
+	RK29_SideKit FindKit(string kitName)
 	{
-		if (!m_aClasses)
+		if (!m_aKits)
 			return null;
 
-		if (!m_mClassIndex)
+		if (!m_mKitsByName)
 		{
-			m_mClassIndex = new map<string, RK29_ClassSetup>();
-			foreach (RK29_ClassSetup c : m_aClasses)
+			m_mKitsByName = new map<string, RK29_SideKit>();
+			foreach (RK29_SideKit c : m_aKits)
 			{
-				if (c && !m_mClassIndex.Contains(c.m_sKitName))
-					m_mClassIndex.Set(c.m_sKitName, c);
+				if (c && !m_mKitsByName.Contains(c.m_sKitName))
+					m_mKitsByName.Set(c.m_sKitName, c);
 			}
 		}
 
-		return m_mClassIndex.Get(kitName);
+		return m_mKitsByName.Get(kitName);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	array<RK29_ClassSetup> KitsAsPlayed()
+	array<RK29_SideKit> KitsAsPlayed()
 	{
-		array<RK29_ClassSetup> played = {};
-		foreach (RK29_ClassSetup cls : m_aClasses)
+		array<RK29_SideKit> played = {};
+		foreach (RK29_SideKit sideKit : m_aKits)
 		{
-			if (cls)
-				played.InsertAll(cls.AsPlayed());
+			if (sideKit)
+				played.InsertAll(sideKit.AsPlayed());
 		}
 		return played;
 	}
@@ -592,9 +592,9 @@ class RK29_KitSetup
 	//! The side's configured starting kit, "" when that side declared no role or has no kit of it.
 	string DefaultKitName(string factionKey)
 	{
-		if (!m_aClasses)
+		if (!m_aKits)
 			return "";
-		foreach (RK29_ClassSetup c : m_aClasses)
+		foreach (RK29_SideKit c : m_aKits)
 		{
 			if (!c || c.m_sSideFactionKey != factionKey || c.m_sSideDefaultRole == "")
 				continue;
@@ -662,18 +662,18 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	array<string> MagazineGroupsOf(notnull RK29_ClassSetup cls, string gun)
+	array<string> MagazineGroupsOf(notnull RK29_SideKit sideKit, string gun)
 	{
-		if (!cls.m_mMagazineGroups)
-			cls.m_mMagazineGroups = new map<string, ref array<string>>();
-		if (cls.m_mMagazineGroups.Contains(gun))
-			return cls.m_mMagazineGroups.Get(gun);
+		if (!sideKit.m_mMagazineGroups)
+			sideKit.m_mMagazineGroups = new map<string, ref array<string>>();
+		if (sideKit.m_mMagazineGroups.Contains(gun))
+			return sideKit.m_mMagazineGroups.Get(gun);
 
 		array<string> named = {};
-		if (cls.m_aSideMagazines)
+		if (sideKit.m_aSideMagazines)
 		{
-			string role = RK29_KitTags.RoleOf(cls);
-			foreach (RK29_SideMagazines magazines : cls.m_aSideMagazines)
+			string role = RK29_KitTags.RoleOf(sideKit);
+			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
 			{
 				if (magazines)
 					magazines.AddFor(this, role, gun, named);
@@ -685,7 +685,7 @@ class RK29_KitSetup
 		{
 			SpreadMagazines(id, groups);
 		}
-		cls.m_mMagazineGroups.Set(gun, groups);
+		sideKit.m_mMagazineGroups.Set(gun, groups);
 		return groups;
 	}
 

@@ -141,20 +141,20 @@ class RK29_KitLint
 			return;
 
 		array<string> used = {};
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
 			array<ref RK29_ResolvedGroup> groups = {};
-			CollectOwnGroups(setup, cls, comp, groups);
+			CollectOwnGroups(setup, sideKit, comp, groups);
 			foreach (RK29_ResolvedGroup g : groups)
 			{
 				if (g && g.IsClothingGroup())
-					VerifyGearRulesOn(setup, cls, g, groups, used, said);
+					VerifyGearRulesOn(setup, sideKit, g, groups, used, said);
 			}
 		}
 
@@ -166,7 +166,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void VerifyGearRulesOn(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void VerifyGearRulesOn(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_ResolvedGroup worn, notnull array<ref RK29_ResolvedGroup> groups,
 		notnull array<string> used, notnull array<string> said)
 	{
@@ -183,7 +183,7 @@ class RK29_KitLint
 			if (!source)
 			{
 				Complain(string.Format("kit '%1' offers '%2' in list '%3', but none of the guns gear"
-					+ " rule '%4' allows it with", cls.m_sKitName, e.m_sId, worn.m_sId, rules[0].m_sId), said);
+					+ " rule '%4' allows it with", sideKit.m_sKitName, e.m_sId, worn.m_sId, rules[0].m_sId), said);
 			}
 			foreach (RK29_IndexedFitRule indexed : rules)
 			{
@@ -202,7 +202,7 @@ class RK29_KitLint
 			{
 				if (gun && !CanWearWith(setup, worn, groups, guns, gun))
 					Complain(string.Format("kit '%1' must wear something from list '%2', but gear rules"
-						+ " leave nothing in it for gun '%3'", cls.m_sKitName, worn.m_sId, gun.m_sId), said);
+						+ " leave nothing in it for gun '%3'", sideKit.m_sKitName, worn.m_sId, gun.m_sId), said);
 			}
 		}
 	}
@@ -355,15 +355,15 @@ class RK29_KitLint
 		notnull map<string, ref array<RK29_WeaponDef>> outReach,
 		notnull map<string, string> outStandsIn, notnull map<string, ref array<string>> outKinds)
 	{
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSlotGuns)
 				continue;
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+			RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
 			{
@@ -457,18 +457,18 @@ class RK29_KitLint
 		array<string> warned = {};
 		array<string> sides = {};
 		array<string> named = {};
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls || sides.Contains(cls.m_sSideFactionKey))
+			if (!sideKit || sides.Contains(sideKit.m_sSideFactionKey))
 				continue;
-			sides.Insert(cls.m_sSideFactionKey);
-			if (!cls.m_aSideAttachments || cls.m_aSideAttachments.IsEmpty())
+			sides.Insert(sideKit.m_sSideFactionKey);
+			if (!sideKit.m_aSideAttachments || sideKit.m_aSideAttachments.IsEmpty())
 			{
 				Complain(string.Format("side '%1' names no attachment groups, so its guns get none - name"
-					+ " them in its roster's m_aAttachments", cls.m_sSideFactionKey), said);
+					+ " them in its roster's m_aAttachments", sideKit.m_sSideFactionKey), said);
 				continue;
 			}
-			ComplainIfSideAttachmentsWrong(setup, cls, named, said);
+			ComplainIfSideAttachmentsWrong(setup, sideKit, named, said);
 		}
 		array<string> seenLists = {};
 		foreach (RK29_AttachmentSetList shared : setup.m_aAttachmentSetLists)
@@ -536,11 +536,11 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfSideAttachmentsWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> outNamed, notnull array<string> said)
+		notnull RK29_SideKit sideKit, notnull array<string> outNamed, notnull array<string> said)
 	{
-		string place = string.Format("side '%1' m_aAttachments", cls.m_sSideFactionKey);
+		string place = string.Format("side '%1' m_aAttachments", sideKit.m_sSideFactionKey);
 		array<string> groups = {};
-		foreach (string id : cls.m_aSideAttachments)
+		foreach (string id : sideKit.m_aSideAttachments)
 			setup.SpreadAttachments(id, groups);
 
 		array<string> seen = {};
@@ -556,7 +556,7 @@ class RK29_KitLint
 			seen.Insert(groupId);
 
 			RK29_AttachmentSet given = setup.FindAttachmentSet(groupId);
-			if (!given && cls.m_aSideAttachments.Contains(groupId))
+			if (!given && sideKit.m_aSideAttachments.Contains(groupId))
 				Complain(string.Format("%1 names '%2', which is no group or shared list of"
 					+ " RK29_Attachments.conf", place, groupId), said);
 			if (!given || !given.m_aAttachments)
@@ -571,7 +571,7 @@ class RK29_KitLint
 			}
 		}
 		outNamed.InsertAll(groups);
-		outNamed.InsertAll(cls.m_aSideAttachments);
+		outNamed.InsertAll(sideKit.m_aSideAttachments);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -589,39 +589,39 @@ class RK29_KitLint
 		map<string, ref array<string>> heldBySide = new map<string, ref array<string>>();
 		map<ResourceName, string> sideOfFile = new map<ResourceName, string>();
 
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls || sides.Contains(cls.m_sSideFactionKey))
+			if (!sideKit || sides.Contains(sideKit.m_sSideFactionKey))
 				continue;
-			sides.Insert(cls.m_sSideFactionKey);
+			sides.Insert(sideKit.m_sSideFactionKey);
 			array<string> none = {};
-			heldBySide.Set(cls.m_sSideFactionKey, none);
-			ComplainIfSideGunsWrong(setup, cls, gunTypes, said);
-			ComplainIfSideClothesWrong(setup, cls, clothesTypes, said);
+			heldBySide.Set(sideKit.m_sSideFactionKey, none);
+			ComplainIfSideGunsWrong(setup, sideKit, gunTypes, said);
+			ComplainIfSideClothesWrong(setup, sideKit, clothesTypes, said);
 		}
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
 			string otherSide;
-			if (sideOfFile.Find(cls.m_sComposition, otherSide) && otherSide != cls.m_sSideFactionKey)
+			if (sideOfFile.Find(sideKit.m_sComposition, otherSide) && otherSide != sideKit.m_sSideFactionKey)
 				Complain(string.Format("kit file %1 is used by sides '%2' and '%3' - guns and clothes"
-					+ " come from the side's roster, so give each side its own file", cls.m_sComposition,
-					otherSide, cls.m_sSideFactionKey), said);
-			sideOfFile.Set(cls.m_sComposition, cls.m_sSideFactionKey);
+					+ " come from the side's roster, so give each side its own file", sideKit.m_sComposition,
+					otherSide, sideKit.m_sSideFactionKey), said);
+			sideOfFile.Set(sideKit.m_sComposition, sideKit.m_sSideFactionKey);
 
-			array<string> held = heldBySide.Get(cls.m_sSideFactionKey);
+			array<string> held = heldBySide.Get(sideKit.m_sSideFactionKey);
 			if (comp.m_aWeapons)
 			{
 				foreach (RK29_WeaponSlot slot : comp.m_aWeapons)
 				{
 					if (slot)
-						ComplainIfSlotWrong(setup, cls, slot, gunTypes, gunsTaken, held, said);
+						ComplainIfSlotWrong(setup, sideKit, slot, gunTypes, gunsTaken, held, said);
 				}
 			}
 			if (comp.m_aClothing)
@@ -631,9 +631,9 @@ class RK29_KitLint
 				{
 					if (!worn)
 						continue;
-					ComplainIfClothingSlotWrong(setup, cls, worn, clothesTypes, clothesTaken, held, said);
-					ComplainIfTypeTakenTwice(cls, worn, takenHere, said);
-					TallyWornStarts(cls, comp, worn, hits, misses);
+					ComplainIfClothingSlotWrong(setup, sideKit, worn, clothesTypes, clothesTaken, held, said);
+					ComplainIfTypeTakenTwice(sideKit, worn, takenHere, said);
+					TallyWornStarts(sideKit, comp, worn, hits, misses);
 				}
 			}
 		}
@@ -664,7 +664,7 @@ class RK29_KitLint
 
 		foreach (string side : sides)
 		{
-			RK29_ClassSetup first = FirstClassOf(setup, side);
+			RK29_SideKit first = FirstKitOf(setup, side);
 			if (!first || !first.m_aSideDefaultList)
 				continue;
 			array<string> sideHolds = heldBySide.Get(side);
@@ -682,29 +682,29 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static RK29_ClassSetup FirstClassOf(notnull RK29_KitSetup setup, string side)
+	protected static RK29_SideKit FirstKitOf(notnull RK29_KitSetup setup, string side)
 	{
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls && cls.m_sSideFactionKey == side)
-				return cls;
+			if (sideKit && sideKit.m_sSideFactionKey == side)
+				return sideKit;
 		}
 		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfSideGunsWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> outTypes, notnull array<string> said)
+		notnull RK29_SideKit sideKit, notnull array<string> outTypes, notnull array<string> said)
 	{
-		if (!cls.m_aSideGuns)
+		if (!sideKit.m_aSideGuns)
 			return;
 
 		array<string> own = {};
-		foreach (RK29_SideGuns guns : cls.m_aSideGuns)
+		foreach (RK29_SideGuns guns : sideKit.m_aSideGuns)
 		{
 			if (!guns)
 				continue;
-			string place = string.Format("side '%1' gun type '%2'", cls.m_sSideFactionKey, guns.m_sType);
+			string place = string.Format("side '%1' gun type '%2'", sideKit.m_sSideFactionKey, guns.m_sType);
 			if (guns.m_sType == "")
 				Complain(place + " has no m_sType, so no slot can ask for it", said);
 			else if (own.Contains(guns.m_sType))
@@ -757,11 +757,11 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfSlotWrong(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void ComplainIfSlotWrong(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponSlot slot, notnull array<string> types, notnull array<string> outTaken,
 		notnull array<string> outHeld, notnull array<string> said)
 	{
-		string place = string.Format("kit '%1' weapon slot '%2'", cls.m_sKitName, slot.m_sId);
+		string place = string.Format("kit '%1' weapon slot '%2'", sideKit.m_sKitName, slot.m_sId);
 		if (slot.m_sId == "")
 			Complain(place + " has no m_sId", said);
 
@@ -781,7 +781,7 @@ class RK29_KitLint
 		ComplainIfBadgeGunsWrong(setup, slot.m_aBadgeGuns, place, said);
 		ComplainIfNoSuchGun(setup, slot.m_aDonorGuns, place, said);
 
-		RK29_SlotGuns made = RK29_SlotGuns.Make(slot, cls);
+		RK29_SlotGuns made = RK29_SlotGuns.Make(slot, sideKit);
 		ComplainIfGroupReserved(made, place, said);
 		CollectWeaponIds(made, outHeld);
 		array<string> seen = {};
@@ -809,17 +809,17 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfSideClothesWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> outTypes, notnull array<string> said)
+		notnull RK29_SideKit sideKit, notnull array<string> outTypes, notnull array<string> said)
 	{
-		if (!cls.m_aSideClothes)
+		if (!sideKit.m_aSideClothes)
 			return;
 
 		array<string> own = {};
-		foreach (RK29_SideClothes clothes : cls.m_aSideClothes)
+		foreach (RK29_SideClothes clothes : sideKit.m_aSideClothes)
 		{
 			if (!clothes)
 				continue;
-			string place = string.Format("side '%1' clothes type '%2'", cls.m_sSideFactionKey,
+			string place = string.Format("side '%1' clothes type '%2'", sideKit.m_sSideFactionKey,
 				clothes.m_sType);
 			if (clothes.m_sType == "")
 				Complain(place + " has no m_sType, so no slot can ask for it", said);
@@ -853,10 +853,10 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfClothingSlotWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_ClothingSlot slot, notnull array<string> types,
+		notnull RK29_SideKit sideKit, notnull RK29_ClothingSlot slot, notnull array<string> types,
 		notnull array<string> outTaken, notnull array<string> outHeld, notnull array<string> said)
 	{
-		string place = string.Format("kit '%1' clothing slot '%2'", cls.m_sKitName, slot.m_sSlot);
+		string place = string.Format("kit '%1' clothing slot '%2'", sideKit.m_sKitName, slot.m_sSlot);
 		if (slot.m_sSlot == "")
 			Complain(place + " has no m_sSlot", said);
 		else if (!RK29_MenuTileColumn.IsWornSlot(slot.m_sSlot))
@@ -878,7 +878,7 @@ class RK29_KitLint
 		ComplainIfNoSuchGarment(setup, slot.m_aGarments, place, said, true);
 		ComplainIfNoSuchGarment(setup, slot.m_aDonorGarments, place, said);
 
-		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, cls);
+		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, sideKit);
 		ComplainIfGroupReserved(made, place, said);
 		array<string> seen = {};
 		foreach (RK29_ChoiceEntryBase e : made.m_aEntries)
@@ -895,7 +895,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfTypeTakenTwice(notnull RK29_ClassSetup cls,
+	protected static void ComplainIfTypeTakenTwice(notnull RK29_SideKit sideKit,
 		notnull RK29_ClothingSlot slot, notnull array<string> taken, notnull array<string> said)
 	{
 		if (!slot.m_aTypes)
@@ -907,20 +907,20 @@ class RK29_KitLint
 				continue;
 			if (taken.Contains(type))
 				Complain(string.Format("kit '%1' clothing slot '%2' takes clothes type '%3', which the kit"
-					+ " already takes - a change or rule naming it reaches only the first", cls.m_sKitName,
+					+ " already takes - a change or rule naming it reaches only the first", sideKit.m_sKitName,
 					slot.m_sSlot, type), said);
 			taken.Insert(type);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void TallyWornStarts(notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+	protected static void TallyWornStarts(notnull RK29_SideKit sideKit, notnull RK29_KitComposition comp,
 		notnull RK29_ClothingSlot slot, notnull array<string> hits, notnull array<string> misses)
 	{
 		if (!slot.m_aDefaultList)
 			return;
 
-		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, cls);
+		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, sideKit);
 		foreach (string startId : slot.m_aDefaultList)
 		{
 			TallyChange(string.Format("role '%1' clothing slot '%2' starts on '%3', which no kit saying"
@@ -936,20 +936,20 @@ class RK29_KitLint
 		array<string> said = {};
 		array<string> warned = {};
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSlotGuns)
 				continue;
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+			RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
 			{
-				ComplainIfSlotSightsCompete(setup, cls, subs, slot, said);
+				ComplainIfSlotSightsCompete(setup, sideKit, subs, slot, said);
 			}
-			WarnIfInheritedDropped(cls.m_sComposition, comp, warned);
+			WarnIfInheritedDropped(sideKit.m_sComposition, comp, warned);
 		}
 
 		WarnIfAttachmentsOfferedNowhere(setup, reach, warned);
@@ -961,7 +961,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfSlotSightsCompete(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<RK29_OverrideSubstitute> subs,
+		notnull RK29_SideKit sideKit, notnull array<RK29_OverrideSubstitute> subs,
 		notnull RK29_SlotGuns slot, notnull array<string> said)
 	{
 		array<RK29_WeaponDef> guns = {};
@@ -982,7 +982,7 @@ class RK29_KitLint
 				Complain(string.Format("kit '%1' weapon slot '%2' offers two sight lists, '%3' and"
 					+ " '%4', on one gun - both want its one optic seat; offer one, and swap it for"
 					+ " the other with an override's substitution where a kit needs the other",
-					cls.m_sKitName, slot.m_sId, sights[0], sights[1]), said);
+					sideKit.m_sKitName, slot.m_sId, sights[0], sights[1]), said);
 		}
 	}
 
@@ -1210,14 +1210,14 @@ class RK29_KitLint
 					+ " does nothing", unused.m_sId), said);
 		}
 
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls || cls.m_sComposition == ResourceName.Empty)
+			if (!sideKit || sideKit.m_sComposition == ResourceName.Empty)
 				continue;
-			string role = RK29_KitTags.RoleOf(cls);
+			string role = RK29_KitTags.RoleOf(sideKit);
 			if (role == "")
 				Complain(string.Format("kit '%1' has no m_sRole, so no tag switch for a role"
-					+ " reaches it", cls.m_sKitName), said);
+					+ " reaches it", sideKit.m_sKitName), said);
 			else
 				ComplainIfBadName(role, "role '" + role + "'", said);
 		}
@@ -1292,8 +1292,8 @@ class RK29_KitLint
 				ComplainIfGearSetGroupWrong(setup, g, "catalog", warned, said);
 		}
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
-			ComplainIfSetGroupIdsCollide(setup, cls, said);
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+			ComplainIfSetGroupIdsCollide(setup, sideKit, said);
 
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 gear set authoring mistake(s)",
@@ -1427,17 +1427,17 @@ class RK29_KitLint
 	//! A set's groups share the kit's id space. Where a set group and a kit group share an id, one copy
 	//! is refused and every set or variant switch clears the other's picks too (RK29_LoadoutMenu.
 	//! ClearGearSetPicks). Sets inside ONE pick list may share a reference: only one is ever picked.
-	protected static void ComplainIfSetGroupIdsCollide(notnull RK29_KitSetup setup, RK29_ClassSetup cls,
+	protected static void ComplainIfSetGroupIdsCollide(notnull RK29_KitSetup setup, RK29_SideKit sideKit,
 		notnull array<string> said)
 	{
-		if (!cls)
+		if (!sideKit)
 			return;
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return;
 
 		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+		RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
 		CollectKitGroups(setup, comp, subs, groups);
 		map<string, string> owners = new map<string, string>();
@@ -1470,7 +1470,7 @@ class RK29_KitLint
 					continue;
 				Complain(string.Format("kit '%1': gear set group '%2' offers group '%3',"
 					+ " which %4 also offers - one copy is refused and every set or variant switch clears"
-					+ " the other's picks; give the set's group its own id", cls.m_sKitName, listDef.m_sId,
+					+ " the other's picks; give the set's group its own id", sideKit.m_sKitName, listDef.m_sId,
 					id, other), said);
 			}
 			foreach (string taken : listIds)
@@ -1638,14 +1638,14 @@ class RK29_KitLint
 	//! Every gear set the kit can offer: those in the gear set lists it names, after substitution,
 	//! and those its overrides add.
 	protected static void CollectKitGearSets(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<RK29_EntryGearSet> outSets)
+		notnull RK29_SideKit sideKit, notnull array<RK29_EntryGearSet> outSets)
 	{
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return;
 
 		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+		RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
 		CollectKitGroups(setup, comp, subs, groups);
 		foreach (RK29_ChoiceGroup def : groups)
@@ -1661,7 +1661,7 @@ class RK29_KitLint
 		}
 
 		array<RK29_Override> overrides = {};
-		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+		RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 		array<RK29_ChoiceEntryBase> added = {};
 		CollectAddedEntries(setup, overrides, added);
 		foreach (RK29_ChoiceEntryBase addedEntry : added)
@@ -1676,10 +1676,10 @@ class RK29_KitLint
 	//! Whether a target names the variant pick a gear set synthesizes, for some set this kit can
 	//! offer. Such a group is in no catalog and no composition, like a gun's ammunition.
 	protected static bool IsGearSetVariantGroup(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string groupId)
+		notnull RK29_SideKit sideKit, string groupId)
 	{
 		array<RK29_EntryGearSet> sets = {};
-		CollectKitGearSets(setup, cls, sets);
+		CollectKitGearSets(setup, sideKit, sets);
 		foreach (RK29_EntryGearSet gearSet : sets)
 		{
 			if (gearSet.m_aVariants && !gearSet.m_aVariants.IsEmpty()
@@ -1693,10 +1693,10 @@ class RK29_KitLint
 	//! The inline group a gear set this kit can offer writes under this id, else null. A set's
 	//! reference names a catalog group, which the catalog lookup answers for.
 	protected static RK29_ChoiceGroup FindGearSetInlineGroup(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string groupId)
+		notnull RK29_SideKit sideKit, string groupId)
 	{
 		array<RK29_EntryGearSet> sets = {};
-		CollectKitGearSets(setup, cls, sets);
+		CollectKitGearSets(setup, sideKit, sets);
 		foreach (RK29_EntryGearSet gearSet : sets)
 		{
 			if (!gearSet.m_aGroups)
@@ -1833,10 +1833,10 @@ class RK29_KitLint
 		notnull array<string> inlineWhere)
 	{
 		array<string> said = {};
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls)
-				ComplainIfReserved("kit name", cls.m_sKitName, "|", "roster", said);
+			if (sideKit)
+				ComplainIfReserved("kit name", sideKit.m_sKitName, "|", "roster", said);
 		}
 
 		foreach (int i, RK29_ChoiceGroup g : lists)
@@ -1910,8 +1910,8 @@ class RK29_KitLint
 				ComplainIfHalfAddressed(g, inlineWhere[i], said);
 		}
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
-			ComplainIfHostUndressed(setup, cls, said);
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
+			ComplainIfHostUndressed(setup, sideKit, said);
 
 		if (!said.IsEmpty())
 			Print(string.Format("[RK29] config ERROR - %1 garment-attachment group(s) cannot be worn"
@@ -1984,17 +1984,17 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfHostUndressed(notnull RK29_KitSetup setup, RK29_ClassSetup cls,
+	protected static void ComplainIfHostUndressed(notnull RK29_KitSetup setup, RK29_SideKit sideKit,
 		notnull array<string> said)
 	{
-		if (!cls)
+		if (!sideKit)
 			return;
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return;
 
 		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+		RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 		array<RK29_ChoiceGroup> groups = {};
 		CollectKitGroups(setup, comp, subs, groups);
 
@@ -2019,7 +2019,7 @@ class RK29_KitLint
 
 			Complain(string.Format("kit '%1' offers garment-attachment group '%2'"
 				+ " on slot %3 but dresses nothing there - every row in it will be greyed",
-				cls.m_sKitName, on.m_sId, on.m_sGarmentSlot), said);
+				sideKit.m_sKitName, on.m_sId, on.m_sGarmentSlot), said);
 		}
 	}
 
@@ -2254,11 +2254,11 @@ class RK29_KitLint
 		array<string> said = {};
 		array<string> weaponOwned = {};
 		CollectWeaponOwnedIds(setup, weaponOwned);
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aExclusions)
 				continue;
 
@@ -2270,14 +2270,14 @@ class RK29_KitLint
 				if (blocks == exclusion.IsAllowOnly())
 				{
 					Complain(string.Format("kit '%1' exclusion on '%2' needs either m_aBlock or"
-						+ " m_aAllowOnly", cls.NameAsPlayed(), exclusion.m_sWhen), said);
+						+ " m_aAllowOnly", sideKit.NameAsPlayed(), exclusion.m_sWhen), said);
 					continue;
 				}
-				ComplainIfNeverMoreThan(setup, cls, exclusion, said);
+				ComplainIfNeverMoreThan(setup, sideKit, exclusion, said);
 				foreach (string aimed : exclusion.Named())
 				{
-					ComplainIfUndoesItself(setup, cls, exclusion, aimed, said);
-					ComplainIfAimedTooLate(setup, cls, weaponOwned, exclusion.m_sWhen, aimed, said);
+					ComplainIfUndoesItself(setup, sideKit, exclusion, aimed, said);
+					ComplainIfAimedTooLate(setup, sideKit, weaponOwned, exclusion.m_sWhen, aimed, said);
 				}
 			}
 		}
@@ -2289,21 +2289,21 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfAimedTooLate(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls,
+		notnull RK29_SideKit sideKit,
 		notnull array<string> weaponOwned, string when, string aimed, notnull array<string> said)
 	{
-		if (IsWeaponGroupTarget(setup, cls, aimed)
+		if (IsWeaponGroupTarget(setup, sideKit, aimed)
 			&& (IsWeaponOwnedTarget(setup, weaponOwned, when)
-			|| IsGearSetOwnedTarget(setup, cls, when)))
+			|| IsGearSetOwnedTarget(setup, sideKit, when)))
 			Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a"
 				+ " weapon can only be ruled out by a KIT-LEVEL choice; its trigger is a group"
 				+ " a weapon or gear set brings, which exists only after the weapons are chosen",
-				cls.NameAsPlayed(), when, aimed), said);
-		if (IsGearSetChoiceTarget(setup, cls, aimed))
+				sideKit.NameAsPlayed(), when, aimed), said);
+		if (IsGearSetChoiceTarget(setup, sideKit, aimed))
 			Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a gear"
 				+ " set and its variant are answered before exclusions run, so the ruled-out one's"
 				+ " items are still issued - take it out with an override's m_aContents instead",
-				cls.NameAsPlayed(), when, aimed), said);
+				sideKit.NameAsPlayed(), when, aimed), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2311,26 +2311,26 @@ class RK29_KitLint
 	//! answers both before the late EnforceExclusions, and picks the set's groups and the variant's
 	//! changes from those answers. The set's own groups are ordinary targets.
 	protected static bool IsGearSetChoiceTarget(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string path)
+		notnull RK29_SideKit sideKit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		if (RK29_GearSetGroup.Cast(FindAuthoredGroup(setup, cls, groupId)))
+		if (RK29_GearSetGroup.Cast(FindAuthoredGroup(setup, sideKit, groupId)))
 			return true;
 
-		return IsGearSetVariantGroup(setup, cls, groupId);
+		return IsGearSetVariantGroup(setup, sideKit, groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Does a path name a group only a gear set brings - one of its groups or its variant pick? Both
 	//! join the offer after the weapon-blocking exclusions have run.
 	protected static bool IsGearSetOwnedTarget(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string path)
+		notnull RK29_SideKit sideKit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
 		array<RK29_EntryGearSet> sets = {};
-		CollectKitGearSets(setup, cls, sets);
+		CollectKitGearSets(setup, sideKit, sets);
 		array<string> ids = {};
 		foreach (RK29_EntryGearSet gearSet : sets)
 			RK29_KitResolve.GearSetGroupIdsOf(gearSet, ids);
@@ -2340,7 +2340,7 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	//! The block zeroes what fired it, so the exclusion flips off again on the next resolve.
 	protected static void ComplainIfUndoesItself(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_Exclusion exclusion, string aimed,
+		notnull RK29_SideKit sideKit, notnull RK29_Exclusion exclusion, string aimed,
 		notnull array<string> said)
 	{
 		string whenWeapon, whenGroup, whenEntry, aimedWeapon, aimedGroup, aimedEntry;
@@ -2353,36 +2353,36 @@ class RK29_KitLint
 			&& (aimedEntry != RK29_KitResolve.NONE_ENTRY || whenEntry == RK29_KitResolve.NONE_ENTRY);
 		if (hitsItself || exclusion.IsAllowOnly())
 			Complain(string.Format("kit '%1' exclusion on '%2' names '%3', in the very list that"
-				+ " triggers it, so it can undo itself", cls.NameAsPlayed(), exclusion.m_sWhen, aimed),
+				+ " triggers it, so it can undo itself", sideKit.NameAsPlayed(), exclusion.m_sWhen, aimed),
 				said);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfNeverMoreThan(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_Exclusion exclusion, notnull array<string> said)
+		notnull RK29_SideKit sideKit, notnull RK29_Exclusion exclusion, notnull array<string> said)
 	{
 		if (exclusion.m_iMoreThan <= 0)
 			return;
 
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
-		RK29_ChoiceGroup def = FindAuthoredGroup(setup, cls, groupId);
+		RK29_ChoiceGroup def = FindAuthoredGroup(setup, sideKit, groupId);
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(def);
 		if (RK29_SlotGuns.Cast(def) || RK29_SlotClothes.Cast(def) || RK29_AttachmentGroup.Cast(def)
 			|| (item && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE))
 			Complain(string.Format("kit '%1' exclusion on '%2' waits for more than %3 of a list"
-				+ " that holds one pick, so it never happens", cls.NameAsPlayed(), exclusion.m_sWhen,
+				+ " that holds one pick, so it never happens", sideKit.NameAsPlayed(), exclusion.m_sWhen,
 				exclusion.m_iMoreThan), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether an exclusion target names one of the kit's weapon slots.
 	protected static bool IsWeaponGroupTarget(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string path)
+		notnull RK29_SideKit sideKit, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		return RK29_SlotGuns.Cast(FindAuthoredGroup(setup, cls, groupId)) != null;
+		return RK29_SlotGuns.Cast(FindAuthoredGroup(setup, sideKit, groupId)) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2405,11 +2405,11 @@ class RK29_KitLint
 	protected static void CollectWeaponOwnedIds(notnull RK29_KitSetup setup,
 		notnull array<string> outIds)
 	{
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSlotGuns)
 				continue;
 			foreach (RK29_SlotGuns slot : comp.m_aSlotGuns)
@@ -2422,12 +2422,12 @@ class RK29_KitLint
 			}
 		}
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, cls.Composition(),
+			RK29_KitResolve.CollectSubstitutions(sideKit, sideKit.Composition(),
 				setup, subs);
 			foreach (RK29_OverrideSubstitute sub : subs)
 			{
@@ -2446,13 +2446,13 @@ class RK29_KitLint
 	//! set the kit can offer declares inline. All are legal targets. Null when the kit offers no such
 	//! group.
 	protected static RK29_ChoiceGroup FindAuthoredGroup(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string groupId)
+		notnull RK29_SideKit sideKit, string groupId)
 	{
 		RK29_ChoiceGroup found = setup.FindChoiceGroup(groupId);
 		if (found)
 			return found;
 
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return null;
 
@@ -2467,7 +2467,7 @@ class RK29_KitLint
 			if (slot.m_sId == groupId)
 				return slot;
 		}
-		return FindGearSetInlineGroup(setup, cls, groupId);
+		return FindGearSetInlineGroup(setup, sideKit, groupId);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2721,7 +2721,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! None has no bounds, so an adjust naming it does nothing.
-	protected static void ComplainIfAdjustTargetsNone(notnull RK29_ClassSetup cls, string path,
+	protected static void ComplainIfAdjustTargetsNone(notnull RK29_SideKit sideKit, string path,
 		notnull array<string> said)
 	{
 		string weaponId, groupId, entryId;
@@ -2731,7 +2731,7 @@ class RK29_KitLint
 
 		Complain(string.Format("kit '%1' adjusts '%2', but None has no"
 			+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
-			+ " m_aRemove in m_aContents", cls.m_sKitName, path, groupId), said);
+			+ " m_aRemove in m_aContents", sideKit.m_sKitName, path, groupId), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2958,10 +2958,10 @@ class RK29_KitLint
 		array<string> askedLoads = {};
 		array<string> checkedOffers = {};
 		array<string> handedOut = {};
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (cls)
-				ComplainIfKitAmmoWrong(setup, cls, loads, askedLoads, checkedOffers, handedOut, said);
+			if (sideKit)
+				ComplainIfKitAmmoWrong(setup, sideKit, loads, askedLoads, checkedOffers, handedOut, said);
 		}
 		foreach (string load : loads)
 		{
@@ -3040,11 +3040,11 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	protected static void CollectNamedGroups(notnull RK29_KitSetup setup, notnull array<string> outNamed)
 	{
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls || !cls.m_aSideMagazines)
+			if (!sideKit || !sideKit.m_aSideMagazines)
 				continue;
-			foreach (RK29_SideMagazines magazines : cls.m_aSideMagazines)
+			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
 			{
 				if (!magazines)
 					continue;
@@ -3249,20 +3249,20 @@ class RK29_KitLint
 		notnull array<string> handedOut, notnull array<string> said)
 	{
 		array<string> sides = {};
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls || !cls.m_aSideMagazines || sides.Contains(cls.m_sSideFactionKey))
+			if (!sideKit || !sideKit.m_aSideMagazines || sides.Contains(sideKit.m_sSideFactionKey))
 				continue;
-			sides.Insert(cls.m_sSideFactionKey);
+			sides.Insert(sideKit.m_sSideFactionKey);
 
 			array<string> everyone = {};
-			foreach (RK29_SideMagazines magazines : cls.m_aSideMagazines)
+			foreach (RK29_SideMagazines magazines : sideKit.m_aSideMagazines)
 			{
 				if (magazines)
 					setup.SpreadMagazines(magazines.m_sGroup, everyone);
 			}
 
-			string place = string.Format("side '%1' m_aMagazines", cls.m_sSideFactionKey);
+			string place = string.Format("side '%1' m_aMagazines", sideKit.m_sSideFactionKey);
 			array<string> seen = {};
 			foreach (string id : everyone)
 			{
@@ -3272,15 +3272,15 @@ class RK29_KitLint
 				else if (seen.Contains(id))
 					Complain(string.Format("%1 has group '%2' more than once, by name or in a shared list",
 						place, id), said);
-				else if (!setup.SharedListOf(id) && !handedOut.Contains(cls.m_sSideFactionKey + "|" + id))
+				else if (!setup.SharedListOf(id) && !handedOut.Contains(sideKit.m_sSideFactionKey + "|" + id))
 					Warn(string.Format("%1 names group '%2', which no gun of this side is given", place, id), said);
 				seen.Insert(id);
 			}
 
-			foreach (RK29_SideMagazines changed : cls.m_aSideMagazines)
+			foreach (RK29_SideMagazines changed : sideKit.m_aSideMagazines)
 			{
 				if (changed)
-					ComplainIfRoleMagazinesWrong(setup, cls.m_sSideFactionKey, changed,
+					ComplainIfRoleMagazinesWrong(setup, sideKit.m_sSideFactionKey, changed,
 						string.Format("%1 '%2'", place, changed.m_sGroup), everyone, handedOut, said);
 			}
 		}
@@ -3332,26 +3332,26 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfChangesMixed(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_WeaponDef gun,
+		notnull RK29_SideKit sideKit, notnull RK29_WeaponDef gun,
 		notnull array<RK29_MagazineGroup> given, notnull array<string> outHandedOut,
 		notnull array<string> said)
 	{
-		foreach (RK29_SideMagazines line : cls.m_aSideMagazines)
+		foreach (RK29_SideMagazines line : sideKit.m_aSideMagazines)
 		{
 			if (!line)
 				continue;
 
 			array<RK29_RoleMagazines> deciding = {};
-			line.CollectDeciding(setup, RK29_KitTags.RoleOf(cls), gun.m_sId, deciding);
+			line.CollectDeciding(setup, RK29_KitTags.RoleOf(sideKit), gun.m_sId, deciding);
 			if (RK29_SideMagazines.HasKind(deciding, RK29_EMagazineChange.REPLACE)
 				&& RK29_SideMagazines.HasKind(deciding, RK29_EMagazineChange.APPEND))
 				Complain(string.Format("side '%1' m_aMagazines '%2' both replaces and appends for '%3' -"
-					+ " make them all REPLACE, or all APPEND to keep '%2'", cls.m_sSideFactionKey,
+					+ " make them all REPLACE, or all APPEND to keep '%2'", sideKit.m_sSideFactionKey,
 					line.m_sGroup, deciding[0].Describe()), said);
 
 			foreach (RK29_RoleMagazines change : deciding)
 			{
-				string handed = ChangeKey(cls.m_sSideFactionKey, line, change);
+				string handed = ChangeKey(sideKit.m_sSideFactionKey, line, change);
 				if (given.Contains(setup.FindMagazineGroup(change.m_sGroup)) && !outHandedOut.Contains(handed))
 					outHandedOut.Insert(handed);
 			}
@@ -3364,9 +3364,9 @@ class RK29_KitLint
 		if (role == "")
 			return false;
 
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls && cls.m_sSideFactionKey == factionKey && RK29_KitTags.RoleOf(cls) == role)
+			if (sideKit && sideKit.m_sSideFactionKey == factionKey && RK29_KitTags.RoleOf(sideKit) == role)
 				return true;
 		}
 		return false;
@@ -3374,10 +3374,10 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfKitAmmoWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> loads, notnull array<string> outAskedLoads,
+		notnull RK29_SideKit sideKit, notnull array<string> loads, notnull array<string> outAskedLoads,
 		notnull array<string> outChecked, notnull array<string> outHandedOut, notnull array<string> said)
 	{
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return;
 
@@ -3385,17 +3385,17 @@ class RK29_KitLint
 		if (!loads.Contains(load))
 		{
 			Complain(string.Format("kit '%1' has the ammunition load '%2', which no row of"
-				+ " RK29_AmmoLoads.conf has", cls.m_sKitName, load), said);
+				+ " RK29_AmmoLoads.conf has", sideKit.m_sKitName, load), said);
 			return;
 		}
 		outAskedLoads.Insert(load);
 
-		string role = RK29_KitTags.RoleOf(cls);
+		string role = RK29_KitTags.RoleOf(sideKit);
 		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitTags.CollectOffIn(setup, null, cls.m_sSideFactionKey, role, withheld);
+		RK29_KitTags.CollectOffIn(setup, null, sideKit.m_sSideFactionKey, role, withheld);
 
 		array<ref RK29_ResolvedGroup> own = {};
-		CollectOwnGroups(setup, cls, comp, own);
+		CollectOwnGroups(setup, sideKit, comp, own);
 		map<string, int> slotOf = new map<string, int>();
 		foreach (int slot, RK29_ResolvedGroup g : own)
 		{
@@ -3410,24 +3410,24 @@ class RK29_KitLint
 				if (!gun)
 					continue;
 
-				string key = gun.m_sId + "|" + load + "|" + cls.m_sSideFactionKey + "|" + role;
+				string key = gun.m_sId + "|" + load + "|" + sideKit.m_sSideFactionKey + "|" + role;
 				if (!outChecked.Contains(key))
 				{
 					outChecked.Insert(key);
-					ComplainIfOfferWrong(setup, cls, gun, load, withheld, outHandedOut, said);
+					ComplainIfOfferWrong(setup, sideKit, gun, load, withheld, outHandedOut, said);
 				}
-				ComplainIfRowShared(setup, cls, gun, slot, slotOf, said);
+				ComplainIfRowShared(setup, sideKit, gun, slot, slotOf, said);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfRowShared(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_WeaponDef gun, int slot,
+		notnull RK29_SideKit sideKit, notnull RK29_WeaponDef gun, int slot,
 		notnull map<string, int> slotOf, notnull array<string> said)
 	{
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, cls, gun, rows);
+		RK29_AmmoOffer.RowsOf(setup, sideKit, gun, rows);
 		foreach (string row : rows)
 		{
 			int other;
@@ -3435,13 +3435,13 @@ class RK29_KitLint
 				slotOf.Set(row, slot);
 			else if (other != slot)
 				Complain(string.Format("kit '%1' has guns with the ammunition row '%2' in two weapon"
-					+ " slots - with both picked, only the first gets any", cls.m_sKitName, row), said);
+					+ " slots - with both picked, only the first gets any", sideKit.m_sKitName, row), said);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfOfferWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_WeaponDef gun, string load,
+		notnull RK29_SideKit sideKit, notnull RK29_WeaponDef gun, string load,
 		notnull RK29_TagsOff withheld, notnull array<string> outHandedOut, notnull array<string> said)
 	{
 		ResourceName prefab = RK29_KitResolve.WeaponPrefabOfId(setup, gun.m_sId);
@@ -3449,20 +3449,20 @@ class RK29_KitLint
 			return;
 
 		array<RK29_MagazineGroup> given = {};
-		RK29_AmmoOffer.GroupsOf(setup, cls, gun, given);
+		RK29_AmmoOffer.GroupsOf(setup, sideKit, gun, given);
 		foreach (RK29_MagazineGroup magazines : given)
 		{
-			string handed = cls.m_sSideFactionKey + "|" + magazines.m_sId;
+			string handed = sideKit.m_sSideFactionKey + "|" + magazines.m_sId;
 			if (!outHandedOut.Contains(handed))
 				outHandedOut.Insert(handed);
-			ComplainIfSharedOverlaps(setup, cls, gun, magazines, given, said);
+			ComplainIfSharedOverlaps(setup, sideKit, gun, magazines, given, said);
 		}
-		if (cls.m_aSideMagazines)
-			ComplainIfChangesMixed(setup, cls, gun, given, outHandedOut, said);
+		if (sideKit.m_aSideMagazines)
+			ComplainIfChangesMixed(setup, sideKit, gun, given, outHandedOut, said);
 
 		map<string, string> rowOf = new map<string, string>();
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, cls, gun, rows);
+		RK29_AmmoOffer.RowsOf(setup, sideKit, gun, rows);
 		foreach (string rowId : rows)
 		{
 			RK29_AmmoRow row = setup.FindAmmoRow(rowId);
@@ -3470,7 +3470,7 @@ class RK29_KitLint
 				continue;
 
 			string place = string.Format("weapon '%1' row '%2' load '%3' side '%4'", gun.m_sId, rowId,
-				load, cls.m_sSideFactionKey);
+				load, sideKit.m_sSideFactionKey);
 			RK29_AmmoCell cell = row.CellFor(load);
 			if (!cell)
 			{
@@ -3482,7 +3482,7 @@ class RK29_KitLint
 			if (cell.m_iMin < 1 && RK29_ChungusShotgunLoader.Cast(gun.m_Loader))
 				Complain(place + ": a kit may carry no shells, and this gun's loader needs one", said);
 
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, cls, gun, rowId, load);
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, sideKit, gun, rowId, load);
 			if (!offer)
 			{
 				Complain(place + ": none of the side's magazine groups fits this gun",
@@ -3497,7 +3497,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfSharedOverlaps(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_WeaponDef gun, notnull RK29_MagazineGroup magazines,
+		notnull RK29_SideKit sideKit, notnull RK29_WeaponDef gun, notnull RK29_MagazineGroup magazines,
 		notnull array<RK29_MagazineGroup> given, notnull array<string> said)
 	{
 		RK29_MagazineList shared = setup.SharedListOf(magazines.m_sId);
@@ -3505,7 +3505,7 @@ class RK29_KitLint
 			return;
 
 		array<string> forRoles = {};
-		foreach (RK29_SideMagazines line : cls.m_aSideMagazines)
+		foreach (RK29_SideMagazines line : sideKit.m_aSideMagazines)
 		{
 			if (!line)
 				continue;
@@ -3517,7 +3517,7 @@ class RK29_KitLint
 			if (other != magazines && !forRoles.Contains(other.m_sId) && other.RowFor(gun) == magazines.RowFor(gun))
 				Complain(string.Format("side '%1' weapon '%2' gets group '%3' from shared list '%4' and"
 					+ " group '%5' on top - take '%3' out of the shared list and name it in the rosters"
-					+ " that want it", cls.m_sSideFactionKey, gun.m_sId, magazines.m_sId, shared.m_sId,
+					+ " that want it", sideKit.m_sSideFactionKey, gun.m_sId, magazines.m_sId, shared.m_sId,
 					other.m_sId), said);
 		}
 	}
@@ -3614,7 +3614,7 @@ class RK29_KitLint
 		notnull array<string> inlineWhere)
 	{
 		array<string> known = {};
-		foreach (RK29_ClassSetup c : setup.m_aClasses)
+		foreach (RK29_SideKit c : setup.m_aKits)
 		{
 			if (c && c.m_sSideFactionKey != "" && !known.Contains(c.m_sSideFactionKey))
 				known.Insert(c.m_sSideFactionKey);
@@ -3741,13 +3741,13 @@ class RK29_KitLint
 	protected static void CollectSidesReaching(notnull RK29_KitSetup setup,
 		notnull map<string, ref array<string>> outSides)
 	{
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
 
 			array<string> reached = {};
-			RK29_KitResolve.CollectReachableGroupIds(cls, setup, reached);
+			RK29_KitResolve.CollectReachableGroupIds(sideKit, setup, reached);
 			foreach (string groupId : reached)
 			{
 				array<string> sides = outSides.Get(groupId);
@@ -3756,8 +3756,8 @@ class RK29_KitLint
 					sides = {};
 					outSides.Set(groupId, sides);
 				}
-				if (!sides.Contains(cls.m_sSideFactionKey))
-					sides.Insert(cls.m_sSideFactionKey);
+				if (!sides.Contains(sideKit.m_sSideFactionKey))
+					sides.Insert(sideKit.m_sSideFactionKey);
 			}
 		}
 	}
@@ -3845,7 +3845,7 @@ class RK29_KitLint
 			int floor = Math.MinInt(g.m_iBudgetMin, g.m_iBudget);
 			if (floor > 0 && spend < floor)
 				Complain(string.Format("%1 group '%2' authors defaults spending %3"
-					+ " against a minimum of %4 (%5); an untouched kit of this class would be refused"
+					+ " against a minimum of %4 (%5); the kit as it starts would be refused"
 					+ " at Apply", where, g.m_sId, spend, floor, side), said);
 		}
 	}
@@ -4006,15 +4006,15 @@ class RK29_KitLint
 	protected static void VerifyOverrideTargets(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+			RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 			foreach (RK29_Override p : overrides)
 			{
 				if (p.m_aAdjust)
@@ -4026,12 +4026,12 @@ class RK29_KitLint
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_KitResolve.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
 						if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(adjGroup))
-							|| IsGearSetVariantGroup(setup, cls, adjGroup))
+							|| IsGearSetVariantGroup(setup, sideKit, adjGroup))
 							Complain(string.Format("kit '%1' adjusts '%2', but that list has no amounts to"
 								+ " change - its start and what it holds are changed in m_aContents",
-								cls.m_sKitName, adj.m_sTarget), said);
+								sideKit.m_sKitName, adj.m_sTarget), said);
 						else if (!IsAmmoList(setup, adjGroup))
-							ComplainIfAdjustTargetsNone(cls, adj.m_sTarget, said);
+							ComplainIfAdjustTargetsNone(sideKit, adj.m_sTarget, said);
 					}
 				}
 				if (p.m_aAddGroups)
@@ -4041,7 +4041,7 @@ class RK29_KitLint
 						if (addId == "" || setup.FindChoiceGroup(addId))
 							continue;
 						Complain(string.Format("kit '%1' override '%2' adds group"
-							+ " '%3', which is in no catalog", cls.m_sKitName, p.m_sId, addId), said);
+							+ " '%3', which is in no catalog", sideKit.m_sKitName, p.m_sId, addId), said);
 					}
 				}
 			}
@@ -4058,21 +4058,21 @@ class RK29_KitLint
 		if (setup.FindChoiceGroup(RK29_KitResolve.SPECIALTY_GROUP))
 			Complain(string.Format("RK29_Choices.conf has a list called '%1', which is what the"
 				+ " specialty pick is called", RK29_KitResolve.SPECIALTY_GROUP), said);
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSpecialties)
 				continue;
 
-			ComplainIfSlotTwice(cls.m_sKitName, comp, said);
+			ComplainIfSlotTwice(sideKit.m_sKitName, comp, said);
 			array<string> ids = {};
 			foreach (RK29_Specialty specialty : comp.m_aSpecialties)
 			{
 				if (!specialty)
 					continue;
-				string place = "kit '" + cls.m_sKitName + "'";
+				string place = "kit '" + sideKit.m_sKitName + "'";
 				if (specialty.m_sId == "")
 					Complain(place + " has a specialty with no m_sId", said);
 				else if (ids.Contains(specialty.m_sId))
@@ -4121,10 +4121,10 @@ class RK29_KitLint
 	protected static void VerifyDefaultKits(notnull RK29_KitSetup setup)
 	{
 		map<string, string> defaults = new map<string, string>();
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls && cls.m_sSideDefaultRole != "" && !defaults.Contains(cls.m_sSideFactionKey))
-				defaults.Set(cls.m_sSideFactionKey, cls.m_sSideDefaultRole);
+			if (sideKit && sideKit.m_sSideDefaultRole != "" && !defaults.Contains(sideKit.m_sSideFactionKey))
+				defaults.Set(sideKit.m_sSideFactionKey, sideKit.m_sSideDefaultRole);
 		}
 
 		array<string> said = {};
@@ -4142,27 +4142,27 @@ class RK29_KitLint
 	protected static void VerifyKitLines(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
 			if (comp.m_UIInfo && comp.m_UIInfo.GetFactionKey() != "")
 				Complain(string.Format("kit '%1' states the side '%2' in its UI info - leave it out, the"
-					+ " roster that lists the kit says its side", cls.m_sKitName,
+					+ " roster that lists the kit says its side", sideKit.m_sKitName,
 					comp.m_UIInfo.GetFactionKey()), said);
 			if (comp.m_aTraits && comp.m_aTraits.Contains(RK29_ETrait.NONE))
-				Complain(string.Format("kit '%1' has a trait row left on NONE", cls.m_sKitName), said);
+				Complain(string.Format("kit '%1' has a trait row left on NONE", sideKit.m_sKitName), said);
 
 			array<RK29_ChoiceGroup> lists = {};
 			array<RK29_OverrideSubstitute> asWritten = {};
 			CollectKitGroups(setup, comp, asWritten, lists);
 
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+			RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 			foreach (RK29_Override step : overrides)
 			{
 				if (!step.m_aAddGroups)
@@ -4179,7 +4179,7 @@ class RK29_KitLint
 				if (ids.Contains(def.m_sId))
 				{
 					Complain(string.Format("kit '%1' names list '%2' twice - the second is ignored",
-						cls.m_sKitName, def.m_sId), said);
+						sideKit.m_sKitName, def.m_sId), said);
 					continue;
 				}
 				ids.Insert(def.m_sId);
@@ -4199,21 +4199,21 @@ class RK29_KitLint
 		array<string> said = {};
 		array<string> hits = {};
 		array<string> misses = {};
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
 			array<ref RK29_ResolvedGroup> own = {};
-			CollectOwnGroups(setup, cls, comp, own);
+			CollectOwnGroups(setup, sideKit, comp, own);
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+			RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+			RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 			foreach (RK29_Override step : overrides)
 			{
 				if (!step.m_aAdjust)
@@ -4227,7 +4227,7 @@ class RK29_KitLint
 					if (adj.m_iMax == 0)
 						Complain(what + " to a max of 0 - take the row out instead: m_aRemove in"
 							+ " m_aContents, or for ammunition a magazine group without it", said);
-					TallyChange(what + why, KitReaches(setup, cls, own, subs, adj.m_sTarget),
+					TallyChange(what + why, KitReaches(setup, sideKit, own, subs, adj.m_sTarget),
 						hits, misses);
 				}
 			}
@@ -4240,14 +4240,14 @@ class RK29_KitLint
 					continue;
 				string rule = string.Format("exclusion on '%1' names '", exclusion.m_sWhen);
 				TallyChange(rule + exclusion.m_sWhen + "'" + WhyMissed(setup, exclusion.m_sWhen),
-					KitReaches(setup, cls, own, subs, exclusion.m_sWhen), hits, misses);
+					KitReaches(setup, sideKit, own, subs, exclusion.m_sWhen), hits, misses);
 
 				foreach (string aimed : exclusion.Named())
 				{
 					TallyChange(rule + aimed + "'" + WhyMissed(setup, aimed),
-						KitReaches(setup, cls, own, subs, aimed), hits, misses);
+						KitReaches(setup, sideKit, own, subs, aimed), hits, misses);
 				}
-				ComplainIfNothingLeft(cls, exclusion, own, said);
+				ComplainIfNothingLeft(sideKit, exclusion, own, said);
 			}
 		}
 
@@ -4262,7 +4262,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfNothingLeft(notnull RK29_ClassSetup cls,
+	protected static void ComplainIfNothingLeft(notnull RK29_SideKit sideKit,
 		notnull RK29_Exclusion exclusion, notnull array<ref RK29_ResolvedGroup> own,
 		notnull array<string> said)
 	{
@@ -4281,7 +4281,7 @@ class RK29_KitLint
 			}
 			if (!answered)
 				Complain(string.Format("kit '%1' exclusion on '%2' leaves nothing to pick in '%3'",
-					cls.NameAsPlayed(), exclusion.m_sWhen, g.m_sId), said);
+					sideKit.NameAsPlayed(), exclusion.m_sWhen, g.m_sId), said);
 		}
 	}
 
@@ -4289,7 +4289,7 @@ class RK29_KitLint
 	//! Whether a target names something this kit can offer under some pick: in its own lists, in what
 	//! any gun it fields brings, or in what any gear set it holds brings. True where content this
 	//! session does not run leaves the answer open.
-	protected static bool KitReaches(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static bool KitReaches(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull array<ref RK29_ResolvedGroup> own, notnull array<RK29_OverrideSubstitute> subs,
 		string path)
 	{
@@ -4301,7 +4301,7 @@ class RK29_KitLint
 			RK29_ResolvedGroup g = RK29_KitResolve.FindGroupOwnedBy(own, "", groupId);
 			if (g)
 				return OwnGroupHolds(g, groupId, entryId);
-			if (IsListUnloaded(setup, cls, groupId))
+			if (IsListUnloaded(setup, sideKit, groupId))
 				return true;
 		}
 
@@ -4315,14 +4315,14 @@ class RK29_KitLint
 			{
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
 				if (gun && RK29_KitResolve.TargetsWeapon(weaponId, setup.GunNames(gun.m_sWeapon))
-					&& GunReaches(setup, cls, subs, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId,
+					&& GunReaches(setup, sideKit, subs, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId,
 					entryId))
 					return true;
 
 				RK29_EntryGearSet gearSet = RK29_EntryGearSet.Cast(e.m_Def);
 				if (gearSet && weaponId == "" && GearSetReaches(setup, gearSet, groupId, entryId)
 					&& (groupId != RK29_KitResolve.GearSetVariantIdOf(gearSet.m_sId)
-					|| !IsTakenOut(setup, cls, null, groupId, entryId)))
+					|| !IsTakenOut(setup, sideKit, null, groupId, entryId)))
 					return true;
 			}
 		}
@@ -4331,11 +4331,11 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! Such a list is never offered, so nothing the kit resolves to tells it from one the kit lacks.
-	protected static bool IsListUnloaded(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static bool IsListUnloaded(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		string groupId)
 	{
-		string factionKey = cls.m_sSideFactionKey;
-		RK29_ChoiceGroup def = FindAuthoredGroup(setup, cls, groupId);
+		string factionKey = sideKit.m_sSideFactionKey;
+		RK29_ChoiceGroup def = FindAuthoredGroup(setup, sideKit, groupId);
 		if (!def || !def.m_aEntries)
 			return false;
 
@@ -4365,7 +4365,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool GunReaches(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static bool GunReaches(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull array<RK29_OverrideSubstitute> subs, string gunId, array<string> slotKinds,
 		string groupId, string entryId)
 	{
@@ -4373,15 +4373,15 @@ class RK29_KitLint
 		if (!def)
 			return false;
 
-		string load = RK29_KitResolve.LoadOf(cls.Composition());
+		string load = RK29_KitResolve.LoadOf(sideKit.Composition());
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, cls, def, rows);
+		RK29_AmmoOffer.RowsOf(setup, sideKit, def, rows);
 		foreach (string row : rows)
 		{
 			if (RK29_AmmoRow.GroupIdOf(row) != groupId)
 				continue;
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, cls, def, row, load);
-			if (offer && DefinitionHolds(offer.m_Group, groupId, entryId, cls.m_sSideFactionKey))
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, sideKit, def, row, load);
+			if (offer && DefinitionHolds(offer.m_Group, groupId, entryId, sideKit.m_sSideFactionKey))
 				return true;
 		}
 
@@ -4393,8 +4393,8 @@ class RK29_KitLint
 			if (!RK29_KitResolve.SubstitutedGroupId(subs, setup.GunNames(gunId), refId, useId))
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
-			if (g && g.m_bEnabled && DefinitionHolds(g, groupId, entryId, cls.m_sSideFactionKey))
-				return !IsTakenOut(setup, cls, setup.GunNames(gunId), groupId, entryId);
+			if (g && g.m_bEnabled && DefinitionHolds(g, groupId, entryId, sideKit.m_sSideFactionKey))
+				return !IsTakenOut(setup, sideKit, setup.GunNames(gunId), groupId, entryId);
 		}
 		return false;
 	}
@@ -4402,14 +4402,14 @@ class RK29_KitLint
 	//------------------------------------------------------------------------------------------------
 	//! Whether the kit's m_aContents take that entry out of a list a gun or a gear set brings. Nothing
 	//! can be added to those, so the order of the changes does not matter.
-	protected static bool IsTakenOut(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static bool IsTakenOut(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		RK29_GunNames gun, string groupId, string entryId)
 	{
 		if (entryId == "")
 			return false;
 
 		array<RK29_Override> overrides = {};
-		RK29_KitResolve.CollectOverrides(cls, cls.Composition(), setup,
+		RK29_KitResolve.CollectOverrides(sideKit, sideKit.Composition(), setup,
 			overrides);
 		foreach (RK29_Override step : overrides)
 		{
@@ -4513,16 +4513,16 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectOwnGroups(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void CollectOwnGroups(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_KitComposition comp, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		array<RK29_Override> overrides = {};
-		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+		RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 		array<RK29_OverrideSubstitute> subs = {};
-		RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+		RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, outGroups);
-		RK29_KitResolve.ApplyContents(overrides, setup, withheld, cls.m_sSideFactionKey, outGroups);
+		RK29_KitResolve.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, outGroups);
+		RK29_KitResolve.ApplyContents(overrides, setup, withheld, sideKit.m_sSideFactionKey, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4536,20 +4536,20 @@ class RK29_KitLint
 		array<string> hits = {};
 		array<string> misses = {};
 		RK29_TagsOff withheld = new RK29_TagsOff();
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
 			array<RK29_Override> overrides = {};
-			RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+			RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 			array<RK29_OverrideSubstitute> subs = {};
-			RK29_KitResolve.CollectSubstitutions(cls, comp, setup, subs);
+			RK29_KitResolve.CollectSubstitutions(sideKit, comp, setup, subs);
 			array<ref RK29_ResolvedGroup> groups = {};
-			RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, groups);
+			RK29_KitResolve.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, groups);
 
 			array<RK29_OverrideContents> pulledChanges = {};
 			array<string> pulledSteps = {};
@@ -4565,10 +4565,10 @@ class RK29_KitLint
 						continue;
 
 					RK29_ContentsResult result = RK29_KitResolve.ApplyContentsChange(change, setup,
-						withheld, cls.m_sSideFactionKey, groups);
+						withheld, sideKit.m_sSideFactionKey, groups);
 					if (result.m_Group)
 					{
-						TallyContents(cls, change, step.m_sId, result, hits, misses, said);
+						TallyContents(sideKit, change, step.m_sId, result, hits, misses, said);
 						continue;
 					}
 					pulledChanges.Insert(change);
@@ -4576,12 +4576,12 @@ class RK29_KitLint
 				}
 			}
 
-			VerifyPulledContents(setup, cls, pulledChanges, pulledSteps, groups, subs, hits, misses, said,
+			VerifyPulledContents(setup, sideKit, pulledChanges, pulledSteps, groups, subs, hits, misses, said,
 				warned);
 			foreach (RK29_ResolvedGroup own : groups)
-				WarnIfStartless(cls, own, warned);
-			ComplainIfWornListEmpty(cls, groups, said);
-			ComplainIfWornListTaggedAway(setup, cls, comp, overrides, subs, groups, said);
+				WarnIfStartless(sideKit, own, warned);
+			ComplainIfWornListEmpty(sideKit, groups, said);
+			ComplainIfWornListTaggedAway(setup, sideKit, comp, overrides, subs, groups, said);
 		}
 
 		foreach (string miss : misses)
@@ -4597,7 +4597,7 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	//! The changes that named none of the kit's own lists, tried on what its guns and gear sets bring.
-	protected static void VerifyPulledContents(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void VerifyPulledContents(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull array<RK29_OverrideContents> changes, notnull array<string> stepIds,
 		notnull array<ref RK29_ResolvedGroup> kitLevel, notnull array<RK29_OverrideSubstitute> subs,
 		notnull array<string> hits, notnull array<string> misses, notnull array<string> said,
@@ -4615,7 +4615,7 @@ class RK29_KitLint
 			{
 				lists = {};
 				RK29_KitResolve.CollectPulledLists(groupId, kitLevel, setup, withheld, subs,
-					cls.m_sSideFactionKey, lists);
+					sideKit.m_sSideFactionKey, lists);
 				listsOf.Set(groupId, lists);
 			}
 
@@ -4631,10 +4631,10 @@ class RK29_KitLint
 				array<ref RK29_ResolvedGroup> alone = {};
 				alone.Insert(g);
 				RK29_ContentsResult result = RK29_KitResolve.ApplyContentsChange(change, setup, withheld,
-					cls.m_sSideFactionKey, alone);
-				TallyContents(cls, change, stepIds[i], result, hits, misses, said);
+					sideKit.m_sSideFactionKey, alone);
+				TallyContents(sideKit, change, stepIds[i], result, hits, misses, said);
 				if (!keepsOwnPart && startedOn != "" && g.NamedStart() == "")
-					WarnIfStartless(cls, g, warned);
+					WarnIfStartless(sideKit, g, warned);
 			}
 			if (reached)
 				continue;
@@ -4646,7 +4646,7 @@ class RK29_KitLint
 				nothing.m_Group.m_bShed = true;
 				nothing.m_Group.m_bAllowEmpty = true;
 			}
-			TallyContents(cls, change, stepIds[i], nothing, hits, misses, said);
+			TallyContents(sideKit, change, stepIds[i], nothing, hits, misses, said);
 		}
 	}
 
@@ -4683,25 +4683,25 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void TallyContents(notnull RK29_ClassSetup cls,
+	protected static void TallyContents(notnull RK29_SideKit sideKit,
 		notnull RK29_OverrideContents change, string stepId, notnull RK29_ContentsResult result,
 		notnull array<string> hits, notnull array<string> misses, notnull array<string> said)
 	{
-		ComplainIfCannotAdd(cls, change, stepId, result, said);
+		ComplainIfCannotAdd(sideKit, change, stepId, result, said);
 		TallyAdds(change, stepId, result, hits, misses);
 		TallyRemovals(change, stepId, result, hits, misses);
 		TallyStarts(change, stepId, result, hits, misses, said);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void VerifyWornStarts(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup)
+	static void VerifyWornStarts(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		foreach (RK29_ClassSetup played : cls.AsPlayed())
+		foreach (RK29_SideKit played : sideKit.AsPlayed())
 		{
 			array<ref RK29_ResolvedGroup> offer = {};
 			RK29_KitResolve.BuildOffer(played, setup, null, offer);
-			ComplainIfWornStartBlocked(cls.m_sKitName, offer, said);
+			ComplainIfWornStartBlocked(sideKit.m_sKitName, offer, said);
 		}
 	}
 
@@ -4819,14 +4819,14 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfCannotAdd(notnull RK29_ClassSetup cls,
+	protected static void ComplainIfCannotAdd(notnull RK29_SideKit sideKit,
 		notnull RK29_OverrideContents change, string stepId, notnull RK29_ContentsResult result,
 		notnull array<string> said)
 	{
 		if (!change.m_aAdd || change.m_aAdd.IsEmpty())
 			return;
 
-		string place = string.Format("kit '%1' override '%2' adds to %3", cls.m_sKitName, stepId,
+		string place = string.Format("kit '%1' override '%2' adds to %3", sideKit.m_sKitName, stepId,
 			ContentsWhere(change));
 		if (!result.m_Group)
 		{
@@ -4918,7 +4918,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void WarnIfStartless(notnull RK29_ClassSetup cls, notnull RK29_ResolvedGroup g,
+	protected static void WarnIfStartless(notnull RK29_SideKit sideKit, notnull RK29_ResolvedGroup g,
 		notnull array<string> said)
 	{
 		if (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
@@ -4939,12 +4939,12 @@ class RK29_KitLint
 		if (start)
 			startId = start.m_sId;
 		Warn(string.Format("kit '%1' has nothing that list '%2' names in"
-			+ " m_aDefaultList and this session loads, so it starts on '%3'", cls.m_sKitName, g.m_sId, startId),
+			+ " m_aDefaultList and this session loads, so it starts on '%3'", sideKit.m_sKitName, g.m_sId, startId),
 			said);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfWornListEmpty(notnull RK29_ClassSetup cls,
+	protected static void ComplainIfWornListEmpty(notnull RK29_SideKit sideKit,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
 	{
 		foreach (RK29_ResolvedGroup g : groups)
@@ -4953,7 +4953,7 @@ class RK29_KitLint
 				continue;
 			if (!AnyoneCanWear(g))
 				Complain(string.Format("kit '%1' must wear something from list '%2', but it"
-					+ " is empty or donor only for this side", cls.m_sKitName, g.m_sId), said);
+					+ " is empty or donor only for this side", sideKit.m_sKitName, g.m_sId), said);
 		}
 	}
 
@@ -4970,18 +4970,18 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfWornListTaggedAway(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+		notnull RK29_SideKit sideKit, notnull RK29_KitComposition comp,
 		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull array<string> said)
 	{
 		RK29_TagsOff off = new RK29_TagsOff();
-		RK29_KitTags.CollectOff(setup, cls.m_sSideFactionKey, RK29_KitTags.RoleOf(cls), off);
+		RK29_KitTags.CollectOff(setup, sideKit.m_sSideFactionKey, RK29_KitTags.RoleOf(sideKit), off);
 		if (off.IsEmpty())
 			return;
 
 		array<ref RK29_ResolvedGroup> tagged = {};
-		RK29_KitResolve.CollectKitOwnGroups(cls, comp, overrides, subs, setup, off, tagged);
-		RK29_KitResolve.ApplyContents(overrides, setup, off, cls.m_sSideFactionKey, tagged);
+		RK29_KitResolve.CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, off, tagged);
+		RK29_KitResolve.ApplyContents(overrides, setup, off, sideKit.m_sSideFactionKey, tagged);
 		foreach (RK29_ResolvedGroup g : groups)
 		{
 			if (!g || g.m_sWornSlot == "" || g.m_bAllowEmpty || !AnyoneCanWear(g))
@@ -4990,7 +4990,7 @@ class RK29_KitLint
 			if (!after || !AnyoneCanWear(after))
 				Complain(string.Format("kit '%1' must wear something from list '%2', but"
 					+ " everything it holds for this side is behind a tag that is off at start",
-					cls.m_sKitName, g.m_sId), said);
+					sideKit.m_sKitName, g.m_sId), said);
 		}
 	}
 
@@ -5010,11 +5010,11 @@ class RK29_KitLint
 		array<string> said = {};
 		array<string> warned = {};
 
-		foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+		foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp)
 				continue;
 
@@ -5032,21 +5032,21 @@ class RK29_KitLint
 				continue;
 
 			array<string> refs = {};
-			CollectGroupRefs(setup, cls, comp, refs);
+			CollectGroupRefs(setup, sideKit, comp, refs);
 			array<int> depths = {};
-			StepDepths(setup, cls.m_sComposition, overrides, depths);
-			if (cls.m_Specialty)
+			StepDepths(setup, sideKit.m_sComposition, overrides, depths);
+			if (sideKit.m_Specialty)
 			{
 				array<RK29_Override> fromSpecialty = {};
-				RK29_KitResolve.CollectSteps(cls.m_Specialty.m_aOverrides, setup, fromSpecialty);
+				RK29_KitResolve.CollectSteps(sideKit.m_Specialty.m_aOverrides, setup, fromSpecialty);
 				// a specialty's step is meant to win over every earlier one, as a deeper file's is
 				for (int k = overrides.Count() - fromSpecialty.Count(); k < overrides.Count(); k++)
 					depths[k] = -k;
 			}
 			map<string, RK29_Override> sideClaims = new map<string, RK29_Override>();
-			CollectSideClaims(setup, cls, comp, overrides.Count(), refs, sideClaims);
+			CollectSideClaims(setup, sideKit, comp, overrides.Count(), refs, sideClaims);
 
-			string place = "kit '" + cls.NameAsPlayed() + "'";
+			string place = "kit '" + sideKit.NameAsPlayed() + "'";
 			// references an earlier substitution already took, so the second can say it replaces one
 			map<string, int> claimed = new map<string, int>();
 			foreach (int i, RK29_Override step : overrides)
@@ -5085,20 +5085,20 @@ class RK29_KitLint
 		array<string> said = {};
 		array<string> warned = {};
 		array<string> sides = {};
-		foreach (RK29_ClassSetup first : setup.m_aClasses)
+		foreach (RK29_SideKit first : setup.m_aKits)
 		{
 			if (!first || !first.m_aSideOverrides || sides.Contains(first.m_sSideFactionKey))
 				continue;
 			sides.Insert(first.m_sSideFactionKey);
 
 			array<string> refs = {};
-			foreach (RK29_ClassSetup cls : setup.KitsAsPlayed())
+			foreach (RK29_SideKit sideKit : setup.KitsAsPlayed())
 			{
-				if (!cls || cls.m_sSideFactionKey != first.m_sSideFactionKey)
+				if (!sideKit || sideKit.m_sSideFactionKey != first.m_sSideFactionKey)
 					continue;
-				RK29_KitComposition comp = cls.Composition();
+				RK29_KitComposition comp = sideKit.Composition();
 				if (comp)
-					CollectGroupRefs(setup, cls, comp, refs);
+					CollectGroupRefs(setup, sideKit, comp, refs);
 			}
 
 			array<RK29_Override> overrides = {};
@@ -5137,43 +5137,43 @@ class RK29_KitLint
 	{
 		array<string> said = {};
 		array<string> anySide = {};
-		foreach (RK29_ClassSetup any : setup.m_aClasses)
+		foreach (RK29_SideKit any : setup.m_aKits)
 		{
 			if (any)
 				CollectSideRuleIds(setup, any, anySide);
 		}
 
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			RK29_KitComposition comp = cls.Composition();
+			RK29_KitComposition comp = sideKit.Composition();
 			if (!comp || !comp.m_aSideOptOuts)
 				continue;
 
 			array<string> ownSide = {};
-			CollectSideRuleIds(setup, cls, ownSide);
+			CollectSideRuleIds(setup, sideKit, ownSide);
 			array<string> fromRole = {};
-			bool roleKnown = CollectRoleOptOuts(cls.m_sComposition, fromRole);
+			bool roleKnown = CollectRoleOptOuts(sideKit.m_sComposition, fromRole);
 
 			foreach (string optOut : comp.m_aSideOptOuts)
 			{
 				if (!anySide.Contains(optOut))
 					Complain(string.Format("kit '%1' opts out of '%2', which no side's roster states"
-						+ " - nothing is switched off", cls.m_sKitName, optOut), said);
+						+ " - nothing is switched off", sideKit.m_sKitName, optOut), said);
 				else if (roleKnown && !fromRole.Contains(optOut) && !ownSide.Contains(optOut))
 					Complain(string.Format("kit '%1' opts out of '%2', which its own side does not"
-						+ " state - nothing is switched off", cls.m_sKitName, optOut), said);
+						+ " state - nothing is switched off", sideKit.m_sKitName, optOut), said);
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void CollectSideRuleIds(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull array<string> outIds)
+		notnull RK29_SideKit sideKit, notnull array<string> outIds)
 	{
 		array<RK29_Override> side = {};
-		RK29_KitResolve.CollectSteps(cls.m_aSideOverrides, setup, side);
+		RK29_KitResolve.CollectSteps(sideKit.m_aSideOverrides, setup, side);
 		foreach (RK29_Override step : side)
 		{
 			if (step.m_sId != "" && !outIds.Contains(step.m_sId))
@@ -5260,12 +5260,12 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectSideClaims(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void CollectSideClaims(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_KitComposition comp, int ownSteps, notnull array<string> refs,
 		notnull map<string, RK29_Override> outClaims)
 	{
 		array<RK29_Override> all = {};
-		RK29_KitResolve.CollectOverrides(cls, comp, setup, all);
+		RK29_KitResolve.CollectOverrides(sideKit, comp, setup, all);
 		int sideSteps = all.Count() - ownSteps;
 		for (int i = 0; i < sideSteps; i++)
 		{
@@ -5428,7 +5428,7 @@ class RK29_KitLint
 	//! for a kit-level one, "weapon:group" for one a gun brings - the attachment lists of the slot
 	//! offering it. Not chased: a weapon slot a substitution itself
 	//! replaces.
-	protected static void CollectGroupRefs(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected static void CollectGroupRefs(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_KitComposition comp, notnull array<string> outRefs)
 	{
 		array<string> weaponIds = {};
@@ -5465,7 +5465,7 @@ class RK29_KitLint
 		}
 
 		array<RK29_Override> overrides = {};
-		RK29_KitResolve.CollectOverrides(cls, comp, setup, overrides);
+		RK29_KitResolve.CollectOverrides(sideKit, comp, setup, overrides);
 		foreach (RK29_Override step : overrides)
 		{
 			if (!step.m_aAddGroups)

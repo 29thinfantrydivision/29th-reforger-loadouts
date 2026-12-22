@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! The left two columns: the faction's classes, and the chosen class's weapons and gear as tiles -
+//! The left two columns: the faction's kits, and the chosen kit's weapons and gear as tiles -
 //! or, on the Appearance tab, what the soldier is wearing. Owns the books indexing its own stamped
 //! rows; every pick it raises goes back through the menu.
 //------------------------------------------------------------------------------------------------
@@ -24,7 +24,7 @@ class RK29_MenuTileColumn
 	//! ClaimedSlotOf's NO_SLOT (9999) into the sum and sorts under the gear instead of after the
 	//! guns.
 	protected static const int WEAPON_BAND_SINK = 3;
-	protected Widget m_wColClasses;
+	protected Widget m_wColKits;
 	protected Widget m_wColTiles;
 
 	// stamped-row bookkeeping, index-parallel with the widgets in each column. A tile stands for a
@@ -34,7 +34,7 @@ class RK29_MenuTileColumn
 
 	// handlers are not owned by the widgets they are added to - one array per column, so a rebuild of
 	// one column cannot free the handlers still live on another
-	protected ref array<ref RK29_LoadoutRowHandler> m_aClassHandlers = {};
+	protected ref array<ref RK29_LoadoutRowHandler> m_aKitHandlers = {};
 	protected ref array<ref RK29_LoadoutRowHandler> m_aTileHandlers = {};
 	protected ref array<ref RK29_LoadoutRowHandler> m_aModeHandlers = {};
 	protected ref array<ref RK29_HoverTipHandler> m_aTileTipHandlers = {};
@@ -56,10 +56,10 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Init(RK29_LoadoutMenu menu, Widget colClasses, Widget colTiles)
+	void Init(RK29_LoadoutMenu menu, Widget colKits, Widget colTiles)
 	{
 		m_Menu = menu;
-		m_wColClasses = colClasses;
+		m_wColKits = colKits;
 		m_wColTiles = colTiles;
 
 		// bound once, unlike every other handler in this menu: the tabs are authored in the layout rather
@@ -73,13 +73,13 @@ class RK29_MenuTileColumn
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
-		m_aClassHandlers.Clear();
+		m_aKitHandlers.Clear();
 		m_aTileHandlers.Clear();
 		m_aTileTipHandlers.Clear();
 		m_aModeHandlers.Clear();
 		m_aTileGroup.Clear();
 
-		m_wColClasses = null;
+		m_wColKits = null;
 		m_wColTiles = null;
 	}
 
@@ -87,44 +87,44 @@ class RK29_MenuTileColumn
 	// Columns
 	//============================================================================================
 	//------------------------------------------------------------------------------------------------
-	void BuildClassColumn()
+	void BuildKitColumn()
 	{
-		if (!m_wColClasses)
+		if (!m_wColKits)
 			return;
 
-		RK29_WidgetUtil.ClearChildren(m_wColClasses);
-		m_aClassHandlers.Clear();
+		RK29_WidgetUtil.ClearChildren(m_wColKits);
+		m_aKitHandlers.Clear();
 
-		foreach (int i, RK29_ClassSetup cls : m_Menu.Classes())
+		foreach (int i, RK29_SideKit sideKit : m_Menu.Kits())
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
 
-			Widget row = GetGame().GetWorkspace().CreateWidgets(RK29_MenuRowKit.ROW_LAYOUT, m_wColClasses);
+			Widget row = GetGame().GetWorkspace().CreateWidgets(RK29_MenuRowKit.ROW_LAYOUT, m_wColKits);
 			if (!row)
 				continue;
 			RK29_MenuRowKit.TrimRowColumns(row);
 
-			string label = cls.m_sDisplayName;
+			string label = sideKit.m_sDisplayName;
 			if (label == "")
-				label = cls.m_sKitName;
+				label = sideKit.m_sKitName;
 
 			RK29_WidgetUtil.SetText(row, "RowName", label);
-			m_Menu.SetPlateToggled(row, "RowButton", "RowBg", i == m_Menu.ClassIndex());
+			m_Menu.SetPlateToggled(row, "RowButton", "RowBg", i == m_Menu.KitIndex());
 
-			StampClassIcon(row, cls);
-			m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.CLASS_ROW, i, m_aClassHandlers);
+			StampKitIcon(row, sideKit);
+			m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.CLASS_ROW, i, m_aKitHandlers);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void StampClassIcon(notnull Widget row, notnull RK29_ClassSetup cls)
+	protected void StampKitIcon(notnull Widget row, notnull RK29_SideKit sideKit)
 	{
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (!mgr)
 			return;
 
-		RK29_KitStruct kit = mgr.KitByName(cls.m_sKitName);
+		RK29_KitStruct kit = mgr.KitByName(sideKit.m_sKitName);
 		if (!kit || !kit.m_UIInfo)
 			return;
 
@@ -240,7 +240,7 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The face paint row, on every class: one that is offered no pattern wears the padlock over
+	//! The face paint row, on every kit: one that is offered no pattern wears the padlock over
 	//! "None" exactly as a block-clothing slot wears it over its garment, so the row means the same
 	//! thing wherever it is read. No picture - a pattern is a material on the head, not a prefab.
 	protected void StampFacePaintTile()
@@ -288,7 +288,7 @@ class RK29_MenuTileColumn
 	protected void StampWornTile(string slot, string caption, RK29_ResolvedGroup g)
 	{
 		// something seating on this garment is a second reason the slot opens, and so a second reason it
-		// must not wear the padlock: a class offered one helmet still chooses what rides on it
+		// must not wear the padlock: a kit offered one helmet still chooses what rides on it
 		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Offer(), slot);
 		bool opens = hosts || (g && g.WornBarred());
 
@@ -634,7 +634,7 @@ class RK29_MenuTileColumn
 	{
 		// A group holding nothing has no picture to show and no chips to lay out: a caption over an
 		// empty 64-pixel plate cost 92 to say nothing, which is what buried Medical below the fold on
-		// any class carrying flares nobody took. The caption keeps its place and the plate under it
+		// any kit carrying flares nobody took. The caption keeps its place and the plate under it
 		// becomes one line naming how many answers are waiting; the tile comes back the moment the
 		// group issues anything.
 		if (TileIsEmpty(g))
@@ -973,7 +973,7 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "" for an index the middle column no longer has; same shape as DetailRow and ClassAt.
+	//! "" for an index the middle column no longer has; same shape as DetailRow and KitAt.
 	protected string TileGroupAt(int index)
 	{
 		if (index < 0 || index >= m_aTileGroup.Count())
@@ -983,22 +983,22 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A class change swaps the whole pick set: a pick names a group of the old class's offer. The
-	//! old set is parked rather than thrown away, so stepping through the classes and back costs
+	//! A kit change swaps the whole pick set: a pick names a group of the old kit's offer. The
+	//! old set is parked rather than thrown away, so stepping through the kits and back costs
 	//! nothing.
-	void OnClassClicked(int index)
+	void OnKitClicked(int index)
 	{
-		if (index == m_Menu.ClassIndex() || !m_Menu.ClassAt(index))
+		if (index == m_Menu.KitIndex() || !m_Menu.KitAt(index))
 			return;
 
 		m_Menu.SavePicks();
 
-		m_Menu.SetClassIndex(index);
+		m_Menu.SetKitIndex(index);
 		m_Menu.LoadPicks();
 		m_Menu.Detail().ClearFold();
 		m_Menu.Detail().SetSelectedWeaponGroup("");
 
-		// the class column moves too, which is the one thing a pick change never does
+		// the kit column moves too, which is the one thing a pick change never does
 		m_Menu.RefreshAll(true);
 	}
 

@@ -51,7 +51,7 @@ class RK29_PresetDrag
 	protected Widget m_wLine;
 	protected TextWidget m_wGhostName;
 
-	//! The row being dragged: its name, and where it sits in its class's list. The name is what the
+	//! The row being dragged: its name, and where it sits in its kit's list. The name is what the
 	//! store is told; the position is what the drop is measured against.
 	protected string m_sPreset;
 	protected int m_iFrom;

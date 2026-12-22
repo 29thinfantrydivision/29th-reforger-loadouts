@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Assigned loadout is the only honest record of a player's class - never read it off the body.
+//! Assigned loadout is the only honest record of a player's kit - never read it off the body.
 //------------------------------------------------------------------------------------------------
 modded class SCR_PlayerLoadoutComponent
 {

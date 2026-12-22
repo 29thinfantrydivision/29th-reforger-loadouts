@@ -37,7 +37,7 @@ class RK29_KitParts
 	[Attribute(desc: "Choices this kit rules out on account of other choices - the belt gun forbidding the magazine rig. Applied in array order after the offer is whole, and a blocked entry counts as nothing, so an exclusion can never be answered by something an earlier exclusion already ruled out", category: "29th")]
 	ref array<ref RK29_Exclusion> m_aExclusions;
 
-	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "What this role is qualified at - a medic dresses wounds faster, a sapper builds faster. Declared on the shared role file so every faction's kits inherit it; a faction kit restating the list REPLACES it, and '+' appends. Applied to the body at kit apply, so re-kitting to another class drops them", enums: ParamEnumArray.FromEnum(RK29_ETrait), category: "29th")]
+	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "What this role is qualified at - a medic dresses wounds faster, a sapper builds faster. Declared on the shared role file so every faction's kits inherit it; a faction kit restating the list REPLACES it, and '+' appends. Applied to the body at kit apply, so re-kitting to another kit drops them", enums: ParamEnumArray.FromEnum(RK29_ETrait), category: "29th")]
 	ref array<RK29_ETrait> m_aTraits;
 
 	//------------------------------------------------------------------------------------------------
@@ -123,7 +123,7 @@ class RK29_Specialty : RK29_KitParts
 //! The specialty pick's row. Nothing authors this.
 class RK29_EntrySpecialty : RK29_ChoiceEntryBase
 {
-	RK29_ClassSetup m_Kit;
+	RK29_SideKit m_Kit;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -168,7 +168,7 @@ class RK29_KitComposition : RK29_KitParts
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void BuildSlots(notnull RK29_ClassSetup cls)
+	void BuildSlots(notnull RK29_SideKit sideKit)
 	{
 		m_aSlotGuns = {};
 		if (m_aWeapons)
@@ -176,7 +176,7 @@ class RK29_KitComposition : RK29_KitParts
 			foreach (RK29_WeaponSlot slot : m_aWeapons)
 			{
 				if (slot)
-					m_aSlotGuns.Insert(RK29_SlotGuns.Make(slot, cls));
+					m_aSlotGuns.Insert(RK29_SlotGuns.Make(slot, sideKit));
 			}
 		}
 
@@ -186,7 +186,7 @@ class RK29_KitComposition : RK29_KitParts
 			foreach (RK29_ClothingSlot worn : m_aClothing)
 			{
 				if (worn)
-					m_aSlotClothes.Insert(RK29_SlotClothes.Make(worn, cls));
+					m_aSlotClothes.Insert(RK29_SlotClothes.Make(worn, sideKit));
 			}
 		}
 	}

@@ -75,7 +75,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 	ref array<string> m_aTypes = {};
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_SlotClothes Make(notnull RK29_ClothingSlot slot, notnull RK29_ClassSetup cls)
+	static RK29_SlotClothes Make(notnull RK29_ClothingSlot slot, notnull RK29_SideKit sideKit)
 	{
 		RK29_SlotClothes made = new RK29_SlotClothes();
 		made.m_sId = slot.m_sSlot;
@@ -97,7 +97,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 					RK29_SlotFill.AddNone(made);
 					continue;
 				}
-				RK29_SideClothes clothes = cls.FindClothesFor(type);
+				RK29_SideClothes clothes = sideKit.FindClothesFor(type);
 				if (!clothes || made.m_aTypes.Contains(clothes.m_sType))
 					continue;
 				made.m_aTypes.Insert(clothes.m_sType);
@@ -109,7 +109,7 @@ class RK29_SlotClothes : RK29_ItemGroup
 		made.AddGarments(slot.m_aDonorGarments, true, "");
 
 		RK29_SlotFill.StartOn(made, slot.m_aDefaultList);
-		RK29_SlotFill.StartOn(made, cls.m_aSideDefaultList);
+		RK29_SlotFill.StartOn(made, sideKit.m_aSideDefaultList);
 		RK29_SlotFill.StartOnFirst(made);
 		return made;
 	}

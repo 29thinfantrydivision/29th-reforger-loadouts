@@ -17,7 +17,7 @@ enum RK29_EGroupType
 }
 
 //------------------------------------------------------------------------------------------------
-//! Post-override view of one group as offered to one class. Deliberately does not split the way the
+//! Post-override view of one group as offered to one kit. Deliberately does not split the way the
 //! authored classes do: picker, wire, apply pass and validator all walk a mixed array of these, and
 //! carrying every field is what keeps those loops flat.
 class RK29_ResolvedGroup

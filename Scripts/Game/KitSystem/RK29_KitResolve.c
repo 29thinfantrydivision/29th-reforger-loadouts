@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Choice resolution: expands a class's offered choice groups - the composition's plus whatever
+//! Choice resolution: expands a kit's offered choice groups - the composition's plus whatever
 //! the chosen weapons bring, with override applied - then lays validated picks (or the authored
 //! defaults) over a composed kit. BuildOffer's pass order is load-bearing; read its note before
 //! moving anything. Picks travel the wire as "group=entry:count;group=entry;group=".
@@ -12,7 +12,7 @@ class RK29_KitResolve
 	protected static ref map<string, string> s_mStandardWires = new map<string, string>();
 
 	//! kit name -> MagnifiedCount at the authored defaults, the one magnified answer worth a
-	//! session key. A pick wire is not worth one: it carries every count and face paint the class
+	//! session key. A pick wire is not worth one: it carries every count and face paint the kit
 	//! offers, so two players on the same scope key differently and nothing is ever shared.
 	//! Repetition per PLAYER is RK29_KitManager's memo to answer, not this map.
 	protected static ref map<string, int> s_mStandardMagnified = new map<string, int>();
@@ -22,7 +22,7 @@ class RK29_KitResolve
 	static const int COUNT_HARD_CEILING = 100;
 
 	//! The door on a pick wire, which arrives from a client. Every apply and saved kit sends the FULL
-	//! expanded list (ExpandPicks), estimated at ~50 picks for the biggest class. Over either cap the
+	//! expanded list (ExpandPicks), estimated at ~50 picks for the biggest kit. Over either cap the
 	//! wire is refused whole, so a hostile string cannot buy log lines or picks in proportion to its
 	//! length - which is also why the client checks WireFits before it sends or saves.
 	static const int WIRE_MAX_CHARS = 4096;
@@ -41,7 +41,7 @@ class RK29_KitResolve
 	//============================================================================================
 
 	//------------------------------------------------------------------------------------------------
-	//! The groups a class offers. Override runs over the kit-level set before weapons are chosen and
+	//! The groups a kit offers. Override runs over the kit-level set before weapons are chosen and
 	//! again once weapon-owned groups are in: a step can only reach a group already in the offer.
 	//!
 	//! The pipeline is stated here and nowhere else - the passes below carry no numbering of their
@@ -96,13 +96,13 @@ class RK29_KitResolve
 	//!
 	//! Defaults are not a pass - DefaultEntry walks m_aEntries when asked, so an entry the owning
 	//! weapon refuses is gone before anything can resolve to it.
-	static void BuildOffer(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
+	static void BuildOffer(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		array<RK29_ClassSetup> played = cls.AsPlayed();
-		if (played[0] == cls)
+		array<RK29_SideKit> played = sideKit.AsPlayed();
+		if (played[0] == sideKit)
 		{
-			BuildKitOffer(cls, setup, picks, outGroups);
+			BuildKitOffer(sideKit, setup, picks, outGroups);
 			return;
 		}
 
@@ -114,7 +114,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static RK29_ResolvedGroup SpecialtyPickOf(notnull array<RK29_ClassSetup> played,
+	protected static RK29_ResolvedGroup SpecialtyPickOf(notnull array<RK29_SideKit> played,
 		notnull RK29_KitSetup setup)
 	{
 		RK29_ResolvedGroup g = new RK29_ResolvedGroup();
@@ -123,37 +123,37 @@ class RK29_KitResolve
 		g.m_eGroupType = RK29_EGroupType.SPECIALTY;
 		g.m_eKind = RK29_EChoiceKind.EXCLUSIVE;
 		g.m_iPlace = PlaceOf(setup, SPECIALTY_GROUP);
-		foreach (RK29_ClassSetup cls : played)
+		foreach (RK29_SideKit sideKit : played)
 		{
 			RK29_EntrySpecialty made = new RK29_EntrySpecialty();
-			made.m_sId = cls.m_Specialty.m_sId;
-			made.m_sDisplayName = cls.m_Specialty.m_sDisplayName;
+			made.m_sId = sideKit.m_Specialty.m_sId;
+			made.m_sDisplayName = sideKit.m_Specialty.m_sDisplayName;
 			made.m_bEnabled = true;
-			made.m_Kit = cls;
+			made.m_Kit = sideKit;
 			g.m_aEntries.Insert(ResolveEntry(made));
 		}
 		return g;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void BuildKitOffer(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
+	protected static void BuildKitOffer(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		string factionKey = cls.m_sSideFactionKey;
+		string factionKey = sideKit.m_sSideFactionKey;
 
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 
 		RK29_TagsOff withheld = new RK29_TagsOff();
-		RK29_KitTags.CollectOff(setup, factionKey, RK29_KitTags.RoleOf(cls), withheld);
+		RK29_KitTags.CollectOff(setup, factionKey, RK29_KitTags.RoleOf(sideKit), withheld);
 
 		// gathered once for the whole build. An exclusion naming nothing the kit offers is complained
 		// about at boot, not here, where the answer depends on which weapon was picked
 		array<RK29_Override> overrides = {};
-		CollectOverrides(cls, comp, setup, overrides);
+		CollectOverrides(sideKit, comp, setup, overrides);
 		array<RK29_OverrideSubstitute> subs = {};
-		CollectSubstitutions(cls, comp, setup, subs);
+		CollectSubstitutions(sideKit, comp, setup, subs);
 
-		CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, outGroups);
+		CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, outGroups);
 		ApplyContents(overrides, setup, withheld, factionKey, outGroups);
 
 		ApplyOverrides(overrides, outGroups);
@@ -161,7 +161,7 @@ class RK29_KitResolve
 		// an exclusion that rules a WEAPON out: the pull below must not see it - see the header
 		EnforceExclusions(outGroups, picks, comp, true);
 
-		PullWeaponOwnedGroups(cls, LoadOf(comp), overrides, setup, withheld, subs, picks, factionKey,
+		PullWeaponOwnedGroups(sideKit, LoadOf(comp), overrides, setup, withheld, subs, picks, factionKey,
 			outGroups);
 		PullGearSetOwnedGroups(overrides, setup, withheld, picks, factionKey, outGroups);
 
@@ -170,20 +170,20 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void CollectReachableGroupIds(notnull RK29_ClassSetup cls, notnull RK29_KitSetup setup,
+	static void CollectReachableGroupIds(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
 		notnull array<string> outIds)
 	{
-		string factionKey = cls.m_sSideFactionKey;
-		RK29_KitComposition comp = cls.Composition();
+		string factionKey = sideKit.m_sSideFactionKey;
+		RK29_KitComposition comp = sideKit.Composition();
 
 		RK29_TagsOff withheld = new RK29_TagsOff();
 		array<RK29_Override> overrides = {};
-		CollectOverrides(cls, comp, setup, overrides);
+		CollectOverrides(sideKit, comp, setup, overrides);
 		array<RK29_OverrideSubstitute> subs = {};
-		CollectSubstitutions(cls, comp, setup, subs);
+		CollectSubstitutions(sideKit, comp, setup, subs);
 
 		array<ref RK29_ResolvedGroup> kitLevel = {};
-		CollectKitOwnGroups(cls, comp, overrides, subs, setup, withheld, kitLevel);
+		CollectKitOwnGroups(sideKit, comp, overrides, subs, setup, withheld, kitLevel);
 		ApplyContents(overrides, setup, withheld, factionKey, kitLevel);
 		ApplyOverrides(overrides, kitLevel);
 		AppendGroupIds(kitLevel, 0, outIds);
@@ -193,14 +193,14 @@ class RK29_KitResolve
 			if (!g)
 				continue;
 			if (g.IsWeaponGroup())
-				CollectGunReach(cls, g, LoadOf(comp), overrides, setup, withheld, subs, factionKey, outIds);
+				CollectGunReach(sideKit, g, LoadOf(comp), overrides, setup, withheld, subs, factionKey, outIds);
 			else if (g.IsGearSetPick())
 				CollectGearSetReach(overrides, g, setup, withheld, factionKey, outIds);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectGunReach(notnull RK29_ClassSetup cls, notnull RK29_ResolvedGroup g,
+	protected static void CollectGunReach(notnull RK29_SideKit sideKit, notnull RK29_ResolvedGroup g,
 		string load, notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
 		notnull RK29_TagsOff withheld, notnull array<RK29_OverrideSubstitute> subs, string factionKey,
 		notnull array<string> outIds)
@@ -217,8 +217,8 @@ class RK29_KitResolve
 				continue;
 
 			array<ref RK29_ResolvedGroup> pulled = {};
-			OfferWeaponAmmo(cls, def, load, setup, withheld, factionKey, pulled);
-			OfferWeaponReferencedGroups(cls, def, g.m_aAttachmentKinds, overrides, setup, withheld,
+			OfferWeaponAmmo(sideKit, def, load, setup, withheld, factionKey, pulled);
+			OfferWeaponReferencedGroups(sideKit, def, g.m_aAttachmentKinds, overrides, setup, withheld,
 				subs, factionKey, pulled);
 			AppendGroupIds(pulled, 0, outIds);
 		}
@@ -281,13 +281,13 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void CollectKitOwnGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
+	static void CollectKitOwnGroups(notnull RK29_SideKit sideKit, RK29_KitComposition comp,
 		notnull array<RK29_Override> overrides, notnull array<RK29_OverrideSubstitute> subs,
 		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		CollectKitLevelGroups(cls, comp, setup, withheld, subs, cls.m_sSideFactionKey, outGroups);
-		CollectOverrideAdds(cls, overrides, setup, withheld, subs, cls.m_sSideFactionKey, outGroups);
+		CollectKitLevelGroups(sideKit, comp, setup, withheld, subs, sideKit.m_sSideFactionKey, outGroups);
+		CollectOverrideAdds(sideKit, overrides, setup, withheld, subs, sideKit.m_sSideFactionKey, outGroups);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -485,7 +485,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! What the composition states: its weapon and clothing slots, then the lists it names. Every id,
 	//! a slot's included, goes through substitution.
-	protected static void CollectKitLevelGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
+	protected static void CollectKitLevelGroups(notnull RK29_SideKit sideKit, RK29_KitComposition comp,
 		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
 		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -503,7 +503,7 @@ class RK29_KitResolve
 			if (slot.m_sId == "")
 			{
 				ComplainOnce(string.Format("[RK29] config ERROR - slot without an id in %1's"
-					+ " composition - skipped, it cannot be addressed", cls.m_sKitName),
+					+ " composition - skipped, it cannot be addressed", sideKit.m_sKitName),
 					LogLevel.ERROR);
 				continue;
 			}
@@ -514,7 +514,7 @@ class RK29_KitResolve
 			if (slotUseId == slot.m_sId)
 				TryInsertGroup(outGroups, slot, factionKey, setup, withheld);
 			else
-				InsertCatalogGroup(outGroups, slotUseId, cls.m_sKitName, factionKey, setup, withheld);
+				InsertCatalogGroup(outGroups, slotUseId, sideKit.m_sKitName, factionKey, setup, withheld);
 		}
 
 		array<string> names = {};
@@ -523,7 +523,7 @@ class RK29_KitResolve
 		{
 			string useId;
 			if (SubstitutedGroupId(subs, null, listId, useId))
-				InsertCatalogGroup(outGroups, useId, cls.m_sKitName, factionKey, setup, withheld);
+				InsertCatalogGroup(outGroups, useId, sideKit.m_sKitName, factionKey, setup, withheld);
 		}
 	}
 
@@ -546,7 +546,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! What the kit's overrides bring in, last of the kit-level groups, so an override-added
 	//! group never out-ranks one the composition listed itself.
-	protected static void CollectOverrideAdds(notnull RK29_ClassSetup cls,
+	protected static void CollectOverrideAdds(notnull RK29_SideKit sideKit,
 		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup,
 		notnull RK29_TagsOff withheld, notnull array<RK29_OverrideSubstitute> subs,
 		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -559,7 +559,7 @@ class RK29_KitResolve
 			{
 				string useAddId;
 				if (SubstitutedGroupId(subs, null, addId, useAddId))
-					InsertCatalogGroup(outGroups, useAddId, cls.m_sKitName + " override " + step.m_sId,
+					InsertCatalogGroup(outGroups, useAddId, sideKit.m_sKitName + " override " + step.m_sId,
 						factionKey, setup, withheld);
 			}
 		}
@@ -568,7 +568,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The groups each chosen weapon brings: its ammunition, then its slot's attachments. The bound is
 	//! snapshotted before the walk - what this pass appends must not itself be walked.
-	protected static void PullWeaponOwnedGroups(notnull RK29_ClassSetup cls, string load,
+	protected static void PullWeaponOwnedGroups(notnull RK29_SideKit sideKit, string load,
 		notnull array<RK29_Override> overrides, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
 		notnull array<RK29_OverrideSubstitute> subs, array<ref RK29_ChoicePick> picks,
 		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
@@ -592,8 +592,8 @@ class RK29_KitResolve
 			if (!def)
 				continue;
 
-			OfferWeaponAmmo(cls, def, load, setup, withheld, factionKey, outGroups);
-			OfferWeaponReferencedGroups(cls, def, g.m_aAttachmentKinds, overrides, setup, withheld,
+			OfferWeaponAmmo(sideKit, def, load, setup, withheld, factionKey, outGroups);
+			OfferWeaponReferencedGroups(sideKit, def, g.m_aAttachmentKinds, overrides, setup, withheld,
 				subs, factionKey, outGroups);
 		}
 	}
@@ -607,15 +607,15 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void OfferWeaponAmmo(notnull RK29_ClassSetup cls, notnull RK29_WeaponDef def,
+	protected static void OfferWeaponAmmo(notnull RK29_SideKit sideKit, notnull RK29_WeaponDef def,
 		string load, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		array<string> rows = {};
-		RK29_AmmoOffer.RowsOf(setup, cls, def, rows);
+		RK29_AmmoOffer.RowsOf(setup, sideKit, def, rows);
 		foreach (string row : rows)
 		{
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, cls, def, row, load);
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, sideKit, def, row, load);
 			if (!offer)
 				continue;
 
@@ -626,7 +626,7 @@ class RK29_KitResolve
 			if (FindGroup(outGroups, g.m_sId))
 			{
 				ComplainOnce(string.Format("[RK29] config WARNING - ammunition '%1' offered twice (%2),"
-					+ " keeping the first - '%3' gets none of its own", g.m_sId, cls.m_sKitName,
+					+ " keeping the first - '%3' gets none of its own", g.m_sId, sideKit.m_sKitName,
 					def.m_sId), LogLevel.WARNING);
 				continue;
 			}
@@ -640,7 +640,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The attachment lists of the kit slot a gun was picked in, screened against what this gun can
 	//! mount.
-	protected static void OfferWeaponReferencedGroups(notnull RK29_ClassSetup cls,
+	protected static void OfferWeaponReferencedGroups(notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef def, array<string> slotKinds, notnull array<RK29_Override> overrides,
 		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
 		notnull array<RK29_OverrideSubstitute> subs, string factionKey,
@@ -664,7 +664,7 @@ class RK29_KitResolve
 			if (FindGroup(outGroups, useId))
 			{
 				ComplainOnce(string.Format("[RK29] config WARNING - group '%1' offered twice (%2),"
-					+ " keeping the first", useId, cls.m_sKitName), LogLevel.WARNING);
+					+ " keeping the first", useId, sideKit.m_sKitName), LogLevel.WARNING);
 				continue;
 			}
 			RK29_ChoiceGroup gdef = setup.FindChoiceGroup(useId);
@@ -2147,7 +2147,7 @@ class RK29_KitResolve
 	//! several groups can offer glass for one seat, and OR-ing them onto the seat stops one rail
 	//! counting twice. Whether a seat's glass counts is IsMagnifiedEntry's answer and only its.
 	//!
-	//! Pure but for the tags - cls and setup are loaded config, the picks are the caller's, and
+	//! Pure but for the tags - sideKit and setup are loaded config, the picks are the caller's, and
 	//! nothing body-side is read - which is what lets both callers cache the answer.
 	//!
 	//! The one runtime state BuildOffer reads is the kit tags, and a tag switch empties both caches
@@ -2155,22 +2155,22 @@ class RK29_KitResolve
 	//! a live entity, a game mode setting: nothing else clears them, and a cache that lies is caught
 	//! only by the verification sweep, and by nothing once it is off.
 	//!
-	//! outOffered says whether the class offered anything to count at all, and EVERY caller that
-	//! keeps the answer must gate on it. False marks a nothing-to-count zero - no class, no setup,
-	//! or an empty offer - which no cache may keep: an empty offer is also what a class whose
+	//! outOffered says whether the kit offered anything to count at all, and EVERY caller that
+	//! keeps the answer must gate on it. False marks a nothing-to-count zero - no kit, no setup,
+	//! or an empty offer - which no cache may keep: an empty offer is also what a kit whose
 	//! composition failed to LOAD answers with, and RK29_KitCompose.LoadComposition caches
-	//! successes only, so every other reader of that class retries and would see a later success
+	//! successes only, so every other reader of that kit retries and would see a later success
 	//! while a frozen zero outlived the failure. True with a zero count is the honest "this kit
 	//! seats no magnified glass" and is kept like any other answer.
-	static int MagnifiedCount(RK29_ClassSetup cls, RK29_KitSetup setup,
+	static int MagnifiedCount(RK29_SideKit sideKit, RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks, out bool outOffered)
 	{
 		outOffered = false;
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return 0;
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		BuildOffer(cls, setup, picks, offer);
+		BuildOffer(sideKit, setup, picks, offer);
 		if (offer.IsEmpty())
 			return 0;
 
@@ -2210,14 +2210,14 @@ class RK29_KitResolve
 	//! MagnifiedCount at the authored defaults, cached per kit for the session - s_mStandardMagnified
 	//! states why only this one is cached here. The answer for every player who never opened the
 	//! picker, which is most of them on the first pass of a briefing.
-	static int StandardMagnifiedCount(RK29_ClassSetup cls, RK29_KitSetup setup, out bool outOffered)
+	static int StandardMagnifiedCount(RK29_SideKit sideKit, RK29_KitSetup setup, out bool outOffered)
 	{
 		outOffered = false;
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return 0;
 
 		int known;
-		if (s_mStandardMagnified.Find(cls.m_sKitName, known))
+		if (s_mStandardMagnified.Find(sideKit.m_sKitName, known))
 		{
 			// only an offered answer is ever cached, so a hit is one by construction
 			outOffered = true;
@@ -2225,10 +2225,10 @@ class RK29_KitResolve
 		}
 
 		bool offered;
-		int standard = MagnifiedCount(cls, setup, null, offered);
+		int standard = MagnifiedCount(sideKit, setup, null, offered);
 		outOffered = offered;
 		if (offered)
-			s_mStandardMagnified.Set(cls.m_sKitName, standard);
+			s_mStandardMagnified.Set(sideKit.m_sKitName, standard);
 
 		return standard;
 	}
@@ -2239,23 +2239,23 @@ class RK29_KitResolve
 	//! fresh answer before this returns, so a poisoned kit heals on the very sweep that reports
 	//! it. Says nothing itself - the caller is the half that knows which player this was asked
 	//! for.
-	static int VerifyStandardMagnified(RK29_ClassSetup cls, RK29_KitSetup setup, out int outCached,
+	static int VerifyStandardMagnified(RK29_SideKit sideKit, RK29_KitSetup setup, out int outCached,
 		out bool outOffered)
 	{
 		outCached = -1;
 		outOffered = false;
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return 0;
 
 		int known;
-		if (s_mStandardMagnified.Find(cls.m_sKitName, known))
+		if (s_mStandardMagnified.Find(sideKit.m_sKitName, known))
 			outCached = known;
 
 		bool offered;
-		int fresh = MagnifiedCount(cls, setup, null, offered);
+		int fresh = MagnifiedCount(sideKit, setup, null, offered);
 		outOffered = offered;
 		if (offered)
-			s_mStandardMagnified.Set(cls.m_sKitName, fresh);
+			s_mStandardMagnified.Set(sideKit.m_sKitName, fresh);
 
 		return fresh;
 	}
@@ -2627,7 +2627,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether two entries could ever reach the same class - what separates a genuine duplicate id
+	//! Whether two entries could ever reach the same kit - what separates a genuine duplicate id
 	//! from a faction pair (one list stating "smoke" twice, once per faction). Either list empty
 	//! answers to everyone and so overlaps with anything.
 	static bool FactionsOverlap(notnull RK29_ChoiceEntryBase a, notnull RK29_ChoiceEntryBase b)
@@ -3220,23 +3220,23 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! A kit's doctrine in the one order every verb reads it: its side's steps, then its own. The
 	//! side only fills in what the kit leaves unsaid, so it is read first and the later step wins.
-	static void CollectOverrides(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
+	static void CollectOverrides(notnull RK29_SideKit sideKit, RK29_KitComposition comp,
 		RK29_KitSetup setup, notnull array<RK29_Override> outOverrides)
 	{
 		if (!comp)
 			return;
 
-		CollectSideOverrides(cls, comp, setup, outOverrides);
+		CollectSideOverrides(sideKit, comp, setup, outOverrides);
 		CollectSteps(comp.m_aOverrides, setup, outOverrides);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void CollectSideOverrides(notnull RK29_ClassSetup cls,
+	protected static void CollectSideOverrides(notnull RK29_SideKit sideKit,
 		notnull RK29_KitComposition comp, RK29_KitSetup setup,
 		notnull array<RK29_Override> outOverrides)
 	{
 		array<RK29_Override> side = {};
-		CollectSteps(cls.m_aSideOverrides, setup, side);
+		CollectSteps(sideKit.m_aSideOverrides, setup, side);
 		foreach (RK29_Override step : side)
 		{
 			if (!OptsOutOfSide(comp, step.m_sId))
@@ -3253,7 +3253,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The one reader of an authored override list, in authored order - an inline step and a
 	//! reference are ordered against each other by where they sit, not by their kind.
-	//! Borrowed pointers: the catalog, the class and the composition all outlive the resolve.
+	//! Borrowed pointers: the catalog, the kit and the composition all outlive the resolve.
 	static void CollectSteps(array<ref RK29_OverrideStep> steps, RK29_KitSetup setup,
 		notnull array<RK29_Override> outOverrides)
 	{
@@ -3288,7 +3288,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! Every substitution this kit's overrides state, flattened in CollectOverrides' order.
 	//! Borrowed pointers: read, never written, and outliving the resolve.
-	static void CollectSubstitutions(notnull RK29_ClassSetup cls,
+	static void CollectSubstitutions(notnull RK29_SideKit sideKit,
 		RK29_KitComposition comp, RK29_KitSetup setup,
 		notnull array<RK29_OverrideSubstitute> outSubs)
 	{
@@ -3296,7 +3296,7 @@ class RK29_KitResolve
 			return;
 
 		array<RK29_Override> overrides = {};
-		CollectOverrides(cls, comp, setup, overrides);
+		CollectOverrides(sideKit, comp, setup, overrides);
 		CollectFrom(overrides, outSubs);
 	}
 
@@ -3617,7 +3617,7 @@ class RK29_KitResolve
 	{
 		outFull.Clear();
 
-		// "group" for one-answer groups, "group|entry" for counted rows: a class carrying two grenade
+		// "group" for one-answer groups, "group|entry" for counted rows: a kit carrying two grenade
 		// launchers offers their grenades twice, and both copies read the same picks
 		array<string> emitted = {};
 
@@ -3739,18 +3739,18 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! A wire re-expanded under today's config: its own offer, its own answers, encoded. What a saved
-	//! kit loads as - equal to the stored wire exactly when the kit is unchanged. "" with no class or
+	//! kit loads as - equal to the stored wire exactly when the kit is unchanged. "" with no kit or
 	//! setup, which no caller may read as the defaults.
-	static string ExpandedWire(RK29_ClassSetup cls, RK29_KitSetup setup, string wire)
+	static string ExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
 	{
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return "";
 
 		array<ref RK29_ChoicePick> picks = {};
 		ParsePicks(wire, picks);
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		BuildOffer(cls, setup, picks, offer);
+		BuildOffer(sideKit, setup, picks, offer);
 
 		array<ref RK29_ChoicePick> full = {};
 		ExpandPicks(offer, picks, full);
@@ -3758,64 +3758,64 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! ExpandedWire, cached per class and wire for the session. "" is never cached: it is the answer
-	//! with no class or setup, and a later call may have both.
-	static string CachedExpandedWire(RK29_ClassSetup cls, RK29_KitSetup setup, string wire)
+	//! ExpandedWire, cached per kit and wire for the session. "" is never cached: it is the answer
+	//! with no kit or setup, and a later call may have both.
+	static string CachedExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
 	{
-		if (!cls)
+		if (!sideKit)
 			return "";
 
-		string key = cls.m_sKitName + "|" + wire;
+		string key = sideKit.m_sKitName + "|" + wire;
 		string known;
 		if (s_mExpandedWires.Find(key, known))
 			return known;
 
-		string expanded = ExpandedWire(cls, setup, wire);
+		string expanded = ExpandedWire(sideKit, setup, wire);
 		if (expanded != "")
 			s_mExpandedWires.Set(key, expanded);
 		return expanded;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The class at its authored defaults, as a full list: what the Standard row stands for, and what
+	//! The kit at its authored defaults, as a full list: what the Standard row stands for, and what
 	//! an apply of it sends. The empty list is no longer that - every apply sends a full list.
-	static string StandardWire(RK29_ClassSetup cls, RK29_KitSetup setup)
+	static string StandardWire(RK29_SideKit sideKit, RK29_KitSetup setup)
 	{
-		if (!cls)
+		if (!sideKit)
 			return "";
 
 		string known;
-		if (s_mStandardWires.Find(cls.m_sKitName, known))
+		if (s_mStandardWires.Find(sideKit.m_sKitName, known))
 			return known;
 
-		string standard = ExpandedWire(cls, setup, "");
+		string standard = ExpandedWire(sideKit, setup, "");
 		if (standard != "")
-			s_mStandardWires.Set(cls.m_sKitName, standard);
+			s_mStandardWires.Set(sideKit.m_sKitName, standard);
 		return standard;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! How many picks of a saved wire today's config would answer differently: the saved list against
-	//! its own re-expansion. 0 is a kit that loads exactly as saved; -1 is no answer (no class or
+	//! its own re-expansion. 0 is a kit that loads exactly as saved; -1 is no answer (no kit or
 	//! setup), which callers must not read as either.
 	//!
 	//! outChanged gets the offer groups involved, once per id; outGone the number of distinct groups
 	//! the offer no longer has. Pool minimums are deliberately not a term: Save does not check them,
 	//! so a work-in-progress kit would read outdated the moment it was saved.
-	static int ChangedCount(RK29_ClassSetup cls, RK29_KitSetup setup, string savedWire,
+	static int ChangedCount(RK29_SideKit sideKit, RK29_KitSetup setup, string savedWire,
 		notnull array<ref RK29_ResolvedGroup> outChanged, out int outGone)
 	{
 		outChanged.Clear();
 		outGone = 0;
 
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return -1;
 
 		array<ref RK29_ChoicePick> saved = {};
 		ParsePicks(savedWire, saved);
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		BuildOffer(cls, setup, saved, offer);
+		BuildOffer(sideKit, setup, saved, offer);
 
 		array<ref RK29_ChoicePick> expanded = {};
 		ExpandPicks(offer, saved, expanded);
@@ -3992,11 +3992,11 @@ class RK29_KitResolve
 
 		string side = kit.m_sFactionKey;
 		string role;
-		RK29_ClassSetup cls = setup.FindClass(kit.m_sKitName);
-		if (cls)
+		RK29_SideKit sideKit = setup.FindKit(kit.m_sKitName);
+		if (sideKit)
 		{
-			side = cls.m_sSideFactionKey;
-			role = RK29_KitTags.RoleOf(cls);
+			side = sideKit.m_sSideFactionKey;
+			role = RK29_KitTags.RoleOf(sideKit);
 		}
 		RK29_TagsOff withheld = new RK29_TagsOff();
 		RK29_KitTags.CollectOff(setup, side, role, withheld);
@@ -4422,18 +4422,18 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The first group of this class's offer whose picks fall short of its floor, by id, or "" when
+	//! The first group of this kit's offer whose picks fall short of its floor, by id, or "" when
 	//! every pool is satisfied. The server's own reading of what the picker refuses to send: the
-	//! offer is rebuilt here from the class and the wire, so a hand-made request is measured against
+	//! offer is rebuilt here from the kit and the wire, so a hand-made request is measured against
 	//! the same numbers the menu measured.
-	static string FirstUnderMinGroup(RK29_ClassSetup cls, RK29_KitSetup setup,
+	static string FirstUnderMinGroup(RK29_SideKit sideKit, RK29_KitSetup setup,
 		array<ref RK29_ChoicePick> picks)
 	{
-		if (!cls || !setup)
+		if (!sideKit || !setup)
 			return "";
 
 		array<ref RK29_ResolvedGroup> offer = {};
-		BuildOffer(cls, setup, picks, offer);
+		BuildOffer(sideKit, setup, picks, offer);
 		foreach (RK29_ResolvedGroup g : offer)
 		{
 			if (g && UnderMin(g, SpendOf(g, picks)))

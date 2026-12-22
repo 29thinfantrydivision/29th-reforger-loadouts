@@ -596,7 +596,7 @@ class RK29_MannequinView
 		if (prefab == ResourceName.Empty)
 		{
 			Print("[RK29] loadout menu: mannequin skipped - no body prefab for"
-				+ " this class (set m_sBodyPrefab on its side config)", LogLevel.WARNING);
+				+ " this kit (set m_sBodyPrefab on its side config)", LogLevel.WARNING);
 			return false;
 		}
 

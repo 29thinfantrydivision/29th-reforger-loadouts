@@ -265,7 +265,7 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Row order follows the side config's class order, with anything unlisted appended in loadout
+	//! Row order follows the side config's kit order, with anything unlisted appended in loadout
 	//! order; kits sharing a label sum into one row, whose icon is the first kit claiming that label.
 	protected void Rebuild()
 	{
@@ -337,16 +337,16 @@ class RK29_KitHud
 		}
 
 		array<string> labels = {};
-		if (mgr.Setup() && mgr.Setup().m_aClasses)
+		if (mgr.Setup() && mgr.Setup().m_aKits)
 		{
-			foreach (RK29_ClassSetup cls : mgr.Setup().m_aClasses)
+			foreach (RK29_SideKit sideKit : mgr.Setup().m_aKits)
 			{
-				if (!cls)
+				if (!sideKit)
 					continue;
-				RK29_KitStruct kit = mgr.KitByName(cls.m_sKitName);
+				RK29_KitStruct kit = mgr.KitByName(sideKit.m_sKitName);
 				if (!kit || kit.m_sFactionKey != factionKey)
 					continue;
-				string label = RK29_KitHud.ShortKitName(cls.m_sKitName);
+				string label = RK29_KitHud.ShortKitName(sideKit.m_sKitName);
 				if (!labels.Contains(label))
 				{
 					labels.Insert(label);
@@ -381,7 +381,7 @@ class RK29_KitHud
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A zero in the optics column is hidden - same judgement on the totals line as on a class one.
+	//! A zero in the optics column is hidden - same judgement on the totals line as on a kit one.
 	protected Widget StampRow(WorkspaceWidget ws, Widget parent, string label, int alive,
 		int magnified)
 	{
@@ -414,7 +414,7 @@ class RK29_KitHud
 		if (!totals)
 			return;
 
-		// keeps the icon's space so "Total" starts on the same x as the class names. Opacity, not
+		// keeps the icon's space so "Total" starts on the same x as the kit names. Opacity, not
 		// visibility: a hidden widget leaves the layout, and an untextured ImageWidget draws white.
 		Widget totalIcon = totals.FindAnyWidget("RowIcon");
 		if (totalIcon)
@@ -458,9 +458,9 @@ class RK29_KitHud
 		RK29_KitManager mgr = RK29_KitManager.GetInstance();
 		if (mgr && mgr.Setup())
 		{
-			RK29_ClassSetup cls = mgr.Setup().FindClass(kitName);
-			if (cls && cls.m_sDisplayName != string.Empty)
-				return cls.m_sDisplayName;
+			RK29_SideKit sideKit = mgr.Setup().FindKit(kitName);
+			if (sideKit && sideKit.m_sDisplayName != string.Empty)
+				return sideKit.m_sDisplayName;
 		}
 
 		int dash = kitName.IndexOf("- ");

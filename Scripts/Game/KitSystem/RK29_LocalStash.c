@@ -2,15 +2,15 @@
 //! What the server last told this client it applied, fed by the owner-only RK29_RpcDo_KitSaved.
 //! The manager's m_mSelections is server state, so EffectiveKitFor asked on a client always
 //! answers the side default. Not authoritative: it decides the deploy row's icon and name, which
-//! re-check it against the live offer, and the kit F4 opens on for that class
+//! re-check it against the live offer, and the picks F4 opens with for that kit
 //! (RK29_LoadoutMenu.LoadPicks), which only matches the kit name.
 //------------------------------------------------------------------------------------------------
 class RK29_LocalStash
 {
 	protected static string s_sKit;
 
-	//! Wire dialect, so the deploy row shows the chosen rifle and sight rather than the class
-	//! defaults.
+	//! Wire dialect, so the deploy row shows the chosen rifle and sight rather than the
+	//! kit's defaults.
 	protected static string s_sPicks;
 
 	//------------------------------------------------------------------------------------------------

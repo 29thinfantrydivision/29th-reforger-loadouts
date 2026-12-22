@@ -592,13 +592,13 @@ class RK29_KitTags
 
 		array<string> sides = {};
 		array<string> roles = {};
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (!cls)
+			if (!sideKit)
 				continue;
-			if (cls.m_sSideFactionKey != "" && !sides.Contains(cls.m_sSideFactionKey))
-				sides.Insert(cls.m_sSideFactionKey);
-			string role = RoleOf(cls);
+			if (sideKit.m_sSideFactionKey != "" && !sides.Contains(sideKit.m_sSideFactionKey))
+				sides.Insert(sideKit.m_sSideFactionKey);
+			string role = RoleOf(sideKit);
 			if (role != "" && !roles.Contains(role))
 				roles.Insert(role);
 		}
@@ -791,9 +791,9 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
 	{
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls && cls.m_sSideFactionKey == factionKey)
+			if (sideKit && sideKit.m_sSideFactionKey == factionKey)
 				return true;
 		}
 		return false;
@@ -802,20 +802,20 @@ class RK29_KitTags
 	//------------------------------------------------------------------------------------------------
 	static bool IsRole(notnull RK29_KitSetup setup, string role)
 	{
-		foreach (RK29_ClassSetup cls : setup.m_aClasses)
+		foreach (RK29_SideKit sideKit : setup.m_aKits)
 		{
-			if (cls && RoleOf(cls) == role)
+			if (sideKit && RoleOf(sideKit) == role)
 				return true;
 		}
 		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string RoleOf(notnull RK29_ClassSetup cls)
+	static string RoleOf(notnull RK29_SideKit sideKit)
 	{
-		if (cls.m_sComposition == ResourceName.Empty)
+		if (sideKit.m_sComposition == ResourceName.Empty)
 			return "";
-		RK29_KitComposition comp = cls.Composition();
+		RK29_KitComposition comp = sideKit.Composition();
 		if (!comp)
 			return "";
 		return comp.m_sRole;

@@ -10,7 +10,7 @@ class RK29_AmmoOffer
 	string m_sExtra;
 
 	//------------------------------------------------------------------------------------------------
-	static void RowsOf(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	static void RowsOf(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef gun, notnull array<string> outRows)
 	{
 		if (gun.m_sAmmoRow == "")
@@ -20,7 +20,7 @@ class RK29_AmmoOffer
 			return;
 
 		array<RK29_MagazineGroup> fitting = {};
-		GroupsOf(setup, cls, gun, fitting);
+		GroupsOf(setup, sideKit, gun, fitting);
 		array<string> fittingRows = {};
 		foreach (RK29_MagazineGroup magazines : fitting)
 		{
@@ -34,7 +34,7 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void GroupsOf(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	static void GroupsOf(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef gun, notnull array<RK29_MagazineGroup> outGroups)
 	{
 		if (gun.IsDisposable())
@@ -44,7 +44,7 @@ class RK29_AmmoOffer
 		if (prefab == ResourceName.Empty)
 			return;
 
-		foreach (string id : setup.MagazineGroupsOf(cls, gun.m_sId))
+		foreach (string id : setup.MagazineGroupsOf(sideKit, gun.m_sId))
 		{
 			RK29_MagazineGroup magazines = setup.FindMagazineGroup(id);
 			if (magazines && !outGroups.Contains(magazines) && magazines.Fits(setup, prefab))
@@ -53,7 +53,7 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_AmmoOffer Make(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	static RK29_AmmoOffer Make(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef gun, string rowId, string load)
 	{
 		RK29_AmmoRow row = setup.FindAmmoRow(rowId);
@@ -73,7 +73,7 @@ class RK29_AmmoOffer
 		if (gun.IsDisposable())
 			offer.AddSpare(setup, gun);
 		else
-			offer.AddMagazines(setup, cls, gun);
+			offer.AddMagazines(setup, sideKit, gun);
 		if (offer.m_Group.m_aEntries.IsEmpty())
 			return null;
 
@@ -94,11 +94,11 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddMagazines(notnull RK29_KitSetup setup, notnull RK29_ClassSetup cls,
+	protected void AddMagazines(notnull RK29_KitSetup setup, notnull RK29_SideKit sideKit,
 		notnull RK29_WeaponDef gun)
 	{
 		array<RK29_MagazineGroup> fitting = {};
-		GroupsOf(setup, cls, gun, fitting);
+		GroupsOf(setup, sideKit, gun, fitting);
 		array<string> held = {};
 		foreach (RK29_MagazineGroup magazines : fitting)
 		{

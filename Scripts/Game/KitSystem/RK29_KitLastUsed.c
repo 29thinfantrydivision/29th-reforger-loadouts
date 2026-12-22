@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Which SAVED KIT each class was last applied from, per kit, in $profile:RK29_KitLastUsed.json -
+//! Which SAVED KIT each kit was last applied from, in $profile:RK29_KitLastUsed.json -
 //! so a player who built a kit once does not rebuild it every session.
 //!
 //! A separate file from the preset store on purpose, and unversioned by suffix: it stores names,
@@ -8,7 +8,7 @@
 //! Stores the saved kit's NAME, never the wire it held when it was worn. The name is what the
 //! player chose, and it keeps meaning what they mean by it: a saved kit edited since it was last
 //! worn is seeded as it now reads rather than as a copy taken when it was, and one deleted or
-//! renamed since is not seeded at all - the class starts at its authored defaults, which is the
+//! renamed since is not seeded at all - the kit starts at its authored defaults, which is the
 //! Standard row. The wire is read back out of the preset store at the moment it is wanted, so
 //! nothing here can hold a stale kit - and a kit the config has moved under is not seeded at all
 //! (see WireFor), since seeding it would change the player's gear without a word.
@@ -19,11 +19,11 @@
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! What RK29_KitLastUsedStore.WireFor made of a class's memory. Everything but SEEDED and NONE is a
+//! What RK29_KitLastUsedStore.WireFor made of a kit's memory. Everything but SEEDED and NONE is a
 //! remembered kit the player did NOT get, and the only ones the player can act on are said to them.
 enum RK29_ELastUsedStatus
 {
-	NONE,			// nothing remembered for this class
+	NONE,			// nothing remembered for this kit
 	SEEDED,			// the wire answered is the saved kit, as saved
 	MISSING,		// the remembered name is no longer a saved kit (deleted or renamed)
 	UNREADABLE,		// saved in a dialect this build cannot read
@@ -48,12 +48,12 @@ class RK29_KitLastUsedFile : JsonApiStruct
 }
 
 //------------------------------------------------------------------------------------------------
-//! One saved-kit name per class. Write-through: every applied kit rewrites the file, which is what
+//! One saved-kit name per kit. Write-through: every applied kit rewrites the file, which is what
 //! makes the record survive a client that never shuts down cleanly.
 //------------------------------------------------------------------------------------------------
 class RK29_KitLastUsedStore
 {
-	//! kit name -> the name of the saved kit that class was last applied from. A class standing at
+	//! kit name -> the name of the saved kit it was last applied from. A kit standing at
 	//! its authored defaults is the absence of a record, which is also how clicking Standard and
 	//! applying forgets one.
 	protected ref map<string, string> m_mPresets = new map<string, string>();
@@ -91,7 +91,7 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Remember which saved kit this class was applied from. Called from the server's own
+	//! Remember which saved kit was applied. Called from the server's own
 	//! confirmation, so the wire asked about is what the server settled on rather than what the menu
 	//! asked for; the name stored is the saved kit answering to that wire (NameForPicks), and picks no
 	//! saved kit answers to clear the record.
@@ -114,7 +114,7 @@ class RK29_KitLastUsedStore
 	//------------------------------------------------------------------------------------------------
 	//! The name straight in, for the one caller that knows it without a wire to match it by: saving
 	//! the kit on the player's back under a new name makes that name the one they last wore. An
-	//! empty name forgets the class.
+	//! empty name forgets the kit.
 	void MarkPreset(string kitName, string presetName)
 	{
 		if (kitName == "")
@@ -146,7 +146,7 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit this class was last applied from, when it may be seeded without asking: it reads
+	//! The saved kit last applied on this kit, when it may be seeded without asking: it reads
 	//! in this build, today's config answers it exactly as saved (RK29_KitResolve.ChangedCount is 0),
 	//! and no pool is under its minimum. "" otherwise, with outStatus saying why and outPresetName
 	//! naming the kit - the caller tells the player, since the menu is where they can fix it. Callers
@@ -182,21 +182,21 @@ class RK29_KitLastUsedStore
 		RK29_KitSetup setup;
 		if (mgr)
 			setup = mgr.Setup();
-		RK29_ClassSetup cls;
+		RK29_SideKit sideKit;
 		if (setup)
-			cls = setup.FindClass(kitName);
+			sideKit = setup.FindKit(kitName);
 
-		// no class or setup is no answer, and no answer does not seed
+		// no kit or setup is no answer, and no answer does not seed
 		outStatus = RK29_ELastUsedStatus.OUTDATED;
 		array<ref RK29_ResolvedGroup> changedGroups = {};
 		int gone;
-		if (RK29_KitResolve.ChangedCount(cls, setup, preset.m_sPicks, changedGroups, gone) != 0)
+		if (RK29_KitResolve.ChangedCount(sideKit, setup, preset.m_sPicks, changedGroups, gone) != 0)
 			return "";
 
 		array<ref RK29_ChoicePick> picks = {};
 		RK29_KitResolve.ParsePicks(preset.m_sPicks, picks);
 		outStatus = RK29_ELastUsedStatus.SHORT_POOL;
-		if (RK29_KitResolve.FirstUnderMinGroup(cls, setup, picks) != "")
+		if (RK29_KitResolve.FirstUnderMinGroup(sideKit, setup, picks) != "")
 			return "";
 
 		outStatus = RK29_ELastUsedStatus.SEEDED;
@@ -269,7 +269,7 @@ class RK29_KitLastUsedStore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "kitName|presetName". The class name is authored and holds no "|" - the preset store's own
+	//! "kitName|presetName". The kit name is authored and holds no "|" - the preset store's own
 	//! records rest on the same fact - so the saved kit's name, the one field a player types, goes
 	//! last and keeps whatever it holds.
 	protected static string EncodeRecord(string kitName, string presetName)

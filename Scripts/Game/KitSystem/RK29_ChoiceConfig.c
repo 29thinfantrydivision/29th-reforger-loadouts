@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 //! The choice model: groups and entries live flat in catalogs, referenced by id from compositions
-//! and weapon definitions. Per-class variance never edits a shared definition - it goes through
+//! and weapon definitions. Per-kit variance never edits a shared definition - it goes through
 //! RK29_Override. A group declares its kind by its class; RK29_KitResolve.ResolveGroup reads that
 //! once and downstream reads the marker it leaves, never the entries that survived filtering.
 //! Addressing is "group" / "group/entry", the same spelling in overrides, wire and validator output.
@@ -286,7 +286,7 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! A slot on a garment the class fills: RHS night vision seats in the NVG slot of the helmet's
+//! A slot on a garment the kit fills: RHS night vision seats in the NVG slot of the helmet's
 //! cloth-node storage, which no character slot can hold. The group
 //! states its slot once, entries are ordinary RK29_EntryItem, author it EXCLUSIVE. Only the
 //! destination differs from any other item row - RK29_KitCompose.EmitWornRow files the pick under
@@ -364,7 +364,7 @@ class RK29_AttachmentGroup : RK29_ChoiceGroup
 	[Attribute("0", desc: "This point holds SIGHTS: its picks badge as magnified, carry zoom text, sort first among the gun's attachment sections, feed the mannequin's preview sight, and count toward the squad magnified tally. DOCTRINE - the physical seat is derived from the entries and is never authored", category: "29th")]
 	bool m_bIsOpticsPoint;
 
-	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one class's offer and not in another's", category: "29th")]
+	[Attribute("0", desc: "Optics offered through this group neither badge as magnified in the picker nor count toward the HUD magnified tally, even when the glass physically magnifies. Per-group, so the same optic can count in one kit's offer and not in another's", category: "29th")]
 	bool m_bMagnifiedExempt;
 
 	//------------------------------------------------------------------------------------------------

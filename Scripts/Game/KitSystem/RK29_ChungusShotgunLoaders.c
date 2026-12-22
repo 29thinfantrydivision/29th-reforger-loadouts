@@ -132,8 +132,8 @@ class RK29_ChungusShotgunLoader : RK29_WeaponLoader
 					if (!comp)
 						continue;
 
-					typename cls = comp.GetClassName().ToType();
-					if (cls && cls.IsInherited(BCC_ShotgunMagazineComponent))
+					typename sideKit = comp.GetClassName().ToType();
+					if (sideKit && sideKit.IsInherited(BCC_ShotgunMagazineComponent))
 					{
 						comp.Get("m_eShotgunAmmoType", type);
 						break;
