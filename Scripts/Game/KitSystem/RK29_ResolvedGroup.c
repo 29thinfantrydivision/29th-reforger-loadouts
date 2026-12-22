@@ -34,6 +34,7 @@ class RK29_ResolvedGroup
 	int m_iBudgetMin;        // BUDGETED: spend the kit must reach to be issued, 0 = no floor. Never above m_iBudget - RK29_KitResolve.ClampBudgetMin holds that
 	bool m_bAllowEmpty;      // taking nothing is an answer: a bare seat, or a weapon slot left empty
 	bool m_bNoneBlocked;     // a rule withheld that answer; m_bAllowEmpty stays as authored - ask NoneAllowed()
+	ref array<ref RK29_Exclusion> m_aNoneExcludes; // RK29_ResolvedEntry.m_aExcludes for the None answer
 	bool m_bIsOpticsPoint;   // attachment groups: this point holds sights - badge, zoom, tally
 	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
@@ -172,7 +173,7 @@ class RK29_ResolvedGroup
 
 		foreach (RK29_ResolvedEntry e : m_aEntries)
 		{
-			if (e && e.m_bBlocked && e.m_iBlockedOver < 0 && e.m_sBlockedGroup != "")
+			if (e && e.m_bBlocked && !e.m_bByRule && e.m_sBlockedGroup != "")
 				return true;
 		}
 		return false;

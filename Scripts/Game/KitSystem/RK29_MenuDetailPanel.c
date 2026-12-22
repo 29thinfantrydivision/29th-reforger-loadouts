@@ -18,6 +18,9 @@ class RK29_MenuDetailPanel
 	static const int COUNT_EDIT_MAX_CHARS = 3;
 	protected static const float BLOCKED_DIM = 0.35;
 
+	//! An exclusion's note spells out a list of at most this many.
+	protected static const int NAMED_IN_NOTE = 3;
+
 	//! Puts badge guns after every RK29_EGunType.
 	protected static const int BADGE_GUNS = 100;
 
@@ -736,6 +739,7 @@ class RK29_MenuDetailPanel
 			noneIcon.SetVisible(true);
 
 		m_Menu.SetPlateToggled(noneRow, "RowButton", "RowBg", current == null);
+		ShowExclusionWarning(noneRow, g.m_aNoneExcludes);
 
 		m_Menu.AttachHandler(noneRow, "RowButton", RK29_EMenuRowKind.DETAIL_ENTRY, noneIndex,
 			m_aDetailHandlers);
@@ -747,6 +751,12 @@ class RK29_MenuDetailPanel
 		RK29_ResolvedGroup g = RK29_KitResolve.FindGroup(m_Menu.Offer(), groupId);
 		if (!g)
 			return "";
+		return SectionLabel(g);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected string SectionLabel(notnull RK29_ResolvedGroup g)
+	{
 		if (g.m_sDisplayName != "")
 			return g.m_sDisplayName;
 		return g.m_sId;
@@ -757,12 +767,12 @@ class RK29_MenuDetailPanel
 	//! the greyed row states after the click, said before it on the row that causes it. Two hosts,
 	//! one name: tile rows carry RowWarnIcon as a corner overlay, stepper rows carry it inside
 	//! RowWarnCol so it takes a column rather than landing on a plus button.
-	protected void ShowExclusionWarning(notnull Widget row, notnull RK29_ResolvedEntry e)
+	protected void ShowExclusionWarning(notnull Widget row, array<ref RK29_Exclusion> excludes)
 	{
-		if (e.m_sExcludes == "")
+		if (!excludes)
 			return;
 
-		string note = ExclusionNoteOf(e);
+		string note = ExclusionNoteOf(excludes);
 		if (note == "")
 			return;
 
@@ -782,56 +792,83 @@ class RK29_MenuDetailPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "Blocks <item>." - the item, or the whole section where the exclusion names one. A family merged
-	//! into the section is told by what it leaves: "Limits <section> to <item>." when one row survives,
-	//! "Limits <section>." otherwise. Nothing more: the greyed row explains itself.
-	protected string ExclusionNoteOf(notnull RK29_ResolvedEntry e)
+	protected string ExclusionNoteOf(notnull array<ref RK29_Exclusion> excludes)
 	{
-		string weaponId, groupId, entryId;
-		RK29_KitResolve.SplitTarget(e.m_sExcludes, weaponId, groupId, entryId);
-
-		// the resolver's lookup, not FindGroup: a target naming a garment type or a weapon prefix
-		// resolves there and nowhere else, and a note that misses it hides the warning glyph
-		RK29_ResolvedGroup target = RK29_KitResolve.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
-		if (!target)
-			return "";
-
-		if (entryId == "" && target.m_sId == groupId)
-			return "Blocks " + GroupLabel(groupId) + ".";
-
-		RK29_ResolvedEntry victim = target.FindEntry(entryId);
-		if (entryId != "")
+		array<string> notes = {};
+		foreach (RK29_Exclusion exclusion : excludes)
 		{
-			if (!victim || !RK29_KitResolve.TargetReaches(target, victim, groupId, entryId))
-				return "";
-			return "Blocks " + m_Menu.EntryLabelIn(target, victim) + ".";
-		}
-
-		int reached;
-		RK29_ResolvedEntry survivor;
-		int survivors;
-		foreach (RK29_ResolvedEntry candidate : target.m_aEntries)
-		{
-			if (!candidate)
-				continue;
-			if (RK29_KitResolve.TargetReaches(target, candidate, groupId, entryId))
+			array<RK29_ResolvedGroup> targets = {};
+			RK29_KitResolve.CollectExclusionTargets(exclusion, m_Menu.Offer(), targets);
+			array<string> effects = {};
+			foreach (RK29_ResolvedGroup target : targets)
 			{
-				reached++;
-				continue;
+				string effect = EffectOn(exclusion, target);
+				if (effect != "")
+					effects.Insert(effect);
 			}
-			survivor = candidate;
-			survivors++;
-		}
-		// a family with nothing for this side limits nothing
-		if (reached == 0)
-			return "";
+			if (effects.IsEmpty())
+				continue;
 
-		string section = target.m_sDisplayName;
-		if (section == "")
-			section = target.m_sId;
-		if (survivors == 1)
-			return "Limits " + section + " to " + m_Menu.EntryLabelIn(target, survivor) + ".";
-		return "Limits " + section + ".";
+			string note = SCR_StringHelper.Join(" ", effects);
+			if (exclusion.m_iMoreThan > 0)
+			{
+				string weaponId, groupId, entryId;
+				RK29_KitResolve.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
+				string counted = exclusion.m_iMoreThan.ToString();
+				RK29_ResolvedGroup source = RK29_KitResolve.FindGroupOwnedBy(m_Menu.Offer(), weaponId, groupId);
+				if (source && entryId == "")
+					counted += " from " + SectionLabel(source);
+				note = "Taking more than " + counted + ": " + note;
+			}
+			notes.Insert(note);
+		}
+		return SCR_StringHelper.Join("\n", notes);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What the exclusion does to one section, by what goes or by what stays, whichever is the
+	//! shorter list. Empty where it changes nothing on this side.
+	protected string EffectOn(notnull RK29_Exclusion exclusion, notnull RK29_ResolvedGroup target)
+	{
+		array<string> gone = {};
+		array<string> left = {};
+		foreach (RK29_ResolvedEntry e : target.m_aEntries)
+		{
+			if (!e)
+				continue;
+			array<string> list = left;
+			if (RK29_KitResolve.IsRuledOut(exclusion, m_Menu.Offer(), target, e))
+				list = gone;
+			string label = m_Menu.EntryLabelIn(target, e);
+			if (!list.Contains(label))
+				list.Insert(label);
+		}
+
+		string section = SectionLabel(target);
+		bool noneGoes = target.m_bAllowEmpty
+			&& RK29_KitResolve.IsRuledOut(exclusion, m_Menu.Offer(), target, null);
+		if (gone.IsEmpty())
+		{
+			if (noneGoes)
+				return section + " cannot be None.";
+			return "";
+		}
+		if (left.IsEmpty())
+			return "Blocks " + section + ".";
+
+		if (gone.Count() <= NAMED_IN_NOTE && gone.Count() <= left.Count())
+		{
+			string blocks = "Blocks " + SCR_StringHelper.Join(", ", gone) + ".";
+			if (noneGoes)
+				blocks += " " + section + " cannot be None.";
+			return blocks;
+		}
+
+		if (target.m_bAllowEmpty && !noneGoes)
+			left.Insert("None");
+		if (left.Count() <= NAMED_IN_NOTE)
+			return "Limits " + section + " to " + SCR_StringHelper.Join(", ", left) + ".";
+		return "Blocks some of " + section + ".";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -859,7 +896,7 @@ class RK29_MenuDetailPanel
 		if (g.IsGarmentAttachmentGroup() && e.m_bBlockedMissing)
 			return RK29_MenuRowKit.HostNeedOf(m_Menu.Offer(), g);
 
-		if (g.IsClothingGroup() && e.m_iBlockedOver < 0 && e.m_sBlockedGroup != "")
+		if (g.IsClothingGroup() && !e.m_bByRule && e.m_sBlockedGroup != "")
 		{
 			if (e.m_sBlockedEntry == "")
 				return "Leaves no room for " + GroupLabel(e.m_sBlockedGroup) + ", which this kit must wear.";
@@ -867,16 +904,19 @@ class RK29_MenuDetailPanel
 				return "Cannot be worn with " + what + ".";
 		}
 
-		// an exclusion the kit states rather than something the prefabs refuse. "over 4" is a bound, not an
-		// incompatibility, and the count form stays out of prose: item names cannot be pluralised safely
-		if (e.m_iBlockedOver >= 0)
+		if (e.m_bByRule)
 		{
-			if (what == "")
-				what = GroupLabel(e.m_sBlockedGroup);
-			if (what == "")
+			string section = GroupLabel(e.m_sBlockedGroup);
+			if (section == "")
 				return "Ruled out by another choice.";
-			if (e.m_iBlockedOver > 0)
-				return "Blocked - " + what + " over " + e.m_iBlockedOver.ToString() + ".";
+			if (e.m_sBlockedEntry == RK29_KitResolve.NONE_ENTRY)
+				return "Cannot be taken while " + section + " is None.";
+			if (e.m_iBlockedMoreThan > 0 && what == "")
+				return string.Format("Cannot be taken with more than %1 from %2.", e.m_iBlockedMoreThan, section);
+			if (e.m_iBlockedMoreThan > 0)
+				return string.Format("Cannot be taken with more than %1x %2.", e.m_iBlockedMoreThan, what);
+			if (what == "")
+				what = section;
 			return "Cannot be taken with " + what + ".";
 		}
 
@@ -935,7 +975,7 @@ class RK29_MenuDetailPanel
 			return row;
 		}
 
-		ShowExclusionWarning(row, e);
+		ShowExclusionWarning(row, e.m_aExcludes);
 
 		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.DETAIL_ENTRY, index,
 			m_aDetailHandlers);
@@ -1254,7 +1294,7 @@ class RK29_MenuDetailPanel
 			return;
 		}
 
-		ShowExclusionWarning(row, e);
+		ShowExclusionWarning(row, e.m_aExcludes);
 
 		// a pinned row still has to say how many it issues; StampCountCell picks which widget states it
 		StampCountCell(row, bounds.m_iCurrent, bounds.m_bPinned, index);

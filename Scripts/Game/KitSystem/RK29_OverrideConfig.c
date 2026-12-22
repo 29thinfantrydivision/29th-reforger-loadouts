@@ -178,19 +178,23 @@ class RK29_ExclusionTitle : BaseContainerCustomTitle
 	//------------------------------------------------------------------------------------------------
 	override bool _WB_GetCustomTitle(BaseContainer source, out string title)
 	{
-		string when = "";
+		string when;
 		source.Get("m_sWhen", when);
-		array<string> allowed = {};
-		source.Get("m_aAllowOnly", allowed);
-		if (!allowed.IsEmpty())
+		int moreThan;
+		source.Get("m_iMoreThan", moreThan);
+		if (moreThan > 0)
+			when = string.Format("more than %1 %2", moreThan, when);
+
+		array<string> named = {};
+		source.Get("m_aAllowOnly", named);
+		if (!named.IsEmpty())
 		{
-			title = when + " allows only " + SCR_StringHelper.Join(", ", allowed);
+			title = when + " allows only " + SCR_StringHelper.Join(", ", named);
 			return true;
 		}
 
-		string blocked = "";
-		source.Get("m_sBlock", blocked);
-		title = when + " blocks " + blocked;
+		source.Get("m_aBlock", named);
+		title = when + " blocks " + SCR_StringHelper.Join(", ", named);
 		return true;
 	}
 }
@@ -208,17 +212,34 @@ class RK29_ExclusionTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_ExclusionTitle()]
 class RK29_Exclusion
 {
-	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun, which goes by its id, a type or tag (tag.battle_rifle) or a gun list (list.front_sight_post). Naming a group without an entry counts everything in it; naming a garment type a clothing slot takes, or a list m_aContents added to another, counts only what came from it. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
+	[Attribute(desc: "The pick to watch: \"list/entry\", e.g. grenades/frag, or \"list\" for anything in it. \"list/none\" watches for nothing being picked there. A garment type works as a list. A list a gun brings goes behind the gun's name, e.g. m21:optics", category: "29th")]
 	string m_sWhen;
 
-	[Attribute("0", desc: "Fires when the count above EXCEEDS this. 0 = picked at all, which is the usual case; a number expresses \"more than four frags\" without a second kind of condition", category: "29th")]
-	int m_iOver;
+	[Attribute("0", desc: "Only when the kit has more than this many of it, e.g. 4. 0 = as soon as it has one", params: "0 inf", category: "29th")]
+	int m_iMoreThan;
 
-	[Attribute(desc: "What that rules out: \"group/entry\" for one option, or a bare \"group\" to rule out all of it. A garment type a clothing slot takes, or a list m_aContents added to another, rules out only what came from it - how a whole family is blocked without listing it, so a later addition to the family is covered. Same weapon-qualified form. The reserved entry \"group/none\" WITHHOLDS the bare answer, so a slot that may be left empty by some kits must be filled in this one; a bare \"group\" never takes None away, which is what makes FORCING None spellable as blocking everything else", category: "29th")]
-	string m_sBlock;
+	[Attribute(desc: "What the player can then not take, each written like m_sWhen. \"list\" blocks everything in it but still lets it be left empty; \"list/none\" means something has to be picked there. Fill in this or m_aAllowOnly, not both", category: "29th")]
+	ref array<string> m_aBlock;
 
-	[Attribute(desc: "Use instead of m_sBlock to say what is LEFT: every list named here keeps only what is named, None included. \"list\" keeps all its entries but not None, \"list/entry\" keeps one, \"list/none\" keeps None; name a list more than once to keep several things. Whatever is added to those lists later is ruled out until it is named here. Lists not named are left alone", category: "29th")]
+	[Attribute(desc: "The other way round: of each list named here, only what is named can still be taken. Name a list more than once to keep several things, and \"list/none\" if it may be left empty. Lists not named here are left alone", category: "29th")]
 	ref array<string> m_aAllowOnly;
+
+	//------------------------------------------------------------------------------------------------
+	bool IsAllowOnly()
+	{
+		return m_aAllowOnly && !m_aAllowOnly.IsEmpty();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What it names, to block or to keep.
+	array<string> Named()
+	{
+		if (IsAllowOnly())
+			return m_aAllowOnly;
+		if (m_aBlock)
+			return m_aBlock;
+		return {};
+	}
 }
 
 //------------------------------------------------------------------------------------------------

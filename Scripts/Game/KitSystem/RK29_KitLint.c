@@ -2240,9 +2240,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An exclusion naming a group that does not exist can never fire, and the dangerous half is the
-	//! block side. Only the group is checked, not the entry: entries are filtered by faction long
-	//! before an exclusion runs, so a missing entry is the normal state for half of them.
+	//! The shape of each exclusion. What its names reach is VerifyTargetsReached's to say.
 	//! An exclusion that blocks a weapon runs before the weapons are chosen (RK29_KitResolve.BuildOffer),
 	//! so its trigger must be a kit-level group: one a weapon owns does not exist yet.
 	protected static void VerifyExclusions(notnull RK29_KitSetup setup)
@@ -2262,26 +2260,18 @@ class RK29_KitLint
 			{
 				if (!exclusion)
 					continue;
-				ComplainIfNoSuchGroup(setup, cls, exclusion.m_sWhen, "watches", said);
-				ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sWhen, "watches", false, said);
-				ComplainIfExclusionCannotFire(setup, cls, comp, exclusion, said);
-
-				array<string> targets = {};
-				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
-				if ((exclusion.m_sBlock == "") != allowOnly)
+				bool blocks = exclusion.m_aBlock && !exclusion.m_aBlock.IsEmpty();
+				if (blocks == exclusion.IsAllowOnly())
 				{
-					Complain(string.Format("kit '%1' exclusion on '%2' must say what"
-						+ " it blocks or what it allows only, one of the two", cls.NameAsPlayed(),
-						exclusion.m_sWhen), said);
+					Complain(string.Format("kit '%1' exclusion on '%2' needs either m_aBlock or"
+						+ " m_aAllowOnly", cls.NameAsPlayed(), exclusion.m_sWhen), said);
 					continue;
 				}
-				foreach (string aimed : targets)
+				ComplainIfNeverMoreThan(setup, cls, exclusion, said);
+				foreach (string aimed : exclusion.Named())
 				{
-					ComplainIfNoSuchGroup(setup, cls, aimed, "rules on", said);
-					if (!allowOnly)
-						ComplainIfNoneTargetIsWrong(setup, cls, aimed, "blocks", true, said);
-					ComplainIfAimedTooLate(setup, cls, comp, weaponOwned, exclusion.m_sWhen, aimed,
-						said);
+					ComplainIfUndoesItself(setup, cls, exclusion, aimed, said);
+					ComplainIfAimedTooLate(setup, cls, weaponOwned, exclusion.m_sWhen, aimed, said);
 				}
 			}
 		}
@@ -2292,27 +2282,11 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! What an exclusion reaches for, true where that is a list of what it leaves.
-	protected static bool ExclusionTargetsOf(notnull RK29_Exclusion exclusion,
-		notnull array<string> outTargets)
-	{
-		if (exclusion.m_aAllowOnly && !exclusion.m_aAllowOnly.IsEmpty())
-		{
-			foreach (string path : exclusion.m_aAllowOnly)
-				outTargets.Insert(path);
-			return true;
-		}
-		if (exclusion.m_sBlock != "")
-			outTargets.Insert(exclusion.m_sBlock);
-		return false;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfAimedTooLate(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+		notnull RK29_ClassSetup cls,
 		notnull array<string> weaponOwned, string when, string aimed, notnull array<string> said)
 	{
-		if (IsWeaponGroupTarget(setup, comp, aimed)
+		if (IsWeaponGroupTarget(setup, cls, aimed)
 			&& (IsWeaponOwnedTarget(setup, weaponOwned, when)
 			|| IsGearSetOwnedTarget(setup, cls, when)))
 			Complain(string.Format("kit '%1' exclusion on '%2' reaches '%3': a"
@@ -2358,93 +2332,51 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Two shapes of exclusion that pass the group checks and still never do what they say. A threshold
-	//! above zero on an EXCLUSIVE or weapon source: such a source holds at most one, so "over 1"
-	//! never fires (EnforceExclusions counts it as 0 or 1). An exclusion blocking its own trigger: the block
-	//! zeroes the count that fired it, so it flips off again on the next resolve.
-	protected static void ComplainIfExclusionCannotFire(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp, notnull RK29_Exclusion exclusion,
+	//! The block zeroes what fired it, so the exclusion flips off again on the next resolve.
+	protected static void ComplainIfUndoesItself(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_Exclusion exclusion, string aimed,
 		notnull array<string> said)
 	{
-		string whenWeapon, whenGroup, whenEntry, blockWeapon, blockGroup, blockEntry;
+		string whenWeapon, whenGroup, whenEntry, aimedWeapon, aimedGroup, aimedEntry;
 		RK29_KitResolve.SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
-		RK29_KitResolve.SplitTarget(exclusion.m_sBlock, blockWeapon, blockGroup, blockEntry);
-
-		if (exclusion.m_iOver > 0 && SourceIsExclusive(setup, comp, whenGroup))
-			Complain(string.Format("kit '%1' exclusion on '%2' asks for more"
-				+ " than %3 of an EXCLUSIVE choice, which holds at most one - the exclusion can never"
-				+ " fire; use 0", cls.NameAsPlayed(), exclusion.m_sWhen, exclusion.m_iOver), said);
-		if (whenGroup != "" && whenGroup == blockGroup && SameGunAxis(setup, whenWeapon, blockWeapon)
-			&& (whenEntry == "" || blockEntry == "" || whenEntry == blockEntry)
-			&& (blockEntry != RK29_KitResolve.NONE_ENTRY || whenEntry == RK29_KitResolve.NONE_ENTRY))
-			Complain(string.Format("kit '%1' exclusion '%2 blocks %3' blocks its own"
-				+ " trigger, so it undoes itself on the next resolve",
-				cls.NameAsPlayed(), exclusion.m_sWhen, exclusion.m_sBlock), said);
-		if (!exclusion.m_aAllowOnly)
+		RK29_KitResolve.SplitTarget(aimed, aimedWeapon, aimedGroup, aimedEntry);
+		if (whenGroup != aimedGroup || !SameGunAxis(setup, whenWeapon, aimedWeapon))
 			return;
 
-		foreach (string path : exclusion.m_aAllowOnly)
-		{
-			string keptWeapon, keptGroup, keptEntry;
-			RK29_KitResolve.SplitTarget(path, keptWeapon, keptGroup, keptEntry);
-			if (keptGroup != whenGroup || !SameGunAxis(setup, keptWeapon, whenWeapon))
-				continue;
-			Complain(string.Format("kit '%1' exclusion on '%2' allows only '%3', in"
-				+ " the very list that triggers it, so it can undo itself", cls.NameAsPlayed(),
-				exclusion.m_sWhen, path), said);
-		}
+		bool hitsItself = (whenEntry == "" || aimedEntry == "" || whenEntry == aimedEntry)
+			&& (aimedEntry != RK29_KitResolve.NONE_ENTRY || whenEntry == RK29_KitResolve.NONE_ENTRY);
+		if (hitsItself || exclusion.IsAllowOnly())
+			Complain(string.Format("kit '%1' exclusion on '%2' names '%3', in the very list that"
+				+ " triggers it, so it can undo itself", cls.NameAsPlayed(), exclusion.m_sWhen, aimed),
+				said);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether a group id resolves to a source that holds at most one answer: a weapon group, an
-	//! attachment group, or an item group of kind EXCLUSIVE. False for an unknown id - the group
-	//! check already complained about that.
-	protected static bool SourceIsExclusive(notnull RK29_KitSetup setup,
-		notnull RK29_KitComposition comp, string groupId)
+	protected static void ComplainIfNeverMoreThan(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_Exclusion exclusion, notnull array<string> said)
 	{
-		RK29_ChoiceGroup def = FindExclusionGroup(setup, comp, groupId);
-		if (!def)
-			return false;
-		if (RK29_SlotGuns.Cast(def) || RK29_AttachmentGroup.Cast(def))
-			return true;
+		if (exclusion.m_iMoreThan <= 0)
+			return;
+
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(exclusion.m_sWhen, weaponId, groupId, entryId);
+		RK29_ChoiceGroup def = FindAuthoredGroup(setup, cls, groupId);
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(def);
-		return item && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! An exclusion's group by id: a catalog group, else one of the kit's slots. Null when neither.
-	protected static RK29_ChoiceGroup FindExclusionGroup(notnull RK29_KitSetup setup,
-		notnull RK29_KitComposition comp, string groupId)
-	{
-		if (groupId == "")
-			return null;
-
-		RK29_ChoiceGroup def = setup.FindChoiceGroup(groupId);
-		if (def)
-			return def;
-
-		RK29_SlotClothes clothes = comp.FindClothes(groupId);
-		if (clothes)
-			return clothes;
-
-		array<RK29_ChoiceGroup> slots = {};
-		comp.CollectSlots(slots);
-		foreach (RK29_ChoiceGroup slot : slots)
-		{
-			if (slot.m_sId == groupId)
-				return slot;
-		}
-		return null;
+		if (RK29_SlotGuns.Cast(def) || RK29_SlotClothes.Cast(def) || RK29_AttachmentGroup.Cast(def)
+			|| (item && item.m_eKind == RK29_EChoiceKind.EXCLUSIVE))
+			Complain(string.Format("kit '%1' exclusion on '%2' waits for more than %3 of a list"
+				+ " that holds one pick, so it never happens", cls.NameAsPlayed(), exclusion.m_sWhen,
+				exclusion.m_iMoreThan), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether an exclusion target names one of the kit's weapon slots.
 	protected static bool IsWeaponGroupTarget(notnull RK29_KitSetup setup,
-		notnull RK29_KitComposition comp, string path)
+		notnull RK29_ClassSetup cls, string path)
 	{
 		string weaponId, groupId, entryId;
 		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		return RK29_SlotGuns.Cast(FindExclusionGroup(setup, comp, groupId)) != null;
+		return RK29_SlotGuns.Cast(FindAuthoredGroup(setup, cls, groupId)) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2504,35 +2436,6 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void ComplainIfNoSuchGroup(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string path, string role, notnull array<string> said)
-	{
-		string weaponId, groupId, entryId;
-		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		if (groupId == "")
-		{
-			Complain(string.Format("kit '%1' %2 '%3', which names no group"
-				+ " at all", cls.NameAsPlayed(), role, path), said);
-			return;
-		}
-
-		if (weaponId != "" && !NamesAGun(setup, weaponId))
-		{
-			Complain(string.Format("kit '%1' %2 '%3', but '%4' is not a gun's name: %5", cls.NameAsPlayed(),
-				role, path, weaponId, WhyUnknown(setup, weaponId, FIT_GUNS)), said);
-			return;
-		}
-
-		if (IsAmmoList(setup, groupId) || FindAuthoredGroup(setup, cls, groupId)
-			|| IsGearSetVariantGroup(setup, cls, groupId))
-			return;
-
-		Complain(string.Format("kit '%1' %2 group '%3', which this kit never"
-			+ " offers - it can never take effect",
-			cls.NameAsPlayed(), role, groupId), said);
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The authored definition a target names: a catalog group, one of the kit's slots, or one a gear
 	//! set the kit can offer declares inline. All are legal targets. Null when the kit offers no such
 	//! group.
@@ -2579,20 +2482,6 @@ class RK29_KitLint
 				return noneEntry;
 		}
 		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool HoldsARow(notnull RK29_ChoiceGroup def)
-	{
-		if (!def.m_aEntries)
-			return false;
-
-		foreach (RK29_ChoiceEntryBase e : def.m_aEntries)
-		{
-			if (e && !RK29_EntryNone.Cast(e))
-				return true;
-		}
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2837,49 +2726,6 @@ class RK29_KitLint
 		Complain(string.Format("kit '%1' adjusts '%2', but None has no"
 			+ " numbers to change - to start on it or take it out of '%3', use m_aDefaultList or"
 			+ " m_aRemove in m_aContents", cls.m_sKitName, path, groupId), said);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! "<group>/none" addresses the bare answer rather than a row (RK29_KitResolve.NONE_ENTRY).
-	//! Two ways to write it and mean nothing, both silent at runtime because None carries no entry
-	//! to fall back on: naming it on a group that offers no None, and blocking it on a group whose
-	//! only answer it is. The near-miss is worth the check on its own - "optics_none" is a GROUP,
-	//! "optics/none" is this, and they are one character apart.
-	protected static void ComplainIfNoneTargetIsWrong(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string path, string role, bool mustHoldRow,
-		notnull array<string> said)
-	{
-		string weaponId, groupId, entryId;
-		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		if (entryId != RK29_KitResolve.NONE_ENTRY)
-			return;
-
-		// a group this kit never offers is ComplainIfNoSuchGroup's complaint, not a second one
-		RK29_ChoiceGroup def = FindAuthoredGroup(setup, cls, groupId);
-		if (!def)
-			return;
-
-		bool allowsNone = FindNoneEntry(def, cls.m_sSideFactionKey) != null;
-		bool holdsRow = HoldsARow(def);
-		RK29_ResolvedGroup offered = FindOwnGroup(setup, cls, weaponId, groupId);
-		if (offered)
-		{
-			allowsNone = offered.m_bAllowEmpty;
-			holdsRow = !offered.m_aEntries.IsEmpty() || offered.m_bShed;
-		}
-
-		if (!allowsNone)
-		{
-			Complain(string.Format("kit '%1' %2 '%3', but group '%4' offers no"
-				+ " None to address - give it an RK29_EntryNone, or the rule can never take effect",
-				cls.NameAsPlayed(), role, path, groupId), said);
-			return;
-		}
-
-		if (mustHoldRow && !holdsRow)
-			Complain(string.Format("kit '%1' blocks '%2', but group '%3' has no"
-				+ " entries, so None is its whole offer - blocking it leaves the group with no legal"
-				+ " answer", cls.NameAsPlayed(), path, groupId), said);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -4149,9 +3995,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Every adjust target and added group of every override a kit runs has to name a group that
-	//! exists: the resolver skips a miss silently at request time, when nobody is reading the
-	//! log.
+	//! Adjusts aimed at a list without amounts, and added groups that are in no catalog. The resolver
+	//! skips both silently.
 	protected static void VerifyOverrideTargets(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
@@ -4172,7 +4017,6 @@ class RK29_KitLint
 					{
 						if (!adj)
 							continue;
-						ComplainIfNoSuchGroup(setup, cls, adj.m_sTarget, "adjusts", said);
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_KitResolve.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
 						if (RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(adjGroup))
@@ -4373,10 +4217,11 @@ class RK29_KitLint
 					if (!adj)
 						continue;
 					string what = string.Format("override '%1' adjusts '%2'", step.m_sId, adj.m_sTarget);
+					string why = WhyMissed(setup, adj.m_sTarget);
 					if (adj.m_iMax == 0)
 						Complain(what + " to a max of 0 - take the row out instead: m_aRemove in"
 							+ " m_aContents, or for ammunition a magazine group without it", said);
-					TallyChange(what + NO_KIT_HAS_IT, KitReaches(setup, cls, own, subs, adj.m_sTarget),
+					TallyChange(what + why, KitReaches(setup, cls, own, subs, adj.m_sTarget),
 						hits, misses);
 				}
 			}
@@ -4388,16 +4233,15 @@ class RK29_KitLint
 				if (!exclusion)
 					continue;
 				string rule = string.Format("exclusion on '%1' names '", exclusion.m_sWhen);
-				TallyChange(rule + exclusion.m_sWhen + "'" + NO_KIT_HAS_IT,
+				TallyChange(rule + exclusion.m_sWhen + "'" + WhyMissed(setup, exclusion.m_sWhen),
 					KitReaches(setup, cls, own, subs, exclusion.m_sWhen), hits, misses);
 
-				array<string> targets = {};
-				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
-				foreach (string aimed : targets)
-					TallyChange(rule + aimed + "'" + NO_KIT_HAS_IT,
+				foreach (string aimed : exclusion.Named())
+				{
+					TallyChange(rule + aimed + "'" + WhyMissed(setup, aimed),
 						KitReaches(setup, cls, own, subs, aimed), hits, misses);
-				if (allowOnly)
-					ComplainIfNothingAllowed(cls, exclusion, own, said);
+				}
+				ComplainIfNothingLeft(cls, exclusion, own, said);
 			}
 		}
 
@@ -4412,29 +4256,26 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! An allow-only rule that leaves one of the kit's lists with no answer at all.
-	protected static void ComplainIfNothingAllowed(notnull RK29_ClassSetup cls,
+	protected static void ComplainIfNothingLeft(notnull RK29_ClassSetup cls,
 		notnull RK29_Exclusion exclusion, notnull array<ref RK29_ResolvedGroup> own,
 		notnull array<string> said)
 	{
-		foreach (string path : exclusion.m_aAllowOnly)
+		array<RK29_ResolvedGroup> targets = {};
+		RK29_KitResolve.CollectExclusionTargets(exclusion, own, targets);
+		foreach (RK29_ResolvedGroup g : targets)
 		{
-			string weaponId, groupId, entryId;
-			RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-			RK29_ResolvedGroup g = RK29_KitResolve.FindGroupOwnedBy(own, weaponId, groupId);
-			if (!g || g.m_bShed || g.m_eKind != RK29_EChoiceKind.EXCLUSIVE)
+			if (g.m_bShed || (g.m_eKind != RK29_EChoiceKind.EXCLUSIVE && !g.IsWeaponGroup()))
 				continue;
 
-			bool answered = g.m_bAllowEmpty
-				&& RK29_KitResolve.AllowedByName(exclusion.m_aAllowOnly, own, g, null);
+			bool answered = g.m_bAllowEmpty && !RK29_KitResolve.IsRuledOut(exclusion, own, g, null);
 			foreach (RK29_ResolvedEntry e : g.m_aEntries)
 			{
-				if (e && RK29_KitResolve.AllowedByName(exclusion.m_aAllowOnly, own, g, e))
+				if (e && !RK29_KitResolve.IsRuledOut(exclusion, own, g, e))
 					answered = true;
 			}
 			if (!answered)
-				Complain(string.Format("kit '%1' exclusion on '%2' leaves list '%3' with nothing to"
-					+ " pick", cls.m_sKitName, exclusion.m_sWhen, g.m_sId), said);
+				Complain(string.Format("kit '%1' exclusion on '%2' leaves nothing to pick in '%3'",
+					cls.NameAsPlayed(), exclusion.m_sWhen, g.m_sId), said);
 		}
 	}
 
@@ -4679,22 +4520,6 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's own list of that id once its overrides changed what the lists hold, null for a
-	//! list a gun or a gear set brings.
-	protected static RK29_ResolvedGroup FindOwnGroup(notnull RK29_KitSetup setup,
-		notnull RK29_ClassSetup cls, string weaponId, string groupId)
-	{
-		RK29_KitComposition comp = cls.Composition();
-		if (!comp)
-			return null;
-
-		array<ref RK29_ResolvedGroup> groups = {};
-		CollectOwnGroups(setup, cls, comp, groups);
-		RK29_ResolvedGroup found = RK29_KitResolve.FindGroupOwnedBy(groups, weaponId, groupId);
-		return found;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! Runs every kit's m_aContents as BuildOffer does and names what had no effect. A change may
 	//! miss on one kit and hit on the next - one override serves every side - so it is an error only
 	//! where it never hits.
@@ -4900,7 +4725,7 @@ class RK29_KitLint
 					break;
 				}
 			}
-			if (!e || !e.m_bBlocked || e.m_iBlockedOver >= 0 || e.m_sBlockedGroup == "")
+			if (!e || !e.m_bBlocked || e.m_bByRule || e.m_sBlockedGroup == "")
 				continue;
 
 			string why = "leaves no room for '" + e.m_sBlockedGroup + "', which it must wear";
@@ -5022,6 +4847,17 @@ class RK29_KitLint
 	}
 
 	protected static const string NO_KIT_HAS_IT = ", which no kit using it has there";
+
+	//------------------------------------------------------------------------------------------------
+	protected static string WhyMissed(notnull RK29_KitSetup setup, string path)
+	{
+		string weaponId, groupId, entryId;
+		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
+		if (weaponId == "" || NamesAGun(setup, weaponId))
+			return NO_KIT_HAS_IT;
+		return string.Format(", but '%1' is not a gun's name: %2", weaponId,
+			WhyUnknown(setup, weaponId, FIT_GUNS));
+	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void TallyRemovals(notnull RK29_OverrideContents change, string stepId,

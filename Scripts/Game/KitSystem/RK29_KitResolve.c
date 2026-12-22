@@ -70,7 +70,7 @@ class RK29_KitResolve
 	//!     its set's. Nothing else removes anything.
 	//!   Mark only - EnforceAttachmentLegality, EnforceWornAreas and EnforceGarmentSlots set
 	//!     m_bBlocked and leave the row on screen; EnforceGearRules and EnforceExclusions do the same for the gear rules and the kit's own rulings and stamp
-	//!     m_sExcludes on the rows that cause them.
+	//!     m_aExcludes on the rows that cause them.
 	//!   Reorder - PutDonorsLast wherever entries arrive (entries), SortOfferByPlace last (groups).
 	//!
 	//! Substitution rewrites each group reference - to what override says it draws from, or to nothing
@@ -1002,7 +1002,7 @@ class RK29_KitResolve
 				entry.m_bBlockedMissing = true;
 				entry.m_sBlockedGroup = hostId;
 				entry.m_sBlockedEntry = wornId;
-				entry.m_iBlockedOver = -1;
+				entry.m_bByRule = false;
 			}
 		}
 	}
@@ -1157,7 +1157,7 @@ class RK29_KitResolve
 		victim.m_sBlockedEntry = "";
 		if (culprit)
 			victim.m_sBlockedEntry = culprit.m_sId;
-		victim.m_iBlockedOver = -1;
+		victim.m_bByRule = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1550,7 +1550,7 @@ class RK29_KitResolve
 
 		e.m_bBlocked = true;
 		e.m_bBlockedMissing = false;
-		e.m_iBlockedOver = 0;
+		e.m_bByRule = true;
 		if (!held)
 			return;
 
@@ -1597,16 +1597,20 @@ class RK29_KitResolve
 	{
 		foreach (RK29_ResolvedEntry gun : source.m_aEntries)
 		{
-			if (gun && gun.m_sExcludes == "" && !GearRulesAllow(rules, gun, setup))
-				gun.m_sExcludes = what;
+			if (!gun || GearRulesAllow(rules, gun, setup))
+				continue;
+
+			RK29_Exclusion ruled = new RK29_Exclusion();
+			ruled.m_aBlock = {what};
+			gun.AddExclusion(ruled);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The kit's own rulings. Two calls: `weaponTargets` true runs before the weapon pull over the
-	//! exclusions that block a WEAPON group (kit-level, so present), false runs late, after the attachment
-	//! legality pass, over every other exclusion - a thing that pass blocked must not then satisfy an exclusion
-	//! here. PickedCount answering zero for a blocked entry makes that true everywhere at once, and
+	//! The kit's own rulings. Two calls: `weaponTargets` true runs before the weapon pull and rules
+	//! on the WEAPON groups an exclusion names (kit-level, so present), false runs late, after the
+	//! attachment legality pass, and rules on the other groups it names - a thing that pass blocked
+	//! must not then satisfy an exclusion here. PickedCount answering zero for a blocked entry makes that true everywhere at once, and
 	//! is why two exclusions pointing at each other terminate. Array order is priority.
 	protected static void EnforceExclusions(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, RK29_KitComposition comp, bool weaponTargets)
@@ -1625,102 +1629,74 @@ class RK29_KitResolve
 			if (!source)
 				continue;
 
-			if (exclusion.m_aAllowOnly && !exclusion.m_aAllowOnly.IsEmpty())
-				EnforceAllowOnly(exclusion, source, groups, picks, weaponTargets);
-			else if (exclusion.m_sBlock != "")
-				EnforceBlock(exclusion, source, groups, picks, weaponTargets);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void EnforceBlock(notnull RK29_Exclusion exclusion,
-		notnull RK29_ResolvedGroup source, notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, bool weaponTargets)
-	{
-		// the target decides which of the two calls this exclusion belongs to; one not in the offer
-		// (a weapon-owned group before the pull) waits for the late call
-		string blockWeapon, blockGroup, blockEntry;
-		SplitTarget(exclusion.m_sBlock, blockWeapon, blockGroup, blockEntry);
-		RK29_ResolvedGroup target = FindGroupOwnedBy(groups, blockWeapon, blockGroup);
-		if (!target || target.IsWeaponGroup() != weaponTargets)
-			return;
-
-		// marked whether it fires or not: the warning is about what this choice would do
-		MarkExcludes(exclusion, source, exclusion.m_sBlock);
-		if (TriggerCount(exclusion, source, picks) <= exclusion.m_iOver)
-			return;
-
-		// None is withheld only when NAMED. A bare "<group>" block rules out the group's rows
-		// and leaves the bare answer standing, which is what makes "force None" spellable as
-		// blocking everything - and stops a blanket block from silently leaving a group with no
-		// legal answer at all.
-		if (blockEntry == NONE_ENTRY)
-		{
-			target.m_bNoneBlocked = true;
-			return;
-		}
-
-		foreach (RK29_ResolvedEntry victim : target.m_aEntries)
-		{
-			if (victim && TargetReaches(target, victim, blockGroup, blockEntry))
-				BlockByExclusion(victim, exclusion, source);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Whatever is not named goes, None with it, in every list that is named.
-	protected static void EnforceAllowOnly(notnull RK29_Exclusion exclusion,
-		notnull RK29_ResolvedGroup source, notnull array<ref RK29_ResolvedGroup> groups,
-		array<ref RK29_ChoicePick> picks, bool weaponTargets)
-	{
-		// no MarkExcludes: the menu's note can name one thing, and this rules out several
-		if (TriggerCount(exclusion, source, picks) <= exclusion.m_iOver)
-			return;
-
-		array<RK29_ResolvedGroup> held = {};
-		foreach (string path : exclusion.m_aAllowOnly)
-		{
-			string weaponId, groupId, entryId;
-			SplitTarget(path, weaponId, groupId, entryId);
-			RK29_ResolvedGroup target = FindGroupOwnedBy(groups, weaponId, groupId);
-			if (!target || target.IsWeaponGroup() != weaponTargets || held.Contains(target))
+			// one a weapon brings is not in the offer before the pull and waits for the late call
+			array<RK29_ResolvedGroup> targets = {};
+			CollectExclusionTargets(exclusion, groups, targets);
+			if (targets.IsEmpty())
 				continue;
-			held.Insert(target);
 
-			if (!AllowedByName(exclusion.m_aAllowOnly, groups, target, null))
-				target.m_bNoneBlocked = true;
+			// marked whether it fires or not: the warning is about what this choice would do
+			MarkExcludes(exclusion, source);
+			if (CountHeld(exclusion, source, picks) <= exclusion.m_iMoreThan)
+				continue;
 
-			foreach (RK29_ResolvedEntry victim : target.m_aEntries)
+			foreach (RK29_ResolvedGroup target : targets)
 			{
-				if (victim && !AllowedByName(exclusion.m_aAllowOnly, groups, target, victim))
-					BlockByExclusion(victim, exclusion, source);
+				if (target.IsWeaponGroup() != weaponTargets)
+					continue;
+
+				if (IsRuledOut(exclusion, groups, target, null))
+					target.m_bNoneBlocked = true;
+				foreach (RK29_ResolvedEntry victim : target.m_aEntries)
+				{
+					if (victim && IsRuledOut(exclusion, groups, target, victim))
+						BlockByExclusion(victim, exclusion, source, picks);
+				}
 			}
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Whether an allow-only list names this entry of that group, a null entry asking for None.
-	static bool AllowedByName(notnull array<string> allowed,
+	//! The groups of this offer the exclusion names, each once.
+	static void CollectExclusionTargets(notnull RK29_Exclusion exclusion,
+		notnull array<ref RK29_ResolvedGroup> groups, notnull array<RK29_ResolvedGroup> outTargets)
+	{
+		foreach (string path : exclusion.Named())
+		{
+			string weaponId, groupId, entryId;
+			SplitTarget(path, weaponId, groupId, entryId);
+			RK29_ResolvedGroup target = FindGroupOwnedBy(groups, weaponId, groupId);
+			if (target && !outTargets.Contains(target))
+				outTargets.Insert(target);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether the exclusion takes this entry of one of its targets away, a null entry asking for
+	//! None. A bare "<group>" never names None: blocked, the group can still be left empty, and
+	//! kept, it has to be answered. Public so that the menu's note cannot disagree with the block.
+	static bool IsRuledOut(notnull RK29_Exclusion exclusion,
 		notnull array<ref RK29_ResolvedGroup> groups, notnull RK29_ResolvedGroup target,
 		RK29_ResolvedEntry entry)
 	{
-		foreach (string path : allowed)
+		bool named = false;
+		foreach (string path : exclusion.Named())
 		{
 			string weaponId, groupId, entryId;
 			SplitTarget(path, weaponId, groupId, entryId);
 			if (FindGroupOwnedBy(groups, weaponId, groupId) != target)
 				continue;
-			if (!entry && entryId == NONE_ENTRY)
-				return true;
-			if (entry && entryId != NONE_ENTRY && TargetReaches(target, entry, groupId, entryId))
-				return true;
+			if (!entry)
+				named = named || entryId == NONE_ENTRY;
+			else if (entryId != NONE_ENTRY && TargetReaches(target, entry, groupId, entryId))
+				named = true;
 		}
-		return false;
+		return named != exclusion.IsAllowOnly();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! How much of what the exclusion watches the kit holds right now.
-	protected static int TriggerCount(notnull RK29_Exclusion exclusion,
+	protected static int CountHeld(notnull RK29_Exclusion exclusion,
 		notnull RK29_ResolvedGroup source, array<ref RK29_ChoicePick> picks)
 	{
 		string whenWeapon, whenGroup, whenEntry;
@@ -1731,23 +1707,14 @@ class RK29_KitResolve
 			// "the group is answering None". Asked of the same function the apply reads, so a
 			// rule and the kit can never disagree about what was answered. A withheld None
 			// makes the answer real, so this correctly stops firing.
-			RK29_ResolvedEntry answered = ExclusiveAnswer(source, picks);
-			if (!answered && source.NoneAllowed())
+			if (!ExclusiveAnswer(source, picks) && source.NoneAllowed())
 				return 1;
 			return 0;
 		}
 
-		if (source.m_eKind == RK29_EChoiceKind.EXCLUSIVE || source.IsWeaponGroup())
+		if (HoldsOneAnswer(source))
 		{
-			// An EXCLUSIVE group is held by its answer, picked or defaulted. PickedCount is the
-			// wrong question: an exclusive entry authors no default count, so with no pick yet
-			// made every gun answered zero and the exclusion slept until the tile was touched. A
-			// weapon group answers through ExclusiveAnswer, the same read the pull makes.
-			RK29_ResolvedEntry chosen;
-			if (source.IsWeaponGroup())
-				chosen = ExclusiveAnswer(source, picks);
-			else
-				chosen = PickedEntry(source, picks);
+			RK29_ResolvedEntry chosen = HeldAnswer(source, picks);
 			if (chosen && !chosen.m_bBlocked && TargetReaches(source, chosen, whenGroup, whenEntry))
 				return 1;
 			return 0;
@@ -1763,34 +1730,68 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! First exclusion wins, matching the array-order priority the exclusions run under.
+	protected static bool HoldsOneAnswer(notnull RK29_ResolvedGroup g)
+	{
+		return g.m_eKind == RK29_EChoiceKind.EXCLUSIVE || g.IsWeaponGroup();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An EXCLUSIVE group is held by its answer, picked or defaulted. PickedCount is the wrong
+	//! question: an exclusive entry authors no default count, so with no pick yet made every gun
+	//! answered zero and the exclusion slept until the tile was touched. A weapon group answers
+	//! through ExclusiveAnswer, the same read the pull makes.
+	protected static RK29_ResolvedEntry HeldAnswer(notnull RK29_ResolvedGroup g,
+		array<ref RK29_ChoicePick> picks)
+	{
+		if (g.IsWeaponGroup())
+			return ExclusiveAnswer(g, picks);
+		return PickedEntry(g, picks);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void MarkExcludes(notnull RK29_Exclusion exclusion,
-		notnull RK29_ResolvedGroup source, string what)
+		notnull RK29_ResolvedGroup source)
 	{
 		string whenWeapon, whenGroup, whenEntry;
 		SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
+		if (whenEntry == NONE_ENTRY)
+		{
+			if (!source.m_aNoneExcludes)
+				source.m_aNoneExcludes = {};
+			if (!source.m_aNoneExcludes.Contains(exclusion))
+				source.m_aNoneExcludes.Insert(exclusion);
+			return;
+		}
+
 		foreach (RK29_ResolvedEntry trigger : source.m_aEntries)
 		{
-			if (trigger && trigger.m_sExcludes == ""
-				&& TargetReaches(source, trigger, whenGroup, whenEntry))
-				trigger.m_sExcludes = what;
+			if (trigger && TargetReaches(source, trigger, whenGroup, whenEntry))
+				trigger.AddExclusion(exclusion);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void BlockByExclusion(notnull RK29_ResolvedEntry victim,
-		notnull RK29_Exclusion exclusion, notnull RK29_ResolvedGroup source)
+		notnull RK29_Exclusion exclusion, notnull RK29_ResolvedGroup source,
+		array<ref RK29_ChoicePick> picks)
 	{
 		if (victim.m_bBlocked)
 			return;
 
 		string whenWeapon, whenGroup, whenEntry;
 		SplitTarget(exclusion.m_sWhen, whenWeapon, whenGroup, whenEntry);
+		if (whenEntry == "" && HoldsOneAnswer(source))
+		{
+			RK29_ResolvedEntry chosen = HeldAnswer(source, picks);
+			if (chosen)
+				whenEntry = chosen.m_sId;
+		}
 		victim.m_bBlocked = true;
 		victim.m_bBlockedMissing = false;
 		victim.m_sBlockedGroup = source.m_sId;
 		victim.m_sBlockedEntry = whenEntry;
-		victim.m_iBlockedOver = exclusion.m_iOver;
+		victim.m_bByRule = true;
+		victim.m_iBlockedMoreThan = exclusion.m_iMoreThan;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2578,7 +2579,8 @@ class RK29_KitResolve
 			e.m_bBlockedMissing = src.m_bBlockedMissing;
 			e.m_sBlockedGroup = src.m_sBlockedGroup;
 			e.m_sBlockedEntry = src.m_sBlockedEntry;
-			e.m_iBlockedOver = src.m_iBlockedOver;
+			e.m_bByRule = src.m_bByRule;
+			e.m_iBlockedMoreThan = src.m_iBlockedMoreThan;
 			e.m_iMin = 0;
 			e.m_iDefault = 0;
 			// -1, not 0: these numbers are inert here, and 0 now means zero

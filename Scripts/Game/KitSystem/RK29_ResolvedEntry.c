@@ -24,13 +24,23 @@ class RK29_ResolvedEntry
 	bool m_bBlockedMissing;   // true = it needs something absent; false = something present is in the way
 	string m_sBlockedGroup;
 	string m_sBlockedEntry;
-	//! Exclusion blocks only: the count the culprit had to exceed ("over 4"). -1 = not an exclusion block.
-	int m_iBlockedOver = -1;
+	//! true = an exclusion or gear rule says so, false = the prefabs cannot go together.
+	bool m_bByRule;
+	int m_iBlockedMoreThan;   // how many of the culprit it takes, 0 = one is enough
 
-	//! What taking this entry rules out, as an authored "group/entry" path. Filled whether or not
-	//! the exclusion is firing - the player must see the consequence before the click, so it cannot be
+	//! The exclusions taking this entry can fire, null when none. Filled whether or not one
+	//! is firing - the player must see the consequence before the click, so it cannot be
 	//! derived from what is already blocked.
-	string m_sExcludes;
+	ref array<ref RK29_Exclusion> m_aExcludes;
+
+	//------------------------------------------------------------------------------------------------
+	void AddExclusion(notnull RK29_Exclusion exclusion)
+	{
+		if (!m_aExcludes)
+			m_aExcludes = {};
+		if (!m_aExcludes.Contains(exclusion))
+			m_aExcludes.Insert(exclusion);
+	}
 }
 
 //------------------------------------------------------------------------------------------------
