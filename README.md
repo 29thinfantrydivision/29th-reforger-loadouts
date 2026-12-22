@@ -96,11 +96,11 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists + faction-wide facts
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists, guns + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_AmmoLoads · RK29_FitRules · RK29_Overrides · RK29_Tags
                               RK29_Weapons
-                              RK29_Choices   the lists: guns, clothing, items, gear sets, attachments, face paint
+                              RK29_Choices   the lists: clothing, items, gear sets, attachments, face paint
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -127,6 +127,10 @@ name in that kit's `m_aSideOptOuts`. The same line in a role file keeps that rol
 side (`role_parade.conf`). The face paint list itself is at the end of
 `RK29_Choices.conf`; the `face_paint` override adds it by its id.
 
+The roster also holds the side's guns, by type: `rifles`, `carbines`, `smgs`, `sidearms` and so on
+(`m_aGuns`). A role's weapon slot names the types it takes, so a rifle added to a side's `rifles`
+reaches every kit of that side that takes rifles. See **Weapon slots** below.
+
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
 the role.
@@ -134,13 +138,13 @@ the role.
 Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
 clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
 
-A pick-one group names what a kit starts on in `m_aStartsOn`, best first. The first entry the kit
-really has wins, so one list serves every side and the later names are the backups:
-`m_aStartsOn { "m16a3" "ak74n" "l1a1" }`. Names from included groups come after its own, so a combined
-group only names what differs. Giving a side an entry that is named before its own start changes what
-that side starts on. A gear set names its starting variant in `m_aVariantStartsOn`. Ammunition and
-attachments are the exception: there `m_bDefault` on a row marks the loaded round or the part the
-spot starts on.
+A pick-one group names what a kit starts on in `m_aDefaultList`, best first. The first entry the kit
+really has wins, so one list serves every side and the later names are the backups. Names from
+included groups come after its own, so a combined group only names what differs. Giving a side an
+entry that is named before its own start changes what that side starts on. A gear set names its
+starting variant in `m_aVariantDefaultList`. Weapon slots have their own setting for this (below).
+Ammunition and attachments are the exception: there `m_bDefault` on a row marks the loaded round or
+the part the spot starts on.
 
 No list uses order numbers. Each one states how the menu sorts it in `m_eSort`:
 
@@ -148,8 +152,8 @@ No list uses order numbers. Each one states how the menu sorts it in `m_eSort`:
 - `NAME`: by the name the player reads.
 - `STORAGE`: packs, smallest first. The size comes from the pack's own prefab.
 - `ZOOM`: sights, lowest first, by their highest magnification.
-- `GUN_TYPE`: by `m_eType` (`RK29_Weapons.conf`) in the order of `RK29_EGunType`, then by name. Guns
-  with a badge come after the others.
+- `GUN_TYPE`: weapon slots only, which always use it: by `m_eType` (`RK29_Weapons.conf`) in the order
+  of `RK29_EGunType`, then by name. Guns with a badge come after the others.
 
 Donor entries come last in every list, whatever its sort. Entries that tie keep the order of the file.
 A combined list's own setting sorts everything in it.
@@ -157,7 +161,7 @@ A combined list's own setting sorts everything in it.
 Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
 bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.
 
-A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aStartsOn` when
+A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aDefaultList` when
 the kit starts that way. It can name factions like any other entry. Including a group does not bring its
 None along, so `back_at` must be filled although the `back` it includes may be empty.
 
@@ -174,12 +178,12 @@ or by id (`m_sGroup`), then says what to take out and what to put in:
 
 - `m_aRemove`: entry ids. `none` makes the list one that must be answered.
 - `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
-- `m_aStartsOn`: what the kit starts on, best first, ahead of the names the list gives itself.
+- `m_aDefaultList`: what the kit starts on, best first, ahead of the names the list gives itself.
 - `m_bRemoveAll`: take the whole list away. A worn slot then stays empty (`coveralls`, for
   suits that cover the legs).
 
 The side's overrides run first, then the role's, then the kit's, and the later one wins. In a
-pick-one list nothing added becomes what the kit starts on unless `m_aStartsOn` names it. Taking the
+pick-one list nothing added becomes what the kit starts on unless `m_aDefaultList` names it. Taking the
 start out moves the kit on to the next name it has; name another one only if that is the wrong one.
 In a list of amounts an added entry brings its own counts.
 
@@ -351,23 +355,36 @@ keeps only the 6Kh4. The carbines, the short-barrel M4s and the AK-102/104/105 h
 A gun with a built-in suppressor is its own gun, tagged `integral_suppressor`, and sits in every
 list its plain version is in, for the same sides: the MP5SD1 and MP5SD3 beside the MP5, the L34A1
 beside the L2A3, the suppressed M/45 beside the M/45, the suppressed Precision Marksman beside the
-Precision Marksman, and the Welrod in `sidearms` for the UK. `suppressor` stands for
+Precision Marksman, and the Welrod in the UK's `sidearms`. `suppressor` stands for
 `detachable_suppressor` and `integral_suppressor`, so giving it back offers both. RHS has no
 built-in one: its `_SD` rifles are RHS M4s with a screw-on can, and the cans are in `muzzles`.
 
-A kit's guns sit on three slot entries in `Kits/Common/infantry.conf`, the way its clothing does:
-primary, secondary and sidearm, in that order. A role names its own list by re-opening the entry
-under the same GUID: every role re-opens the primary; the combat engineer re-opens the secondary
-with `launchers`, the UK and IRR grenadiers with `grenade_launchers`. One list per slot, so a kit
-can never hold more guns than the body has slots. Parade does not inherit the file.
+**Weapon slots.** A kit's guns sit on three slots in `Kits/Common/infantry.conf`: `primary`,
+`secondary` and `sidearm`. A role or kit changes one by re-opening it under the same GUID, so a kit
+can never hold more guns than the body has slots. Parade does not inherit the file and has its own two.
 
-A tag can only hide or return what a kit's lists already hold. To make a weapon something a
-switch can hand to any kit, put it in the list of the slot it takes. The secondary entry's own
-list is `secondary` (shown as **Drill weapon**, in `Catalogs/RK29_Choices.conf`): it starts
-on None, and `launchers` and `grenade_launchers` include it, so the engineer and those grenadiers
-pick it instead of their launcher. It holds the Stinger (US, UK) and the Igla (USSR, FIA, IRR),
-both `anti_air`, so none of it shows until `anti_air` is given back. A switchable sidearm goes
-straight into `sidearms`; a switchable primary needs its own list, included by every primary list.
+- `m_aTypes`: which of the side's gun types go in the slot. The rifleman takes `rifles`, `carbines`
+  and `donor_guns`, the pilot `carbines` and `smgs`. A side without guns of a type adds nothing for it.
+- `m_aGuns`, `m_aBadgeGuns`, `m_aDonorGuns`: guns only this kit or role adds, on top of its types. The
+  US rifleman adds the M21 and the M1 Garand as badge guns.
+- `m_aDefaultList`: guns to start on, best first. Without it the roster's `m_aDefaultList` decides (USAF on
+  the M4A1), and without that the first gun of the first type.
+- `m_eEmpty`: `NO`, `ALLOWED` (may be left empty, starts with a gun) or `STARTS_EMPTY`. A roster type
+  with `m_bStartsEmpty` makes an `ALLOWED` slot start empty on that side, as FIA and IRR do for `sidearms`.
+- `m_aAttachments`: the attachment lists (above).
+
+The roster's types have the same three gun lists. Naming a gun in `m_aBadgeGuns` or `m_aDonorGuns`
+gives it to the kit and marks it, so the same gun can be plain on one side and a donor gun on another.
+A gun that reaches one slot twice is an error at boot naming the kit and the gun.
+
+`m_aTypes`, `m_aGuns` and the rest add to what is inherited with `+{` and replace it with a bare `{`.
+
+A tag can only hide or return what a kit's slots already hold. The secondary slot (shown as
+**Drill weapon**) takes each side's `drill_weapons` and starts empty; the combat engineer's and the
+UK and IRR grenadiers' take launchers as well, so they pick one instead of the other. It holds the
+Stinger (US, UK, USAF, ION) or the Igla (USSR, FIA, IRR, AFRF), both `anti_air`, so none of it shows
+until `anti_air` is given back. To make another weapon something a switch can hand to any kit, put it
+in the roster type its slot takes on every kit, `drill_weapons` or `sidearms`.
 
 Gear with a tag that is off for a kit is left out of the kit's lists as if its mod were not
 loaded. A list left empty is not offered. A part a gun's prefab already has fitted comes off the

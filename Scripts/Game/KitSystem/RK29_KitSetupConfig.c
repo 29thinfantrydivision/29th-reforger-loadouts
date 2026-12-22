@@ -131,6 +131,24 @@ class RK29_ClassSetup
 
 	ref array<ref RK29_OverrideStep> m_aSideOverrides;
 
+	ref array<ref RK29_SideGuns> m_aSideGuns;
+
+	ref array<string> m_aSideDefaultList;
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SideGuns FindSideGuns(string type)
+	{
+		if (!m_aSideGuns)
+			return null;
+
+		foreach (RK29_SideGuns guns : m_aSideGuns)
+		{
+			if (guns && guns.m_sType == type)
+				return guns;
+		}
+		return null;
+	}
+
 	//------------------------------------------------------------------------------------------------
 	//! A method rather than a plain field read, so a per-class body override can come back in one
 	//! place if a body ever differs in something config cannot dress (an extra weapon slot).
@@ -156,6 +174,12 @@ class RK29_SideSetup
 
 	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They come before the role and the kit, so where one of those says something different about the same target, it wins. One that changes a worn slot reaches a kit's own list on that slot too", category: "29th")]
 	ref array<ref RK29_OverrideStep> m_aOverrides;
+
+	[Attribute(desc: "This side's guns by type. A kit's weapon slots name the types they take", category: "29th")]
+	ref array<ref RK29_SideGuns> m_aGuns;
+
+	[Attribute(desc: "Guns this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first gun of the first type the slot takes", category: "29th")]
+	ref array<string> m_aDefaultList;
 
 	[Attribute(desc: "This side's classes", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;

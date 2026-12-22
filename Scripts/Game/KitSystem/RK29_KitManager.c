@@ -454,6 +454,8 @@ class RK29_KitManager
 				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
 				c.m_sSideDefaultKit = side.m_sDefaultKitName;
 				c.m_aSideOverrides = side.m_aOverrides;
+				c.m_aSideGuns = side.m_aGuns;
+				c.m_aSideDefaultList = side.m_aDefaultList;
 				m_Setup.m_aClasses.Insert(c);
 			}
 		}
@@ -654,6 +656,18 @@ class RK29_KitManager
 			"attachment version");
 		MergeVersions(m_Setup.m_aGarmentVersionConfigs, m_Setup.m_aGarmentVersions, "garment version");
 		RK29_Versions.Stamp(m_Setup);
+		BuildSlotGuns();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void BuildSlotGuns()
+	{
+		foreach (RK29_ClassSetup cls : m_Setup.m_aClasses)
+		{
+			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
+			if (comp)
+				comp.BuildSlotGuns(cls);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

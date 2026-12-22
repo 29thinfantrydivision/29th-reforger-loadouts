@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------------------------
-//! Unit badges a choice entry can be marked with in the picker (RK29_ChoiceEntryBase.m_eBadge).
+//! Unit badges a choice entry can be marked with in the picker (RK29_EntryWeapon.m_eBadge).
 //! A mark, like Donor Only: it moves a gun down its list and stops nobody from taking it.
 //------------------------------------------------------------------------------------------------
 
@@ -18,8 +18,7 @@ class RK29_Badges
 		= "{AB29C0FFEE2B4D01}UI/Textures/KitSystem/29th_Badge_Sharpshooter_Rifle.edds";
 
 	//------------------------------------------------------------------------------------------------
-	//! The badge's own name, as the unit writes it: the hover tip, the Workbench dropdown and the
-	//! entry's title in the config tree all read this.
+	//! The badge's own name, as the unit writes it: the hover tip reads this.
 	static string NameOf(RK29_EBadge badge)
 	{
 		switch (badge)
@@ -40,21 +39,5 @@ class RK29_Badges
 		}
 
 		return ResourceName.Empty;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The m_eBadge dropdown, labelled by NameOf rather than the enum's shouting names.
-	static ParamEnumArray ParamEnums()
-	{
-		ParamEnumArray params = new ParamEnumArray();
-
-		array<int> values = {};
-		SCR_Enum.GetEnumValues(RK29_EBadge, values);
-		foreach (int value : values)
-		{
-			params.Insert(new ParamEnum(NameOf(value), value.ToString()));
-		}
-
-		return params;
 	}
 }

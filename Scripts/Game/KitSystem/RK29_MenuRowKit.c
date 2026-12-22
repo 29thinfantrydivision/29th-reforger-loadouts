@@ -927,7 +927,10 @@ class RK29_MenuRowKit
 		if (!e || !e.m_Def)
 			return RK29_EBadge.NONE;
 
-		return e.m_Def.m_eBadge;
+		RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
+		if (!gun)
+			return RK29_EBadge.NONE;
+		return gun.m_eBadge;
 	}
 
 	//------------------------------------------------------------------------------------------------

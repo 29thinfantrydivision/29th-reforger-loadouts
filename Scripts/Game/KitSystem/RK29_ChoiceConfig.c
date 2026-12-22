@@ -44,10 +44,6 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 		if (source.Get("m_bDonorOnly", donorOnly) && donorOnly)
 			title = "(donor) " + title;
 
-		RK29_EBadge badge;
-		if (source.Get("m_eBadge", badge) && badge != RK29_EBadge.NONE)
-			title = "(" + RK29_Badges.NameOf(badge) + ") " + title;
-
 		// Get leaves the local alone when the conf never mentions the flag - default must be true
 		bool enabled = true;
 		if (source.Get("m_bEnabled", enabled) && !enabled)
@@ -65,8 +61,6 @@ class RK29_ChoiceEntryTitle : BaseContainerCustomTitle
 
 		// most specific first
 		string s;
-		if (source.Get("m_sWeapon", s) && s != "")
-			return s;
 		if (source.Get("m_sAttachment", s) && s != "")
 			return s;
 		if (source.Get("m_sGarment", s) && s != "")
@@ -111,10 +105,6 @@ class RK29_ChoiceEntryBase
 	// RK29_KitResolve.PutDonorsLast. Read off m_Def by RK29_MenuRowKit.IsDonorOnly.
 	[Attribute("0", desc: "Mark this entry Donor Only in the picker: a green bar at the right end of its row, and of the tile summarising it while it is the standing pick. DISPLAY ONLY - nothing stops a non-donor taking it; the unit polices that", category: "29th")]
 	bool m_bDonorOnly;
-
-	// The same kind of mark as m_bDonorOnly. Read off m_Def by RK29_MenuRowKit.BadgeOf.
-	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Mark this entry with the unit badge it asks for: the badge's icon just left of the donor bar on its row, and on the tile summarising it while it is the standing pick. One badge per entry. DISPLAY ONLY - nothing stops a player without the badge taking it; the unit polices that", enums: RK29_Badges.ParamEnums(), category: "29th")]
-	RK29_EBadge m_eBadge;
 
 	[Attribute(desc: "Tags this row has on top of its gun's, sight's or item's, names from RK29_Tags.conf - for what only the row says, such as a round the row names by prefab. A script can take tagged gear away from a side and a role. A donor row has donor already", category: "29th")]
 	ref array<string> m_aTags;
@@ -169,11 +159,10 @@ class RK29_EntryNone : RK29_ChoiceEntryBase
 }
 
 //------------------------------------------------------------------------------------------------
-[BaseContainerProps(), RK29_ChoiceEntryTitle()]
 class RK29_EntryWeapon : RK29_ChoiceEntryBase
 {
-	[Attribute(desc: "Weapon id from the weapon catalog. The weapon's own groups (ammo, attachment points) come along implicitly", category: "29th")]
 	string m_sWeapon;
+	RK29_EBadge m_eBadge;
 }
 
 //------------------------------------------------------------------------------------------------
@@ -249,10 +238,10 @@ class RK29_ChoiceGroup
 	[Attribute("1", desc: "Offer this group. Clear it to PARK the group and everything in it - the authoring stays, but every reference to it resolves as if absent. For shelving content (a future weapon, an ammo type) without deleting the authoring", category: "29th")]
 	bool m_bEnabled;
 
-	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, weapon entries in an RK29_WeaponGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
+	[Attribute(desc: "The choices. Entry type states what a choice resolves to, and must match the group's class - item entries in an RK29_ItemGroup, attachment entries in an RK29_AttachmentGroup. Add an RK29_EntryNone to any pick-one group that may be left empty, named in m_aDefaultList if the kit starts that way; a group does not inherit None from the groups it includes", category: "29th")]
 	ref array<ref RK29_ChoiceEntryBase> m_aEntries;
 
-	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a kit offering both assault rifles and carbines in one slot composes the two groups instead of copying their entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aDefaultList. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
+	[Attribute(desc: "Catalog group ids whose entries are MERGED into this group at resolve time, after this group's own - a list that holds everything another one does, plus a few more, names it here instead of copying its entries. Duplicate entry ids keep the first. What those groups start on comes after what this one names in m_aDefaultList. ONE LEVEL ONLY: an include that itself includes is refused with a config ERROR, and a parked include is skipped silently", category: "29th")]
 	ref array<string> m_aIncludeGroups;
 
 	[Attribute(desc: "PICK-ONE groups: entry ids the kit starts on, best first, \"none\" included. The first one the kit really has wins, so one list serves every side, and the later names are the backups. Names from included groups come after these. Ammunition and attachments do not use this, they flag a row with m_bDefault", category: "29th")]
@@ -340,19 +329,10 @@ class RK29_GarmentAttachmentGroup : RK29_ItemGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! A weapon slot the class fills. Entries are RK29_EntryWeapon. No slot field on purpose: the
-//! winner's prefab declares its WeaponSlotType and the captured body says which slot carries that
-//! type.
-[BaseContainerProps(), RK29_ChoiceGroupTitle()]
-class RK29_WeaponGroup : RK29_ChoiceGroup
-{
-}
-
-//------------------------------------------------------------------------------------------------
 //! A physical attachment point on a weapon, as an exclusive group. Whatever cannot mount on the
 //! owning weapon drops out at validation, so a broad group can be offered to a gun taking half.
 //!
-//! Author on a kit's weapon slot, RK29_WeaponGroupRef.m_aAttachments: the slot offers it on
+//! Author on a kit's weapon slot, RK29_WeaponSlot.m_aAttachments: the slot offers it on
 //! whichever gun is picked there. Only a weapon-owned group is capability-screened
 //! (PruneUnmountable reads the owning weapon's prefab and its fit rules), and an ownerless
 //! kit-level group is read downstream as the primary's - seated on weapon slot 0.
@@ -482,27 +462,6 @@ class RK29_GroupRefTitle : BaseContainerCustomTitle
 }
 
 //------------------------------------------------------------------------------------------------
-//! A shared catalog group named by id, sitting in the same section as the kit's inline groups.
-//! One class per kind because each section's list is typed to its kind. Only the fields declared
-//! here are read - the group fields inherited below are dead on a reference, and the definition it
-//! names answers for all of them, its parked flag included.
-[BaseContainerProps(), RK29_GroupRefTitle()]
-class RK29_WeaponGroupRef : RK29_WeaponGroup
-{
-	[Attribute(desc: "Id of a weapon group in a choice catalog", category: "29th")]
-	string m_sRef;
-
-	[Attribute(desc: "Attachment lists this slot offers on whichever gun is picked in it, by id (RK29_Choices.conf) - only the parts that fit that gun show. A role or kit ADDS to what it inherits with \"m_aAttachments +{\"; a bare \"{\" replaces the whole inherited list and is warned of at boot. To swap one list for another, use an override's substitution (\"optics\" -> \"sniper_optics\")", category: "29th")]
-	ref array<string> m_aAttachments;
-
-	//------------------------------------------------------------------------------------------------
-	override string RefId()
-	{
-		return m_sRef;
-	}
-}
-
-//------------------------------------------------------------------------------------------------
 [BaseContainerProps(), RK29_GroupRefTitle()]
 class RK29_ClothingGroupRef : RK29_ClothingGroup
 {
@@ -551,9 +510,6 @@ class RK29_GearSetGroupRef : RK29_GearSetGroup
 [BaseContainerProps()]
 class RK29_ChoiceGroupSet
 {
-	[Attribute(desc: "Weapon groups - what fills a weapon slot", category: "29th")]
-	ref array<ref RK29_WeaponGroup> m_aWeapons;
-
 	[Attribute(desc: "Clothing groups - one per worn slot. To wear a different list on a slot, open the inherited line and change its m_sRef; a second list on the same slot is a startup error", category: "29th")]
 	ref array<ref RK29_ClothingGroup> m_aClothing;
 
@@ -564,18 +520,10 @@ class RK29_ChoiceGroupSet
 	ref array<ref RK29_GearSetGroup> m_aGearSets;
 
 	//------------------------------------------------------------------------------------------------
-	//! Every group in one list, section order weapons, clothing, items, gear sets (the catalog appends ammo, attachments).
+	//! Every group in one list, section order clothing, items, gear sets (the catalog appends ammo, attachments).
 	//! Element-wise: array<ref Sub> is not assignable to array<Base>.
 	void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
-		if (m_aWeapons)
-		{
-			foreach (RK29_WeaponGroup g : m_aWeapons)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
-		}
 		if (m_aClothing)
 		{
 			foreach (RK29_ClothingGroup g : m_aClothing)

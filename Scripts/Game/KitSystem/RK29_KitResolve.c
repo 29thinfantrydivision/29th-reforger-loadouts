@@ -535,7 +535,6 @@ class RK29_KitResolve
 				if (IsParked(def))
 					continue;
 				TryInsertGroup(outGroups, def, factionKey, setup, withheld);
-				StampSlotKinds(outGroups, def.m_sId, RK29_WeaponGroupRef.Cast(g));
 				continue;
 			}
 
@@ -571,20 +570,6 @@ class RK29_KitResolve
 
 			TryInsertGroup(outGroups, g, factionKey, setup, withheld);
 		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void StampSlotKinds(notnull array<ref RK29_ResolvedGroup> groups, string groupId,
-		RK29_WeaponGroupRef slot)
-	{
-		if (!slot || !slot.m_aAttachments)
-			return;
-
-		RK29_ResolvedGroup g = FindGroup(groups, groupId);
-		if (!g || !g.IsWeaponGroup() || !g.m_aAttachmentKinds.IsEmpty())
-			return;
-
-		g.m_aAttachmentKinds.Copy(slot.m_aAttachments);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2525,9 +2510,12 @@ class RK29_KitResolve
 			return;
 		}
 
-		// EXCLUSIVE is already the zero value of m_eKind, so the type is all a weapon group copies
-		if (RK29_WeaponGroup.Cast(def))
+		RK29_SlotGuns slotDef = RK29_SlotGuns.Cast(def);
+		if (slotDef)
+		{
 			g.m_eGroupType = RK29_EGroupType.WEAPON;
+			g.m_aAttachmentKinds.Copy(slotDef.m_aAttachments);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3216,7 +3204,7 @@ class RK29_KitResolve
 	protected static bool ListFits(notnull RK29_ResolvedGroup g, notnull RK29_ChoiceGroup from)
 	{
 		if (g.IsWeaponGroup())
-			return RK29_WeaponGroup.Cast(from) != null;
+			return false;
 		if (g.IsGearSetGroup())
 			return RK29_GearSetGroup.Cast(from) != null;
 		if (g.IsFacePaintGroup())

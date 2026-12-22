@@ -20,6 +20,9 @@ enum RK29_EFacePaint
 [BaseContainerProps(configRoot: true)]
 class RK29_KitComposition : RK29_ChoiceGroupSet
 {
+	[Attribute(desc: "Weapon slots - each says which of its side's guns go in it. Open an inherited slot to change it, so the kit never has more slots than the body", category: "29th")]
+	ref array<ref RK29_WeaponSlot> m_aWeapons;
+
 	[Attribute(desc: "Which role this kit is, e.g. rifleman: what a script taking gear tags away from a role reaches. Stated once on the shared role file; faction kits inherit it", category: "29th")]
 	string m_sRole;
 
@@ -43,4 +46,33 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 
 	[Attribute("0", desc: "Holiday easter egg: during a holiday window (UTC, by the server's clock) the server dresses the body in that holiday's garment, replacing whatever the kit wears in that slot - the windows and garments are the table in RK29_HolidayGear. Never offered in the picker or shown in the preview; skipped silently if the garment's mod is not loaded", category: "29th")]
 	bool m_bHolidayGear;
+
+	ref array<ref RK29_SlotGuns> m_aSlotGuns;
+
+	//------------------------------------------------------------------------------------------------
+	void BuildSlotGuns(notnull RK29_ClassSetup cls)
+	{
+		m_aSlotGuns = {};
+		if (!m_aWeapons)
+			return;
+
+		foreach (RK29_WeaponSlot slot : m_aWeapons)
+		{
+			if (slot)
+				m_aSlotGuns.Insert(RK29_SlotGuns.Make(slot, cls));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void Collect(notnull array<RK29_ChoiceGroup> outGroups)
+	{
+		if (m_aSlotGuns)
+		{
+			foreach (RK29_SlotGuns guns : m_aSlotGuns)
+			{
+				outGroups.Insert(guns);
+			}
+		}
+		super.Collect(outGroups);
+	}
 }
