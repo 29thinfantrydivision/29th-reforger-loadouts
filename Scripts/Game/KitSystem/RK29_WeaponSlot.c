@@ -1,4 +1,15 @@
 //------------------------------------------------------------------------------------------------
+[BaseContainerProps(), SCR_BaseContainerCustomTitleEnum(RK29_EBadge, "m_eBadge")]
+class RK29_BadgeGuns
+{
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "Badge these guns ask for, shown as its icon on their rows. Required. A new badge is added in RK29_Badges.c", enums: RK29_Badges.ParamEnums(), category: "29th")]
+	RK29_EBadge m_eBadge;
+
+	[Attribute(desc: "Guns that show it, ids from RK29_Weapons.conf", category: "29th")]
+	ref array<string> m_aGuns;
+}
+
+//------------------------------------------------------------------------------------------------
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sType")]
 class RK29_SideGuns
 {
@@ -8,8 +19,8 @@ class RK29_SideGuns
 	[Attribute(desc: "Guns anyone may take, ids from RK29_Weapons.conf. The first is what a slot starts on, unless m_aDefaultList names another. \"none\" lets the slot be left empty, and starts it empty when it comes first", category: "29th")]
 	ref array<string> m_aGuns;
 
-	[Attribute(desc: "Guns shown with the rifle sharpshooter badge, listed after the others. The mark stops nobody taking them", category: "29th")]
-	ref array<string> m_aBadgeGuns;
+	[Attribute(desc: "Guns shown with a badge, listed after the others: one block a badge. The mark stops nobody taking them", category: "29th")]
+	ref array<ref RK29_BadgeGuns> m_aBadgeGuns;
 
 	[Attribute(desc: "Guns marked Donor Only, listed last. The mark stops nobody taking them", category: "29th")]
 	ref array<string> m_aDonorGuns;
@@ -31,8 +42,8 @@ class RK29_WeaponSlot
 	[Attribute(desc: "Guns anyone may take, ids from RK29_Weapons.conf. These come on top of what m_aTypes brings. \"none\" lets the slot be left empty", category: "29th")]
 	ref array<string> m_aGuns;
 
-	[Attribute(desc: "Guns shown with the rifle sharpshooter badge, listed after the others. The mark stops nobody taking them", category: "29th")]
-	ref array<string> m_aBadgeGuns;
+	[Attribute(desc: "Guns shown with a badge, listed after the others: one block a badge. The mark stops nobody taking them", category: "29th")]
+	ref array<ref RK29_BadgeGuns> m_aBadgeGuns;
 
 	[Attribute(desc: "Guns marked Donor Only, listed last. The mark stops nobody taking them", category: "29th")]
 	ref array<string> m_aDonorGuns;
@@ -85,10 +96,17 @@ class RK29_SlotGuns : RK29_ChoiceGroup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void AddGuns(array<string> plain, array<string> badge, array<string> donor)
+	protected void AddGuns(array<string> plain, array<ref RK29_BadgeGuns> badges, array<string> donor)
 	{
 		AddMarked(plain, RK29_EBadge.NONE, false);
-		AddMarked(badge, RK29_EBadge.SHARPSHOOTER_RIFLE, false);
+		if (badges)
+		{
+			foreach (RK29_BadgeGuns badge : badges)
+			{
+				if (badge)
+					AddMarked(badge.m_aGuns, badge.m_eBadge, false);
+			}
+		}
 		AddMarked(donor, RK29_EBadge.NONE, true);
 	}
 

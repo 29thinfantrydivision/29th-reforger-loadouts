@@ -18,7 +18,7 @@ class RK29_Badges
 		= "{AB29C0FFEE2B4D01}UI/Textures/KitSystem/29th_Badge_Sharpshooter_Rifle.edds";
 
 	//------------------------------------------------------------------------------------------------
-	//! The badge's own name, as the unit writes it: the hover tip reads this.
+	//! The badge's own name, as the unit writes it: the hover tip and the config dropdown read this.
 	static string NameOf(RK29_EBadge badge)
 	{
 		switch (badge)
@@ -28,6 +28,22 @@ class RK29_Badges
 		}
 
 		return typename.EnumToString(RK29_EBadge, badge);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The m_eBadge dropdown, labelled by NameOf rather than the enum's shouting names.
+	static ParamEnumArray ParamEnums()
+	{
+		ParamEnumArray params = new ParamEnumArray();
+
+		array<int> values = {};
+		SCR_Enum.GetEnumValues(RK29_EBadge, values);
+		foreach (int value : values)
+		{
+			params.Insert(new ParamEnum(NameOf(value), value.ToString()));
+		}
+
+		return params;
 	}
 
 	//------------------------------------------------------------------------------------------------

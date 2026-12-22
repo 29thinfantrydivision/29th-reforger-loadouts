@@ -670,8 +670,8 @@ class RK29_KitLint
 		}
 
 		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns, clothes and"
-				+ " sights, and the slots that take them", said.Count()), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns and clothes,"
+				+ " and the slots that take them", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -707,8 +707,28 @@ class RK29_KitLint
 				outTypes.Insert(guns.m_sType);
 
 			ComplainIfNoSuchGun(setup, guns.m_aGuns, place, said, true);
-			ComplainIfNoSuchGun(setup, guns.m_aBadgeGuns, place, said);
+			ComplainIfBadgeGunsWrong(setup, guns.m_aBadgeGuns, place, said);
 			ComplainIfNoSuchGun(setup, guns.m_aDonorGuns, place, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfBadgeGunsWrong(notnull RK29_KitSetup setup,
+		array<ref RK29_BadgeGuns> badges, string place, notnull array<string> said)
+	{
+		if (!badges)
+			return;
+
+		foreach (RK29_BadgeGuns badge : badges)
+		{
+			if (!badge)
+				continue;
+			if (badge.m_eBadge == RK29_EBadge.NONE)
+				Complain(place + " has badge guns without a badge - pick one in m_eBadge", said);
+			if (!badge.m_aGuns || badge.m_aGuns.IsEmpty())
+				Complain(string.Format("%1 has badge '%2' but no gun for it", place,
+					RK29_Badges.NameOf(badge.m_eBadge)), said);
+			ComplainIfNoSuchGun(setup, badge.m_aGuns, place, said);
 		}
 	}
 
@@ -751,7 +771,7 @@ class RK29_KitLint
 			}
 		}
 		ComplainIfNoSuchGun(setup, slot.m_aGuns, place, said, true);
-		ComplainIfNoSuchGun(setup, slot.m_aBadgeGuns, place, said);
+		ComplainIfBadgeGunsWrong(setup, slot.m_aBadgeGuns, place, said);
 		ComplainIfNoSuchGun(setup, slot.m_aDonorGuns, place, said);
 
 		RK29_SlotGuns made = RK29_SlotGuns.Make(slot, cls);

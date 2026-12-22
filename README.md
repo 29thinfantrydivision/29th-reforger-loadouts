@@ -468,7 +468,9 @@ can never hold more guns than the body has slots. Parade does not inherit the fi
   every role says its own. The rifleman takes `rifles`, `carbines` and `donor_guns`, the pilot `carbines`
   and `smgs`. A side without guns of a type adds nothing for it.
 - `m_aGuns`, `m_aBadgeGuns`, `m_aDonorGuns`: guns only this kit or role adds, on top of its types. The
-  US rifleman adds the M21 and the M1 Garand as badge guns.
+  US rifleman adds the M21 and the M1 Garand as badge guns. `m_aBadgeGuns` has one block a badge: the
+  badge, picked in `m_eBadge`, and the guns that show it. There is only the rifle sharpshooter badge so
+  far; a new one is added in `RK29_Badges.c` with its name and icon.
 - `m_aDefaultList`: guns to start on, best first. Without it the roster's `m_aDefaultList` decides (USAF on
   the M4A1), and without that the first one of the first type.
 - `"none"` lets the slot be left empty, like the None entry of any other list, and starts it empty when
@@ -483,6 +485,7 @@ gives it to the kit and marks it, so the same gun can be plain on one side and a
 A gun that reaches one slot twice is an error at boot naming the kit and the gun.
 
 `m_aTypes`, `m_aGuns` and the rest add to what is inherited with `+{` and replace it with a bare `{`.
+The blocks of `m_aBadgeGuns` always add to what is inherited.
 
 A tag can only hide or return what a kit's slots already hold. The secondary slot (shown as
 **Drill weapon**) takes each side's `drill_weapons` and starts empty; the combat engineer's and the
