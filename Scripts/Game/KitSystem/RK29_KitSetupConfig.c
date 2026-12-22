@@ -124,7 +124,7 @@ class RK29_ClassSetup
 
 	ResourceName m_sSideBodyPrefab;
 
-	string m_sSideDefaultKit;
+	string m_sSideDefaultRole;
 
 	ref array<ref RK29_OverrideStep> m_aSideOverrides;
 
@@ -185,8 +185,8 @@ class RK29_SideSetup
 	[Attribute(desc: "Body every class on this side spawns as. Faction identity - affiliation, voices, identity - lives here and config cannot dress it, which is the one thing that genuinely needs a prefab per side", params: "et", category: "29th")]
 	ResourceName m_sBodyPrefab;
 
-	[Attribute(desc: "Kit a player of this side gets before they have ever picked one - what Current Kit spawns on a first deploy. Must be a kit name from m_aClasses. Ignored when it names no class of this side (Current Kit then starts on the side's first class)", category: "29th")]
-	string m_sDefaultKitName;
+	[Attribute(desc: "Role a player of this side starts on before they have ever picked a kit, an m_sRole, e.g. parade - what Current Kit spawns on a first deploy. The side's first kit of that role is the one. EMPTY, or a role this side has no kit for = the side's first kit", category: "29th")]
+	string m_sDefaultRole;
 
 	[Attribute(desc: "Overrides EVERY kit of this side takes, unless the kit names one in its m_aSideOptOuts. They come before the role and the kit, so where one of those says something different about the same target, it wins. One that changes a worn slot reaches a kit's own list on that slot too", category: "29th")]
 	ref array<ref RK29_OverrideStep> m_aOverrides;
@@ -540,15 +540,17 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The side's configured starting kit, "" when that side never declared one.
+	//! The side's configured starting kit, "" when that side declared no role or has no kit of it.
 	string DefaultKitName(string factionKey)
 	{
 		if (!m_aClasses)
 			return "";
 		foreach (RK29_ClassSetup c : m_aClasses)
 		{
-			if (c && c.m_sSideFactionKey == factionKey && c.m_sSideDefaultKit != "")
-				return c.m_sSideDefaultKit;
+			if (!c || c.m_sSideFactionKey != factionKey || c.m_sSideDefaultRole == "")
+				continue;
+			if (RK29_KitTags.RoleOf(c) == c.m_sSideDefaultRole)
+				return c.m_sKitName;
 		}
 		return "";
 	}

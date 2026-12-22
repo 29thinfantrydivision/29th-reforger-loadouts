@@ -4424,23 +4424,19 @@ class RK29_KitLint
 	protected static void VerifyDefaultKits(notnull RK29_KitSetup setup)
 	{
 		map<string, string> defaults = new map<string, string>();
-		array<string> sideKits = {};
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
 		{
-			if (!cls)
-				continue;
-			sideKits.Insert(cls.m_sSideFactionKey + "|" + cls.m_sKitName);
-			if (cls.m_sSideDefaultKit != "" && !defaults.Contains(cls.m_sSideFactionKey))
-				defaults.Set(cls.m_sSideFactionKey, cls.m_sSideDefaultKit);
+			if (cls && cls.m_sSideDefaultRole != "" && !defaults.Contains(cls.m_sSideFactionKey))
+				defaults.Set(cls.m_sSideFactionKey, cls.m_sSideDefaultRole);
 		}
 
 		array<string> said = {};
-		foreach (string factionKey, string kitName : defaults)
+		foreach (string factionKey, string role : defaults)
 		{
-			if (sideKits.Contains(factionKey + "|" + kitName))
+			if (SideHasRole(setup, factionKey, role))
 				continue;
-			Complain(string.Format("side '%1' default kit '%2' is not a kit on that side - its"
-				+ " players start on its first offered kit instead", factionKey, kitName), said);
+			Complain(string.Format("side '%1' starts on role '%2', which no kit of that side is - its"
+				+ " players start on its first offered kit instead", factionKey, role), said);
 		}
 	}
 

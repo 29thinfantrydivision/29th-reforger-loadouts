@@ -453,7 +453,7 @@ class RK29_KitManager
 				// needs both
 				c.m_sSideFactionKey = side.m_sFactionKey;
 				c.m_sSideBodyPrefab = side.m_sBodyPrefab;
-				c.m_sSideDefaultKit = side.m_sDefaultKitName;
+				c.m_sSideDefaultRole = side.m_sDefaultRole;
 				c.m_aSideOverrides = side.m_aOverrides;
 				c.m_aSideGuns = side.m_aGuns;
 				c.m_aSideClothes = side.m_aClothes;

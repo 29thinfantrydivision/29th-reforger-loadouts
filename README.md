@@ -16,7 +16,7 @@ carries.
   military company, keys `RHS_USAF`, `RHS_AFRF` and `RHS_ION`, defined by RHS; RHS leaves ION
   unplayable until a Game Master enables it) · **Classes:** 12 each, Parade included; IRR has 9 (no Leadership,
   Crewman or Pilot)
-- **Default kit** for a player who has not picked one: *Parade*, on every side (`m_sDefaultKitName`
+- **Default kit** for a player who has not picked one: *Parade*, on every side (`m_sDefaultRole`
   in the roster)
 
 ## Dependencies
