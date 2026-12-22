@@ -269,8 +269,8 @@ slot is offered what fits it from them. `infantry.conf` gives the primary slot `
 and `bayonets` and the secondary slot `launcher_optics`; a role adds with `m_aAttachments +{`, as
 the automatic rifleman and the sniper add `bipods`. A slot that names none offers its guns as they
 come (sidearms, the parade rifles). To trade one list for another, a kit's
-override swaps it: the sniper turns `optics` into `sniper_optics`. To do it for one gun, put its id or
-its gun type in front: `m21:optics` or `battle_rifle:optics`. Swapping for "" takes the list away.
+override swaps it: the sniper turns `optics` into `sniper_optics`. To do it for some guns only, name them in
+front: `m21:optics` or `tag.battle_rifle:optics` (**Naming a gun**, below). Swapping for "" takes the list away.
 
 Only what physically fits a gun is offered, so a new sight goes into the roster of each side that has it
 (a sniper or launcher sight into its list in `RK29_Choices.conf`) and needs
@@ -343,7 +343,7 @@ Everyone on that side has `ak545`, but the automatic rifleman has `rpk545` in it
 30-round magazines. `m_eChange` is a dropdown: `REPLACE`, the default and so not written in the file, or
 `APPEND`, which keeps the normal group and gives the role the other one as well.
 
-`m_sGun` narrows a change to one gun. It takes a gun's id, a gun type or a tag that holds gun types:
+`m_sGun` narrows a change to one gun or one kind of gun (**Naming a gun**, below):
 
 | Filled in | Who gets it |
 | --- | --- |
@@ -352,7 +352,7 @@ Everyone on that side has `ak545`, but the automatic rifleman has `rpk545` in it
 | `m_sGun` | that gun in every role of the side |
 
 Where several changes on one entry reach the same gun, only the one that names the gun most closely counts:
-its own id, then the gun it is a version of, then its kind, then no gun at all. Between two that name it
+its own id, then the gun it is a version of, then a tag or a gun list, then no gun at all. Between two that name it
 alike, the one with a role counts. Several written for the same role and gun all count, and have to be all
 `REPLACE` or all `APPEND`; the startup check says so if they are mixed.
 
@@ -513,6 +513,22 @@ line of its own under Switched now;
 their group ("Thermals / Thermal scopes"). Built-in types the catalog does not place are never
 listed. The switches and Show every tag go into Game Master snapshots under the page id `loadouts`.
 
+## Naming a gun
+
+A setting that is about certain guns calls them by any of these, everywhere:
+
+| Name | Means |
+| --- | --- |
+| a gun's id, `m21` | that gun and its versions. A version's id means only that version |
+| `tag.` and a tag or a gun type, `tag.machine_gun` | every gun that has the tag or one inside it. A gun's `m_eType` in lower case is one of its tags |
+| `list.` and a gun list, `list.front_sight_post` | the guns in that list of `m_aLists` in `RK29_FitRules.conf` |
+
+That holds for the gun in front of a list in an override or a kit's rule (`tag.battle_rifle:optics`),
+`m_sGun` on a magazine change, and `m_aOnlyOn`, `m_aNotOn` and `m_aOnlyWith` in the attachment and gear
+rules. A forgotten `tag.` or `list.` is an error at startup that says what to write.
+
+After the `/`, `primary/m21` is not a gun but one entry of a list, and only its id works there.
+
 ## Attachment rules and gear rules
 
 A gun's lists offer every attachment its rails can physically take. Some of those are still wrong
@@ -522,12 +538,11 @@ post. `m_aAttachmentRules` in `Catalogs/RK29_FitRules.conf` keeps them off.
 A rule names gear in `m_aGear` and guns in `m_aOnlyOn` (the gear goes on these guns and no others)
 or `m_aNotOn` (never on these). Its id is the reason, and the startup check names it when something
 is wrong. A rule only takes away: an attachment named by several rules has to pass every one, and
-nothing a gun cannot seat is ever added. A gun id covers its versions; a version covers only
-itself, so a sibling gun (an AK and its GP-25 model, an M16 and its M203 model) is named on its
-own. A name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
+nothing a gun cannot seat is ever added. A sibling gun (an AK and its GP-25 model, an M16 and its
+M203 model) is not a version, so it is named on its own. A name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
 
 A list (`m_aLists`) gives a name to a set of guns or of attachments, never both, and a list can
-name other lists. List names say what the guns or sights are (`front_sight_post`,
+name other lists. Whatever names a list writes `list.` in front, a list of attachments too. List names say what the guns or sights are (`front_sight_post`,
 `russian_railed_guns`), never which side carries them.
 
 `m_aGearRules` in the same file is for clothes that only go with certain guns, such as the harness

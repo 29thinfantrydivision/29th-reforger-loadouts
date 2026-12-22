@@ -2,10 +2,10 @@
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_GearList
 {
-	[Attribute(desc: "Name the rules and other lists use for this list. Say what the gear IS, never which side carries it: front_sight_post, low_mount_sights", category: "29th")]
+	[Attribute(desc: "What the rules and other lists call this list, with \"list.\" in front: list.front_sight_post. Say what the gear IS, never which side carries it: front_sight_post, low_mount_sights", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Gun ids or attachment ids, never both, and names of other lists of the same kind. A gun or attachment named here covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
+	[Attribute(desc: "Guns or attachment ids, never both, and other lists of the same kind (list.low_mount_sights). A gun goes by its id, or a type or tag (tag.carbine). A gun or attachment id covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
 	ref array<string> m_aMembers;
 }
 
@@ -16,13 +16,13 @@ class RK29_AttachmentRule
 	[Attribute(desc: "The reason, as a name: mdo_is_the_m240s", category: "29th")]
 	string m_sId;
 
-	[Attribute(desc: "Attachment ids or attachment list names this rule limits", category: "29th")]
+	[Attribute(desc: "Attachment ids or attachment lists (list.low_mount_sights) this rule limits", category: "29th")]
 	ref array<string> m_aGear;
 
-	[Attribute(desc: "Gun ids or gun list names: the gear is offered on these guns and no others. Empty = no such limit; a name that turns out to hold no gun keeps the gear off every gun. A gun missing from here loses the gear, which shows in the picker", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is offered on these guns and no others. Empty = no such limit; a name that turns out to hold no gun keeps the gear off every gun. A gun missing from here loses the gear, which shows in the picker", category: "29th")]
 	ref array<string> m_aOnlyOn;
 
-	[Attribute(desc: "Gun ids or gun list names: the gear is never offered on these guns. A gun missing from here keeps the gear, and nothing says so", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is never offered on these guns. A gun missing from here keeps the gear, and nothing says so", category: "29th")]
 	ref array<string> m_aNotOn;
 }
 
@@ -36,7 +36,7 @@ class RK29_GearRule
 	[Attribute(desc: "Garment ids this rule limits, from the garment catalog. A garment named here covers its versions", category: "29th")]
 	ref array<string> m_aGear;
 
-	[Attribute(desc: "Gun ids or gun list names: the garment can be worn with these guns and no others. A gun named here covers its versions. Taking no gun at all from the list these guns are in leaves the garment free. A gun missing from here greys the garment out, which shows in the picker", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the garment can be worn with these guns and no others. A gun id covers its versions. Taking no gun at all from the list these guns are in leaves the garment free. A gun missing from here greys the garment out, which shows in the picker", category: "29th")]
 	ref array<string> m_aOnlyWith;
 }
 
@@ -59,22 +59,16 @@ class RK29_IndexedFitRule
 {
 	string m_sId;
 	bool m_bOnlyOnNamed;
-	ref array<string> m_aOnlyOn = {};
-	ref array<string> m_aNotOn = {};
+	ref array<string> m_aOnlyOn;
+	ref array<string> m_aNotOn;
 
 	//------------------------------------------------------------------------------------------------
-	bool Allows(string weaponId, string weaponVersionOf)
+	bool Allows(notnull RK29_GunNames gun)
 	{
-		if (m_bOnlyOnNamed && !IsGunIn(m_aOnlyOn, weaponId, weaponVersionOf))
+		if (m_bOnlyOnNamed && !gun.HasAny(m_aOnlyOn))
 			return false;
 
-		return !IsGunIn(m_aNotOn, weaponId, weaponVersionOf);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool IsGunIn(notnull array<string> guns, string weaponId, string weaponVersionOf)
-	{
-		return guns.Contains(weaponId) || (weaponVersionOf != "" && guns.Contains(weaponVersionOf));
+		return !gun.HasAny(m_aNotOn);
 	}
 }
 
@@ -93,8 +87,8 @@ class RK29_FitRuleIndex
 		{
 			foreach (RK29_GearList list : setup.m_aGearLists)
 			{
-				if (list && !m_mLists.Contains(list.m_sId))
-					m_mLists.Set(list.m_sId, list);
+				if (list && !m_mLists.Contains(RK29_GunNames.LIST + list.m_sId))
+					m_mLists.Set(RK29_GunNames.LIST + list.m_sId, list);
 			}
 		}
 		if (setup.m_aAttachmentRules)
@@ -121,8 +115,8 @@ class RK29_FitRuleIndex
 		RK29_IndexedFitRule indexed = new RK29_IndexedFitRule();
 		indexed.m_sId = attachmentRule.m_sId;
 		indexed.m_bOnlyOnNamed = NamesAnything(attachmentRule.m_aOnlyOn);
-		Expand(attachmentRule.m_aOnlyOn, indexed.m_aOnlyOn);
-		Expand(attachmentRule.m_aNotOn, indexed.m_aNotOn);
+		indexed.m_aOnlyOn = attachmentRule.m_aOnlyOn;
+		indexed.m_aNotOn = attachmentRule.m_aNotOn;
 		m_aRules.Insert(indexed);
 
 		array<string> gear = {};
@@ -136,7 +130,7 @@ class RK29_FitRuleIndex
 		RK29_IndexedFitRule indexed = new RK29_IndexedFitRule();
 		indexed.m_sId = gearRule.m_sId;
 		indexed.m_bOnlyOnNamed = true;
-		Expand(gearRule.m_aOnlyWith, indexed.m_aOnlyOn);
+		indexed.m_aOnlyOn = gearRule.m_aOnlyWith;
 		m_aRules.Insert(indexed);
 		if (gearRule.m_aGear)
 			FileUnder(gearRule.m_aGear, indexed, m_mRulesByGarment);
@@ -183,12 +177,11 @@ class RK29_FitRuleIndex
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool AllAllow(notnull array<RK29_IndexedFitRule> rules, string weaponId,
-		string weaponVersionOf)
+	static bool AllAllow(notnull array<RK29_IndexedFitRule> rules, notnull RK29_GunNames gun)
 	{
 		foreach (RK29_IndexedFitRule indexed : rules)
 		{
-			if (!indexed.Allows(weaponId, weaponVersionOf))
+			if (!indexed.Allows(gun))
 				return false;
 		}
 		return true;
@@ -241,10 +234,28 @@ class RK29_FitRuleIndex
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool ListReachesItself(string listId)
+	void CollectListsHolding(notnull RK29_GunNames gun, notnull array<string> outLists)
+	{
+		foreach (string listName, RK29_GearList list : m_mLists)
+		{
+			array<string> members = {};
+			Expand(list.m_aMembers, members);
+			if (gun.HasAny(members))
+				outLists.Insert(listName);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsList(string name)
+	{
+		return m_mLists.Contains(name);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool ListReachesItself(string listName)
 	{
 		array<string> seen = {};
-		array<string> queue = {listId};
+		array<string> queue = {listName};
 		while (!queue.IsEmpty())
 		{
 			RK29_GearList list = m_mLists.Get(queue[0]);
@@ -254,7 +265,7 @@ class RK29_FitRuleIndex
 
 			foreach (string member : list.m_aMembers)
 			{
-				if (member == listId)
+				if (member == listName)
 					return true;
 				if (seen.Contains(member))
 					continue;
@@ -275,14 +286,14 @@ class RK29_FitRuleIndex
 	}
 
 	//------------------------------------------------------------------------------------------------
-	string RefusingRule(notnull RK29_AttachmentDef def, string weaponId, string weaponVersionOf)
+	string RefusingRule(notnull RK29_AttachmentDef def, RK29_GunNames gun)
 	{
-		if (weaponId == "")
+		if (!gun)
 			return "";
 
-		RK29_IndexedFitRule refusing = FirstRefusing(def.m_sId, weaponId, weaponVersionOf);
+		RK29_IndexedFitRule refusing = FirstRefusing(def.m_sId, gun);
 		if (!refusing && def.m_sVersionOf != "")
-			refusing = FirstRefusing(def.m_sVersionOf, weaponId, weaponVersionOf);
+			refusing = FirstRefusing(def.m_sVersionOf, gun);
 		if (!refusing)
 			return "";
 
@@ -290,19 +301,19 @@ class RK29_FitRuleIndex
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void CollectRefusingRules(notnull RK29_AttachmentDef def, string weaponId, string weaponVersionOf,
+	void CollectRefusingRules(notnull RK29_AttachmentDef def, RK29_GunNames gun,
 		notnull array<string> outRules)
 	{
-		if (weaponId == "")
+		if (!gun)
 			return;
 
-		CollectRefusingFor(def.m_sId, weaponId, weaponVersionOf, outRules);
+		CollectRefusingFor(def.m_sId, gun, outRules);
 		if (def.m_sVersionOf != "")
-			CollectRefusingFor(def.m_sVersionOf, weaponId, weaponVersionOf, outRules);
+			CollectRefusingFor(def.m_sVersionOf, gun, outRules);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected RK29_IndexedFitRule FirstRefusing(string gearId, string weaponId, string weaponVersionOf)
+	protected RK29_IndexedFitRule FirstRefusing(string gearId, notnull RK29_GunNames gun)
 	{
 		array<RK29_IndexedFitRule> rules = m_mRulesByGear.Get(gearId);
 		if (!rules)
@@ -310,14 +321,14 @@ class RK29_FitRuleIndex
 
 		foreach (RK29_IndexedFitRule indexed : rules)
 		{
-			if (!indexed.Allows(weaponId, weaponVersionOf))
+			if (!indexed.Allows(gun))
 				return indexed;
 		}
 		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void CollectRefusingFor(string gearId, string weaponId, string weaponVersionOf,
+	protected void CollectRefusingFor(string gearId, notnull RK29_GunNames gun,
 		notnull array<string> outRules)
 	{
 		array<RK29_IndexedFitRule> rules = m_mRulesByGear.Get(gearId);
@@ -326,7 +337,7 @@ class RK29_FitRuleIndex
 
 		foreach (RK29_IndexedFitRule indexed : rules)
 		{
-			if (!indexed.Allows(weaponId, weaponVersionOf) && !outRules.Contains(indexed.m_sId))
+			if (!indexed.Allows(gun) && !outRules.Contains(indexed.m_sId))
 				outRules.Insert(indexed.m_sId);
 		}
 	}

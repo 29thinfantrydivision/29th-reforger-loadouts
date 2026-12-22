@@ -66,9 +66,7 @@ class RK29_KitLint
 			if (listIds.Contains(list.m_sId))
 				Complain(place + " is written twice", said);
 			listIds.Insert(list.m_sId);
-			if (setup.FindWeaponDef(list.m_sId) || setup.FindAttachmentDef(list.m_sId))
-				Complain(place + " has the name of a gun or an attachment", said);
-			if (index.ListReachesItself(list.m_sId))
+			if (index.ListReachesItself(RK29_GunNames.LIST + list.m_sId))
 				Complain(place + " contains itself", said);
 			if (!RK29_FitRuleIndex.NamesAnything(list.m_aMembers))
 				Complain(place + " is empty", said);
@@ -259,7 +257,7 @@ class RK29_KitLint
 		index.Expand(names, ids);
 		foreach (string id : ids)
 		{
-			bool gun = setup.FindWeaponDef(id) != null;
+			bool gun = NamesAGun(setup, id);
 			bool attachment = setup.FindAttachmentDef(id) != null;
 			if (gun)
 				guns = true;
@@ -269,7 +267,8 @@ class RK29_KitLint
 			if (!gun && !attachment)
 			{
 				if (names.Contains(id))
-					Complain(string.Format("%1 names '%2', which is no gun, attachment or list", place, id), said);
+					Complain(string.Format("%1 names '%2', %3", place, id,
+						WhyUnknown(setup, id, wanted)), said);
 			}
 			else if (wanted == FIT_GUNS && !gun)
 			{
@@ -290,7 +289,7 @@ class RK29_KitLint
 	{
 		foreach (RK29_WeaponDef gun : setup.m_aWeaponDefs)
 		{
-			if (gun && index.RefusingRule(def, gun.m_sId, gun.m_sVersionOf) == "")
+			if (gun && index.RefusingRule(def, setup.GunNames(gun.m_sId)) == "")
 				return true;
 		}
 		return false;
@@ -315,7 +314,7 @@ class RK29_KitLint
 				{
 					RK29_AttachmentDef def = setup.FindAttachmentDef(id);
 					if (def && SeatsOn(gun, def))
-						index.CollectRefusingRules(def, gun.m_sId, gun.m_sVersionOf, used);
+						index.CollectRefusingRules(def, setup.GunNames(gun.m_sId), used);
 				}
 			}
 		}
@@ -331,7 +330,7 @@ class RK29_KitLint
 			{
 				RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
 				if (def)
-					index.CollectRefusingRules(def, gun.m_sId, gun.m_sVersionOf, used);
+					index.CollectRefusingRules(def, setup.GunNames(gun.m_sId), used);
 			}
 		}
 
@@ -375,7 +374,7 @@ class RK29_KitLint
 					AddKinds(wdef.m_sId, named, outKinds);
 					foreach (string gid : named)
 					{
-						string useId = SubstitutedOnGun(subs, wdef, gid);
+						string useId = SubstitutedOnGun(setup, subs, wdef, gid);
 						if (useId == "")
 							continue;
 						AddAttachmentReach(setup, useId, wdef, outReach);
@@ -393,7 +392,7 @@ class RK29_KitLint
 		notnull array<RK29_WeaponDef> outGuns)
 	{
 		string slotId;
-		if (!RK29_KitResolve.SubstitutedGroupId(subs, "", slot.m_sId, slotId))
+		if (!RK29_KitResolve.SubstitutedGroupId(subs, null, slot.m_sId, slotId))
 			return;
 
 		array<string> gunIds = {};
@@ -407,12 +406,11 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static string SubstitutedOnGun(notnull array<RK29_OverrideSubstitute> subs,
-		notnull RK29_WeaponDef wdef, string groupId)
+	protected static string SubstitutedOnGun(notnull RK29_KitSetup setup,
+		notnull array<RK29_OverrideSubstitute> subs, notnull RK29_WeaponDef wdef, string groupId)
 	{
 		string useId;
-		if (!RK29_KitResolve.SubstitutedGroupId(subs, wdef.m_sId, groupId, useId, wdef.m_sVersionOf,
-			RK29_KitResolve.GunTypeId(wdef.m_eType)))
+		if (!RK29_KitResolve.SubstitutedGroupId(subs, setup.GunNames(wdef.m_sId), groupId, useId))
 			return "";
 		return useId;
 	}
@@ -866,7 +864,7 @@ class RK29_KitLint
 			array<string> sights = {};
 			foreach (string gid : named)
 			{
-				string useId = SubstitutedOnGun(subs, wdef, gid);
+				string useId = SubstitutedOnGun(setup, subs, wdef, gid);
 				RK29_AttachmentGroup att = RK29_AttachmentGroup.Cast(setup.FindChoiceGroup(useId));
 				if (att && att.m_bEnabled && att.m_bIsOpticsPoint && !sights.Contains(useId))
 					sights.Insert(useId);
@@ -1008,7 +1006,7 @@ class RK29_KitLint
 		notnull RK29_AttachmentDef adef)
 	{
 		return SeatsOn(wdef, adef)
-			&& setup.FitRules().RefusingRule(adef, wdef.m_sId, wdef.m_sVersionOf) == "";
+			&& setup.FitRules().RefusingRule(adef, setup.GunNames(wdef.m_sId)) == "";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2002,7 +2000,7 @@ class RK29_KitLint
 		foreach (RK29_ChoiceGroup slot : slots)
 		{
 			string slotUseId;
-			if (!RK29_KitResolve.SubstitutedGroupId(subs, "", slot.m_sId, slotUseId))
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, null, slot.m_sId, slotUseId))
 				continue;
 			RK29_ChoiceGroup slotDef = slot;
 			if (slotUseId != slot.m_sId)
@@ -2016,7 +2014,7 @@ class RK29_KitLint
 		foreach (string listId : names)
 		{
 			string useId;
-			if (!RK29_KitResolve.SubstitutedGroupId(subs, "", listId, useId))
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, null, listId, useId))
 				continue;
 			RK29_ChoiceGroup def = setup.FindChoiceGroup(useId);
 			if (def)
@@ -2224,7 +2222,6 @@ class RK29_KitLint
 	protected static void VerifyExclusions(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
-		array<string> warned = {};
 		array<string> weaponOwned = {};
 		CollectWeaponOwnedIds(setup, weaponOwned);
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -2235,7 +2232,6 @@ class RK29_KitLint
 			if (!comp || !comp.m_aExclusions)
 				continue;
 
-			string place = "kit '" + cls.m_sKitName + "' exclusion";
 			foreach (RK29_Exclusion exclusion : comp.m_aExclusions)
 			{
 				if (!exclusion)
@@ -2243,7 +2239,6 @@ class RK29_KitLint
 				ComplainIfNoSuchGroup(setup, cls, exclusion.m_sWhen, "watches", said);
 				ComplainIfNoneTargetIsWrong(setup, cls, exclusion.m_sWhen, "watches", false, said);
 				ComplainIfExclusionCannotFire(setup, cls, comp, exclusion, said);
-				WarnIfGunAxisAmbiguous(setup, place, exclusion.m_sWhen, warned);
 
 				array<string> targets = {};
 				bool allowOnly = ExclusionTargetsOf(exclusion, targets);
@@ -2261,7 +2256,6 @@ class RK29_KitLint
 						ComplainIfNoneTargetIsWrong(setup, cls, aimed, "blocks", true, said);
 					ComplainIfAimedTooLate(setup, cls, comp, weaponOwned, exclusion.m_sWhen, aimed,
 						said);
-					WarnIfGunAxisAmbiguous(setup, place, aimed, warned);
 				}
 			}
 		}
@@ -2493,6 +2487,13 @@ class RK29_KitLint
 		{
 			Complain(string.Format("kit '%1' %2 '%3', which names no group"
 				+ " at all", cls.m_sKitName, role, path), said);
+			return;
+		}
+
+		if (weaponId != "" && !NamesAGun(setup, weaponId))
+		{
+			Complain(string.Format("kit '%1' %2 '%3', but '%4' is not a gun's name: %5", cls.m_sKitName,
+				role, path, weaponId, WhyUnknown(setup, weaponId, FIT_GUNS)), said);
 			return;
 		}
 
@@ -3017,6 +3018,7 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Whether two names in front of a list can mean one gun.
 	protected static bool SameGunAxis(notnull RK29_KitSetup setup, string a, string b)
 	{
 		if (a == b)
@@ -3025,8 +3027,15 @@ class RK29_KitLint
 		if (a == "" || b == "")
 			return false;
 
-		return RK29_KitResolve.WeaponVersionOf(setup, a) == b
-			|| RK29_KitResolve.WeaponVersionOf(setup, b) == a;
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
+		{
+			if (!def)
+				continue;
+			RK29_GunNames names = setup.GunNames(def.m_sId);
+			if (names && names.Has(a) && names.Has(b))
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3494,10 +3503,9 @@ class RK29_KitLint
 			else if (change.m_sRole != "" && !SideHasRole(setup, factionKey, change.m_sRole))
 				Complain(string.Format("%1 names role '%2', which no kit of this side has", place,
 					change.m_sRole), said);
-			else if (change.m_sGun != "" && !setup.FindWeaponDef(change.m_sGun)
-				&& !HoldsGunType(setup, change.m_sGun))
-				Complain(string.Format("%1 names '%2', which is neither a gun nor a kind of gun", place,
-					change.m_sGun), said);
+			else if (change.m_sGun != "" && !NamesAGun(setup, change.m_sGun))
+				Complain(string.Format("%1 names '%2', %3", place, change.m_sGun,
+					WhyUnknown(setup, change.m_sGun, FIT_GUNS)), said);
 			else if (!setup.FindMagazineGroup(change.m_sGroup))
 				Complain(string.Format("%1 gives '%2' the group '%3', which is not in RK29_Magazines.conf",
 					place, change.Describe(), change.m_sGroup), said);
@@ -4212,11 +4220,11 @@ class RK29_KitLint
 					{
 						if (!adj)
 							continue;
+						ComplainIfNoSuchGroup(setup, cls, adj.m_sTarget, "adjusts", said);
 						string adjWeapon, adjGroup, adjEntry;
 						RK29_KitResolve.SplitTarget(adj.m_sTarget, adjWeapon, adjGroup, adjEntry);
 						if (IsAmmoList(setup, adjGroup))
 							continue;
-						ComplainIfNoSuchGroup(setup, cls, adj.m_sTarget, "adjusts", said);
 						if (adj.m_bDefault)
 							ComplainIfNoneTargetIsWrong(setup, cls, adj.m_sTarget, "starts on", false, said);
 						else
@@ -4439,9 +4447,7 @@ class RK29_KitLint
 			foreach (RK29_ResolvedEntry e : picks.m_aEntries)
 			{
 				RK29_EntryWeapon gun = RK29_EntryWeapon.Cast(e.m_Def);
-				if (gun && RK29_KitResolve.TargetsWeapon(weaponId, gun.m_sWeapon,
-					RK29_KitResolve.WeaponVersionOf(setup, gun.m_sWeapon),
-					RK29_KitResolve.WeaponTypeOf(setup, gun.m_sWeapon))
+				if (gun && RK29_KitResolve.TargetsWeapon(weaponId, setup.GunNames(gun.m_sWeapon))
 					&& GunReaches(setup, cls, subs, gun.m_sWeapon, picks.m_aAttachmentKinds, groupId,
 					entryId))
 					return true;
@@ -4512,12 +4518,10 @@ class RK29_KitLint
 
 		array<string> offered = {};
 		CollectNamed(slotKinds, offered);
-		string gunType = RK29_KitResolve.GunTypeId(def.m_eType);
 		foreach (string refId : offered)
 		{
 			string useId;
-			if (!RK29_KitResolve.SubstitutedGroupId(subs, gunId, refId, useId, def.m_sVersionOf,
-				gunType))
+			if (!RK29_KitResolve.SubstitutedGroupId(subs, setup.GunNames(gunId), refId, useId))
 				continue;
 			RK29_ChoiceGroup g = setup.FindChoiceGroup(useId);
 			if (g && g.m_bEnabled && DefinitionHolds(g, groupId, entryId, cls.m_sSideFactionKey))
@@ -5299,54 +5303,50 @@ class RK29_KitLint
 			RK29_KitResolve.SplitTarget(offered, refWeapon, refGroup, refEntry);
 			if (refGroup != subGroup)
 				continue;
-			// an empty weapon axis matches any owner - the reading targets had before the axis
-			// existed
-			if (!RK29_KitResolve.TargetsWeapon(subWeapon, refWeapon,
-				RK29_KitResolve.WeaponVersionOf(setup, refWeapon),
-				RK29_KitResolve.WeaponTypeOf(setup, refWeapon)))
+			if (!RK29_KitResolve.TargetsWeapon(subWeapon, setup.GunNames(refWeapon)))
 				continue;
 			outReached.Insert(offered);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void WarnIfGunAxisAmbiguous(notnull RK29_KitSetup setup, string place,
-		string path, notnull array<string> warned)
+	protected static bool NamesAGun(notnull RK29_KitSetup setup, string name)
 	{
-		string weaponId, groupId, entryId;
-		RK29_KitResolve.SplitTarget(path, weaponId, groupId, entryId);
-		if (weaponId == "" || !setup.FindWeaponDef(weaponId) || !IsGunTypeId(weaponId))
-			return;
-
-		Warn(string.Format("%1 '%2' names '%3', which is both a gun and a gun type - it matches"
-			+ " that gun AND every gun of type %3; give the gun another id if only it is meant",
-			place, path, weaponId), warned);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool HoldsGunType(notnull RK29_KitSetup setup, string tag)
-	{
-		array<string> reached = {};
-		RK29_KitTags.Expand(setup, tag, reached);
-		foreach (string id : reached)
+		foreach (RK29_WeaponDef def : setup.m_aWeaponDefs)
 		{
-			if (IsGunTypeId(id))
+			if (!def)
+				continue;
+			RK29_GunNames names = setup.GunNames(def.m_sId);
+			if (names && names.Has(name))
 				return true;
 		}
 		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool IsGunTypeId(string id)
+	//! What to write instead of a name nothing has, for a setting that wants FIT_GUNS, FIT_ATTACHMENTS
+	//! or either.
+	protected static string WhyUnknown(notnull RK29_KitSetup setup, string name, int wanted)
 	{
-		array<int> values = {};
-		SCR_Enum.GetEnumValues(RK29_EGunType, values);
-		foreach (int value : values)
-		{
-			if (value != RK29_EGunType.NONE && RK29_KitResolve.GunTypeId(value) == id)
-				return true;
-		}
-		return false;
+		string asList = RK29_GunNames.LIST + name;
+		if (setup.FitRules().IsList(asList)
+			&& (wanted == FIT_ONE_KIND || NamesAGun(setup, asList) == (wanted == FIT_GUNS)))
+			return string.Format("write '%1' for the list", asList);
+		if (wanted != FIT_ATTACHMENTS && NamesAGun(setup, RK29_GunNames.TAG + name))
+			return string.Format("write '%1%2' for every gun with that tag or type", RK29_GunNames.TAG, name);
+		if (setup.FitRules().IsList(name))
+			return "no gun is in that list";
+		if (name.StartsWith(RK29_GunNames.LIST))
+			return "RK29_FitRules.conf has no such list";
+		if (name.StartsWith(RK29_GunNames.TAG))
+			return "no gun has that tag or type";
+		if (wanted == FIT_GUNS && setup.FindAttachmentDef(name))
+			return "that is an attachment, not a gun";
+		if (wanted == FIT_GUNS)
+			return "there is no gun with that id";
+		if (wanted == FIT_ATTACHMENTS)
+			return "there is no attachment with that id";
+		return "there is no gun or attachment with that id";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -5380,7 +5380,13 @@ class RK29_KitLint
 			return;
 		}
 
-		WarnIfGunAxisAmbiguous(setup, place + " substitution", sub.m_sTarget, warned);
+		if (subWeapon != "" && !NamesAGun(setup, subWeapon))
+		{
+			Complain(string.Format("%1 substitutes '%2', but '%3' is not a gun's name: %4", place,
+				sub.m_sTarget, subWeapon, WhyUnknown(setup, subWeapon, FIT_GUNS)), said);
+			return;
+		}
+
 		int before = outReached.Count();
 		SubstitutionReaches(setup, sub, refs, outReached);
 		if (outReached.Count() == before)

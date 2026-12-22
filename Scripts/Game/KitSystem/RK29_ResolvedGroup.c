@@ -36,8 +36,7 @@ class RK29_ResolvedGroup
 	bool m_bIsOpticsPoint;   // attachment groups: this point holds sights - badge, zoom, tally
 	bool m_bMagnifiedExempt; // attachment groups: an optic taken here is not magnified DOCTRINE
 	string m_sOwnerWeapon;   // weapon id whose definition owns this group; "" = kit-level
-	string m_sOwnerVersionOf;
-	string m_sOwnerType;
+	ref RK29_GunNames m_OwnerNames; // what a setting can call that weapon; null = kit-level
 	ref array<string> m_aAttachmentKinds = {};
 	string m_sOwnerGearSet;         // gear set whose variant pick or own item group this is, "" = none; edited in that set's panel, never a tile of its own
 	string m_sOwnerGearSetLabel;     // that set's display name, so a label can say whose "Equipment" it is

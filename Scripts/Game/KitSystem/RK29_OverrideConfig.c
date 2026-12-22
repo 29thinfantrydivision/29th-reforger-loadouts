@@ -72,7 +72,7 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
 {
-	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it, and the only form there was: every target authored before the weapon axis still means exactly what it always did. \"weapon:group\" - only the group owned by THAT catalog weapon id, which is how a kit carrying two optic-capable guns speaks to one of them. \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'", category: "29th")]
+	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it, and the only form there was: every target authored before the weapon axis still means exactly what it always did. \"weapon:group\" - only the group that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list of RK29_FitRules.conf (list.front_sight_post:optics), which is how a kit carrying two optic-capable guns speaks to one of them. \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'", category: "29th")]
 	string m_sTarget;
 
 	[Attribute("-1", desc: "ENTRY targets: new min for the entry (-1 = keep)", category: "29th")]
@@ -125,7 +125,7 @@ class RK29_OverrideSubstituteTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideSubstituteTitle()]
 class RK29_OverrideSubstitute
 {
-	[Attribute(desc: "Which group reference to swap, addressed exactly as an adjustment is: \"group\" for that id whichever weapon offers it, \"weapon:group\" for the one owned by that catalog weapon id. An entry axis is meaningless here - a substitution swaps whole groups", category: "29th")]
+	[Attribute(desc: "Which group reference to swap, addressed exactly as an adjustment is: \"group\" for that id whichever weapon offers it, \"weapon:group\" for the one that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.front_sight_post:optics). An entry axis is meaningless here - a substitution swaps whole groups", category: "29th")]
 	string m_sTarget;
 
 	[Attribute(desc: "Catalog group id to offer instead. EMPTY REMOVES the group outright, which is how a kit says 'this weapon takes irons' - and it is legal authoring, not an omission", category: "29th")]
@@ -215,7 +215,7 @@ class RK29_ExclusionTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_ExclusionTitle()]
 class RK29_Exclusion
 {
-	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun. Naming a group without an entry counts everything in it; naming a garment type a clothing slot takes, or a list m_aContents added to another, counts only what came from it. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
+	[Attribute(desc: "What to look at: \"group/entry\", weapon-qualified as \"m16a3:optics/4x20\" where the group belongs to a gun, which goes by its id, a type or tag (tag.battle_rifle) or a gun list (list.front_sight_post). Naming a group without an entry counts everything in it; naming a garment type a clothing slot takes, or a list m_aContents added to another, counts only what came from it. The reserved entry \"group/none\" watches for the group ANSWERING None - the bare seat, the empty weapon slot - which is how a rule keys on what the player did not take", category: "29th")]
 	string m_sWhen;
 
 	[Attribute("0", desc: "Fires when the count above EXCEEDS this. 0 = picked at all, which is the usual case; a number expresses \"more than four frags\" without a second kind of condition", category: "29th")]

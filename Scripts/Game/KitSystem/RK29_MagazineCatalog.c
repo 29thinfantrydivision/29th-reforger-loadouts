@@ -174,7 +174,7 @@ class RK29_RoleMagazines
 	[Attribute(desc: "Role this is for, an m_sRole, e.g. sniper. EMPTY = every role, for the gun below", category: "29th")]
 	string m_sRole;
 
-	[Attribute(desc: "Gun this is for, a weapon id, e.g. m38. A gun with versions reaches all of them. A gun type, e.g. pump_shotgun, or a tag holding gun types, e.g. shotgun, reaches every gun of that kind. EMPTY = every gun of the role. Where several entries reach one gun, only the one that names it most closely counts, and between two alike the one with a role", category: "29th")]
+	[Attribute(desc: "Gun this is for: a gun id, e.g. m38, which covers its versions, or a gun type or tag (tag.shotgun) or a gun list of RK29_FitRules.conf (list.front_sight_post), which reach every gun of that kind. EMPTY = every gun of the role. Where several entries reach one gun, only the one that names it most closely counts, and between two alike the one with a role", category: "29th")]
 	string m_sGun;
 
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "REPLACE = they get the group below and not this side's normal one. APPEND = they get both, the normal one first. Several entries for the same role and gun have the same on all of them", enums: ParamEnumArray.FromEnum(RK29_EMagazineChange), category: "29th")]
@@ -210,7 +210,9 @@ class RK29_RoleMagazines
 		int closeness;
 		if (m_sGun != "")
 		{
-			closeness = GunCloseness(setup, gun);
+			RK29_GunNames names = setup.GunNames(gun);
+			if (names)
+				closeness = names.Closeness(m_sGun);
 			if (closeness == 0)
 				return 0;
 		}
@@ -219,22 +221,6 @@ class RK29_RoleMagazines
 		if (m_sRole != "")
 			closeness++;
 		return closeness;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected int GunCloseness(notnull RK29_KitSetup setup, string gun)
-	{
-		if (m_sGun == gun)
-			return 3;
-		if (m_sGun == RK29_KitResolve.WeaponVersionOf(setup, gun))
-			return 2;
-
-		array<string> kinds = {};
-		RK29_KitTags.Expand(setup, m_sGun, kinds);
-		string type = RK29_KitResolve.WeaponTypeOf(setup, gun);
-		if (type != "" && kinds.Contains(type))
-			return 1;
-		return 0;
 	}
 }
 

@@ -343,13 +343,13 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	protected static bool IsPartRefused(notnull RK29_KitSetup setup, string weaponId,
-		string weaponVersionOf, ResourceName part)
+		ResourceName part)
 	{
 		RK29_AttachmentDef def = setup.FindAttachmentByPrefab(part);
 		if (!def)
 			return false;
 
-		return setup.FitRules().RefusingRule(def, weaponId, weaponVersionOf) != "";
+		return setup.FitRules().RefusingRule(def, setup.GunNames(weaponId)) != "";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -494,7 +494,7 @@ class RK29_KitResolve
 			}
 
 			string slotUseId;
-			if (!SubstitutedGroupId(subs, "", slot.m_sId, slotUseId))
+			if (!SubstitutedGroupId(subs, null, slot.m_sId, slotUseId))
 				continue;
 			if (slotUseId == slot.m_sId)
 				TryInsertGroup(outGroups, slot, factionKey, setup, withheld);
@@ -507,7 +507,7 @@ class RK29_KitResolve
 		foreach (string listId : names)
 		{
 			string useId;
-			if (SubstitutedGroupId(subs, "", listId, useId))
+			if (SubstitutedGroupId(subs, null, listId, useId))
 				InsertCatalogGroup(outGroups, useId, cls.m_sKitName, factionKey, setup, withheld);
 		}
 	}
@@ -543,7 +543,7 @@ class RK29_KitResolve
 			foreach (string addId : step.m_aAddGroups)
 			{
 				string useAddId;
-				if (SubstitutedGroupId(subs, "", addId, useAddId))
+				if (SubstitutedGroupId(subs, null, addId, useAddId))
 					InsertCatalogGroup(outGroups, useAddId, cls.m_sKitName + " override " + step.m_sId,
 						factionKey, setup, withheld);
 			}
@@ -633,7 +633,7 @@ class RK29_KitResolve
 		if (!slotKinds)
 			return;
 
-		string ownerType = GunTypeId(def.m_eType);
+		RK29_GunNames gunNames = setup.GunNames(def.m_sId);
 		foreach (string gid : slotKinds)
 		{
 			if (gid == "")
@@ -642,7 +642,7 @@ class RK29_KitResolve
 			// substitution before the duplicate check: the offer knows a group by the id it ends up
 			// with, so two guns naming one id stop colliding once a substitution moves one
 			string useId;
-			if (!SubstitutedGroupId(subs, def.m_sId, gid, useId, def.m_sVersionOf, ownerType))
+			if (!SubstitutedGroupId(subs, gunNames, gid, useId))
 				continue;
 
 			if (FindGroup(outGroups, useId))
@@ -1503,8 +1503,11 @@ class RK29_KitResolve
 			return false;
 
 		RK29_EntryWeapon held = RK29_EntryWeapon.Cast(gun.m_Def);
-		return held && RK29_FitRuleIndex.AllAllow(rules, held.m_sWeapon,
-			WeaponVersionOf(setup, held.m_sWeapon));
+		if (!held)
+			return false;
+
+		RK29_GunNames names = setup.GunNames(held.m_sWeapon);
+		return names && RK29_FitRuleIndex.AllAllow(rules, names);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1793,8 +1796,7 @@ class RK29_KitResolve
 			if (adef && adef.m_sPrefab != ResourceName.Empty
 				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, adef.m_sPrefab))
 			{
-				string fitRule = fitRules.RefusingRule(adef, group.m_sOwnerWeapon,
-					group.m_sOwnerVersionOf);
+				string fitRule = fitRules.RefusingRule(adef, group.m_OwnerNames);
 				if (fitRule == "")
 					continue;
 				if (entry.m_bDefault)
@@ -1836,7 +1838,7 @@ class RK29_KitResolve
 			RK29_AttachmentDef def = setup.FindAttachmentDef(attachmentId);
 			if (def && RK29_KitCompose.PrefabReadable(def.m_sPrefab)
 				&& !RK29_KitCompose.WeaponRejectsAttachment(weaponPrefab, def.m_sPrefab)
-				&& setup.FitRules().RefusingRule(def, group.m_sOwnerWeapon, group.m_sOwnerVersionOf) == "")
+				&& setup.FitRules().RefusingRule(def, group.m_OwnerNames) == "")
 				return true;
 		}
 		return false;
@@ -1866,7 +1868,7 @@ class RK29_KitResolve
 		ResourceName part = RK29_KitCompose.StandardPartFor(weaponPrefab, group.m_aSeatTypes);
 		if (part == ResourceName.Empty
 			|| IsPartWithheld(setup, group, part, withheld)
-			|| IsPartRefused(setup, group.m_sOwnerWeapon, group.m_sOwnerVersionOf, part))
+			|| IsPartRefused(setup, group.m_sOwnerWeapon, part))
 			return;
 
 		group.m_bAllowEmpty = false;
@@ -2332,8 +2334,7 @@ class RK29_KitResolve
 		if (g.m_sDisplayName == "")
 			g.m_sDisplayName = def.m_sId;
 		g.m_sOwnerWeapon = ownerWeapon;
-		g.m_sOwnerVersionOf = WeaponVersionOf(setup, ownerWeapon);
-		g.m_sOwnerType = WeaponTypeOf(setup, ownerWeapon);
+		g.m_OwnerNames = setup.GunNames(ownerWeapon);
 		g.m_iPlace = PlaceOf(setup, def.m_sId);
 		g.m_eSort = def.m_eSort;
 
@@ -2509,8 +2510,7 @@ class RK29_KitResolve
 		// the destination travels with the selector: an underbarrel group's selector seats there
 		g.m_eLoadedSeat = ammoGroup.m_eLoadedSeat;
 		g.m_sOwnerWeapon = ammoGroup.m_sOwnerWeapon;
-		g.m_sOwnerVersionOf = ammoGroup.m_sOwnerVersionOf;
-		g.m_sOwnerType = ammoGroup.m_sOwnerType;
+		g.m_OwnerNames = ammoGroup.m_OwnerNames;
 		// same place as the group it spends from, so the stable sort keeps it directly after it
 		g.m_iPlace = ammoGroup.m_iPlace;
 
@@ -3084,7 +3084,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! Four spellings, one grammar: "group", "group/entry", "weapon:group", "weapon:group/entry" -
-	//! ':' is the weapon axis, '/' the entry axis, and an empty weaponId means "any weapon". Parsed
+	//! ':' is the weapon axis, any of RK29_GunNames, '/' the entry axis, and an empty weaponId means "any weapon". Parsed
 	//! weapon-first because a group id may not contain ':' but an entry id might.
 	static void SplitTarget(string path, out string weaponId, out string groupId, out string entryId)
 	{
@@ -3111,22 +3111,10 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool TargetsWeapon(string targetWeapon, string weaponId, string weaponVersionOf,
-		string weaponType = "")
+	//! `gun` is null for a kit's own list.
+	static bool TargetsWeapon(string targetWeapon, RK29_GunNames gun)
 	{
-		return targetWeapon == "" || targetWeapon == weaponId
-			|| (weaponVersionOf != "" && targetWeapon == weaponVersionOf)
-			|| (weaponType != "" && targetWeapon == weaponType);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static string WeaponTypeOf(notnull RK29_KitSetup setup, string weaponId)
-	{
-		RK29_WeaponDef def = setup.FindWeaponDef(weaponId);
-		if (!def)
-			return "";
-
-		return GunTypeId(def.m_eType);
+		return targetWeapon == "" || (gun && gun.Has(targetWeapon));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3141,16 +3129,6 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static string WeaponVersionOf(notnull RK29_KitSetup setup, string weaponId)
-	{
-		RK29_WeaponDef def = setup.FindWeaponDef(weaponId);
-		if (!def)
-			return "";
-
-		return def.m_sVersionOf;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! FindGroup with the weapon axis honoured; an empty weaponId matches any owner. A target
 	//! may also name a garment type a clothing slot takes, or a list an override added to another:
 	//! the group holding it answers. The group's own id still wins. Public because the menu's
@@ -3162,7 +3140,7 @@ class RK29_KitResolve
 		{
 			if (!g || g.m_sId != id)
 				continue;
-			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf, g.m_sOwnerType))
+			if (!TargetsWeapon(weaponId, g.m_OwnerNames))
 				continue;
 			return g;
 		}
@@ -3170,7 +3148,7 @@ class RK29_KitResolve
 		{
 			if (!g || !g.m_aIncludedGroups.Contains(id))
 				continue;
-			if (!TargetsWeapon(weaponId, g.m_sOwnerWeapon, g.m_sOwnerVersionOf, g.m_sOwnerType))
+			if (!TargetsWeapon(weaponId, g.m_OwnerNames))
 				continue;
 			return g;
 		}
@@ -3304,8 +3282,7 @@ class RK29_KitResolve
 	//! A second substitution over the same reference, and an entry axis (ignored - a substitution
 	//! swaps whole groups), are both named at boot by RK29_KitLint.VerifySubstitutions, never here.
 	static bool SubstitutedGroupId(notnull array<RK29_OverrideSubstitute> subs,
-		string ownerWeapon, string groupId, out string outGroupId, string ownerVersionOf = "",
-		string ownerType = "")
+		RK29_GunNames owner, string groupId, out string outGroupId)
 	{
 		outGroupId = groupId;
 		bool offered = true;
@@ -3318,7 +3295,7 @@ class RK29_KitResolve
 				continue;
 			if (subGroup != groupId)
 				continue;
-			if (!TargetsWeapon(subWeapon, ownerWeapon, ownerVersionOf, ownerType))
+			if (!TargetsWeapon(subWeapon, owner))
 				continue;
 
 			outGroupId = sub.m_sReplaceWith;
@@ -4176,10 +4153,9 @@ class RK29_KitResolve
 			if (!parts)
 				continue;
 
-			string weaponVersionOf = WeaponVersionOf(setup, weaponId);
 			foreach (int at, ResourceName part : parts)
 			{
-				if (!IsPartRefused(setup, weaponId, weaponVersionOf, part) && (withheld.IsEmpty()
+				if (!IsPartRefused(setup, weaponId, part) && (withheld.IsEmpty()
 					|| !IsFittedPartWithheld(setup, groups, weaponId, slot, weaponPrefab, at, part, withheld)))
 					continue;
 

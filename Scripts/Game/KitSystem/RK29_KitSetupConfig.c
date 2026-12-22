@@ -351,6 +351,7 @@ class RK29_KitSetup
 	protected ref map<string, RK29_MagazineGroup> m_mMagazineGroupIndex;
 	protected ref map<string, RK29_Magazine> m_mMagazineIndex;
 	protected ref RK29_FitRuleIndex m_FitRules;
+	protected ref map<string, ref RK29_GunNames> m_mGunNames = new map<string, ref RK29_GunNames>();
 
 	//------------------------------------------------------------------------------------------------
 	RK29_FitRuleIndex FitRules()
@@ -358,6 +359,22 @@ class RK29_KitSetup
 		if (!m_FitRules)
 			m_FitRules = new RK29_FitRuleIndex(this);
 		return m_FitRules;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Null for no gun.
+	RK29_GunNames GunNames(string weaponId)
+	{
+		if (weaponId == "")
+			return null;
+
+		RK29_GunNames names = m_mGunNames.Get(weaponId);
+		if (!names)
+		{
+			names = new RK29_GunNames(this, weaponId);
+			m_mGunNames.Set(weaponId, names);
+		}
+		return names;
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -712,6 +712,29 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! These tags and every catalog tag that reaches one of them.
+	static void CollectReaching(notnull RK29_KitSetup setup, notnull array<string> tags,
+		notnull array<string> outTags)
+	{
+		AddAll(tags, outTags);
+		foreach (RK29_TagDef def : setup.m_aTagDefs)
+		{
+			if (!def || outTags.Contains(def.m_sId))
+				continue;
+
+			array<string> reached = {};
+			Expand(setup, def.m_sId, reached);
+			foreach (string tag : tags)
+			{
+				if (!reached.Contains(tag))
+					continue;
+				outTags.Insert(def.m_sId);
+				break;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool IsKnown(notnull RK29_KitSetup setup, string tag)
 	{
 		return setup.FindTagDef(tag) != null || IsBuiltIn(setup, tag);
@@ -812,11 +835,8 @@ class RK29_KitTags
 		if (weapon)
 		{
 			RK29_WeaponDef def = setup.FindWeaponDef(weapon.m_sWeapon);
-			if (!def)
-				return;
-			if (def.m_eType != RK29_EGunType.NONE)
-				outTags.Insert(RK29_KitResolve.GunTypeId(def.m_eType));
-			AddAll(def.m_aTags, outTags);
+			if (def)
+				GunTagsOf(def, outTags);
 			return;
 		}
 
@@ -841,6 +861,14 @@ class RK29_KitTags
 		RK29_EntryItem item = RK29_EntryItem.Cast(e);
 		if (item)
 			ItemTagsOf(setup, item, outTags);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void GunTagsOf(notnull RK29_WeaponDef def, notnull array<string> outTags)
+	{
+		if (def.m_eType != RK29_EGunType.NONE)
+			outTags.Insert(RK29_KitResolve.GunTypeId(def.m_eType));
+		AddAll(def.m_aTags, outTags);
 	}
 
 	//------------------------------------------------------------------------------------------------
