@@ -8,7 +8,7 @@ class RK29_TagExcept
 	[Attribute(desc: "Role that has the gear anyway, an m_sRole, e.g. sniper. EMPTY = every role", category: "29th")]
 	string m_sRole;
 
-	[Attribute(desc: "Gun that has the gear anyway, a weapon id, e.g. sr3m: the gun itself, its ammunition and what fits on it. A gun with versions reaches all of them. EMPTY = everything the side and role hold", category: "29th")]
+	[Attribute(desc: "Gun that has the gear anyway, a weapon id, e.g. sr3m: the gun itself, its ammunition and what fits on it. A gun with versions reaches all of them. A gun type, e.g. pump_shotgun, or a tag holding gun types, e.g. shotgun, reaches every gun of that kind. EMPTY = everything the side and role hold", category: "29th")]
 	string m_sGun;
 
 	//------------------------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ class RK29_TagDef
 	[Attribute("0", desc: "Gear with this tag is in no kit until a script gives the tag back. For gear that is ready but not handed out", category: "29th")]
 	bool m_bOffAtStart;
 
-	[Attribute(desc: "Who has the gear anyway while the tag is off at start: a side, a role, a gun, or any of them together. A switch made in game beats these where it is aimed", category: "29th")]
+	[Attribute(desc: "Who has the gear anyway while the tag is off at start: a side, a role, a gun or kind of gun, or any of them together. A switch made in game beats these where it is aimed", category: "29th")]
 	ref array<ref RK29_TagExcept> m_aExcept;
 
 	[Attribute("0", desc: "Listed on the Loadouts page of the Game Master's 29th Menu. Unticked tags are listed there only under Show every tag, or once switched, and stay switchable by /kittag and script", category: "29th")]
@@ -147,7 +147,11 @@ class RK29_TagsOff
 			return true;
 
 		string versionOf = RK29_KitResolve.WeaponVersionOf(setup, gun);
-		return versionOf != "" && guns.Contains(versionOf);
+		if (versionOf != "" && guns.Contains(versionOf))
+			return true;
+
+		string type = RK29_KitResolve.WeaponTypeOf(setup, gun);
+		return type != "" && guns.Contains(type);
 	}
 }
 
@@ -749,8 +753,7 @@ class RK29_KitTags
 				continue;
 			if (except.m_sGun == "")
 				return true;
-			if (!outGuns.Contains(except.m_sGun))
-				outGuns.Insert(except.m_sGun);
+			Expand(setup, except.m_sGun, outGuns);
 		}
 		return false;
 	}

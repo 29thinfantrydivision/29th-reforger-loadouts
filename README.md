@@ -331,9 +331,10 @@ item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type
 
 Ammunition is tagged by type, once, in `m_aAmmoTypes` at the end of `Catalogs/RK29_Magazines.conf`,
 and every magazine of that type has the tag. The ammunition tags are `he`, `heat`, `ap` and
-`special_ball` (match and sniper ball). A disposable
-launcher is its own round, so its warhead tag sits on the gun: the M72, RPG-22, RPG-75, LAW 66 and
-LAW 80 carry `heat`, and switching `heat` off takes the launcher away with its spares. A row has its
+`match` (match and sniper rounds). A disposable
+launcher is its own round, so its warhead tag sits on the gun as well as on its `heat` rounds: the
+M72, RPG-22, RPG-75, LAW 66 and LAW 80 carry `heat`, and switching `heat` off takes the launcher
+away with its spares. A row has its
 own `m_aTags` only where it names a prefab directly, or is a gear set.
 
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
@@ -350,12 +351,16 @@ signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `m_aAlsoReaches` instead, as `anti_tank` does `guided_missile`.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
-`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor`, `integral_suppressor`, `ap` and `special_ball` start off.
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor`, `integral_suppressor`, `ap` and `match` start off.
 
 `m_aExcept` on a tag that starts off says who has its gear anyway: a side, a role, a gun, or any of
-them together. `ap` and `special_ball` name the sniper role, so only snipers get those magazines. An
-exception for a gun covers the gun, its versions, its ammunition and what fits on it. Written on a
-group, it reaches the tags inside. A tag can be switched to three states: on, off, or default, which
+them together. A gun can be one gun, a gun type (`pump_shotgun`) or a tag that holds gun types
+(`shotgun`), which reaches every gun of that kind, later ones included. An exception for a gun covers
+the gun, its versions, its ammunition and what fits on it. `ap` names the sniper role and `shotgun`,
+so snipers get AP magazines and every shotgun gets its AP sabot; `match` names the sniper role and
+`l8`, whose only magazine is match. A round is always called what it is, and the exception says who
+may have it: never give a round another type to get it past a tag. Written on a
+group, an exception reaches the tags inside. A tag can be switched to three states: on, off, or default, which
 is what the catalog says with its exceptions. On and off beat the exceptions wherever the switch is
 aimed: turning `ap` off for everybody takes it from the snipers too.
 

@@ -1237,9 +1237,16 @@ class RK29_KitLint
 			if (except.m_sRole != "" && !RK29_KitTags.IsRole(setup, except.m_sRole))
 				Complain(string.Format("%1 makes an exception for '%2', which is not a role", place,
 					except.m_sRole), said);
-			if (except.m_sGun != "" && !setup.FindWeaponDef(except.m_sGun))
-				Complain(string.Format("%1 makes an exception for '%2', which is not a gun", place,
-					except.m_sGun), said);
+			if (except.m_sGun == "")
+				continue;
+			bool isGun = setup.FindWeaponDef(except.m_sGun) != null;
+			bool isKind = HoldsGunType(setup, except.m_sGun);
+			if (!isGun && !isKind)
+				Complain(string.Format("%1 makes an exception for '%2', which is neither a gun nor a"
+					+ " kind of gun", place, except.m_sGun), said);
+			if (isGun && isKind)
+				Complain(string.Format("%1 makes an exception for '%2', which is both a gun and a kind"
+					+ " of gun - give the gun another id", place, except.m_sGun), said);
 		}
 	}
 
@@ -5308,6 +5315,19 @@ class RK29_KitLint
 		Warn(string.Format("%1 '%2' names '%3', which is both a gun and a gun type - it matches"
 			+ " that gun AND every gun of type %3; give the gun another id if only it is meant",
 			place, path, weaponId), warned);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsGunType(notnull RK29_KitSetup setup, string tag)
+	{
+		array<string> reached = {};
+		RK29_KitTags.Expand(setup, tag, reached);
+		foreach (string id : reached)
+		{
+			if (IsGunTypeId(id))
+				return true;
+		}
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
