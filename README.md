@@ -136,6 +136,9 @@ Its sights are one plain list, `m_aOptics`, ids from `RK29_Attachments.conf`. Th
 attachment list for that side, and each gun is offered the ones that fit it. Sniper and launcher sights
 are still lists in `RK29_Choices.conf`.
 
+Its magazines are a list too, `m_aMagazines`: the names of magazine groups from
+`RK29_Magazines.conf`. Each gun is offered the ones that fit it. See **Ammunition** below.
+
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
 the role.
@@ -223,8 +226,8 @@ In a list of amounts an added entry brings its own counts.
 override takes the plain M5 out. In clothing slots an override or a rule can name a roster type instead of
 the slot, and then it reaches only what that type brought.
 
-It reaches the kit's own lists only: for a gun's ammo and attachments use `m_aSubstitute` and
-`m_aAdjust`, whose `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
+It reaches the kit's own lists only. For a gun's attachments use `m_aSubstitute` and `m_aAdjust`; for
+its ammo `m_aAdjust`, or a role's own magazines in the roster (see **Ammunition**). `m_aAdjust`'s `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
 set's variant has the same block for that set's own lists: the assistants go without the gun that way. Never set a max of 0 to take something away. The override needs a name
 that says why it is there.
 
@@ -283,21 +286,66 @@ vanilla loadouts spawned from their body prefab and never appear in the kit menu
 
 ## Ammunition
 
-No kit and no gun lists its magazines. Three files answer it between them:
+No kit lists its magazines. A side's roster names the magazine groups the side has, and a gun is offered
+the ones that fit it. Whether one fits is read from the gun and the magazine themselves, so nothing
+says it in a config.
 
-- `Catalogs/RK29_Magazines.conf` holds the magazines, in sets. A gun finds its set by its magazine
-  well, or by the name in its `m_sMagazineSet` (shotguns, launchers and a few guns whose well would
-  bring the wrong ones). A magazine says its type (`ball`, `tracer`, `ap`, ...), and only where it
-  matters its size, what it counts for, its sides and a name. A magazine written for a side replaces
-  the one for everybody of the same type and size. A magazine that also comes in other colours lists
-  them under itself in `m_aColours`; a gun asks for one in `m_sMagazineColour` (`RK29_Weapons.conf`) and
-  gets the ordinary magazine where that colour is missing.
+- `Catalogs/RK29_Magazines.conf` holds every magazine once, by id, and the groups they are handed out
+  in. A group is magazines the same guns take: `ak545_plastic`, `shells_12ga`, `stanag_pmag`. It names
+  the one that starts in the gun (`m_sLoaded`, else the first) and the one a kit carries a few of
+  beside it (`m_sExtra`, usually tracer).
+- `Rosters/RK29_Roster_<FACTION>.conf` names the side's groups in `m_aMagazines`, an entry each.
+  `common` is a shared list: the groups that are the same on every side (MP5, pistols, shotgun shells
+  and so on). A side without the gun sees nothing of them. When a side needs its own version of one, take that group out
+  of `common` and name it in the rosters that keep it; the startup check says so if both reach a gun.
 - `Catalogs/RK29_AmmoLoads.conf` holds the amounts: a row per kind of gun, a cell per load. A cell
-  gives the most, the fewest and the start lines. A line names types best first and takes the first
-  one the gun has; the magazine in the gun is the first line's. All numbers are allowance points, so
-  a magazine that counts 2 takes 2 of them.
-- A gun names its row in `m_sAmmoRow` (`RK29_Weapons.conf`), and one more per grenade list in
-  `m_aMoreAmmo`. A role names its load in `m_sAmmoLoad`; a role that says nothing has `normal`.
+  gives the most, the fewest, and how many of the loaded and the extra magazine a kit starts with. All
+  are allowance points, so a magazine that counts 2 (`m_iCountsAs`) takes 2 of them.
+- A gun names its row in `m_sAmmoRow` (`RK29_Weapons.conf`), a role its load in `m_sAmmoLoad`; a role
+  that says nothing has `normal`.
+
+Two groups of a side that fit the same gun and share a row are joined into one list, and the first one's
+loaded magazine starts in the gun. `m_sAmmoRow` on a group gives it a list and amounts of its own
+beside the gun's magazines instead. The 40mm groups have one, so a rifle with a launcher needs nothing
+written on it.
+
+A role or a gun that needs other magazines says so on the roster entry they change:
+
+```
+RK29_SideMagazines {
+ m_sGroup "ak545"
+ m_aRoleChanges {
+  RK29_RoleMagazines {
+   m_sRole "automatic_rifleman"
+   m_sGroup "rpk545"
+  }
+ }
+}
+```
+
+Everyone on that side has `ak545`, but the automatic rifleman has `rpk545` in its place, so the RPK shows no
+30-round magazines. `m_eChange` is a dropdown: `REPLACE`, the default and so not written in the file, or
+`APPEND`, which keeps the normal group and gives the role the other one as well.
+
+`m_sGun` narrows a change to one gun. It takes a gun's id, a gun type or a tag that holds gun types:
+
+| Filled in | Who gets it |
+| --- | --- |
+| `m_sRole` | every gun of that role |
+| `m_sRole` and `m_sGun` | that gun in that role |
+| `m_sGun` | that gun in every role of the side |
+
+Where several changes on one entry reach the same gun, only the one that names the gun most closely counts:
+its own id, then the gun it is a version of, then its kind, then no gun at all. Between two that name it
+alike, the one with a role counts. Several written for the same role and gun all count, and have to be all
+`REPLACE` or all `APPEND`; the startup check says so if they are mixed.
+
+A gun of type `DISPOSABLE_LAUNCHER` has no magazines and keeps the round it comes with. Its spares are more
+of the same launcher, and `m_sAmmoRow` says how many. Leave that empty for one without spares, like the
+Stinger or the RPO-A.
+
+A magazine that also comes in other colours lists them under itself in `m_aColours`; a gun asks for one
+in `m_sMagazineColour` and gets the ordinary magazine where that colour is missing.
 
 | Load | Used by |
 | --- | --- |
@@ -305,23 +353,20 @@ No kit and no gun lists its magazines. Three files answer it between them:
 | `reduced` | crewman, pilot |
 | `normal_plus` | medic |
 | `extra` | rifleman |
-| `heavy` | automatic rifleman; large magazines where the gun has them |
+| `heavy` | automatic rifleman |
 | `sniper` | sniper |
 | `parade` | the parade kits |
 
 A row with no cell for a load uses its `normal` one. Belt-fed guns have only `heavy`, so handing one
 to another role is a startup error until its row says how much that role gets.
 
-A large magazine (`m_eSize LARGE`) shows only on a gun or in a load that asks for large in `m_aSizes`.
-Where both sizes show, a start line takes the size named first there. A magazine with no name of its own
-and none on its type shows the name its prefab has.
-
-A gun's list is called after its row, `<row>_ammo`, and its entries after the types: an override that
-has to reach one kit's magazines aims at `rifle_ammo/tracer`. Saved kits store those names, so
-renaming a row or a type loses the picks made on it. Guns on one row share their counts: switching
-between them keeps what was set, and starts the list over when the counts name a magazine the new gun
-does not have or a tag has since taken away. To add a gun, give it a row; if its magazines are
-new, add them to the well's set. Nothing else is needed, and the startup check names what is missing.
+A gun's list is called after its row, `<row>_ammo`, and its entries after the magazines: an override
+that has to reach one kit's magazines aims at `rifle_ammo/stanag_tracer`. Saved kits store those names,
+so renaming a row or a magazine loses the picks made on it. Guns on one row share their counts:
+switching between them keeps what was set, and starts the list over when the counts name a magazine the
+new gun does not have or a tag has since taken away. To add a gun, give it a row; if its magazines are
+new, add them and a group, and name the group in the rosters or in `common`. The startup check names
+what is missing.
 
 ## Gear tags
 
@@ -331,9 +376,9 @@ and a role, or give it back, without touching a kit file. The tag names live in
 item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type) and
 `heavy_anti_tank`.
 
-Ammunition is tagged by type, once, in `m_aAmmoTypes` at the end of `Catalogs/RK29_Magazines.conf`,
-and every magazine of that type has the tag. The ammunition tags are `he`, `heat`, `ap` and
-`match` (match and sniper rounds). A disposable
+A magazine has its tags on its own entry in `Catalogs/RK29_Magazines.conf`. The ammunition tags are
+`he`, `heat`, `ap` and `match` (match and sniper rounds). All of them start on: who gets AP is decided
+by which groups hold it, and the tags are there to take it away. A disposable
 launcher is its own round, so its warhead tag sits on the gun as well as on its `heat` rounds: the
 M72, RPG-22, RPG-75, LAW 66 and LAW 80 carry `heat`, and switching `heat` off takes the launcher
 away with its spares. A row has its
@@ -353,15 +398,12 @@ signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `m_aAlsoReaches` instead, as `anti_tank` does `guided_missile`.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
-`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor`, `integral_suppressor`, `ap` and `match` start off.
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
 
 `m_aExcept` on a tag that starts off says who has its gear anyway: a side, a role, a gun, or any of
 them together. A gun can be one gun, a gun type (`pump_shotgun`) or a tag that holds gun types
 (`shotgun`), which reaches every gun of that kind, later ones included. An exception for a gun covers
-the gun, its versions, its ammunition and what fits on it. `ap` names the sniper role and `shotgun`,
-so snipers get AP magazines and every shotgun gets its AP sabot; `match` names the sniper role and
-`l8`, whose only magazine is match. A round is always called what it is, and the exception says who
-may have it: never give a round another type to get it past a tag. Written on a
+the gun, its versions, its ammunition and what fits on it. No tag has one at the moment. Written on a
 group, an exception reaches the tags inside. A tag can be switched to three states: on, off, or default, which
 is what the catalog says with its exceptions. On and off beat the exceptions wherever the switch is
 aimed: turning `ap` off for everybody takes it from the snipers too.

@@ -389,12 +389,12 @@ class RK29_KitManager
 			m_Setup.m_aItemTypes = {};
 		if (!m_Setup.m_aAliases)
 			m_Setup.m_aAliases = {};
-		if (!m_Setup.m_aMagazineSets)
-			m_Setup.m_aMagazineSets = {};
-		if (!m_Setup.m_aAmmoTypes)
-			m_Setup.m_aAmmoTypes = {};
-		if (!m_Setup.m_aAmmoLoads)
-			m_Setup.m_aAmmoLoads = {};
+		if (!m_Setup.m_aMagazineLists)
+			m_Setup.m_aMagazineLists = {};
+		if (!m_Setup.m_aMagazineGroups)
+			m_Setup.m_aMagazineGroups = {};
+		if (!m_Setup.m_aMagazines)
+			m_Setup.m_aMagazines = {};
 		if (!m_Setup.m_aAmmoRows)
 			m_Setup.m_aAmmoRows = {};
 		if (!m_Setup.m_aChoiceGroups)
@@ -458,6 +458,7 @@ class RK29_KitManager
 				c.m_aSideGuns = side.m_aGuns;
 				c.m_aSideClothes = side.m_aClothes;
 				c.m_aSideOptics = side.m_aOptics;
+				c.m_aSideMagazines = side.m_aMagazines;
 				c.m_aSideDefaultList = side.m_aDefaultList;
 				m_Setup.m_aClasses.Insert(c);
 			}
@@ -489,24 +490,32 @@ class RK29_KitManager
 			}
 		}
 
-		catalogs = LoadCatalogs(m_Setup.m_aMagSetConfigs, RK29_MagazineSetCatalog, "magazine set");
+		catalogs = LoadCatalogs(m_Setup.m_aMagazineConfigs, RK29_MagazineCatalog, "magazine");
 		foreach (Managed magRaw : catalogs)
 		{
-			RK29_MagazineSetCatalog mcat = RK29_MagazineSetCatalog.Cast(magRaw);
-			if (mcat.m_aAmmoTypes)
+			RK29_MagazineCatalog mcat = RK29_MagazineCatalog.Cast(magRaw);
+			if (mcat.m_aSharedLists)
 			{
-				foreach (RK29_AmmoType ammoType : mcat.m_aAmmoTypes)
+				foreach (RK29_MagazineList magazineList : mcat.m_aSharedLists)
 				{
-					if (ammoType)
-						m_Setup.m_aAmmoTypes.Insert(ammoType);
+					if (magazineList)
+						m_Setup.m_aMagazineLists.Insert(magazineList);
 				}
 			}
-			if (!mcat.m_aMagazineSets)
-				continue;
-			foreach (RK29_MagazineSet magSet : mcat.m_aMagazineSets)
+			if (mcat.m_aMagazineGroups)
 			{
-				if (magSet)
-					m_Setup.m_aMagazineSets.Insert(magSet);
+				foreach (RK29_MagazineGroup magazineGroup : mcat.m_aMagazineGroups)
+				{
+					if (magazineGroup)
+						m_Setup.m_aMagazineGroups.Insert(magazineGroup);
+				}
+			}
+			if (!mcat.m_aMagazines)
+				continue;
+			foreach (RK29_Magazine magazine : mcat.m_aMagazines)
+			{
+				if (magazine)
+					m_Setup.m_aMagazines.Insert(magazine);
 			}
 		}
 
@@ -514,14 +523,6 @@ class RK29_KitManager
 		foreach (Managed loadRaw : catalogs)
 		{
 			RK29_AmmoLoadCatalog lcat = RK29_AmmoLoadCatalog.Cast(loadRaw);
-			if (lcat.m_aAmmoLoads)
-			{
-				foreach (RK29_AmmoLoad load : lcat.m_aAmmoLoads)
-				{
-					if (load)
-						m_Setup.m_aAmmoLoads.Insert(load);
-				}
-			}
 			if (!lcat.m_aAmmoRows)
 				continue;
 			foreach (RK29_AmmoRow row : lcat.m_aAmmoRows)

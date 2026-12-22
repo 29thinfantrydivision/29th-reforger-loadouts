@@ -617,7 +617,7 @@ class RK29_KitResolve
 	static string LoadOf(RK29_KitComposition comp)
 	{
 		if (!comp || comp.m_sAmmoLoad == "")
-			return RK29_AmmoLoad.NORMAL;
+			return RK29_AmmoCell.NORMAL;
 		return comp.m_sAmmoLoad;
 	}
 
@@ -626,11 +626,11 @@ class RK29_KitResolve
 		string load, notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld, string factionKey,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		array<ref RK29_GunAmmo> sources = {};
-		RK29_AmmoOffer.SourcesOf(def, sources);
-		foreach (RK29_GunAmmo source : sources)
+		array<string> rows = {};
+		RK29_AmmoOffer.RowsOf(setup, cls, def, rows);
+		foreach (string row : rows)
 		{
-			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, def, source, load, factionKey);
+			RK29_AmmoOffer offer = RK29_AmmoOffer.Make(setup, cls, def, row, load);
 			if (!offer)
 				continue;
 
@@ -4228,7 +4228,8 @@ class RK29_KitResolve
 	//! muzzle and nothing else, so only a pool feeding that muzzle can stand in for it. A gun with
 	//! no magazine well at all is never cleared - the M72's rocket is not a magazine in a well
 	//! (SCR_MuzzleInMagComponent) and must not be touched; a prefab that cannot be read is NOT
-	//! taken as well-less, the guarantee holds and the clear runs. A gun whose loader takes over its
+	//! taken as well-less, the guarantee holds and the clear runs. Nor is a disposable launcher ever
+	//! cleared: the round its prefab holds is the only one it has. A gun whose loader takes over its
 	//! chamber is emptied by that loader (a zero-round order): a plain clear deletes what it loads into.
 	protected static void ClearUnfedMuzzles(notnull array<ref RK29_ResolvedGroup> groups,
 		notnull map<string, ResourceName> weaponPrefabs, notnull map<string, int> weaponSlots,
@@ -4257,6 +4258,10 @@ class RK29_KitResolve
 		foreach (string weaponId, int slot : weaponSlots)
 		{
 			if (coveredSlots.Contains(slot))
+				continue;
+
+			RK29_WeaponDef gun = setup.FindWeaponDef(weaponId);
+			if (gun && gun.IsDisposable())
 				continue;
 
 			ResourceName prefab;

@@ -1092,6 +1092,12 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool Accepts(ResourceName weapon, ResourceName round)
+	{
+		return DeriveLoadedSeat(weapon, round) != RK29_ELoadedSeat.NONE;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! MagazineWell class names a weapon prefab accepts, across all its muzzles. A prefab that
 	//! cannot be read answers empty but is NOT cached: an unreadable resource must never be
 	//! remembered as a gun with no well (PresentsNoWell reads the cache to tell the two apart).

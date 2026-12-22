@@ -47,7 +47,7 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "Id options refer to, e.g. \"m249\"", category: "29th")]
 	string m_sId;
 
-	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "What kind of gun this is. Required: guns are listed by type, then by name, with badge guns and donor guns after the rest", enums: ParamEnumArray.FromEnum(RK29_EGunType), category: "29th")]
+	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "What kind of gun this is. Required: guns are listed by type, then by name, with badge guns and donor guns after the rest. The spares for a DISPOSABLE_LAUNCHER are more of the same launcher, so it needs no magazines", enums: ParamEnumArray.FromEnum(RK29_EGunType), category: "29th")]
 	RK29_EGunType m_eType;
 
 	[Attribute(desc: "Weapon prefab. Leave empty and use m_aPerFaction when each faction fields a different weapon under this id", params: "et", category: "29th")]
@@ -65,17 +65,14 @@ class RK29_WeaponDef : RK29_GearDef
 	[Attribute(desc: "Which row of RK29_AmmoLoads.conf says how much ammunition a kit gets with this gun, e.g. rifle. EMPTY = none at all", category: "29th")]
 	string m_sAmmoRow;
 
-	[Attribute(desc: "Named magazine set this gun is fed from, an m_sId from RK29_Magazines.conf. EMPTY = found by its magazine well. A gun with no well (shotgun, launcher) must name one", category: "29th")]
-	string m_sMagazineSet;
-
-	[Attribute(uiwidget: UIWidgets.ComboBox, desc: "Magazine sizes this gun is offered, the one it starts on first. EMPTY = standard ones, or what the kit's load asks for", enums: ParamEnumArray.FromEnum(RK29_EMagSize), category: "29th")]
-	ref array<RK29_EMagSize> m_aSizes;
-
-	[Attribute(desc: "What else it is fed from beside its own magazines, e.g. the 40mm grenades of a rifle with a launcher", category: "29th")]
-	ref array<ref RK29_GunAmmo> m_aMoreAmmo;
-
 	[Attribute(desc: "Leave EMPTY for the standard loading steps (loaded-magazine picker, delete-and-spawn into the well). Set only for a gun those steps get wrong - a tube shotgun - to hand its loading to that loader class", category: "29th")]
 	ref RK29_WeaponLoader m_Loader;
+
+	//------------------------------------------------------------------------------------------------
+	bool IsDisposable()
+	{
+		return m_eType == RK29_EGunType.DISPOSABLE_LAUNCHER;
+	}
 
 	//------------------------------------------------------------------------------------------------
 	override string GearId()
@@ -135,6 +132,8 @@ class RK29_ClassSetup
 
 	ref array<ref RK29_SideClothes> m_aSideClothes;
 	ref array<string> m_aSideOptics;
+	ref array<ref RK29_SideMagazines> m_aSideMagazines;
+	ref map<string, ref array<string>> m_mMagazineGroups;
 
 	ref array<string> m_aSideDefaultList;
 
@@ -204,6 +203,9 @@ class RK29_SideSetup
 	[Attribute(desc: "Guns and garments this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first of the first type the slot takes", category: "29th")]
 	ref array<string> m_aDefaultList;
 
+	[Attribute(desc: "Magazines this side has. Every gun is offered the ones that fit it", category: "29th")]
+	ref array<ref RK29_SideMagazines> m_aMagazines;
+
 	[Attribute(desc: "This side's classes", category: "29th")]
 	ref array<ref RK29_ClassSetup> m_aClasses;
 }
@@ -227,8 +229,8 @@ class RK29_KitSetup
 	[Attribute(desc: "Item alias catalogs (Catalogs folder)", params: "conf class=RK29_ItemAliasCatalog", category: "29th")]
 	ref array<ResourceName> m_aAliasConfigs;
 
-	[Attribute(desc: "Magazine set catalogs (Catalogs folder)", params: "conf class=RK29_MagazineSetCatalog", category: "29th")]
-	ref array<ResourceName> m_aMagSetConfigs;
+	[Attribute(desc: "Magazine catalogs (Catalogs folder)", params: "conf class=RK29_MagazineCatalog", category: "29th")]
+	ref array<ResourceName> m_aMagazineConfigs;
 
 	[Attribute(desc: "Ammunition amount catalogs (Catalogs folder)", params: "conf class=RK29_AmmoLoadCatalog", category: "29th")]
 	ref array<ResourceName> m_aAmmoLoadConfigs;
@@ -282,14 +284,14 @@ class RK29_KitSetup
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAliasConfigs", category: "29th")]
 	ref array<ref RK29_ItemAlias> m_aAliases;
 
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
-	ref array<ref RK29_MagazineSet> m_aMagazineSets;
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
+	ref array<ref RK29_MagazineList> m_aMagazineLists;
 
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagSetConfigs", category: "29th")]
-	ref array<ref RK29_AmmoType> m_aAmmoTypes;
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
+	ref array<ref RK29_MagazineGroup> m_aMagazineGroups;
 
-	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAmmoLoadConfigs", category: "29th")]
-	ref array<ref RK29_AmmoLoad> m_aAmmoLoads;
+	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aMagazineConfigs", category: "29th")]
+	ref array<ref RK29_Magazine> m_aMagazines;
 
 	[Attribute(uiwidget: UIWidgets.None, desc: "RUNTIME ONLY - merged at boot from m_aAmmoLoadConfigs", category: "29th")]
 	ref array<ref RK29_AmmoRow> m_aAmmoRows;
@@ -351,7 +353,8 @@ class RK29_KitSetup
 	protected ref map<string, RK29_ItemAlias> m_mAliasIndex;
 	protected ref map<string, RK29_WeaponDef> m_mWeaponDefIndex;
 	protected ref map<string, RK29_TagDef> m_mTagDefIndex;
-	protected ref map<string, RK29_AmmoType> m_mAmmoTypeIndex;
+	protected ref map<string, RK29_MagazineGroup> m_mMagazineGroupIndex;
+	protected ref map<string, RK29_Magazine> m_mMagazineIndex;
 	protected ref RK29_FitRuleIndex m_FitRules;
 
 	//------------------------------------------------------------------------------------------------
@@ -551,36 +554,95 @@ class RK29_KitSetup
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void CollectMagazineSets(notnull array<string> wells,
-		notnull array<RK29_MagazineSet> outSets)
+	RK29_MagazineList FindMagazineList(string id)
 	{
-		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
+		foreach (RK29_MagazineList shared : m_aMagazineLists)
 		{
-			if (magSet.m_sId == "" && wells.Contains(magSet.m_sMagazineWell))
-				outSets.Insert(magSet);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_MagazineSet FindMagazineSet(string id)
-	{
-		foreach (RK29_MagazineSet magSet : m_aMagazineSets)
-		{
-			if (id != "" && magSet.m_sId == id)
-				return magSet;
+			if (shared.m_sId == id)
+				return shared;
 		}
 		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_AmmoLoad FindAmmoLoad(string id)
+	RK29_MagazineList SharedListOf(string groupId)
 	{
-		foreach (RK29_AmmoLoad load : m_aAmmoLoads)
+		foreach (RK29_MagazineList shared : m_aMagazineLists)
 		{
-			if (load.m_sId == id)
-				return load;
+			if (shared.m_aGroups && shared.m_aGroups.Contains(groupId))
+				return shared;
 		}
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SpreadMagazines(string id, notnull array<string> outGroups)
+	{
+		RK29_MagazineList shared = FindMagazineList(id);
+		if (!shared)
+			outGroups.Insert(id);
+		else if (shared.m_aGroups)
+			outGroups.InsertAll(shared.m_aGroups);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	array<string> MagazineGroupsOf(notnull RK29_ClassSetup cls, string gun)
+	{
+		if (!cls.m_mMagazineGroups)
+			cls.m_mMagazineGroups = new map<string, ref array<string>>();
+		if (cls.m_mMagazineGroups.Contains(gun))
+			return cls.m_mMagazineGroups.Get(gun);
+
+		array<string> named = {};
+		if (cls.m_aSideMagazines)
+		{
+			string role = RK29_KitTags.RoleOf(cls);
+			foreach (RK29_SideMagazines magazines : cls.m_aSideMagazines)
+			{
+				if (magazines)
+					magazines.AddFor(this, role, gun, named);
+			}
+		}
+
+		array<string> groups = {};
+		foreach (string id : named)
+		{
+			SpreadMagazines(id, groups);
+		}
+		cls.m_mMagazineGroups.Set(gun, groups);
+		return groups;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_MagazineGroup FindMagazineGroup(string id)
+	{
+		if (!m_mMagazineGroupIndex)
+		{
+			m_mMagazineGroupIndex = new map<string, RK29_MagazineGroup>();
+			foreach (RK29_MagazineGroup held : m_aMagazineGroups)
+			{
+				if (!m_mMagazineGroupIndex.Contains(held.m_sId))
+					m_mMagazineGroupIndex.Set(held.m_sId, held);
+			}
+		}
+
+		return m_mMagazineGroupIndex.Get(id);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_Magazine FindMagazine(string id)
+	{
+		if (!m_mMagazineIndex)
+		{
+			m_mMagazineIndex = new map<string, RK29_Magazine>();
+			foreach (RK29_Magazine held : m_aMagazines)
+			{
+				if (!m_mMagazineIndex.Contains(held.m_sId))
+					m_mMagazineIndex.Set(held.m_sId, held);
+			}
+		}
+
+		return m_mMagazineIndex.Get(id);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -630,22 +692,6 @@ class RK29_KitSetup
 		}
 
 		return m_mTagDefIndex.Get(id);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_AmmoType FindAmmoType(string id)
-	{
-		if (!m_mAmmoTypeIndex)
-		{
-			m_mAmmoTypeIndex = new map<string, RK29_AmmoType>();
-			foreach (RK29_AmmoType type : m_aAmmoTypes)
-			{
-				if (!m_mAmmoTypeIndex.Contains(type.m_sId))
-					m_mAmmoTypeIndex.Set(type.m_sId, type);
-			}
-		}
-
-		return m_mAmmoTypeIndex.Get(id);
 	}
 
 	//------------------------------------------------------------------------------------------------
