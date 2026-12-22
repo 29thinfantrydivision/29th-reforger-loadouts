@@ -27,6 +27,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	//! or a run of a load order (RK29_LoadOrder.RunPickId).
 	protected string m_sOpenAttachmentGroup;
 
+	//------------------------------------------------------------------------------------------------
 	override void Bind(notnull RK29_LoadoutMenu menu)
 	{
 		super.Bind(menu);

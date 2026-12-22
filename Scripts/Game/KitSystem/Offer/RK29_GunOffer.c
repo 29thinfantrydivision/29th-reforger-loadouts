@@ -33,7 +33,7 @@ class RK29_GunOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void OfferWeaponAmmo(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
+	protected static void OfferWeaponAmmo(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		array<string> rows = {};
@@ -63,7 +63,7 @@ class RK29_GunOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void OfferWeaponReferencedGroups(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
+	protected static void OfferWeaponReferencedGroups(notnull RK29_OfferContext ctx, notnull RK29_WeaponDef def,
 		array<string> slotKinds, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
 		if (!slotKinds)

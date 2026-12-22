@@ -6,7 +6,7 @@
 [BaseContainerProps(configRoot: true)]
 class GM29_GroupPresetHolder
 {
-	[Attribute(desc: "29th predefined squads to inject into every faction (HQ, Crew, Squad).")]
+	[Attribute(desc: "29th predefined squads to inject into every faction.")]
 	ref array<ref SCR_GroupRolePresetConfig> m_aGroupPresets;
 }
 

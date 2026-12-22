@@ -69,13 +69,13 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_SeatDecision DecideSeat(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
+	protected static RK29_SeatDecision DecideSeat(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
 	{
 		return DecideSeatAt(SeatFor(weapon, attachment, probe));
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_SeatDecision DecideSeatAt(InventoryStorageSlot seat)
+	protected static RK29_SeatDecision DecideSeatAt(InventoryStorageSlot seat)
 	{
 		RK29_SeatDecision decision = new RK29_SeatDecision();
 		if (!seat)
@@ -91,7 +91,7 @@ class RK29_AttachmentPass
 	//! The seat an order speaks for: the occupied one its attachment would take; for a clear, the one holding
 	//! the probe; else where the probe would go. With no probe it is the weapon's sight seat by type, which
 	//! misses a sight seated outside AttachmentOptics (RHS's AttachmentMBS): such a gun needs a group.
-	static InventoryStorageSlot SeatFor(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
+	protected static InventoryStorageSlot SeatFor(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
 	{
 		if (attachment != ResourceName.Empty)
 		{
@@ -115,7 +115,7 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static InventoryStorageSlot FindSeatFor(notnull IEntity weapon, ResourceName attachment)
+	protected static InventoryStorageSlot FindSeatFor(notnull IEntity weapon, ResourceName attachment)
 	{
 		BaseInventoryStorageComponent ignored;
 		return FindSeatFor(weapon, attachment, ignored);
@@ -126,7 +126,7 @@ class RK29_AttachmentPass
 	//! before an occupied one. `outStorage` owns that slot, which for a mounted rail is the rail's storage.
 	//! Null when the attachment declares no mount type, cannot be read or fits nowhere: fall back on the
 	//! engine's routing then, never drop the attachment.
-	static InventoryStorageSlot FindSeatFor(notnull IEntity weapon, ResourceName attachment, out BaseInventoryStorageComponent outStorage)
+	protected static InventoryStorageSlot FindSeatFor(notnull IEntity weapon, ResourceName attachment, out BaseInventoryStorageComponent outStorage)
 	{
 		outStorage = null;
 		if (attachment == ResourceName.Empty)
@@ -236,7 +236,7 @@ class RK29_AttachmentPass
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool HasAttachment(IEntity entity, ResourceName prefab)
+	protected static bool HasAttachment(IEntity entity, ResourceName prefab)
 	{
 		return SeatHolding(entity, prefab) != null;
 	}
@@ -265,7 +265,7 @@ class RK29_AttachmentPass
 
 	//------------------------------------------------------------------------------------------------
 	//! The first slot of an AttachmentOptics type, nested ones included, since a scope can sit on a mount.
-	static InventoryStorageSlot OpticsSeatByType(IEntity weapon)
+	protected static InventoryStorageSlot OpticsSeatByType(IEntity weapon)
 	{
 		return WalkOpticsSeat(weapon, 0);
 	}

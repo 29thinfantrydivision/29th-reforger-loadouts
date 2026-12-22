@@ -495,7 +495,7 @@ class RK29_LoadoutMenu
 	//! Everything again after the picks moved. The body is dressed before the tiles, which picture its guns, and
 	//! before the info band, which weighs it. It is a full dress, cargo included (about 14 ms), or the weight
 	//! would be wrong. A click that moves no pick calls BuildTiles and BuildDetail alone.
-	void RefreshAll(bool rebuildKitColumn)
+	protected void RefreshAll(bool rebuildKitColumn)
 	{
 		HideApplyError();
 

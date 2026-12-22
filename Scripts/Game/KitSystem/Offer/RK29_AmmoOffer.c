@@ -179,7 +179,7 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_ResolvedEntry LoadedOf(notnull RK29_ResolvedGroup g)
+	protected RK29_ResolvedEntry LoadedOf(notnull RK29_ResolvedGroup g)
 	{
 		RK29_ResolvedEntry named = g.FindEntry(m_sLoaded);
 		if (m_sLoaded != "" && named)
@@ -194,7 +194,7 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_ResolvedEntry ExtraOf(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry loaded)
+	protected RK29_ResolvedEntry ExtraOf(notnull RK29_ResolvedGroup g, RK29_ResolvedEntry loaded)
 	{
 		if (m_sExtra == "")
 			return null;
@@ -205,7 +205,7 @@ class RK29_AmmoOffer
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static int CostOf(notnull RK29_ResolvedEntry e)
+	protected static int CostOf(notnull RK29_ResolvedEntry e)
 	{
 		RK29_EntryItem item = RK29_EntryItem.Cast(e.m_Def);
 		if (!item)

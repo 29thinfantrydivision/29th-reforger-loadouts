@@ -665,10 +665,6 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 	//------------------------------------------------------------------------------------------------
 	protected bool WeaponWearsMagnified(notnull RK29_ResolvedGroup g)
 	{
-		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
-		if (!setup)
-			return false;
-
 		RK29_ResolvedEntry chosen = m_Edit.Answer(g);
 		if (!chosen)
 			return false;

@@ -7,7 +7,7 @@ class RK29_AttachmentBlocks
 	//! What the gun carries once applied: its own fittings, minus those a group replaces, plus the picks.
 	//! `skip` is the group about to be judged: a picked suppressor would otherwise rule out the flash hider
 	//! it replaces.
-	static array<string> EffectiveMountedTypes(notnull array<ref RK29_ResolvedGroup> groups,
+	protected static array<string> EffectiveMountedTypes(notnull array<ref RK29_ResolvedGroup> groups,
 		array<ref RK29_ChoicePick> picks, notnull RK29_KitSetup setup, string owner,
 		ResourceName weapon, RK29_ResolvedGroup skip)
 	{

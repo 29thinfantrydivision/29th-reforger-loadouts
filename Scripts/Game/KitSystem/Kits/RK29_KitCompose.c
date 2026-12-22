@@ -61,7 +61,7 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void EmitWornRow(notnull RK29_KitStruct kit, notnull RK29_WeaponAmmo ammo,
+	protected static void EmitWornRow(notnull RK29_KitStruct kit, notnull RK29_WeaponAmmo ammo,
 		notnull RK29_KitSetup setup)
 	{
 		ResourceName worn = ammo.m_sPrefab;
@@ -84,7 +84,7 @@ class RK29_KitCompose
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void EmitCarriedRow(notnull RK29_KitStruct kit, notnull RK29_WeaponAmmo ammo,
+	protected static void EmitCarriedRow(notnull RK29_KitStruct kit, notnull RK29_WeaponAmmo ammo,
 		notnull RK29_KitSetup setup)
 	{
 		ResourceName round = ammo.m_sPrefab;

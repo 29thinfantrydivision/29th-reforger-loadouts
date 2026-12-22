@@ -2,7 +2,7 @@
 //! What a click on a row means.
 enum RK29_EMenuRowKind
 {
-	CLASS_ROW,
+	KIT_ROW,
 	TILE,
 	DETAIL_ENTRY,
 	COUNT_MINUS,

@@ -123,7 +123,7 @@ class RK29_SavedPicks
 	//------------------------------------------------------------------------------------------------
 	//! What a saved kit loads as under today's config: equal to the stored wire exactly when nothing changed.
 	//! "" without a kit or setup, which must not be read as the defaults.
-	static string ExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
+	protected static string ExpandedWire(RK29_SideKit sideKit, RK29_KitSetup setup, string wire)
 	{
 		if (!sideKit || !setup)
 			return "";

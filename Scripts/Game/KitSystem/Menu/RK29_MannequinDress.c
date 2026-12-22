@@ -85,7 +85,7 @@ class RK29_MannequinDress
 		if (missing != "")
 			suffix = suffix + " | WEAPON NOT SEATED - the weight below is short by it:" + missing;
 
-		Report(subject, dressed, kit.m_mClothing.Count(), weaponsSeated, weaponsWanted, "",
+		Report(subject, dressed, kit.m_mClothing.Count(), weaponsSeated, weaponsWanted,
 			suffix, LogLevel.WARNING);
 	}
 
@@ -170,12 +170,10 @@ class RK29_MannequinDress
 
 	//------------------------------------------------------------------------------------------------
 	protected static void Report(string subject, int dressed, int dressWanted, int armed,
-		int weaponsWanted, string unresolved, string suffix = "", LogLevel level = LogLevel.NORMAL)
+		int weaponsWanted, string suffix = "", LogLevel level = LogLevel.NORMAL)
 	{
 		string report = "[RK29] " + subject + ": " + dressed.ToString() + "/" + dressWanted.ToString()
 			+ " garment(s), " + armed.ToString() + "/" + weaponsWanted.ToString() + " weapon(s)";
-		if (unresolved != "")
-			report = report + " | UNRESOLVED:" + unresolved;
 		Print(report + suffix, level);
 	}
 }

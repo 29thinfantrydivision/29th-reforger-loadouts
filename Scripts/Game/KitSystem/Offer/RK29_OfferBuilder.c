@@ -199,7 +199,7 @@ class RK29_OfferBuilder
 
 	//------------------------------------------------------------------------------------------------
 	//! Has to be stable: a loaded selector sits right after its ammo group, and both have the same place.
-	static void SortOfferByPlace(notnull array<ref RK29_ResolvedGroup> groups)
+	protected static void SortOfferByPlace(notnull array<ref RK29_ResolvedGroup> groups)
 	{
 		for (int i = 1, n = groups.Count(); i < n; i++)
 		{

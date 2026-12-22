@@ -784,13 +784,13 @@ class RK29_KitTags
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
+	protected static bool IsSide(notnull RK29_KitSetup setup, string factionKey)
 	{
 		return setup.m_Sides.Find(factionKey) != null;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsRole(notnull RK29_KitSetup setup, string role)
+	protected static bool IsRole(notnull RK29_KitSetup setup, string role)
 	{
 		foreach (RK29_SideKit sideKit : setup.m_Kits.m_aAll)
 		{

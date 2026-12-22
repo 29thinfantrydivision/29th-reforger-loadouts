@@ -44,7 +44,7 @@ class RK29_MenuKitColumn : RK29_MenuPanel
 
 			RK29_MenuRowRef stamped = new RK29_MenuRowRef();
 			stamped.m_Kit = kit;
-			Attach(row, "RowButton", RK29_EMenuRowKind.CLASS_ROW, stamped);
+			Attach(row, "RowButton", RK29_EMenuRowKind.KIT_ROW, stamped);
 		}
 	}
 

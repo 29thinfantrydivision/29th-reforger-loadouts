@@ -151,7 +151,7 @@ class RK29_WornBlocks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_ResolvedGroup WornGroupEmptiedBy(notnull array<RK29_ResolvedGroup> worn,
+	protected static RK29_ResolvedGroup WornGroupEmptiedBy(notnull array<RK29_ResolvedGroup> worn,
 		RK29_ResolvedGroup host, notnull array<string> barred)
 	{
 		if (barred.IsEmpty())

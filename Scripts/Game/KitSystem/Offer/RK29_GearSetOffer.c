@@ -103,7 +103,7 @@ class RK29_GearSetOffer
 	//------------------------------------------------------------------------------------------------
 	//! The picked variant's changes are handed this set's groups only, so they reach nothing else. The kit's
 	//! own overrides come later, in FinalisePasses, and win.
-	static void OfferGearSetGroups(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host, string setId,
+	protected static void OfferGearSetGroups(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup host, string setId,
 		notnull RK29_EntryGearSet gearSet, RK29_GearSetVariant variant,
 		notnull array<ref RK29_ResolvedGroup> outGroups)
 	{

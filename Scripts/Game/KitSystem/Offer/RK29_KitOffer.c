@@ -48,16 +48,4 @@ class RK29_KitOffer
 		}
 		return null;
 	}
-
-	//------------------------------------------------------------------------------------------------
-	static void CollectIds(notnull array<ref RK29_ResolvedGroup> groups, int from,
-		notnull array<string> outIds)
-	{
-		for (int i = from; i < groups.Count(); i++)
-		{
-			RK29_ResolvedGroup g = groups[i];
-			if (g && g.m_sId != "" && !outIds.Contains(g.m_sId))
-				outIds.Insert(g.m_sId);
-		}
-	}
 }

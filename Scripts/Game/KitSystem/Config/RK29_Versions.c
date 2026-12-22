@@ -165,7 +165,7 @@ class RK29_Versions
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static bool IsMain(notnull RK29_ResolvedEntry e)
+	protected static bool IsMain(notnull RK29_ResolvedEntry e)
 	{
 		RK29_GearDef def = e.m_Gear;
 		return def && def.m_sVersionOf == "";

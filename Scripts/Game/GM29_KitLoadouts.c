@@ -5,7 +5,7 @@
 [BaseContainerProps(configRoot: true)]
 class GM29_KitLoadoutHolder
 {
-	[Attribute(desc: "29th kits to inject. Each entry faction-tagged US or USSR.")]
+	[Attribute(desc: "29th kits to inject. Each entry names its side.")]
 	ref array<ref SCR_BasePlayerLoadout> m_aLoadouts;
 }
 

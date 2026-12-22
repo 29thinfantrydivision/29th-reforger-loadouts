@@ -18,7 +18,7 @@ class RK29_BodyStorages
 
 	//------------------------------------------------------------------------------------------------
 	//! Whether the garment's prefab put this occupant here.
-	static bool IsSlotAuthored(InventoryStorageSlot slot, IEntity occupant)
+	protected static bool IsSlotAuthored(InventoryStorageSlot slot, IEntity occupant)
 	{
 		if (!slot || !occupant)
 			return false;

@@ -528,7 +528,7 @@ class RK29_CargoPlanner
 	//! Everything but magazines: a reload takes the first one that fits, by storage priority, so a small
 	//! stack listed last (the two tracers) could claim a high-priority pouch and be loaded first. For an
 	//! unreadable prefab the folder decides.
-	static bool StacksTogether(ResourceName item)
+	protected static bool StacksTogether(ResourceName item)
 	{
 		if (!RK29_Prefabs.PrefabReadable(item))
 			return !("" + item).Contains("/Magazines/");

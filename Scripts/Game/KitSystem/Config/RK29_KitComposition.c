@@ -39,7 +39,7 @@ class RK29_KitParts
 	ref array<RK29_ETrait> m_aTraits;
 
 	//------------------------------------------------------------------------------------------------
-	void AddParts(notnull RK29_KitParts parts)
+	protected void AddParts(notnull RK29_KitParts parts)
 	{
 		if (parts.m_aWeapons)
 		{
