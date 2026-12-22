@@ -3,7 +3,7 @@
 //! or, on the Appearance tab, what the soldier is wearing. Owns the books indexing its own stamped
 //! rows; every pick it raises goes back through the menu.
 //------------------------------------------------------------------------------------------------
-class RK29_MenuTileColumn
+class RK29_MenuTileColumn : RK29_MenuPanel
 {
 	protected static const ResourceName SUMMARY_CHIP_LAYOUT = "{AB29C0FFEEB22410}UI/KitSystem/RK29_SummaryChip.layout";
 
@@ -24,20 +24,10 @@ class RK29_MenuTileColumn
 	//! ClaimedSlotOf's NO_SLOT (9999) into the sum and sorts under the gear instead of after the
 	//! guns.
 	protected static const int WEAPON_BAND_SINK = 3;
-	protected Widget m_wColKits;
 	protected Widget m_wColTiles;
 
-	// stamped-row bookkeeping, index-parallel with the widgets in each column. A tile stands for a
-	// whole group, a detail row for one entry of one - see RK29_MenuDetailPanel.PushDetailRow for
-	// the index invariant.
-	protected ref array<string> m_aTileGroup = {};
-
-	// handlers are not owned by the widgets they are added to - one array per column, so a rebuild of
-	// one column cannot free the handlers still live on another
-	protected ref array<ref RK29_LoadoutRowHandler> m_aKitHandlers = {};
-	protected ref array<ref RK29_LoadoutRowHandler> m_aTileHandlers = {};
-	protected ref array<ref RK29_LoadoutRowHandler> m_aModeHandlers = {};
-	protected ref array<ref RK29_HoverTipHandler> m_aTileTipHandlers = {};
+	//! The tabs are part of the menu's layout, so their handlers outlive a rebuild.
+	protected ref array<ref RK29_LoadoutRowHandler> m_aTabs = {};
 	protected bool m_bAppearance;
 
 	//! Worn order, not resolve order. Index-parallel: slot i is captioned by caption i.
@@ -46,9 +36,6 @@ class RK29_MenuTileColumn
 	protected static ref array<string> s_aWornCaptions = {
 		"HELMET", "JACKET", "BODY ARMOR", "VEST", "BACKPACK", "GLOVES", "TROUSERS", "BOOTS"};
 
-	//! Not a ref: the menu owns this panel, and a reference back would be an unfreeable cycle.
-	protected RK29_LoadoutMenu m_Menu;
-
 	//------------------------------------------------------------------------------------------------
 	static bool IsWornSlot(string slot)
 	{
@@ -56,60 +43,22 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Init(RK29_LoadoutMenu menu, Widget colKits, Widget colTiles)
+	void Init(notnull RK29_LoadoutMenu menu, Widget colTiles)
 	{
-		m_Menu = menu;
-		m_wColKits = colKits;
+		Bind(menu);
 		m_wColTiles = colTiles;
 
-		// bound once, unlike every other handler in this menu: the tabs are authored in the layout rather
-		// than stamped per rebuild, so they outlive the columns they switch
-		m_Menu.AttachHandler(m_Menu.Root(), "BtnModeLoadout", RK29_EMenuRowKind.MODE_TAB, 0,
-			m_aModeHandlers);
-		m_Menu.AttachHandler(m_Menu.Root(), "BtnModeAppearance", RK29_EMenuRowKind.MODE_TAB, 1,
-			m_aModeHandlers);
+		m_aTabs.Insert(Attach(m_Menu.Root(), "BtnModeLoadout", RK29_EMenuRowKind.TAB_LOADOUT));
+		m_aTabs.Insert(Attach(m_Menu.Root(), "BtnModeAppearance", RK29_EMenuRowKind.TAB_APPEARANCE));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Release()
 	{
-		m_aKitHandlers.Clear();
-		m_aTileHandlers.Clear();
-		m_aTileTipHandlers.Clear();
-		m_aModeHandlers.Clear();
-		m_aTileGroup.Clear();
+		ForgetRows();
+		m_aTabs.Clear();
 
-		m_wColKits = null;
 		m_wColTiles = null;
-	}
-
-	//============================================================================================
-	// Columns
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	void BuildKitColumn()
-	{
-		if (!m_wColKits)
-			return;
-
-		RK29_WidgetUtil.ClearChildren(m_wColKits);
-		m_aKitHandlers.Clear();
-
-		foreach (int i, RK29_Kit kit : m_Menu.Edit().Kits())
-		{
-			Widget row = GetGame().GetWorkspace().CreateWidgets(RK29_MenuRowKit.ROW_LAYOUT, m_wColKits);
-			if (!row)
-				continue;
-			RK29_MenuRowKit.TrimRowColumns(row);
-
-			RK29_WidgetUtil.SetText(row, "RowName", kit.Label());
-			m_Menu.SetPlateToggled(row, "RowButton", "RowBg", kit == m_Menu.Edit().Kit());
-
-			ImageWidget icon = ImageWidget.Cast(row.FindAnyWidget("RowIcon"));
-			if (icon)
-				RK29_KitHud.SetKitIcon(kit, icon);
-			m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.CLASS_ROW, i, m_aKitHandlers);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,9 +73,7 @@ class RK29_MenuTileColumn
 
 		m_Menu.HoverTip().HideHoverTip();
 		RK29_WidgetUtil.ClearChildren(m_wColTiles);
-		m_aTileGroup.Clear();
-		m_aTileHandlers.Clear();
-		m_aTileTipHandlers.Clear();
+		ForgetRows();
 
 		UpdateModeTabs();
 		if (m_bAppearance)
@@ -139,7 +86,7 @@ class RK29_MenuTileColumn
 		// everything else by its place in m_aSectionOrder, so a group that governs what sits under
 		// it can be named above the guns instead of being stuck below them by the stamping order
 		array<RK29_ResolvedGroup> tiles = {};
-		foreach (RK29_ResolvedGroup g : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup g : m_Edit.Groups())
 		{
 			// a gun's groups and a gear set's are edited in its panel, never on a tile of their own
 			if (!g || g.m_sOwnerWeapon != "" || g.m_sOwnerGearSet != "")
@@ -198,7 +145,7 @@ class RK29_MenuTileColumn
 
 			RK29_ResolvedGroup g = null;
 			// the whole offer, not the kit-level rest: a vest a gun brings with it owns the slot too
-			foreach (RK29_ResolvedGroup candidate : m_Menu.Edit().Groups())
+			foreach (RK29_ResolvedGroup candidate : m_Edit.Groups())
 			{
 				if (candidate && candidate.IsClothingGroup() && candidate.m_sWornSlot == slot)
 				{
@@ -222,7 +169,7 @@ class RK29_MenuTileColumn
 	protected void StampFacePaintTile()
 	{
 		RK29_ResolvedGroup g = null;
-		foreach (RK29_ResolvedGroup candidate : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup candidate : m_Edit.Groups())
 		{
 			if (candidate && candidate.IsFacePaintGroup())
 			{
@@ -236,7 +183,7 @@ class RK29_MenuTileColumn
 
 		string label = "None";
 		if (g)
-			label = m_Menu.Edit().AnswerText(g);
+			label = m_Edit.AnswerText(g);
 
 		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, label);
 		if (!row)
@@ -248,13 +195,10 @@ class RK29_MenuTileColumn
 		if (locked)
 			return;
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(g.m_sId);
-
-		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", m_Menu.Detail().OpenGroup() == g.m_sId);
+		Light(row, IsOpen(g));
 		RK29_MenuRowKit.ShowMoreHint(row, g.AnswerCount() - 1);
 
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
+		Attach(row, "RowButton", RK29_EMenuRowKind.TILE, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -265,7 +209,7 @@ class RK29_MenuTileColumn
 	{
 		// something seating on this garment is a second reason the slot opens, and so a second reason it
 		// must not wear the padlock: a kit offered one helmet still chooses what rides on it
-		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Menu.Edit().Groups(), slot);
+		bool hosts = RK29_MenuRowKit.SlotHostsAttachment(m_Edit.Groups(), slot);
 		bool opens = hosts || (g && g.WornBarred());
 
 		// no group means nothing to open, one answer means nothing to change - to a player both are the
@@ -274,8 +218,8 @@ class RK29_MenuTileColumn
 			RK29_MenuRowKit.LockFlag(!opens && (!g || g.IsFixed())));
 
 		ResourceName garment;
-		if (m_Menu.Edit().Resolved())
-			m_Menu.Edit().Resolved().m_Kit.m_mClothing.Find(slot, garment);
+		if (m_Edit.Resolved())
+			m_Edit.Resolved().m_Kit.m_mClothing.Find(slot, garment);
 
 		string label = "None";
 		if (garment != ResourceName.Empty)
@@ -305,15 +249,12 @@ class RK29_MenuTileColumn
 		// that something still seats on - that attachment, which then has no host section to open under
 		RK29_ResolvedGroup opener = g;
 		if (!opener)
-			opener = RK29_MenuRowKit.HostedAttachmentOn(m_Menu.Edit().Groups(), slot);
+			opener = RK29_MenuRowKit.HostedAttachmentOn(m_Edit.Groups(), slot);
 
 		if (!opener)
 			return;
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(opener.m_sId);
-
-		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", m_Menu.Detail().OpenGroup() == opener.m_sId);
+		Light(row, IsOpen(opener));
 
 		// "+2 more", the same door the folded tiles carry. Without it a backpack slot offering four bags
 		// looks exactly like the boots, which offer none. Counted over the garments alone: what seats on
@@ -332,15 +273,14 @@ class RK29_MenuTileColumn
 		if (!opens && opener.IsFixed())
 			return;
 
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
+		Attach(row, "RowButton", RK29_EMenuRowKind.TILE, RK29_MenuRowRef.Of(opener.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Flipping the tab changes what the column shows and nothing about the kit. The open detail
 	//! panel belongs to the tab being left, so it closes on the way through.
-	void OnModeClicked(int index)
+	protected void ShowAppearance(bool want)
 	{
-		bool want = index == 1;
 		if (want == m_bAppearance)
 			return;
 
@@ -359,8 +299,8 @@ class RK29_MenuTileColumn
 		if (!m_Menu.Root())
 			return;
 
-		m_Menu.SetPlateToggled(m_Menu.Root(), "BtnModeLoadout", "ModeLoadoutBg", !m_bAppearance);
-		m_Menu.SetPlateToggled(m_Menu.Root(), "BtnModeAppearance", "ModeAppearanceBg", m_bAppearance);
+		Light(m_Menu.Root(), !m_bAppearance, "BtnModeLoadout", "ModeLoadoutBg");
+		Light(m_Menu.Root(), m_bAppearance, "BtnModeAppearance", "ModeAppearanceBg");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -373,8 +313,8 @@ class RK29_MenuTileColumn
 		if (!setup)
 			return new map<string, int>();
 
-		RK29_WeaponClaims claims = new RK29_WeaponClaims(m_Menu.Edit().Groups(), m_Menu.Edit().Picks(), setup);
-		claims.AddBareGroups(m_Menu.Edit().Groups(), setup);
+		RK29_WeaponClaims claims = new RK29_WeaponClaims(m_Edit.Groups(), m_Edit.Picks(), setup);
+		claims.AddBareGroups(m_Edit.Groups(), setup);
 		return claims.m_mSlotOfGroup;
 	}
 
@@ -432,21 +372,17 @@ class RK29_MenuTileColumn
 	//! (SCR_InventoryMenuUI:751-753, SCR_InventorySlotUI:358). No mannequin falls back to the prefab.
 	protected void StampWeaponTile(notnull RK29_ResolvedGroup g, int slot)
 	{
-		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, RK29_MenuWords.GunNameOf(m_Menu.Edit().Answer(g)));
+		Widget row = RK29_MenuRowKit.StampTile(m_wColTiles, RK29_MenuWords.GunNameOf(m_Edit.Answer(g)));
 		if (!row)
 			return;
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(g.m_sId);
-
-		m_Menu.SetPlateToggled(row, "RowButton", "RowBg",
-			m_Menu.Detail().SelectedWeaponGroup() == g.m_sId || m_Menu.Detail().OpenGroup() == g.m_sId);
+		Light(row, m_Menu.Detail().SelectedWeaponGroup() == g.m_sId || IsOpen(g));
 
 		IEntity onBody = m_Menu.Mannequin().WeaponAt(slot);
 		if (onBody)
 			RK29_MenuRowKit.FillPreviewEntity(row, onBody);
 		else
-			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Menu.Edit().Answer(g)));
+			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Edit.Answer(g)));
 
 		// the glass lives two panels deeper; on the tile it is the one thing worth saying about a gun
 		// without opening it. Right end of the row line, opposite the spare count over the render.
@@ -456,7 +392,7 @@ class RK29_MenuTileColumn
 		StampSpareMagCount(row, slot);
 		StampEntryMarks(row, g);
 
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
+		Attach(row, "RowButton", RK29_EMenuRowKind.TILE, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -469,8 +405,8 @@ class RK29_MenuTileColumn
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
-			RK29_MenuRowKit.ShowEntryMarks(row, m_Menu.Edit().Answer(g),
-				m_Menu.HoverTip(), m_aTileTipHandlers);
+			RK29_MenuRowKit.ShowEntryMarks(row, m_Edit.Answer(g),
+				m_Menu.HoverTip(), m_aTips);
 			return;
 		}
 
@@ -486,7 +422,7 @@ class RK29_MenuTileColumn
 			if (!entryDonorOnly && entryBadge == RK29_EBadge.NONE)
 				continue;
 
-			if (m_Menu.Edit().CountOf(g, e) <= 0)
+			if (m_Edit.CountOf(g, e) <= 0)
 				continue;
 
 			if (entryDonorOnly)
@@ -497,9 +433,9 @@ class RK29_MenuTileColumn
 		}
 
 		if (donorOnly)
-			RK29_MenuRowKit.ShowDonorBar(row, m_Menu.HoverTip(), m_aTileTipHandlers);
+			RK29_MenuRowKit.ShowDonorBar(row, m_Menu.HoverTip(), m_aTips);
 
-		RK29_MenuRowKit.ShowBadge(row, badge, m_Menu.HoverTip(), m_aTileTipHandlers);
+		RK29_MenuRowKit.ShowBadge(row, badge, m_Menu.HoverTip(), m_aTips);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -622,13 +558,13 @@ class RK29_MenuTileColumn
 		Widget row;
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
 		{
-			row = RK29_MenuRowKit.StampTile(m_wColTiles, m_Menu.Edit().AnswerText(g));
+			row = RK29_MenuRowKit.StampTile(m_wColTiles, m_Edit.AnswerText(g));
 			if (!row)
 				return;
 
 			// an unpicked group hands the same empty a bare garment slot does
-			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Menu.Edit().Answer(g)));
-			RK29_MenuRowKit.FillGearSetIcon(row, m_Menu.Edit().Answer(g));
+			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Edit.Answer(g)));
+			RK29_MenuRowKit.FillGearSetIcon(row, m_Edit.Answer(g));
 		}
 		else
 		{
@@ -662,13 +598,10 @@ class RK29_MenuTileColumn
 			StampSummaryChips(row, g);
 		}
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(g.m_sId);
-
-		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", m_Menu.Detail().OpenGroup() == g.m_sId);
+		Light(row, IsOpen(g));
 		StampEntryMarks(row, g);
 
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
+		Attach(row, "RowButton", RK29_EMenuRowKind.TILE, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -678,11 +611,11 @@ class RK29_MenuTileColumn
 	protected bool TileIsEmpty(notnull RK29_ResolvedGroup g)
 	{
 		if (g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
-			return m_Menu.Edit().Answer(g) == null;
+			return m_Edit.Answer(g) == null;
 
 		foreach (RK29_ResolvedEntry e : g.m_aEntries)
 		{
-			if (e && m_Menu.Edit().CountOf(g, e) > 0)
+			if (e && m_Edit.CountOf(g, e) > 0)
 				return false;
 		}
 
@@ -703,11 +636,8 @@ class RK29_MenuTileColumn
 		if (!row)
 			return;
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(g.m_sId);
-
-		m_Menu.SetPlateToggled(row, "RowButton", "RowBg", m_Menu.Detail().OpenGroup() == g.m_sId);
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.TILE, index, m_aTileHandlers);
+		Light(row, IsOpen(g));
+		Attach(row, "RowButton", RK29_EMenuRowKind.TILE, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -749,7 +679,7 @@ class RK29_MenuTileColumn
 		// the pick set on purpose, ready for the helmet that can take it again.
 		RK29_ResolvedEntry worn;
 		if (!g.IsRefusedByHost())
-			worn = m_Menu.Edit().Issued(g);
+			worn = m_Edit.Issued(g);
 
 		Widget row;
 		if (worn)
@@ -759,7 +689,7 @@ class RK29_MenuTileColumn
 				RK29_MenuRowKit.FillPreview(row, worn.Picture());
 
 			if (row)
-				RK29_MenuRowKit.ShowEntryMarks(row, worn, m_Menu.HoverTip(), m_aTileTipHandlers);
+				RK29_MenuRowKit.ShowEntryMarks(row, worn, m_Menu.HoverTip(), m_aTips);
 
 			// no "+N more": no tile in this column carries one - the weapons do not - and it is the
 			// worn tiles on the Appearance tab that do. A tile that reads like the ones beside it is
@@ -773,11 +703,8 @@ class RK29_MenuTileColumn
 		if (!row)
 			return;
 
-		int index = m_aTileGroup.Count();
-		m_aTileGroup.Insert(g.m_sId);
-
 		// no toggled plate: this row is never the open panel, whatever the detail band is showing
-		m_Menu.AttachHandler(row, "RowButton", RK29_EMenuRowKind.GARMENT_LINK, index, m_aTileHandlers);
+		Attach(row, "RowButton", RK29_EMenuRowKind.GARMENT_LINK, RK29_MenuRowRef.Of(g.m_sId));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -787,7 +714,7 @@ class RK29_MenuTileColumn
 	protected string GarmentLinkNoteOf(notnull RK29_ResolvedGroup g)
 	{
 		if (g.IsRefusedByHost())
-			return RK29_MenuWords.HostNeedOf(m_Menu.Edit().Groups(), g);
+			return RK29_MenuWords.HostNeedOf(m_Edit.Groups(), g);
 
 		return AvailableNoteOf(g);
 	}
@@ -803,11 +730,11 @@ class RK29_MenuTileColumn
 		if (g.AnswerCount() > 1)
 			return false;
 
-		string weaponId = m_Menu.Edit().GunOf(g);
+		string weaponId = m_Edit.GunOf(g);
 		if (weaponId == "")
 			return true;
 
-		foreach (RK29_ResolvedGroup held : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup held : m_Edit.Groups())
 		{
 			if (held && held.m_sOwnerWeapon == weaponId && held.IsEditable())
 				return false;
@@ -835,11 +762,11 @@ class RK29_MenuTileColumn
 		if (g.AnswerCount() > 1)
 			return false;
 
-		RK29_ResolvedEntry chosen = m_Menu.Edit().Answer(g);
+		RK29_ResolvedEntry chosen = m_Edit.Answer(g);
 		if (!chosen)
 			return true;
 
-		foreach (RK29_ResolvedGroup held : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup held : m_Edit.Groups())
 		{
 			if (held && held.m_sOwnerGearSet == chosen.m_sId && held.IsEditable())
 				return false;
@@ -870,7 +797,7 @@ class RK29_MenuTileColumn
 			if (!e)
 				continue;
 
-			int count = m_Menu.Edit().CountOf(g, e);
+			int count = m_Edit.CountOf(g, e);
 			if (count <= 0)
 				continue;
 
@@ -897,7 +824,7 @@ class RK29_MenuTileColumn
 		if (!setup)
 			return false;
 
-		RK29_ResolvedEntry chosen = m_Menu.Edit().Answer(g);
+		RK29_ResolvedEntry chosen = m_Edit.Answer(g);
 		if (!chosen)
 			return false;
 
@@ -905,13 +832,13 @@ class RK29_MenuTileColumn
 		if (!weaponEntry)
 			return false;
 
-		foreach (RK29_ResolvedGroup point : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup point : m_Edit.Groups())
 		{
 			if (!point || !point.m_bIsOpticsPoint || point.m_sOwnerWeapon != weaponEntry.m_sWeapon)
 				continue;
 
 			// the apply's read: a pick naming a blocked glass seats the default, not that glass
-			RK29_ResolvedEntry seated = m_Menu.Edit().Issued(point);
+			RK29_ResolvedEntry seated = m_Edit.Issued(point);
 			if (seated && point.IsMagnified(seated))
 				return true;
 		}
@@ -920,45 +847,14 @@ class RK29_MenuTileColumn
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "" for an index the middle column no longer has; same shape as DetailRow and KitAt.
-	protected string TileGroupAt(int index)
+	protected void OnTileClicked(string groupId)
 	{
-		if (index < 0 || index >= m_aTileGroup.Count())
-			return "";
-
-		return m_aTileGroup[index];
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A kit change swaps the whole pick set: a pick names a group of the old kit's offer. The
-	//! old set is parked rather than thrown away, so stepping through the kits and back costs
-	//! nothing.
-	void OnKitClicked(int index)
-	{
-		array<RK29_Kit> kits = m_Menu.Edit().Kits();
-		if (!kits.IsIndexValid(index) || !m_Menu.Edit().SelectKit(kits[index]))
-			return;
-
-		m_Menu.Detail().ClearFold();
-		m_Menu.Detail().SetSelectedWeaponGroup("");
-
-		// the kit column moves too, which is the one thing a pick change never does
-		m_Menu.RefreshAll(true);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void OnTileClicked(int index)
-	{
-		string groupId = TileGroupAt(index);
-		if (groupId == "")
-			return;
-
 		// a new panel always opens folded in both senses: both folds belonged to the panel that was
 		// showing
 		m_Menu.Detail().ClearInnerFold();
 
 		// clicking a weapon moves the selection to it, which is what the panel speaks for
-		RK29_ResolvedGroup g = m_Menu.Edit().Group(groupId);
+		RK29_ResolvedGroup g = m_Edit.Group(groupId);
 		if (g && g.m_sOwnerWeapon == "" && g.IsWeaponGroup())
 			m_Menu.Detail().SetSelectedWeaponGroup(groupId);
 
@@ -977,20 +873,16 @@ class RK29_MenuTileColumn
 	//! clicks than the row it replaced and leave the player on a helmet list with nothing saying why
 	//! they were sent there.
 	//!
-	//! Not routed through OnModeClicked: that clears the fold, which would close the panel this is
+	//! Not routed through ShowAppearance: that clears the fold, which would close the panel this is
 	//! opening, and rebuilds both columns on the way. The tab is flipped here and the one rebuild
 	//! below stamps the lit tab itself - see UpdateModeTabs.
-	void OnGarmentLinkClicked(int index)
+	protected void OnGarmentLinkClicked(string groupId)
 	{
-		string groupId = TileGroupAt(index);
-		if (groupId == "")
-			return;
-
-		RK29_ResolvedGroup g = m_Menu.Edit().Group(groupId);
+		RK29_ResolvedGroup g = m_Edit.Group(groupId);
 		if (!g || !g.IsGarmentAttachmentGroup())
 			return;
 
-		// the fold belongs to the tab being left, exactly as OnModeClicked reads it. What the tile
+		// the fold belongs to the tab being left, exactly as ShowAppearance reads it. What the tile
 		// column is highlighting does not: leaving it alone is what brings the player back to the
 		// weapon they had selected.
 		m_bAppearance = true;
@@ -1027,12 +919,31 @@ class RK29_MenuTileColumn
 		if (slot == "")
 			return null;
 
-		foreach (RK29_ResolvedGroup candidate : m_Menu.Edit().Groups())
+		foreach (RK29_ResolvedGroup candidate : m_Edit.Groups())
 		{
 			if (candidate && candidate.IsClothingGroup() && candidate.m_sWornSlot == slot)
 				return candidate;
 		}
 
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool IsOpen(notnull RK29_ResolvedGroup g)
+	{
+		return m_Menu.Detail().OpenGroup() == g.m_sId;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override protected void OnRowClicked(RK29_EMenuRowKind kind, RK29_MenuRowRef stamped, int button)
+	{
+		if (kind == RK29_EMenuRowKind.TAB_LOADOUT)
+			ShowAppearance(false);
+		else if (kind == RK29_EMenuRowKind.TAB_APPEARANCE)
+			ShowAppearance(true);
+		else if (stamped && kind == RK29_EMenuRowKind.GARMENT_LINK)
+			OnGarmentLinkClicked(stamped.m_sGroup);
+		else if (stamped)
+			OnTileClicked(stamped.m_sGroup);
 	}
 }

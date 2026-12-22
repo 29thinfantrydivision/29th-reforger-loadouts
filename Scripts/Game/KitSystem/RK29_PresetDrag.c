@@ -12,7 +12,7 @@
 //! row: only a drop that reordered the list eats the click, so a press that drifted past the
 //! threshold and came back still counts as the click it looks like. Eating it on any begun drag
 //! made presses nobody meant as a drag do nothing. See TookClick and Drop's answer, and the
-//! PRESET_ROW branch of RK29_LoadoutMenu.OnRowClicked that asks.
+//! row click in RK29_MenuSavedKits that asks.
 //!
 //! The threshold guards the other direction - "I tried to load it and it moved" - and is in PHYSICAL
 //! pixels, which a high-DPI screen spends faster than the number suggests.
@@ -42,8 +42,8 @@ class RK29_PresetDrag
 	//! now" statement the steppers make, so the list says which row is in the air.
 	protected static const float DRAG_SOURCE_DIM = 0.35;
 
-	//! Not a ref: the menu owns this, and a reference back would be an unfreeable cycle.
-	protected RK29_LoadoutMenu m_Menu;
+	//! Not a ref: it owns this.
+	protected RK29_MenuSavedKits m_Owner;
 
 	protected Widget m_wLayer;
 	protected Widget m_wFrame;
@@ -81,9 +81,9 @@ class RK29_PresetDrag
 	protected bool m_bTookClick;
 
 	//------------------------------------------------------------------------------------------------
-	void Init(notnull RK29_LoadoutMenu menu, Widget root)
+	void Init(notnull RK29_MenuSavedKits owner, Widget root)
 	{
-		m_Menu = menu;
+		m_Owner = owner;
 		if (!root)
 			return;
 
@@ -115,7 +115,7 @@ class RK29_PresetDrag
 		m_wGhost = null;
 		m_wLayer = null;
 		m_wFrame = null;
-		m_Menu = null;
+		m_Owner = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -238,7 +238,7 @@ class RK29_PresetDrag
 	//! pump is the only thing still running at that point.
 	protected void DragFrame()
 	{
-		if (!m_Menu || m_Menu.IsTornDown() || (!m_bArmed && !m_bDragging))
+		if (!m_Owner || m_Owner.IsTornDown() || (!m_bArmed && !m_bDragging))
 		{
 			Cancel();
 			StopPump();
@@ -260,7 +260,7 @@ class RK29_PresetDrag
 
 		// the rows under the ghost still answer the cursor, and a tip opening beneath a row in the
 		// air is the one thing on screen that is not about the drag
-		m_Menu.HoverTip().HideHoverTip();
+		m_Owner.HideTip();
 
 		PlaceGhost(cursorX, cursorY);
 		m_iInsert = InsertPointAt(cursorY);
@@ -280,7 +280,9 @@ class RK29_PresetDrag
 		if (m_wGhostName)
 			m_wGhostName.SetText(m_sPreset);
 
-		m_wSource = m_Menu.Info().PresetAnchor(m_iFrom);
+		array<Widget> anchors = m_Owner.Anchors();
+		if (anchors.IsIndexValid(m_iFrom))
+			m_wSource = anchors[m_iFrom];
 		if (m_wSource)
 		{
 			float rowW, rowH;
@@ -343,7 +345,7 @@ class RK29_PresetDrag
 	//! which moves the rows but not their order.
 	protected int InsertPointAt(float cursorY)
 	{
-		array<Widget> anchors = m_Menu.Info().PresetAnchors();
+		array<Widget> anchors = m_Owner.Anchors();
 		if (!anchors)
 			return m_iFrom;
 
@@ -368,7 +370,7 @@ class RK29_PresetDrag
 	//! or at the bottom edge of the last row, for the gap that has no row after it.
 	protected void PlaceLine(int insert)
 	{
-		array<Widget> anchors = m_Menu.Info().PresetAnchors();
+		array<Widget> anchors = m_Owner.Anchors();
 		if (!anchors || anchors.IsEmpty())
 			return;
 
@@ -411,10 +413,10 @@ class RK29_PresetDrag
 		if (to > from)
 			to--;
 
-		if (to == from || !m_Menu)
+		if (to == from || !m_Owner)
 			return false;
 
-		m_Menu.Info().OnPresetDropped(preset, to);
+		m_Owner.OnDropped(preset, to);
 		return true;
 	}
 }

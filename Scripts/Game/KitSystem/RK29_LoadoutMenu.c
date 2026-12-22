@@ -61,18 +61,8 @@ class RK29_LoadoutMenu
 	//! and after it has gone; each is handed the root on open and torn down on close.
 	protected ref RK29_HoverTip m_HoverTip = new RK29_HoverTip();
 	protected ref RK29_MannequinView m_Mannequin = new RK29_MannequinView();
-	protected ref RK29_PresetMenu m_PresetMenu = new RK29_PresetMenu();
-	protected ref RK29_PresetDrag m_PresetDrag = new RK29_PresetDrag();
 
-	//! Which mouse button pressed the row whose click is now being dispatched, noted an instant
-	//! earlier by that row's own handler. The click event cannot answer it: the component takes
-	//! the button and drops it, and m_OnClicked carries no trace. Read and cleared together, so
-	//! the note can never outlive its own click.
-	protected int m_iMouseButton;
-
-	//! One class per column: each owns that column's widgets, the handlers and books indexing its
-	//! stamped rows, and the clicks those rows raise. Built here for the same reason the two above
-	//! are - every call into them is safe before the dialog exists and after it has gone.
+	protected ref RK29_MenuKitColumn m_Kits = new RK29_MenuKitColumn();
 	protected ref RK29_MenuTileColumn m_Tiles = new RK29_MenuTileColumn();
 	protected ref RK29_MenuDetailPanel m_Detail = new RK29_MenuDetailPanel();
 	protected ref RK29_MenuInfoBand m_Info = new RK29_MenuInfoBand();
@@ -388,7 +378,8 @@ class RK29_LoadoutMenu
 		Widget detailTitleBand = RK29_WidgetUtil.Require(m_wRoot, "DetailTitleSize");
 		m_wApplyError = RK29_WidgetUtil.Require(m_wRoot, "ApplyError");
 
-		m_Tiles.Init(this, colKits, colTiles);
+		m_Kits.Init(this, colKits);
+		m_Tiles.Init(this, colTiles);
 		m_Detail.Init(this, colDetail, detailScroll, detailTitle, detailTitleBand);
 		m_Info.Init(this, colInfo);
 
@@ -396,8 +387,6 @@ class RK29_LoadoutMenu
 		// back
 		m_HoverTip.Bind(m_wRoot);
 		m_Mannequin.Init(m_wRoot);
-		m_PresetMenu.Init(this, m_wRoot);
-		m_PresetDrag.Init(this, m_wRoot);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -463,13 +452,9 @@ class RK29_LoadoutMenu
 		// dropped before the root it was found through - a stale owner would outlive the row it names
 		m_HoverTip.Teardown();
 
-		// and the modal given back, and the drag pump taken off the queue, before the workspace or
-		// the call queue is left holding a widget about to be freed
-		m_PresetMenu.Teardown();
-		m_PresetDrag.Teardown();
-
 		// each column's own handlers, books and widget handles, the queued call one of them owns
 		// included
+		m_Kits.Release();
 		m_Tiles.Release();
 		m_Detail.Release();
 		m_Info.Release();
@@ -570,18 +555,6 @@ class RK29_LoadoutMenu
 	}
 
 	//------------------------------------------------------------------------------------------------
-	RK29_PresetMenu PresetMenu()
-	{
-		return m_PresetMenu;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	RK29_PresetDrag PresetDrag()
-	{
-		return m_PresetDrag;
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! The whole rebuild, in the one order all three flows that move the offer need. The order is
 	//! load-bearing: the tiles picture the body's guns and the weight row weighs the body itself, so
 	//! the body must carry the new kit before either is stamped. one resolve feeds all three, and the
@@ -611,7 +584,7 @@ class RK29_LoadoutMenu
 		DressMannequin();
 
 		if (rebuildKitColumn)
-			m_Tiles.BuildKitColumn();
+			m_Kits.Build();
 
 		m_Tiles.BuildTiles();
 		m_Detail.BuildDetail();
@@ -624,6 +597,20 @@ class RK29_LoadoutMenu
 		RefreshAll(false);
 	}
 
+	//------------------------------------------------------------------------------------------------
+	void OnKitChanged()
+	{
+		m_Detail.ClearFold();
+		m_Detail.SetSelectedWeaponGroup("");
+		RefreshAll(true);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Next frame, for a count typed into a box: the rebuild frees the box.
+	void QueuePickChanged()
+	{
+		GetGame().GetCallqueue().CallLater(AfterPickChangedDeferred, 0, false);
+	}
 	//------------------------------------------------------------------------------------------------
 	//! Before the tiles, which picture the guns on this body, and the info band, which weighs it. A body
 	//! that could not be dressed is taken away, not left in the last kit.
@@ -639,290 +626,6 @@ class RK29_LoadoutMenu
 
 		m_Mannequin.DressLoaded(kit.m_SideKit.m_Side.m_sBodyPrefab, resolved, "mannequin '" + kit.m_sName + "'");
 	}
-	//------------------------------------------------------------------------------------------------
-	//! Gives one widget of a stamped row the identity a click carries back: which kind of row and
-	//! which row of that kind. A layout with no such button is named in the log and left unwired -
-	//! the row root carries no button component, so a fallback would make the kind un-clickable.
-	//! The click arrives through the layout's SCR_ModularButtonComponent: the handler is parked as
-	//! its user data and m_OnClicked calls back, which buys the hover tint, focus ring and sounds.
-	//! That branch returns without AddHandler, so the handler's own OnChange never fires on such a
-	//! widget: the two edit boxes depend on carrying no modular button component.
-	void AttachHandler(notnull Widget row, string buttonName,
-		RK29_EMenuRowKind kind, int index, notnull array<ref RK29_LoadoutRowHandler> store)
-	{
-		Widget button = row.FindAnyWidget(buttonName);
-		if (!button)
-		{
-			Print(string.Format("[RK29] loadout menu: row layout has no '%1' widget - row kind %2"
-				+ " is not clickable", buttonName, kind), LogLevel.WARNING);
-			return;
-		}
-
-		RK29_LoadoutRowHandler handler = new RK29_LoadoutRowHandler();
-		handler.m_Menu = this;
-		handler.m_eKind = kind;
-		handler.m_iIndex = index;
-		store.Insert(handler);
-
-		SCR_ModularButtonComponent comp = SCR_ModularButtonComponent.FindComponent(button);
-		if (comp)
-		{
-			comp.SetData(handler);
-			comp.m_OnClicked.Insert(OnModularButtonClicked);
-			return;
-		}
-
-		button.AddHandler(handler);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The row identity is read straight back off the component's user data - the handler
-	//! AttachHandler parked there - so one callback serves every button in the menu.
-	protected void OnModularButtonClicked(SCR_ModularButtonComponent comp)
-	{
-		if (!comp)
-			return;
-
-		RK29_LoadoutRowHandler handler = RK29_LoadoutRowHandler.Cast(comp.GetData());
-		if (!handler)
-			return;
-
-		// the button comes from the press a moment earlier, which is the only event that carries it -
-		// see RK29_LoadoutRowHandler.OnMouseButtonDown. A row with no mouse-aware handler, and a row
-		// "clicked" by Enter or a gamepad, both leave the note at LEFT.
-		OnRowClicked(handler.m_eKind, handler.m_iIndex, TakeMouseButton());
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! AttachHandler for the rows that have to know which mouse button pressed them, or that are
-	//! drag handles. The click still arrives the ordinary way, through the component's m_OnClicked
-	//! - that path is the one this menu has always used and the only one that is reliable, because
-	//! the component moves focus inside its own OnClick and a handler added after it does not get
-	//! that event at all on the press that moves focus. The handler is ADDED as well, purely for
-	//! the mouse-down and mouse-up the component does not forward; the button is read off the
-	//! press and consumed by the click that follows.
-	void AttachClickHandler(notnull Widget row, string buttonName,
-		RK29_EMenuRowKind kind, int index, notnull array<ref RK29_LoadoutRowHandler> store)
-	{
-		Widget button = row.FindAnyWidget(buttonName);
-		if (!button)
-		{
-			Print(string.Format("[RK29] loadout menu: row layout has no '%1' widget - row kind %2"
-				+ " is not clickable", buttonName, kind), LogLevel.WARNING);
-			return;
-		}
-
-		RK29_LoadoutRowHandler handler = new RK29_LoadoutRowHandler();
-		handler.m_Menu = this;
-		handler.m_eKind = kind;
-		handler.m_iIndex = index;
-		handler.m_bMouseAware = true;
-		store.Insert(handler);
-
-		button.AddHandler(handler);
-
-		SCR_ModularButtonComponent comp = SCR_ModularButtonComponent.FindComponent(button);
-		if (!comp)
-		{
-			Print(string.Format("[RK29] loadout menu: '%1' carries no modular button - row kind %2"
-				+ " is not clickable", buttonName, kind), LogLevel.WARNING);
-			return;
-		}
-
-		comp.SetData(handler);
-		comp.m_OnClicked.Insert(OnModularButtonClicked);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! Lights or unlights the amber plate that says a row is the picked one. The toggle is set on the
-	//! row's modular button rather than on the plate: the button's SCR_ButtonEffectVisibility shows
-	//! it, and the button then knows it is picked, which its color effect needs. plateName is still
-	//! load-bearing: a button effect only finds widgets under its own button, and a preset row's
-	//! RowBg sits outside RowButton so the highlight spans the delete glyph. The plate names in use:
-	//! RowBg on Row, TileRow and PresetRow rows, LoadedBg on a CountRow, and the two mode-tab plates
-	//! on the menu layout's own root.
-	void SetPlateToggled(notnull Widget row, string buttonName, string plateName,
-		bool toggled)
-	{
-		Widget button = row.FindAnyWidget(buttonName);
-		if (!button)
-			button = row;
-
-		SCR_ModularButtonComponent comp = SCR_ModularButtonComponent.FindComponent(button);
-		if (comp && RK29_MenuRowKit.ButtonOwnsPlate(comp))
-		{
-			comp.SetToggled(toggled, false, true);
-			// a button authored non-toggleable ignores SetToggled outright; the plate is then painted
-			// by hand below rather than left dark for good
-			if (comp.GetToggled() == toggled)
-				return;
-		}
-
-		Widget plate = row.FindAnyWidget(plateName);
-		if (plate)
-			plate.SetVisible(toggled);
-	}
-
-	//============================================================================================
-	// Input
-	//============================================================================================
-	//------------------------------------------------------------------------------------------------
-	//! Every row kind but the two edit boxes: COUNT_EDIT and PRESET_SAVE_EDIT are dispatched from
-	//! RK29_LoadoutRowHandler.OnChange, on commit only, and never arrive here. Only the saved-kit
-	//! rows read the button; every other kind is reached through a path that cannot say which it
-	//! was and always states the left one.
-	void OnRowClicked(RK29_EMenuRowKind kind, int index, int button)
-	{
-		if (kind == RK29_EMenuRowKind.MODE_TAB)
-		{
-			m_Tiles.OnModeClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.CLASS_ROW)
-		{
-			m_Tiles.OnKitClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.TILE)
-		{
-			m_Tiles.OnTileClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.GARMENT_LINK)
-		{
-			m_Tiles.OnGarmentLinkClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.DETAIL_ENTRY)
-		{
-			m_Detail.OnDetailClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.COUNT_MINUS)
-		{
-			m_Detail.OnCountStep(index, -1);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.COUNT_PLUS)
-		{
-			m_Detail.OnCountStep(index, 1);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.HOST_FOLD)
-		{
-			m_Detail.ToggleHostList();
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.LOADED_TOGGLE)
-		{
-			m_Detail.OnLoadedToggle(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.ATTACHMENT_FOLD)
-		{
-			m_Detail.OnAttachmentGroupClicked(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.LOAD_ORDER_SWITCH)
-		{
-			m_Detail.OnLoadOrderSwitch(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.RUN_ADD)
-		{
-			m_Detail.OnRunAdd(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.RUN_REMOVE)
-		{
-			m_Detail.OnRunRemove(index);
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_STANDARD)
-		{
-			// a right-click on a saved kit row opens its menu rather than loading it, and Standard
-			// has no menu - so here the right button says nothing at all, which is the point: it
-			// must not be the one press that silently throws the session's picks away
-			if (button != MouseState.RIGHT)
-				m_Info.OnPresetStandardClicked();
-
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_ROW)
-		{
-			// the release that ended a drag raises this click too, and loading the row that was just
-			// moved is not what the hand that moved it asked for. Only the left button asks: a drag
-			// that moved a row ends on a DIFFERENT row than it began on, so no click is raised at
-			// all and the flag is still standing when the next press arrives - and only a left press
-			// clears it. Consuming it here for a right-click swallowed the menu instead.
-			if (button == MouseState.LEFT && m_PresetDrag.TookClick())
-				return;
-
-			if (button == MouseState.RIGHT)
-				m_Info.OpenPresetMenu(index);
-			else
-				m_Info.OnPresetClicked(index);
-
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_MENU_OVERWRITE)
-		{
-			m_Info.OnPresetMenuOverwrite();
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_MENU_DELETE)
-		{
-			m_Info.OnPresetMenuDelete();
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_SAVE)
-		{
-			m_Info.OnPresetMenuSaveQuickBar();
-			return;
-		}
-		if (kind == RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_CLEAR)
-			m_Info.OnPresetMenuClearQuickBar();
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A button going down under the cursor. Only a saved-kit row is listening: the row is a drag
-	//! handle, and holding it is told from clicking it by how far the cursor travels before the
-	//! release - see RK29_PresetDrag. The right button is not a handle, or a press meant for the
-	//! row's menu would arm a reorder.
-	void NoteMouseButton(int button)
-	{
-		m_iMouseButton = button;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The noted button, forgotten as it is read: a row clicked with no press behind it - Enter, a
-	//! gamepad - must not inherit the last mouse press's button.
-	protected int TakeMouseButton()
-	{
-		int button = m_iMouseButton;
-		m_iMouseButton = MouseState.LEFT;
-		return button;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	void OnRowPressed(RK29_EMenuRowKind kind, int index, int button)
-	{
-		if (kind != RK29_EMenuRowKind.PRESET_ROW || button != MouseState.LEFT)
-			return;
-
-		m_PresetDrag.Press(index, m_Info.PresetNameAt(index));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The release, which ends a drag wherever the cursor has got to. A press that never became one
-	//! is left alone here and answered by the click.
-	void OnRowReleased(RK29_EMenuRowKind kind, int index, int button)
-	{
-		if (kind != RK29_EMenuRowKind.PRESET_ROW || button != MouseState.LEFT)
-			return;
-
-		m_PresetDrag.Release();
-	}
 
 	//------------------------------------------------------------------------------------------------
 	//! ESC while something is open goes back one step instead of closing: the detail band returns to
@@ -932,12 +635,8 @@ class RK29_LoadoutMenu
 	//! RK29_LoadoutDialog. No pick moves and no offer is re-resolved.
 	bool RetreatFromDetail()
 	{
-		// The innermost thing open goes first: a saved kit's context menu sits over the band and is
-		// not a step through the menu, so it must not cost the player their open group as well.
-		// TookBack is the other half of that - while the menu is modal it answers the press through
-		// its own listener, and without asking here this same press would go on to fold the detail
-		// panel or close the dialog behind it.
-		if (m_PresetMenu.Close() || m_PresetMenu.TookBack())
+		// a saved kit's menu lies over the band and must not cost the open panel as well
+		if (m_Info.SavedKits().TookBack())
 			return true;
 
 		if (m_Detail.OpenGroup() == "")
@@ -950,11 +649,7 @@ class RK29_LoadoutMenu
 		return true;
 	}
 
-	//------------------------------------------------------------------------------------------------
-	//! AfterPickChanged from the call queue, for the two edit boxes whose commit event must not
-	//! rebuild the column it lives in from inside itself. A menu torn down meanwhile rebuilds
-	//! nothing.
-	void AfterPickChangedDeferred()
+	protected void AfterPickChangedDeferred()
 	{
 		if (m_bTornDown)
 			return;
@@ -1112,7 +807,7 @@ class RK29_LoadoutMenu
 			return;
 
 		string wire = m_Edit.Wire();
-		RK29_QuickBarRestore.NoteIntent(kit.m_sName, m_Info.ChosenPresetName(wire));
+		RK29_QuickBarRestore.NoteIntent(kit.m_sName, m_Info.SavedKits().ChosenName(wire));
 		pc.RK29_RequestKit(kit.m_sName, wire);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: applying '%1' picks='%2'",
 			kit.m_sName, wire));

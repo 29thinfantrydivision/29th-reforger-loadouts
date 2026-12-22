@@ -10,30 +10,25 @@ enum RK29_EMenuRowKind
 	DETAIL_ENTRY,
 	COUNT_MINUS,
 	COUNT_PLUS,
-	//! a panel's own host tile - the gun on a weapon panel, the garment on a garment panel - which
-	//! unfolds that group's entries in place. One kind for both: what hangs off the host differs,
-	//! the fold does not
+
+	//! The gun on a weapon panel, the garment on a garment panel: unfolds that group's entries.
 	HOST_FOLD,
-	//! a count row's in-gun toggle - seats that row's magazine in the weapon
+
+	//! Seats this row's magazine in the gun.
 	LOADED_TOGGLE,
-	//! the typed count, routed on commit only
-	COUNT_EDIT,
 	ATTACHMENT_FOLD,
-	//! the SAVED KITS Standard row - the authored defaults, this menu's only reset, and no preset
 	PRESET_STANDARD,
-	//! a saved kit. Left-click loads it, right-click opens its overwrite/delete menu, and holding
-	//! it drags it up or down the list - which is why it is attached by AttachClickHandler.
+
+	//! Left click loads it, right click opens its menu, a hold drags it.
 	PRESET_ROW,
-	//! the items of that menu - none carries an index, the open menu holds the preset name
 	PRESET_MENU_OVERWRITE,
 	PRESET_MENU_DELETE,
 	PRESET_MENU_QUICKBAR_SAVE,
 	PRESET_MENU_QUICKBAR_CLEAR,
-	//! the typed preset name, routed on commit only
-	PRESET_SAVE_EDIT,
-	MODE_TAB,
-	//! a garment attachment's row in the tile column - navigates to the garment it seats on rather
-	//! than opening anything itself. Shares TILE's book, so its index addresses m_aTileGroup
+	TAB_LOADOUT,
+	TAB_APPEARANCE,
+
+	//! A garment attachment in the tile column: goes to the garment it seats on.
 	GARMENT_LINK,
 	LOAD_ORDER_SWITCH,
 	RUN_ADD,
@@ -54,21 +49,6 @@ enum RK29_EHeaderFlags
 	//! padlock: the whole group or gun offers nothing adjustable. The per-row padlocks inside a
 	//! detail pane are a different statement about a different thing - see ShowPinnedLock.
 	LOCK = 2
-}
-
-//------------------------------------------------------------------------------------------------
-//! Which group, and which entry of it, one stamped detail row stands for - one per row in stamp
-//! order, so a handler's index addresses the pair.
-class RK29_MenuRowRef
-{
-	string m_sGroup;
-
-	//! "" for a row that names no entry of its own: the None row, and the two folded tiles.
-	string m_sEntry;
-
-	int m_iRun = -1;
-
-	bool m_bVersions;
 }
 
 //------------------------------------------------------------------------------------------------

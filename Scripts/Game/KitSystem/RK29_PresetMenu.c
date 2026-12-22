@@ -49,8 +49,8 @@ class RK29_PresetMenu
 	//! flag means a press that never reaches it expires instead of swallowing the NEXT one.
 	protected static const float BACK_GRACE_MS = 100.0;
 
-	//! Not a ref: the menu owns this panel, and a reference back would be an unfreeable cycle.
-	protected RK29_LoadoutMenu m_Menu;
+	//! Not a ref: it owns this.
+	protected RK29_MenuSavedKits m_Owner;
 
 	//! The full-screen frame the panel is positioned inside, and the panel itself; both null outside
 	//! the menu's open window, which is what makes every call here safe.
@@ -87,9 +87,9 @@ class RK29_PresetMenu
 	//------------------------------------------------------------------------------------------------
 	//! Wired once per opening of the dialog, against a fresh widget tree. A layout missing the panel
 	//! leaves every call below a no-op rather than warning once per row.
-	void Init(notnull RK29_LoadoutMenu menu, Widget root)
+	void Init(notnull RK29_MenuSavedKits owner, Widget root)
 	{
-		m_Menu = menu;
+		m_Owner = owner;
 		if (!root)
 			return;
 
@@ -109,14 +109,10 @@ class RK29_PresetMenu
 		m_Modal.m_Menu = this;
 		m_wPanel.AddHandler(m_Modal);
 
-		menu.AttachHandler(m_wPanel, MENU_OVERWRITE, RK29_EMenuRowKind.PRESET_MENU_OVERWRITE, 0,
-			m_aHandlers);
-		menu.AttachHandler(m_wPanel, MENU_DELETE, RK29_EMenuRowKind.PRESET_MENU_DELETE, 0,
-			m_aHandlers);
-		menu.AttachHandler(m_wPanel, MENU_QUICKBAR, RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_SAVE, 0,
-			m_aHandlers);
-		menu.AttachHandler(m_wPanel, MENU_QUICKBAR_CLEAR, RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_CLEAR,
-			0, m_aHandlers);
+		m_aHandlers.Insert(owner.Attach(m_wPanel, MENU_OVERWRITE, RK29_EMenuRowKind.PRESET_MENU_OVERWRITE));
+		m_aHandlers.Insert(owner.Attach(m_wPanel, MENU_DELETE, RK29_EMenuRowKind.PRESET_MENU_DELETE));
+		m_aHandlers.Insert(owner.Attach(m_wPanel, MENU_QUICKBAR, RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_SAVE));
+		m_aHandlers.Insert(owner.Attach(m_wPanel, MENU_QUICKBAR_CLEAR, RK29_EMenuRowKind.PRESET_MENU_QUICKBAR_CLEAR));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -131,7 +127,7 @@ class RK29_PresetMenu
 		m_wPanel = null;
 		m_wLayer = null;
 		m_wFrame = null;
-		m_Menu = null;
+		m_Owner = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -152,8 +148,8 @@ class RK29_PresetMenu
 			return;
 
 		// the tip belongs to the row the menu is about to cover
-		if (m_Menu)
-			m_Menu.HoverTip().HideHoverTip();
+		if (m_Owner)
+			m_Owner.HideTip();
 
 		m_sPreset = preset;
 		m_bOpen = true;
@@ -253,8 +249,8 @@ class RK29_PresetMenu
 		if (m_wLayer)
 			m_wLayer.SetVisible(false);
 
-		if (m_Menu && !m_Menu.IsTornDown())
-			m_Menu.Info().OnPresetMenuClosed();
+		if (m_Owner)
+			m_Owner.OnRowMenuClosed();
 
 		return true;
 	}
@@ -290,14 +286,13 @@ class RK29_PresetMenu
 		return fresh;
 	}
 
-	//------------------------------------------------------------------------------------------------
-	//! The preset the open menu stands for, "" when nothing is open. Both items read this before
-	//! they Close, which clears it.
-	string Target()
+	//! The saved kit the open menu was for, and closes it.
+	string Take()
 	{
-		return m_sPreset;
+		string preset = m_sPreset;
+		Close();
+		return preset;
 	}
-
 	//------------------------------------------------------------------------------------------------
 	//! Positioned in the layer's own space (DPIUnscaled, because FrameSlot works in layout units),
 	//! the same move the hover tip makes. Right-aligned with the anchor and hanging below it, so the
