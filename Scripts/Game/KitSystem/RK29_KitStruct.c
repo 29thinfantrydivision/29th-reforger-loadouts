@@ -56,8 +56,6 @@ class RK29_KitStruct
 	//! containers die with their resource even behind a held ref Resource.
 	ref SCR_UIInfo m_UIInfo;
 
-	bool m_bHolidayGear;
-
 	//------------------------------------------------------------------------------------------------
 	RK29_KitStruct DeepCopy()
 	{
@@ -67,7 +65,6 @@ class RK29_KitStruct
 		c.m_UIInfo        = m_UIInfo;
 		c.m_sPrimaryWeapon = m_sPrimaryWeapon;
 		c.m_eFacePaint    = m_eFacePaint;
-		c.m_bHolidayGear = m_bHolidayGear;
 
 		foreach (string slot, ResourceName res : m_mClothing)
 			c.m_mClothing.Set(slot, res);

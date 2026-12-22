@@ -146,9 +146,6 @@ class RK29_KitComposition : RK29_KitParts
 	[Attribute(desc: "What this kit does NOT take from its side's roster file: the name of one of the side's overrides. Written on a role it holds for that role on every side; a faction kit appends with '+'", category: "29th")]
 	ref array<string> m_aSideOptOuts;
 
-	[Attribute("0", desc: "Holiday easter egg: during a holiday window (UTC, by the server's clock) the server dresses the body in that holiday's garment, replacing whatever the kit wears in that slot - the windows and garments are the table in RK29_HolidayGear. Never offered in the picker or shown in the preview; skipped silently if the garment's mod is not loaded", category: "29th")]
-	bool m_bHolidayGear;
-
 	ref array<ref RK29_SlotGuns> m_aSlotGuns;
 
 	ref array<ref RK29_SlotClothes> m_aSlotClothes;

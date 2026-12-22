@@ -43,7 +43,7 @@ USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs i
 `Character_RHS_USAF_Base.et`, `Character_RHS_AFRF_Base.et` and `Character_RHS_ION_base.et`. No other body prefab here
 inherits from a mod — the US, USSR and FIA bases are vanilla. 29th Arsenal is one because it
 owns the 29th weapon, magazine and optic prefabs the kits hand out, the M5 medic pack, the CBA
-vest, the emplacement kits, the Christmas lights, the overrides of other mods' weapons and gear
+vest, the emplacement kits, the overrides of other mods' weapons and gear
 (M240, SVD, M72, M79, PRC-349, ACOG) and the M1 Garand anim graph; the kits name them by GUID.
 The parade gear, the vest and pack fit-outs, the medical kit and barmine size overrides, and the
 radios and relay antennas that keep each side on its own net live here instead. 29th Game Master is one because it owns the

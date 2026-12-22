@@ -83,7 +83,6 @@ class RK29_KitCompose
 			kit.m_UIInfo = comp.m_UIInfo;
 
 		AddTraits(comp, kit);
-		kit.m_bHolidayGear = comp.m_bHolidayGear;
 
 		// Nothing else is seeded from the body: gear comes from the choice groups at resolve, and
 		// apply strips every garment and equipment slot first, so a slot no group answers ends up
@@ -739,18 +738,6 @@ class RK29_KitCompose
 	static bool WornClash(ResourceName a, ResourceName b)
 	{
 		return AreaBarred(BarredAreasOf(a), WornAreaOf(b)) || AreaBarred(BarredAreasOf(b), WornAreaOf(a));
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static bool ClashesWithWorn(notnull map<string, ResourceName> clothing, string slotName,
-		ResourceName prefab)
-	{
-		foreach (string worn, ResourceName garment : clothing)
-		{
-			if (worn != slotName && WornClash(garment, prefab))
-				return true;
-		}
-		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
