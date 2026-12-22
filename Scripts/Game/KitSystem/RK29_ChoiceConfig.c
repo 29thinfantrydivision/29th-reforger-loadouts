@@ -295,19 +295,8 @@ class RK29_ItemGroup : RK29_ChoiceGroup
 }
 
 //------------------------------------------------------------------------------------------------
-//! A garment slot the class dresses. The group states the slot once; entries are ordinary
-//! RK29_EntryItem. Unlike RK29_EntryEquipment, which keeps its slot per entry because utilities
-//! holds binoculars and a wristwatch in different slots. Author these EXCLUSIVE.
-[BaseContainerProps(), RK29_ChoiceGroupTitle()]
-class RK29_ClothingGroup : RK29_ItemGroup
-{
-	[Attribute(desc: "Loadout slot every entry of this group dresses - Hat, Jacket, ArmoredVest, Vest, Back, Pants, Boots. Stated once here rather than on each entry, because a group whose entries disagreed about the slot would be answering two questions at once", category: "29th")]
-	string m_sSlot;
-}
-
-//------------------------------------------------------------------------------------------------
 //! A slot on a garment the class fills: RHS night vision seats in the NVG slot of the helmet's
-//! cloth-node storage, which no character slot can hold. Shaped like RK29_ClothingGroup: the group
+//! cloth-node storage, which no character slot can hold. The group
 //! states its slot once, entries are ordinary RK29_EntryItem, author it EXCLUSIVE. Only the
 //! destination differs from any other item row - RK29_KitCompose.EmitWornRow files the pick under
 //! the garment and RK29_KitApply.DressGarmentAttachments seats it once the garment is worn. A host
@@ -463,20 +452,6 @@ class RK29_GroupRefTitle : BaseContainerCustomTitle
 
 //------------------------------------------------------------------------------------------------
 [BaseContainerProps(), RK29_GroupRefTitle()]
-class RK29_ClothingGroupRef : RK29_ClothingGroup
-{
-	[Attribute(desc: "Id of a clothing group in a choice catalog", category: "29th")]
-	string m_sRef;
-
-	//------------------------------------------------------------------------------------------------
-	override string RefId()
-	{
-		return m_sRef;
-	}
-}
-
-//------------------------------------------------------------------------------------------------
-[BaseContainerProps(), RK29_GroupRefTitle()]
 class RK29_ItemGroupRef : RK29_ItemGroup
 {
 	[Attribute(desc: "Id of an item group in a choice catalog", category: "29th")]
@@ -510,9 +485,6 @@ class RK29_GearSetGroupRef : RK29_GearSetGroup
 [BaseContainerProps()]
 class RK29_ChoiceGroupSet
 {
-	[Attribute(desc: "Clothing groups - one per worn slot. To wear a different list on a slot, open the inherited line and change its m_sRef; a second list on the same slot is a startup error", category: "29th")]
-	ref array<ref RK29_ClothingGroup> m_aClothing;
-
 	[Attribute(desc: "Item groups - carried items, counted or pick-one", category: "29th")]
 	ref array<ref RK29_ItemGroup> m_aItems;
 
@@ -520,18 +492,10 @@ class RK29_ChoiceGroupSet
 	ref array<ref RK29_GearSetGroup> m_aGearSets;
 
 	//------------------------------------------------------------------------------------------------
-	//! Every group in one list, section order clothing, items, gear sets (the catalog appends ammo, attachments).
+	//! Every group in one list, section order items, gear sets (the catalog appends ammo, attachments).
 	//! Element-wise: array<ref Sub> is not assignable to array<Base>.
 	void Collect(notnull array<RK29_ChoiceGroup> outGroups)
 	{
-		if (m_aClothing)
-		{
-			foreach (RK29_ClothingGroup g : m_aClothing)
-			{
-				if (g)
-					outGroups.Insert(g);
-			}
-		}
 		if (m_aItems)
 		{
 			foreach (RK29_ItemGroup g : m_aItems)

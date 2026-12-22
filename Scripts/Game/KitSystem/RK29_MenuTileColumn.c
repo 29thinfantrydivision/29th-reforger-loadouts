@@ -50,6 +50,12 @@ class RK29_MenuTileColumn
 	protected RK29_LoadoutMenu m_Menu;
 
 	//------------------------------------------------------------------------------------------------
+	static bool IsWornSlot(string slot)
+	{
+		return s_aWornSlots.Contains(slot);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	void Init(RK29_LoadoutMenu menu, Widget colClasses, Widget colTiles)
 	{
 		m_Menu = menu;

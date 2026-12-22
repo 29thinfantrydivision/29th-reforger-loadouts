@@ -151,13 +151,6 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 		if (target == "")
 			target = "(no target)";
 
-		bool removeAll = false;
-		if (source.Get("m_bRemoveAll", removeAll) && removeAll)
-		{
-			title = target + ": removed";
-			return true;
-		}
-
 		array<string> removed = {};
 		source.Get("m_aRemove", removed);
 		array<string> added = {};
@@ -195,9 +188,6 @@ class RK29_OverrideContents
 
 	[Attribute(desc: "Entry ids the kit should start on, best first, \"none\" included. They go ahead of the ones the list names itself; the first one the kit has wins, so a shared override can name one per side. Leave empty to keep the start as it is", category: "29th")]
 	ref array<string> m_aDefaultList;
-
-	[Attribute("0", desc: "Take the whole list away. On a worn slot the slot stays empty", category: "29th")]
-	bool m_bRemoveAll;
 }
 
 //------------------------------------------------------------------------------------------------

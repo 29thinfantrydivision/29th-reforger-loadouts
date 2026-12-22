@@ -96,11 +96,11 @@ running, so check that list after changing the config.
 Configs/
   KitSystem/
     RK29_KitSetup.conf        entry point - everything below is loaded from here
-    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists, guns + faction-wide facts
+    Rosters/                  RK29_Roster_<US|USSR|UK|FIA|IRR|USAF|AFRF|ION>    per-faction class lists, guns, clothes + faction-wide facts
     Catalogs/                 RK29_Aliases · RK29_Attachments · RK29_ItemTypes · RK29_Magazines
                               RK29_AmmoLoads · RK29_FitRules · RK29_Overrides · RK29_Tags
                               RK29_Weapons
-                              RK29_Choices   the lists: clothing, items, gear sets, attachments, face paint
+                              RK29_Choices   the lists: night vision, items, gear sets, attachments, face paint
     Kits/                     Common/infantry -> Roles/<role> -> <FACTION>/<role>   (inheritance chain)
   Loadouts/GM29_Kits.conf     deploy-menu rows: one Current Kit row per side + the two TP bodies
   Groups/GM29_Groups.conf     squad presets (every squad offers every kit on its side; TP offers
@@ -119,38 +119,41 @@ The `Kits/` path **is** the inheritance chain, read top to bottom: `Common` → 
 `US/us_medic.conf` changes only the American one.
 
 What is true of a whole faction lives in its roster file, `Rosters/RK29_Roster_<FACTION>.conf`:
-the overrides every one of its kits takes (`face_paint` on US and UK, `donor_headgear` on USSR and
-FIA, `optional_armor` and `leather_gloves` on IRR). The role and the kit come after them, so what
-those say wins. `donor_headgear` adds the donor hats to whatever hat list a kit wears, its own
-included; `optional_armor` lets a kit go without. To keep a kit out of one, list the override's
-name in that kit's `m_aSideOptOuts`. The same line in a role file keeps that role out on every
-side (`role_parade.conf`). The face paint list itself is at the end of
-`RK29_Choices.conf`; the `face_paint` override adds it by its id.
+the overrides every one of its kits takes (`face_paint` on US and UK). The role and the kit come after
+them, so what those say wins. To keep a kit out of one, list the override's name in that kit's
+`m_aSideOptOuts`. The same line in a role file keeps that role out on every side (`role_parade.conf`).
+The face paint list itself is at the end of `RK29_Choices.conf`; the `face_paint` override adds it by
+its id.
 
 The roster also holds the side's guns, by type: `rifles`, `carbines`, `smgs`, `sidearms` and so on
 (`m_aGuns`). A role's weapon slot names the types it takes, so a rifle added to a side's `rifles`
 reaches every kit of that side that takes rifles. See **Weapon slots** below.
 
+Under the guns it holds the side's clothes the same way (`m_aClothes`): `packs`, `vests`, `hats`,
+`jackets`, `gloves` and so on. See **Clothing slots** below.
+
 The roster also says which side its kits are on. A kit file never states a faction or a
 `FACTION_*` label; its UI info holds a preview image at most. Name, icon and role labels come from
 the role.
 
-Everything a kit wears or carries is a **choice group**, including fixed dress: a one-entry
-clothing group is a garment the player cannot change. There are no fixed clothing or item lists.
+Everything a kit wears or carries is a choice, including fixed dress: a clothing slot with one garment
+is one the player cannot change. There are no fixed clothing or item lists.
 
 A pick-one group names what a kit starts on in `m_aDefaultList`, best first. The first entry the kit
 really has wins, so one list serves every side and the later names are the backups. Names from
 included groups come after its own, so a combined group only names what differs. Giving a side an
 entry that is named before its own start changes what that side starts on. A gear set names its
-starting variant in `m_aVariantDefaultList`. Weapon slots have their own setting for this (below).
+starting variant in `m_aVariantDefaultList`. Weapon and clothing slots start on the first thing listed
+unless told otherwise (below).
 Ammunition and attachments are the exception: there `m_bDefault` on a row marks the loaded round or
 the part the spot starts on.
 
-No list uses order numbers. Each one states how the menu sorts it in `m_eSort`:
+No list uses order numbers. Each one in `RK29_Choices.conf` states how the menu sorts it in `m_eSort`:
 
 - `AS_WRITTEN`: the order of its entries in the file, then included lists, then what overrides add.
-- `NAME`: by the name the player reads.
-- `STORAGE`: packs, smallest first. The size comes from the pack's own prefab.
+- `NAME`: by the name the player reads. Clothing slots always use it, except packs.
+- `STORAGE`: the pack slot only, which always uses it: smallest first. The size comes from the pack's
+  own prefab.
 - `ZOOM`: sights, lowest first, by their highest magnification.
 - `GUN_TYPE`: weapon slots only, which always use it: by `m_eType` (`RK29_Weapons.conf`) in the order
   of `RK29_EGunType`, then by name. Guns with a badge come after the others.
@@ -161,35 +164,60 @@ A combined list's own setting sorts everything in it.
 Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
 bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.
 
-A pick-one group that may be left empty holds an `RK29_EntryNone`, with `"none"` in `m_aDefaultList` when
-the kit starts that way. It can name factions like any other entry. Including a group does not bring its
-None along, so `back_at` must be filled although the `back` it includes may be empty.
+In a slot or a roster type, the word `none` in the list lets it be left empty. A list in
+`RK29_Choices.conf` holds an `RK29_EntryNone` instead, with `"none"` in `m_aDefaultList` when the kit
+starts that way. Including one list in another does not bring its None along.
 
-When a role or a kit needs a **different** list, change the line it inherits instead of writing a
-second one: open the inherited `m_aClothing` entry in Workbench and set its `m_sRef` to another
-catalog list. A role does it for every side (`role_pilot.conf`: hat, jacket and backpack), and a
-side that differs sets the same line again in its own kit (`fia_pilot.conf` goes back to the
-standard hat and jacket). Only `m_sRef` is read on such a line. Don't add a second list for a slot
-the kit already has.
+## Clothing slots
+
+`infantry.conf` has one `RK29_ClothingSlot` in `m_aClothing` for each place clothes go: `Back`, `Hat`,
+`Jacket`, `ArmoredVest`, `Pants`, `Boots`, `HandWear`, `Vest`. Each says in `m_aTypes` which of the side's
+clothes it takes, by the type names in the roster. A type the side does not have adds nothing, so a role
+can name one that only some sides have.
+
+```
+RK29_SideClothes {              in the roster         RK29_ClothingSlot {     in role_crewman.conf
+ m_sType "hats_crew"                                   m_aTypes {
+ m_aGarments {                                          "hats_crew"
+  "helmet_dh132a_01"                                    "donor_hats"
+ }                                                     }
+}                                                     }
+```
+
+- **What a side wears** is its roster. The names are ids from `RK29_Garments.conf`. Garments in
+  `m_aDonorGarments` are marked Donor Only and listed last.
+- **What a role wears differently** is the slot's line in the role file. `m_aTypes {` replaces what
+  `infantry.conf` says, so a role that takes both names both. A side's kit can set the line again:
+  `fia_pilot.conf` puts the pilot back in the standard hats.
+- **One garment for one kit** goes in the slot's own `m_aGarments` or `m_aDonorGarments`, on top of the
+  types.
+- **What it starts on** is the first garment listed, so a roster type starts with the usual one. The
+  slot's `m_aDefaultList` names another, and can name one per side, best first: the first one the kit
+  has wins. A roster's `m_aDefaultList` comes after the slot's.
+- **Going without** is the word `none`. It sits in the roster where sides differ (gloves, the IRR body
+  armour) and in the slot's `m_aTypes` where it is about the role: `packs`, `none` for a rifleman, only
+  `packs` for the automatic rifleman, only `none` for the trousers under a crewman's coveralls. Listed
+  first, it is what the kit starts with.
+
+A slot left with nothing on some side, with no `none` to say that is meant, is an error at startup that
+names the kit.
 
 When a kit needs a list that is only slightly different, change the list with a named override
-instead of copying it. `m_aContents` on an override names one list, by worn slot (`m_sSlot "Back"`)
-or by id (`m_sGroup`), then says what to take out and what to put in:
+instead of copying it. `m_aContents` on an override names one list by its id (`m_sGroup`), or a
+clothing slot by its name (`m_sSlot "Back"`), then says what to take out and what to put in:
 
 - `m_aRemove`: entry ids. `none` makes the list one that must be answered.
 - `m_aAdd`: `list` for everything in a catalog list, `list/entry` for one entry, or `none`.
 - `m_aDefaultList`: what the kit starts on, best first, ahead of the names the list gives itself.
-- `m_bRemoveAll`: take the whole list away. A worn slot then stays empty (`coveralls`, for
-  suits that cover the legs).
 
 The side's overrides run first, then the role's, then the kit's, and the later one wins. In a
 pick-one list nothing added becomes what the kit starts on unless `m_aDefaultList` names it. Taking the
 start out moves the kit on to the next name it has; name another one only if that is the wrong one.
 In a list of amounts an added entry brings its own counts.
 
-The medic shows all of it: `medic_bag` in `role_medic.conf` takes the plain M5 out of the backpack
-list and adds `medical_packs`, `pack_required` removes `none`, and `big_pack` sets what it starts on.
-Items that are only ever added, like `medical_packs` and `donor_hats`, sit in small catalog lists.
+`medic_bag` in `role_medic.conf` is one: the medic gets the side's `packs` and `packs_medic`, and the
+override takes the plain M5 out. In clothing slots an override or a rule can name a roster type instead of
+the slot, and then it reaches only what that type brought.
 
 It reaches the kit's own lists only: for a gun's ammo and attachments use `m_aSubstitute` and
 `m_aAdjust`, whose `m_bDefault` sets the starting sight, loaded round or gear set variant. A gear
@@ -197,14 +225,15 @@ set's variant has the same block for that set's own lists: the assistants go wit
 that says why it is there.
 
 When the game starts it checks all of this and names each mistake in the log as `[RK29] config
-ERROR`: a change or rule that does nothing on any kit that has it, two lists for one worn slot, a
-setting on a line where only `m_sRef` is read, an opt-out from something the side does not have.
+ERROR`: a change or rule that does nothing on any kit that has it, a garment that is in no catalog, a slot with
+nothing in it, a setting on a line where only `m_sRef` is read, an opt-out from something the side does not have.
 Start the game once after every change and look for that text.
 
-The five parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
-reaches them. Their clothes sit in the `parade_` lists of `RK29_Choices.conf`, one row per side.
+The parade kits share `role_parade.conf`, which stands alone: nothing in `infantry.conf`
+reaches them. Their clothes are the `parade_` types in each roster, with the officers' own in
+`parade_hats_officer`, `parade_jackets_officer` and `parade_pants_officer`.
 Enlisted may wear only what `m_aExclusions` in `role_parade.conf` names; anything else in those
-lists is for officers.
+slots is for officers.
 
 A kit's rules are in `m_aExclusions`: when one thing is picked, either rule out another (`m_sBlock`)
 or say what is left (`m_aAllowOnly`). `list/none` is the bare answer in both. Clothes that only go
@@ -368,9 +397,12 @@ can never hold more guns than the body has slots. Parade does not inherit the fi
 - `m_aGuns`, `m_aBadgeGuns`, `m_aDonorGuns`: guns only this kit or role adds, on top of its types. The
   US rifleman adds the M21 and the M1 Garand as badge guns.
 - `m_aDefaultList`: guns to start on, best first. Without it the roster's `m_aDefaultList` decides (USAF on
-  the M4A1), and without that the first gun of the first type.
-- `m_eEmpty`: `NO`, `ALLOWED` (may be left empty, starts with a gun) or `STARTS_EMPTY`. A roster type
-  with `m_bStartsEmpty` makes an `ALLOWED` slot start empty on that side, as FIA and IRR do for `sidearms`.
+  the M4A1), and without that the first one of the first type.
+- `"none"` lets the slot be left empty, like the None entry of any other list, and starts it empty when
+  it comes first. Write it where the reason is. In the side's roster when sides differ: `sidearms` is
+  `"m9" "none"` for the US and `"none" "pm" "hipower"` for IRR. In the slot's `m_aTypes` when it is about
+  the role: the secondary slot takes `"none" "drill_weapons"`, and the combat engineer's takes
+  `"launchers" "drill_weapons"`, so an engineer always carries one.
 - `m_aAttachments`: the attachment lists (above).
 
 The roster's types have the same three gun lists. Naming a gun in `m_aBadgeGuns` or `m_aDonorGuns`

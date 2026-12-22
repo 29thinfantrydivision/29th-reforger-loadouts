@@ -22,7 +22,7 @@ class RK29_KitLint
 		map<string, ref array<string>> gunKinds = new map<string, ref array<string>>();
 		CollectAttachmentReach(setup, attachmentReach, standsIn, gunKinds);
 		VerifyAttachmentSeats(setup, attachmentReach, standsIn, gunKinds);
-		VerifySideGuns(setup);
+		VerifySideGear(setup);
 		VerifyWeaponSlots(setup, attachmentReach);
 		VerifySubstitutions(setup);
 		VerifySideSubstitutions(setup);
@@ -465,13 +465,17 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void VerifySideGuns(notnull RK29_KitSetup setup)
+	protected static void VerifySideGear(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
 		array<string> warned = {};
 		array<string> sides = {};
-		array<string> types = {};
-		array<string> taken = {};
+		array<string> gunTypes = {};
+		array<string> gunsTaken = {};
+		array<string> clothesTypes = {};
+		array<string> clothesTaken = {};
+		array<string> hits = {};
+		array<string> misses = {};
 		map<string, ref array<string>> heldBySide = new map<string, ref array<string>>();
 		map<ResourceName, string> sideOfFile = new map<ResourceName, string>();
 
@@ -482,7 +486,8 @@ class RK29_KitLint
 			sides.Insert(cls.m_sSideFactionKey);
 			array<string> none = {};
 			heldBySide.Set(cls.m_sSideFactionKey, none);
-			ComplainIfSideGunsWrong(setup, cls, types, said);
+			ComplainIfSideGunsWrong(setup, cls, gunTypes, said);
+			ComplainIfSideClothesWrong(setup, cls, clothesTypes, said);
 		}
 
 		foreach (RK29_ClassSetup cls : setup.m_aClasses)
@@ -490,28 +495,55 @@ class RK29_KitLint
 			if (!cls)
 				continue;
 			RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
-			if (!comp || !comp.m_aWeapons)
+			if (!comp)
 				continue;
 
 			string otherSide;
 			if (sideOfFile.Find(cls.m_sComposition, otherSide) && otherSide != cls.m_sSideFactionKey)
-				Complain(string.Format("kit file %1 is used by sides '%2' and '%3' - guns come from the"
-					+ " side's roster, so give each side its own file", cls.m_sComposition, otherSide,
-					cls.m_sSideFactionKey), said);
+				Complain(string.Format("kit file %1 is used by sides '%2' and '%3' - guns and clothes"
+					+ " come from the side's roster, so give each side its own file", cls.m_sComposition,
+					otherSide, cls.m_sSideFactionKey), said);
 			sideOfFile.Set(cls.m_sComposition, cls.m_sSideFactionKey);
 
 			array<string> held = heldBySide.Get(cls.m_sSideFactionKey);
-			foreach (RK29_WeaponSlot slot : comp.m_aWeapons)
+			if (comp.m_aWeapons)
 			{
-				if (slot)
-					ComplainIfSlotWrong(setup, cls, slot, types, taken, held, said);
+				foreach (RK29_WeaponSlot slot : comp.m_aWeapons)
+				{
+					if (slot)
+						ComplainIfSlotWrong(setup, cls, slot, gunTypes, gunsTaken, held, said);
+				}
+			}
+			if (comp.m_aClothing)
+			{
+				array<string> takenHere = {};
+				foreach (RK29_ClothingSlot worn : comp.m_aClothing)
+				{
+					if (!worn)
+						continue;
+					ComplainIfClothingSlotWrong(setup, cls, worn, clothesTypes, clothesTaken, held, said);
+					ComplainIfTypeTakenTwice(cls, worn, takenHere, said);
+					TallyWornStarts(cls, comp, worn, hits, misses);
+				}
 			}
 		}
 
-		foreach (string type : types)
+		foreach (string miss : misses)
 		{
-			if (!taken.Contains(type))
-				Warn(string.Format("no weapon slot takes the roster gun type '%1'", type), warned);
+			if (!hits.Contains(miss))
+				Complain(miss, said);
+		}
+
+		foreach (string gunType : gunTypes)
+		{
+			if (!gunsTaken.Contains(gunType))
+				Warn(string.Format("no weapon slot takes the roster gun type '%1'", gunType), warned);
+		}
+		foreach (string clothesType : clothesTypes)
+		{
+			if (!clothesTaken.Contains(clothesType))
+				Warn(string.Format("no clothing slot takes the roster clothes type '%1'", clothesType),
+					warned);
 		}
 
 		foreach (string side : sides)
@@ -529,8 +561,8 @@ class RK29_KitLint
 		}
 
 		if (!said.IsEmpty())
-			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns and the slots"
-				+ " that take them", said.Count()), LogLevel.ERROR);
+			Print(string.Format("[RK29] config ERROR - %1 mistake(s) in the rosters' guns and clothes"
+				+ " and the slots that take them", said.Count()), LogLevel.ERROR);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -565,7 +597,7 @@ class RK29_KitLint
 			if (!outTypes.Contains(guns.m_sType))
 				outTypes.Insert(guns.m_sType);
 
-			ComplainIfNoSuchGun(setup, guns.m_aGuns, place, said);
+			ComplainIfNoSuchGun(setup, guns.m_aGuns, place, said, true);
 			ComplainIfNoSuchGun(setup, guns.m_aBadgeGuns, place, said);
 			ComplainIfNoSuchGun(setup, guns.m_aDonorGuns, place, said);
 		}
@@ -573,13 +605,15 @@ class RK29_KitLint
 
 	//------------------------------------------------------------------------------------------------
 	protected static void ComplainIfNoSuchGun(notnull RK29_KitSetup setup, array<string> guns,
-		string place, notnull array<string> said)
+		string place, notnull array<string> said, bool noneAllowed = false)
 	{
 		if (!guns)
 			return;
 
 		foreach (string id : guns)
 		{
+			if (id == RK29_KitResolve.NONE_ENTRY && noneAllowed)
+				continue;
 			if (!setup.FindWeaponDef(id))
 				Complain(string.Format("%1 names gun '%2', which is not in RK29_Weapons.conf", place, id),
 					said);
@@ -599,13 +633,15 @@ class RK29_KitLint
 		{
 			foreach (string type : slot.m_aTypes)
 			{
+				if (type == RK29_KitResolve.NONE_ENTRY)
+					continue;
 				if (!types.Contains(type))
 					Complain(string.Format("%1 takes gun type '%2', which no roster has", place, type), said);
 				if (!outTaken.Contains(type))
 					outTaken.Insert(type);
 			}
 		}
-		ComplainIfNoSuchGun(setup, slot.m_aGuns, place, said);
+		ComplainIfNoSuchGun(setup, slot.m_aGuns, place, said, true);
 		ComplainIfNoSuchGun(setup, slot.m_aBadgeGuns, place, said);
 		ComplainIfNoSuchGun(setup, slot.m_aDonorGuns, place, said);
 
@@ -623,15 +659,137 @@ class RK29_KitLint
 					+ " marks", place, gun.m_sWeapon), said);
 			seen.Insert(gun.m_sWeapon);
 		}
-		if (slot.m_eEmpty == RK29_ESlotEmpty.NO && !made.HoldsAGun())
-			Complain(place + " has no gun at all, and may not be left empty", said);
+		if (made.m_aEntries.IsEmpty())
+			Complain(place + " has no gun at all - to leave it empty on purpose, give it \"none\"", said);
 		if (!slot.m_aDefaultList)
 			return;
 
 		foreach (string startId : slot.m_aDefaultList)
 		{
-			if (!made.Holds(startId))
+			if (!RK29_SlotFill.Holds(made, startId))
 				Complain(string.Format("%1 starts on '%2', which it does not hold", place, startId), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfSideClothesWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull array<string> outTypes, notnull array<string> said)
+	{
+		if (!cls.m_aSideClothes)
+			return;
+
+		array<string> own = {};
+		foreach (RK29_SideClothes clothes : cls.m_aSideClothes)
+		{
+			if (!clothes)
+				continue;
+			string place = string.Format("side '%1' clothes type '%2'", cls.m_sSideFactionKey,
+				clothes.m_sType);
+			if (clothes.m_sType == "")
+				Complain(place + " has no m_sType, so no slot can ask for it", said);
+			else if (own.Contains(clothes.m_sType))
+				Complain(place + " is written twice - only the first is read", said);
+			own.Insert(clothes.m_sType);
+			if (!outTypes.Contains(clothes.m_sType))
+				outTypes.Insert(clothes.m_sType);
+
+			ComplainIfNoSuchGarment(setup, clothes.m_aGarments, place, said, true);
+			ComplainIfNoSuchGarment(setup, clothes.m_aDonorGarments, place, said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfNoSuchGarment(notnull RK29_KitSetup setup,
+		array<string> garments, string place, notnull array<string> said, bool noneAllowed = false)
+	{
+		if (!garments)
+			return;
+
+		foreach (string id : garments)
+		{
+			if (id == RK29_KitResolve.NONE_ENTRY && noneAllowed)
+				continue;
+			if (!setup.FindGarmentDef(id))
+				Complain(string.Format("%1 names garment '%2', which is not in RK29_Garments.conf", place,
+					id), said);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfClothingSlotWrong(notnull RK29_KitSetup setup,
+		notnull RK29_ClassSetup cls, notnull RK29_ClothingSlot slot, notnull array<string> types,
+		notnull array<string> outTaken, notnull array<string> outHeld, notnull array<string> said)
+	{
+		string place = string.Format("kit '%1' clothing slot '%2'", cls.m_sKitName, slot.m_sSlot);
+		if (slot.m_sSlot == "")
+			Complain(place + " has no m_sSlot", said);
+		else if (!RK29_MenuTileColumn.IsWornSlot(slot.m_sSlot))
+			Complain(place + " is no place clothes go, so the menu never shows it", said);
+
+		if (slot.m_aTypes)
+		{
+			foreach (string type : slot.m_aTypes)
+			{
+				if (type == RK29_KitResolve.NONE_ENTRY)
+					continue;
+				if (!types.Contains(type))
+					Complain(string.Format("%1 takes clothes type '%2', which no roster has", place, type),
+						said);
+				if (!outTaken.Contains(type))
+					outTaken.Insert(type);
+			}
+		}
+		ComplainIfNoSuchGarment(setup, slot.m_aGarments, place, said, true);
+		ComplainIfNoSuchGarment(setup, slot.m_aDonorGarments, place, said);
+
+		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, cls);
+		ComplainIfGroupReserved(made, place, said);
+		array<string> seen = {};
+		foreach (RK29_ChoiceEntryBase e : made.m_aEntries)
+		{
+			RK29_EntryGarment garment = RK29_EntryGarment.Cast(e);
+			if (!garment)
+				continue;
+			if (seen.Contains(garment.m_sGarment))
+				Complain(string.Format("%1 has garment '%2' more than once - the first is kept, with its"
+					+ " mark", place, garment.m_sGarment), said);
+			seen.Insert(garment.m_sGarment);
+			outHeld.Insert(garment.m_sGarment);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ComplainIfTypeTakenTwice(notnull RK29_ClassSetup cls,
+		notnull RK29_ClothingSlot slot, notnull array<string> taken, notnull array<string> said)
+	{
+		if (!slot.m_aTypes)
+			return;
+
+		foreach (string type : slot.m_aTypes)
+		{
+			if (type == RK29_KitResolve.NONE_ENTRY)
+				continue;
+			if (taken.Contains(type))
+				Complain(string.Format("kit '%1' clothing slot '%2' takes clothes type '%3', which the kit"
+					+ " already takes - a change or rule naming it reaches only the first", cls.m_sKitName,
+					slot.m_sSlot, type), said);
+			taken.Insert(type);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void TallyWornStarts(notnull RK29_ClassSetup cls, notnull RK29_KitComposition comp,
+		notnull RK29_ClothingSlot slot, notnull array<string> hits, notnull array<string> misses)
+	{
+		if (!slot.m_aDefaultList)
+			return;
+
+		RK29_SlotClothes made = RK29_SlotClothes.Make(slot, cls);
+		foreach (string startId : slot.m_aDefaultList)
+		{
+			TallyChange(string.Format("role '%1' clothing slot '%2' starts on '%3', which no kit saying"
+				+ " so has there", comp.m_sRole, slot.m_sSlot, startId),
+				RK29_SlotFill.Holds(made, startId), hits, misses);
 		}
 	}
 
@@ -1209,7 +1367,7 @@ class RK29_KitLint
 				ComplainIfInlineSetGroupNamedWrong(setup, authored, id, place, inlineOwners, said);
 			}
 
-			if (RK29_ClothingGroup.Cast(def) || RK29_GarmentAttachmentGroup.Cast(def))
+			if (RK29_GarmentAttachmentGroup.Cast(def))
 				Complain(string.Format("%1 group '%2' dresses a worn slot - a gear"
 					+ " set issues carried items; dress the slot from the kit's clothing", place, id), said);
 		}
@@ -1775,7 +1933,7 @@ class RK29_KitLint
 			if (!g || !g.m_aEntries)
 				continue;
 
-			bool worn = RK29_ClothingGroup.Cast(g) || RK29_GarmentAttachmentGroup.Cast(g);
+			bool worn = RK29_GarmentAttachmentGroup.Cast(g) != null;
 			string where = "catalog";
 			if (homes[i] == HOME_INLINE)
 				where = inlineWhere[i];
@@ -1800,7 +1958,7 @@ class RK29_KitLint
 
 				if (!worn)
 					Complain(place + " names a garment in a list nobody wears - garment rows belong"
-						+ " in clothing and garment-attachment lists", said);
+						+ " in garment-attachment lists, what is worn in the roster's m_aClothes", said);
 				else if (!setup.FindGarmentDef(garment.m_sGarment))
 					Complain(string.Format("%1 names the garment '%2', which RK29_Garments.conf does"
 						+ " not have", place, garment.m_sGarment), said);
@@ -1830,8 +1988,6 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! References resolved through the catalog: a kit states the shared hat by reference. A kit's own
-	//! hat on the same slot counts too - it evicts the shared one but still dresses the slot.
 	protected static void ComplainIfHostUndressed(notnull RK29_KitSetup setup, RK29_ClassSetup cls,
 		notnull array<string> said)
 	{
@@ -1853,8 +2009,8 @@ class RK29_KitLint
 			bool dressed = false;
 			foreach (RK29_ChoiceGroup other : groups)
 			{
-				RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(DefinitionOf(setup, other));
-				if (worn && worn.m_sSlot == on.m_sGarmentSlot)
+				RK29_SlotClothes worn = RK29_SlotClothes.Cast(other);
+				if (worn && worn.m_sId == on.m_sGarmentSlot)
 				{
 					dressed = true;
 					break;
@@ -2274,6 +2430,10 @@ class RK29_KitLint
 		if (def)
 			return def;
 
+		RK29_SlotClothes clothes = comp.FindClothes(groupId);
+		if (clothes)
+			return clothes;
+
 		array<RK29_ChoiceGroup> groups = {};
 		comp.Collect(groups);
 		foreach (RK29_ChoiceGroup g : groups)
@@ -2387,6 +2547,10 @@ class RK29_KitLint
 		RK29_KitComposition comp = RK29_KitCompose.LoadComposition(cls.m_sComposition);
 		if (!comp)
 			return null;
+
+		RK29_SlotClothes clothes = comp.FindClothes(groupId);
+		if (clothes)
+			return clothes;
 
 		array<RK29_ChoiceGroup> groups = {};
 		comp.Collect(groups);
@@ -2603,19 +2767,12 @@ class RK29_KitLint
 			reads = "guns";
 		else if (g.m_eSort == RK29_ESort.ZOOM && !RK29_AttachmentGroup.Cast(g))
 			reads = "sights";
-		else if (g.m_eSort == RK29_ESort.STORAGE && !HoldsPacks(g))
-			reads = "what is worn in the Back slot";
+		else if (g.m_eSort == RK29_ESort.STORAGE)
+			reads = "the Back clothing slot, on its own";
 
 		if (reads != "")
 			Complain(string.Format("%1 '%2' is sorted by %3, which only reads %4", where, g.m_sId,
 				typename.EnumToString(RK29_ESort, g.m_eSort), reads), said);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool HoldsPacks(notnull RK29_ChoiceGroup g)
-	{
-		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(g);
-		return worn && worn.m_sSlot == "Back";
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2876,7 +3033,7 @@ class RK29_KitLint
 			comp.Collect(groups);
 			foreach (RK29_ChoiceGroup g : groups)
 			{
-				if (!g || g.RefId() != "" || RK29_SlotGuns.Cast(g))
+				if (!g || g.RefId() != "" || RK29_SlotGuns.Cast(g) || RK29_SlotClothes.Cast(g))
 					continue;
 				outGroups.Insert(g);
 				outWhere.Insert("kit '" + cls.m_sKitName + "' inline");
@@ -3841,7 +3998,7 @@ class RK29_KitLint
 		string where, notnull array<string> said)
 	{
 		RK29_ItemGroup g = RK29_ItemGroup.Cast(group);
-		if (!g || !g.m_aEntries || RK29_ClothingGroup.Cast(g) || RK29_GarmentAttachmentGroup.Cast(g))
+		if (!g || !g.m_aEntries || RK29_GarmentAttachmentGroup.Cast(g))
 			return;
 
 		foreach (RK29_ChoiceEntryBase e : g.m_aEntries)
@@ -3989,8 +4146,8 @@ class RK29_KitLint
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A kit's own lines: a second list for a worn slot throws the first one out (RK29_KitResolve.
-	//! EvictSameSlot), a list named twice is taken once, and a reference is read for its m_sRef alone.
+	//! A kit's own lines: a list or slot named twice is taken once, and a reference is read for its
+	//! m_sRef alone.
 	protected static void VerifyKitLines(notnull RK29_KitSetup setup)
 	{
 		array<string> said = {};
@@ -4030,7 +4187,6 @@ class RK29_KitLint
 			}
 
 			array<string> ids = {};
-			map<string, string> worn = new map<string, string>();
 			foreach (RK29_ChoiceGroup def : lists)
 			{
 				if (!def || !def.m_bEnabled || def.m_sId == "")
@@ -4042,16 +4198,6 @@ class RK29_KitLint
 					continue;
 				}
 				ids.Insert(def.m_sId);
-
-				RK29_ClothingGroup clothing = RK29_ClothingGroup.Cast(def);
-				if (!clothing || clothing.m_sSlot == "")
-					continue;
-				string first;
-				if (worn.Find(clothing.m_sSlot, first))
-					Complain(string.Format("kit '%1' has two lists for the %2 slot, '%3' and '%4' - the"
-						+ " first is thrown out; re-open its line and change m_sRef instead",
-						cls.m_sKitName, clothing.m_sSlot, first, def.m_sId), said);
-				worn.Set(clothing.m_sSlot, def.m_sId);
 			}
 		}
 
@@ -4080,10 +4226,6 @@ class RK29_KitLint
 			return "m_aDefaultList";
 		if (line.m_eSort != RK29_ESort.AS_WRITTEN)
 			return "m_eSort";
-
-		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(line);
-		if (worn && worn.m_sSlot != "")
-			return "m_sSlot";
 
 		RK29_ItemGroup item = RK29_ItemGroup.Cast(line);
 		if (!item)
@@ -4581,13 +4723,7 @@ class RK29_KitLint
 		bool removes = change.m_aRemove && !change.m_aRemove.IsEmpty();
 		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
 		bool starts = change.m_aDefaultList && !change.m_aDefaultList.IsEmpty();
-		if (change.m_bRemoveAll && (removes || adds || starts))
-		{
-			Complain(place + ": it takes the whole list away, so whatever else it says is ignored",
-				said);
-			return true;
-		}
-		if (!change.m_bRemoveAll && !removes && !adds && !starts)
+		if (!removes && !adds && !starts)
 		{
 			Complain(place + " but adds nothing, removes nothing and names no start", said);
 			return true;
@@ -4600,7 +4736,7 @@ class RK29_KitLint
 		notnull RK29_OverrideContents change, string stepId, notnull RK29_ContentsResult result,
 		notnull array<string> said)
 	{
-		if (change.m_bRemoveAll || !change.m_aAdd || change.m_aAdd.IsEmpty())
+		if (!change.m_aAdd || change.m_aAdd.IsEmpty())
 			return;
 
 		string place = string.Format("kit '%1' override '%2' adds to %3", cls.m_sKitName, stepId,
@@ -4619,7 +4755,7 @@ class RK29_KitLint
 	protected static void TallyAdds(notnull RK29_OverrideContents change, string stepId,
 		notnull RK29_ContentsResult result, notnull array<string> hits, notnull array<string> misses)
 	{
-		if (change.m_bRemoveAll || !change.m_aAdd || change.m_aAdd.IsEmpty() || !result.m_Group)
+		if (!change.m_aAdd || change.m_aAdd.IsEmpty() || !result.m_Group)
 			return;
 
 		string what = string.Format("override '%1' adds '%2' to %3, but on every kit using it that is"
@@ -4636,12 +4772,6 @@ class RK29_KitLint
 		notnull RK29_ContentsResult result, notnull array<string> hits, notnull array<string> misses)
 	{
 		string place = string.Format("override '%1'", stepId);
-		if (change.m_bRemoveAll)
-		{
-			TallyChange(place + " removes " + ContentsWhere(change) + NO_KIT_HAS_IT,
-				result.m_Group != null, hits, misses);
-			return;
-		}
 		if (!change.m_aRemove)
 			return;
 
@@ -4671,7 +4801,7 @@ class RK29_KitLint
 		notnull RK29_ContentsResult result, notnull array<string> hits, notnull array<string> misses,
 		notnull array<string> said)
 	{
-		if (change.m_bRemoveAll || !change.m_aDefaultList)
+		if (!change.m_aDefaultList)
 			return;
 
 		RK29_ResolvedGroup g = result.m_Group;

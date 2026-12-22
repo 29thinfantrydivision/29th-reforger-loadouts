@@ -1,8 +1,7 @@
 //------------------------------------------------------------------------------------------------
 //! One kit's complete content story - Configs/KitSystem/Kits/**.conf. A kit's groups are its four
-//! sections: a *Ref element points at a catalog group by id, anything else is defined inline. A
-//! later clothing group on a slot replaces an earlier one, and parent-conf elements come before
-//! the child's, so a kit's own hat beats the shared hat. A worn slot nothing answers stays empty.
+//! sections: a weapon or clothing slot takes its side's gear by type, a *Ref element points at a
+//! catalog group by id, anything else is defined inline. A worn slot nothing answers stays empty.
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
@@ -22,6 +21,9 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 {
 	[Attribute(desc: "Weapon slots - each says which of its side's guns go in it. Open an inherited slot to change it, so the kit never has more slots than the body", category: "29th")]
 	ref array<ref RK29_WeaponSlot> m_aWeapons;
+
+	[Attribute(desc: "Clothing slots - each says which of its side's clothes go in it. Open an inherited slot to change it: a second one for the same slot is ignored. A worn slot no kit names stays empty", category: "29th")]
+	ref array<ref RK29_ClothingSlot> m_aClothing;
 
 	[Attribute(desc: "Which role this kit is, e.g. rifleman: what a script taking gear tags away from a role reaches. Stated once on the shared role file; faction kits inherit it", category: "29th")]
 	string m_sRole;
@@ -49,18 +51,44 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 
 	ref array<ref RK29_SlotGuns> m_aSlotGuns;
 
+	ref array<ref RK29_SlotClothes> m_aSlotClothes;
+
 	//------------------------------------------------------------------------------------------------
-	void BuildSlotGuns(notnull RK29_ClassSetup cls)
+	void BuildSlots(notnull RK29_ClassSetup cls)
 	{
 		m_aSlotGuns = {};
-		if (!m_aWeapons)
-			return;
-
-		foreach (RK29_WeaponSlot slot : m_aWeapons)
+		if (m_aWeapons)
 		{
-			if (slot)
-				m_aSlotGuns.Insert(RK29_SlotGuns.Make(slot, cls));
+			foreach (RK29_WeaponSlot slot : m_aWeapons)
+			{
+				if (slot)
+					m_aSlotGuns.Insert(RK29_SlotGuns.Make(slot, cls));
+			}
 		}
+
+		m_aSlotClothes = {};
+		if (m_aClothing)
+		{
+			foreach (RK29_ClothingSlot worn : m_aClothing)
+			{
+				if (worn)
+					m_aSlotClothes.Insert(RK29_SlotClothes.Make(worn, cls));
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SlotClothes FindClothes(string slotOrType)
+	{
+		if (!m_aSlotClothes || slotOrType == "")
+			return null;
+
+		foreach (RK29_SlotClothes clothes : m_aSlotClothes)
+		{
+			if (clothes.m_sId == slotOrType || clothes.m_aTypes.Contains(slotOrType))
+				return clothes;
+		}
+		return null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -71,6 +99,13 @@ class RK29_KitComposition : RK29_ChoiceGroupSet
 			foreach (RK29_SlotGuns guns : m_aSlotGuns)
 			{
 				outGroups.Insert(guns);
+			}
+		}
+		if (m_aSlotClothes)
+		{
+			foreach (RK29_SlotClothes clothes : m_aSlotClothes)
+			{
+				outGroups.Insert(clothes);
 			}
 		}
 		super.Collect(outGroups);

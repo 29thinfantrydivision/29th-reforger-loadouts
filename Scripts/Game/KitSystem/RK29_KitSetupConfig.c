@@ -133,6 +133,8 @@ class RK29_ClassSetup
 
 	ref array<ref RK29_SideGuns> m_aSideGuns;
 
+	ref array<ref RK29_SideClothes> m_aSideClothes;
+
 	ref array<string> m_aSideDefaultList;
 
 	//------------------------------------------------------------------------------------------------
@@ -145,6 +147,20 @@ class RK29_ClassSetup
 		{
 			if (guns && guns.m_sType == type)
 				return guns;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	RK29_SideClothes FindSideClothes(string type)
+	{
+		if (!m_aSideClothes)
+			return null;
+
+		foreach (RK29_SideClothes clothes : m_aSideClothes)
+		{
+			if (clothes && clothes.m_sType == type)
+				return clothes;
 		}
 		return null;
 	}
@@ -178,7 +194,10 @@ class RK29_SideSetup
 	[Attribute(desc: "This side's guns by type. A kit's weapon slots name the types they take", category: "29th")]
 	ref array<ref RK29_SideGuns> m_aGuns;
 
-	[Attribute(desc: "Guns this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first gun of the first type the slot takes", category: "29th")]
+	[Attribute(desc: "This side's clothes by type. A kit's clothing slots name the types they take", category: "29th")]
+	ref array<ref RK29_SideClothes> m_aClothes;
+
+	[Attribute(desc: "Guns and garments this side's kits start on, best first, for a slot whose own m_aDefaultList names none it has. EMPTY = the first of the first type the slot takes", category: "29th")]
 	ref array<string> m_aDefaultList;
 
 	[Attribute(desc: "This side's classes", category: "29th")]

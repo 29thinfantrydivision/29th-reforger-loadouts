@@ -57,7 +57,7 @@ class RK29_KitResolve
 	//! entry whose prefab does not load (IsEntryUnloaded), exactly as it never copies a parked one,
 	//! so overrides and exclusions naming it find nothing and do nothing. Gear with a tag that is off
 	//! for this kit is left out the same way (IsEntryWithheld). A group left with no entry by either
-	//! is not offered and evicts nothing (IsWhollyShed); SettleShedFloors is the one pass that
+	//! is not offered (IsWhollyShed); SettleShedFloors is the one pass that
 	//! answers for what was shed.
 	//!
 	//! What each kind of pass may do:
@@ -87,8 +87,7 @@ class RK29_KitResolve
 	//! entries: end of ResolveGroup, in PruneUnmountable after the prune, in OfferStandardPart after
 	//! the gun's own part is put in, and after BlockIllegalEntries.
 	//!
-	//! Same-slot eviction happens at insert (EvictSameSlot); emptiness is judged once, late, at
-	//! DropEmptyGroups. Neither can do the other's job.
+	//! Emptiness is judged once, late, at DropEmptyGroups.
 	//!
 	//! Loaded selectors are synthesized once, late, and directly beside their ammo group, so no row
 	//! can offer to chamber a round a later pass took away.
@@ -397,7 +396,7 @@ class RK29_KitResolve
 
 	//------------------------------------------------------------------------------------------------
 	//! A group that lost every entry to unloaded content or an off tag resolves as if parked: not
-	//! offered, and it evicts nothing. Only the shed ones - an authored entry-less group (the worn slot that exists
+	//! offered. Only the shed ones - an authored entry-less group (the worn slot that exists
 	//! to go empty) keeps its meaning.
 	protected static bool IsWhollyShed(notnull RK29_ResolvedGroup g)
 	{
@@ -458,24 +457,6 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One group per worn slot: a later clothing group on the same slot replaces the earlier one.
-	//! Kit-level groups are collected in authored order and weapon-owned groups after all of them,
-	//! so a kit's own hat beats the shared hat it was written after - this is the only override
-	//! mechanism for dress.
-	protected static void EvictSameSlot(notnull array<ref RK29_ResolvedGroup> outGroups, notnull RK29_ChoiceGroup def)
-	{
-		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(def);
-		if (!worn || worn.m_sSlot == "")
-			return;
-
-		for (int i = outGroups.Count() - 1; i >= 0; i--)
-		{
-			if (outGroups[i] && outGroups[i].m_sWornSlot == worn.m_sSlot)
-				outGroups.RemoveOrdered(i);
-		}
-	}
-
-	//------------------------------------------------------------------------------------------------
 	//! A duplicate id keeps its first appearance: Apply walks the array, so a second copy would be
 	//! issued twice while every by-id reader saw only the first.
 	protected static void TryInsertGroup(notnull array<ref RK29_ResolvedGroup> outGroups,
@@ -485,13 +466,9 @@ class RK29_KitResolve
 		if (FindGroup(outGroups, def.m_sId))
 			return;
 
-		// resolved before the eviction: a kit's own hat group whose every helmet is missing this
-		// session must leave the shared hat it was written to replace in place
 		RK29_ResolvedGroup g = ResolveGroup(def, "", factionKey, setup, withheld);
 		if (IsWhollyShed(g))
 			return;
-
-		EvictSameSlot(outGroups, def);
 
 		outGroups.Insert(g);
 	}
@@ -499,8 +476,7 @@ class RK29_KitResolve
 	//------------------------------------------------------------------------------------------------
 	//! The groups the composition states, in one walk over its four sections, authored
 	//! order: a *Ref element resolves through the catalogs, anything else is the definition
-	//! itself. That order is the eviction order - EvictSameSlot can only displace what is already
-	//! in outGroups - so a group written later beats one written earlier on the same worn slot.
+	//! itself.
 	//! Every id, inline ones included, goes through substitution.
 	protected static void CollectKitLevelGroups(notnull RK29_ClassSetup cls, RK29_KitComposition comp,
 		notnull RK29_KitSetup setup, notnull RK29_TagsOff withheld,
@@ -612,9 +588,6 @@ class RK29_KitResolve
 		notnull array<RK29_OverrideSubstitute> subs, array<ref RK29_ChoicePick> picks,
 		string factionKey, notnull array<ref RK29_ResolvedGroup> outGroups)
 	{
-		// a snapshot, not a count: OfferWeaponReferencedGroups can EvictSameSlot a kit-level dress
-		// group mid-walk (a gun that brings its own rig), which shifts the rest down - an index walk
-		// then skips a weapon group and, on a second eviction, reads past Count()
 		array<ref RK29_ResolvedGroup> kitLevel = {};
 		foreach (RK29_ResolvedGroup snap : outGroups)
 			kitLevel.Insert(snap);
@@ -729,7 +702,6 @@ class RK29_KitResolve
 				WeaponPrefabOfId(setup, def.m_sId, factionKey), setup, withheld))
 				continue;
 
-			EvictSameSlot(outGroups, gdef);
 			outGroups.Insert(weaponGroup);
 		}
 	}
@@ -1217,7 +1189,7 @@ class RK29_KitResolve
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The clothing group dressing that loadout slot, or null. One per slot: EvictSameSlot keeps it so.
+	//! The clothing group dressing that loadout slot, or null.
 	protected static RK29_ResolvedGroup FindWornSlotGroup(notnull array<ref RK29_ResolvedGroup> groups,
 		string slot)
 	{
@@ -2465,11 +2437,12 @@ class RK29_KitResolve
 			g.m_eGroupType = RK29_EGroupType.ITEM;
 
 			// a clothing group is an item group and casts as one, so take the narrower reading first
-			RK29_ClothingGroup wornDef = RK29_ClothingGroup.Cast(def);
+			RK29_SlotClothes wornDef = RK29_SlotClothes.Cast(def);
 			if (wornDef)
 			{
 				g.m_eGroupType = RK29_EGroupType.CLOTHING;
-				g.m_sWornSlot = wornDef.m_sSlot;
+				g.m_sWornSlot = wornDef.m_sId;
+				g.m_aIncludedGroups.Copy(wornDef.m_aTypes);
 			}
 			// likewise a garment-attachment group; a sibling of the clothing class, never both
 			RK29_GarmentAttachmentGroup onDef = RK29_GarmentAttachmentGroup.Cast(def);
@@ -2691,6 +2664,10 @@ class RK29_KitResolve
 		e.m_bDefault = def.m_bDefault;
 		e.m_Def = def;
 
+		RK29_SlotGarment worn = RK29_SlotGarment.Cast(def);
+		if (worn)
+			e.m_sFromGroup = worn.m_sFromType;
+
 		RK29_EntryItem item = RK29_EntryItem.Cast(def);
 		if (item)
 		{
@@ -2868,7 +2845,7 @@ class RK29_KitResolve
 			// and applying it clears the slot the body prefab would otherwise dress.
 			// m_bAllowEmpty as AUTHORED, not NoneAllowed(): such a group exists to state that the
 			// slot goes empty, and a rule withholding its only answer is a config error the lint
-			// names - dropping the group here would silently undo the eviction it was written for
+			// names - dropping the group here would silently leave the slot dressed
 			if (g.m_aEntries.IsEmpty() && !(g.m_sWornSlot != "" && g.m_bAllowEmpty))
 				groups.RemoveOrdered(i);
 		}
@@ -3007,11 +2984,7 @@ class RK29_KitResolve
 		if (!g)
 			return result;
 
-		if (change.m_bRemoveAll)
-		{
-			RemoveAllContents(change, g, groups);
-		}
-		else if (change.m_aRemove)
+		if (change.m_aRemove)
 		{
 			foreach (string goneId : change.m_aRemove)
 			{
@@ -3019,9 +2992,6 @@ class RK29_KitResolve
 					result.m_aNotFound.Insert(goneId);
 			}
 		}
-
-		if (change.m_bRemoveAll)
-			return result;
 
 		// settled on what is left before anything is added, or an added row the list happens to name
 		// would take over
@@ -3079,23 +3049,6 @@ class RK29_KitResolve
 		notnull RK29_ResolvedGroup g, notnull RK29_ResolvedEntry e)
 	{
 		return change.m_sSlot != "" || TargetReaches(g, e, change.m_sGroup, "");
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static void RemoveAllContents(notnull RK29_OverrideContents change,
-		notnull RK29_ResolvedGroup g, notnull array<ref RK29_ResolvedGroup> groups)
-	{
-		if (change.m_sSlot != "" || g.m_sId == change.m_sGroup)
-		{
-			groups.RemoveOrdered(groups.Find(g));
-			return;
-		}
-
-		for (int i = g.m_aEntries.Count() - 1; i >= 0; i--)
-		{
-			if (ContentsReach(change, g, g.m_aEntries[i]))
-				g.m_aEntries.RemoveOrdered(i);
-		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3203,22 +3156,18 @@ class RK29_KitResolve
 	//! Garments, grenades and magazines are all RK29_EntryItem, so the list they come from is asked.
 	protected static bool ListFits(notnull RK29_ResolvedGroup g, notnull RK29_ChoiceGroup from)
 	{
-		if (g.IsWeaponGroup())
+		if (g.IsWeaponGroup() || g.IsClothingGroup())
 			return false;
 		if (g.IsGearSetGroup())
 			return RK29_GearSetGroup.Cast(from) != null;
 		if (g.IsFacePaintGroup())
 			return RK29_FacePaintGroup.Cast(from) != null;
 
-		RK29_ClothingGroup worn = RK29_ClothingGroup.Cast(from);
-		if (g.IsClothingGroup())
-			return worn && worn.m_sSlot == g.m_sWornSlot;
-
 		RK29_GarmentAttachmentGroup on = RK29_GarmentAttachmentGroup.Cast(from);
 		if (g.IsGarmentAttachmentGroup())
 			return on && on.m_sGarmentSlot == g.m_sGarmentSlot && on.m_sSlot == g.m_sSlotOnGarment;
 
-		return RK29_ItemGroup.Cast(from) && !worn && !on;
+		return RK29_ItemGroup.Cast(from) && !on;
 	}
 
 	//------------------------------------------------------------------------------------------------

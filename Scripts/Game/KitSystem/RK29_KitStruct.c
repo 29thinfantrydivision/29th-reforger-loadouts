@@ -101,8 +101,7 @@ class RK29_KitStruct
 
 	//------------------------------------------------------------------------------------------------
 	//! The m_mGarmentAttachments key. Slash-joined like every other two-part address here
-	//! ("group/entry"), so a second row for the same garment slot replaces the first, as a later
-	//! clothing group on a slot replaces an earlier one.
+	//! ("group/entry"), so a second row for the same garment slot replaces the first.
 	static string GarmentSlotKey(string garmentSlot, string slot)
 	{
 		return garmentSlot + "/" + slot;
