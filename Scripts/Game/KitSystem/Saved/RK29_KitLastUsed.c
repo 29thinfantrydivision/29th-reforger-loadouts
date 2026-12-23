@@ -47,8 +47,6 @@ class RK29_KitLastUsedStore
 
 	protected static const int RECORD_FIELDS = 2;
 
-	protected static const int MAX_KITS = 32;
-
 	protected static ref RK29_KitLastUsedStore s_Instance;
 
 	//------------------------------------------------------------------------------------------------
@@ -106,13 +104,6 @@ class RK29_KitLastUsedStore
 		string held;
 		if (m_mPresets.Find(kitName, held) && held == presetName)
 			return;
-
-		if (!m_mPresets.Contains(kitName) && m_mPresets.Count() >= MAX_KITS)
-		{
-			Print(string.Format("[RK29] last-used kits: already holding %1 kits - '%2' is not"
-				+ " remembered", MAX_KITS, kitName), LogLevel.NORMAL);
-			return;
-		}
 
 		m_mPresets.Set(kitName, presetName);
 		WriteToStorage();
@@ -204,7 +195,7 @@ class RK29_KitLastUsedStore
 		foreach (string record : file.m_aRecords)
 		{
 			string kitName, presetName;
-			if (!DecodeRecord(record, kitName, presetName) || m_mPresets.Count() >= MAX_KITS)
+			if (!DecodeRecord(record, kitName, presetName))
 			{
 				dropped = true;
 				continue;
