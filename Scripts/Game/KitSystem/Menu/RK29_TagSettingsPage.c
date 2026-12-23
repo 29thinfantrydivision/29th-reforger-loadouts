@@ -242,7 +242,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		DeclareRemovals(setup, live, shownRecords, lines);
 		if (lines.IsEmpty())
 		{
-			rows.Insert(GM29_ModSetting.Header("Nothing switched: the kits offer what the catalog says"));
+			rows.Insert(GM29_ModSetting.Header("Nothing switched: every tag is as it starts"));
 			return;
 		}
 
