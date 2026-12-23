@@ -405,7 +405,12 @@ class RK29_QuickBarRestore
 		if (!store)
 			return "";
 
-		return store.NameForPicks(kitName, picksWire, RK29_KitLastUsedStore.GetInstance().PresetOf(kitName));
+		string worn = picksWire;
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
+		if (worn == "" && setup)
+			worn = RK29_SavedPicks.StandardWire(setup.m_Kits.Find(kitName), setup);
+
+		return store.NameForPicks(kitName, worn, RK29_KitLastUsedStore.GetInstance().PresetOf(kitName));
 	}
 
 	//------------------------------------------------------------------------------------------------

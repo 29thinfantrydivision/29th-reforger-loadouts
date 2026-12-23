@@ -650,7 +650,8 @@ class RK29_LoadoutMenu
 			return;
 
 		string wire = m_Edit.Wire();
-		RK29_KitLastUsedStore.GetInstance().NoteApplying(kit.m_sName, m_Info.SavedKits().LitName(wire));
+		string savedKit = m_Info.SavedKits().LitName(wire);
+		RK29_KitLastUsedStore.GetInstance().NoteApplying(kit.m_sName, savedKit);
 		pc.RK29_RequestKit(kit.m_sName, wire);
 		RK29_Log.Trace(string.Format("[RK29] loadout menu: applying '%1' picks='%2'",
 			kit.m_sName, wire));
