@@ -128,8 +128,10 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		array<string> switchLabels = { "Switch a tag..." };
 		array<ref RK29_TagScope> scopes = {};
 		PickedScopes(setup, rules, kitSides, kitRoles, scopes);
-		DeclareSwitchOptions(setup, rules, showAll, switched, scopes, switchIds, switchLabels);
-		rows.Insert(GM29_ModSetting.OptionDynamic(KEY_SWITCH, "Switch", PICK_NONE, switchIds, switchLabels));
+		array<string> searchedOnly = {};
+		DeclareSwitchOptions(setup, rules, showAll, switched, scopes, switchIds, switchLabels, searchedOnly);
+		rows.Insert(GM29_ModSetting.OptionDynamic(KEY_SWITCH, "Switch", PICK_NONE, switchIds, switchLabels)
+			.MarkSearchable(searchedOnly, PICK_NONE));
 
 		array<string> live = {};
 		LiveRecords(gm, live);
@@ -142,7 +144,7 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 	//------------------------------------------------------------------------------------------------
 	protected void DeclareSwitchOptions(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, bool showAll,
 		notnull array<string> switched, notnull array<ref RK29_TagScope> scopes,
-		notnull array<string> outIds, notnull array<string> outLabels)
+		notnull array<string> outIds, notnull array<string> outLabels, notnull array<string> outSearchedOnly)
 	{
 		array<string> contained = {};
 		foreach (RK29_TagDef def : setup.m_Tags.m_aAll)
@@ -159,38 +161,51 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		foreach (RK29_TagDef root : setup.m_Tags.m_aAll)
 		{
 			if (root && root.m_sId != "" && !contained.Contains(root.m_sId))
-				ListTag(setup, rules, root, "", showAll, switched, scopes, outIds, outLabels);
+				ListTag(setup, rules, root, "", "", showAll, switched, scopes, outIds, outLabels, outSearchedOnly);
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! A tag the page does not list is still an option, one only a search finds. Its label names every group it
+	//! is in; a listed tag's names only the listed ones.
 	protected void ListTag(notnull RK29_KitSetup setup, notnull RK29_TagRules rules, notnull RK29_TagDef def,
-		string parentLabel, bool showAll,
+		string parentLabel, string parentPath, bool showAll,
 		notnull array<string> switched, notnull array<ref RK29_TagScope> scopes,
-		notnull array<string> outIds, notnull array<string> outLabels)
+		notnull array<string> outIds, notnull array<string> outLabels, notnull array<string> outSearchedOnly)
 	{
+		string path = LabelUnder(parentPath, def);
 		string label = parentLabel;
-		if (showAll || def.m_bShowInGmMenu || switched.Contains(def.m_sId))
+		string shown = path;
+		bool listed = showAll || def.m_bShowInGmMenu || switched.Contains(def.m_sId);
+		if (listed)
 		{
-			label = Pretty(def.m_sId);
-			if (parentLabel != "")
-				label = parentLabel + LABEL_SEPARATOR + label;
+			label = LabelUnder(parentLabel, def);
+			shown = label;
+		}
 
-			int state = StateOf(setup, def.m_sId, scopes);
-			if (state != STATE_ON)
+		int before = outIds.Count();
+		int state = StateOf(setup, def.m_sId, scopes);
+		if (state != STATE_ON)
+		{
+			outIds.Insert(SwitchToken(RK29_ETagState.ON, def.m_sId));
+			outLabels.Insert(shown + " - turn on");
+		}
+		if (state != STATE_OFF)
+		{
+			outIds.Insert(SwitchToken(RK29_ETagState.OFF, def.m_sId));
+			outLabels.Insert(shown + " - turn off");
+		}
+		if (IsSwitched(setup, rules, def.m_sId, scopes))
+		{
+			outIds.Insert(SwitchToken(RK29_ETagState.DEFAULT, def.m_sId));
+			outLabels.Insert(shown + " - back to default");
+		}
+
+		if (!listed)
+		{
+			for (int i = before, count = outIds.Count(); i < count; i++)
 			{
-				outIds.Insert(SwitchToken(RK29_ETagState.ON, def.m_sId));
-				outLabels.Insert(label + " - turn on");
-			}
-			if (state != STATE_OFF)
-			{
-				outIds.Insert(SwitchToken(RK29_ETagState.OFF, def.m_sId));
-				outLabels.Insert(label + " - turn off");
-			}
-			if (IsSwitched(setup, rules, def.m_sId, scopes))
-			{
-				outIds.Insert(SwitchToken(RK29_ETagState.DEFAULT, def.m_sId));
-				outLabels.Insert(label + " - back to default");
+				outSearchedOnly.Insert(outIds[i]);
 			}
 		}
 
@@ -200,8 +215,17 @@ class RK29_TagSettingsPage : GM29_ModSettingsPage
 		foreach (RK29_TagDef child : def.m_aContains)
 		{
 			if (child)
-				ListTag(setup, rules, child, label, showAll, switched, scopes, outIds, outLabels);
+				ListTag(setup, rules, child, label, path, showAll, switched, scopes, outIds, outLabels, outSearchedOnly);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string LabelUnder(string parentLabel, notnull RK29_TagDef def)
+	{
+		if (parentLabel == "")
+			return Pretty(def.m_sId);
+
+		return parentLabel + LABEL_SEPARATOR + Pretty(def.m_sId);
 	}
 
 	//------------------------------------------------------------------------------------------------

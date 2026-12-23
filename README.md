@@ -674,7 +674,9 @@ in orange and a line about to go drawn in red (its cross keeps it). A cross on a
 orange line withdraws that pick. APPLY puts the lot into effect in the order it was made; DISCARD
 drops it. A group switched from the dropdown is one line, not one per child. The dropdown lists only tags with
 `m_bShowInGmMenu` ticked (`suppressor`, `night_vision`, `thermals`), plus any tag that has a
-line of its own under Switched now;
+line of its own under Switched now. Opened, its field is a search box over the whole catalog,
+tags the dropdown does not list included: every word typed has to be in the entry, in any order, with `_`, `-` and `/`
+read as spaces and a missing space forgiven ("nightvision"), and Enter picks the marked entry;
 **Show every tag**, at the bottom under Advanced, lists the whole catalog for every Game Master at once, children named after
 their group ("Thermals / Thermal scopes"). Built-in types the catalog does not place are never
 listed. The switches and Show every tag go into Game Master snapshots under the page id `loadouts`.
