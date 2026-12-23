@@ -103,10 +103,12 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The one chosen last where several load as these picks, else the first that holds them as they are, else
-	//! the first.
+	//! Where several load as these picks: the one chosen last, else the one remembered, else the first that
+	//! holds them as they are, else the first.
 	protected RK29_KitPreset MatchOf(notnull RK29_Kit kit, notnull array<RK29_KitPreset> presets, string wire)
 	{
+		string remembered = RK29_KitLastUsedStore.GetInstance().PresetOf(kit.m_sName);
+		RK29_KitPreset worn = null;
 		RK29_KitPreset first = null;
 		foreach (RK29_KitPreset preset : presets)
 		{
@@ -114,15 +116,19 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 				continue;
 			if (KeyOf(kit, preset.m_sName) == m_sChosen)
 				return preset;
+			if (preset.m_sName == remembered)
+				worn = preset;
 			if (!first || (first.m_sPicks != wire && preset.m_sPicks == wire))
 				first = preset;
 		}
+		if (worn)
+			return worn;
 		return first;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit chosen last if it holds exactly these picks, "" otherwise. An apply restores its quick bar.
-	string ChosenName(string wire)
+	//! The saved kit lit for these picks, "" for none. An apply restores its quick bar.
+	string LitName(string wire)
 	{
 		RK29_Kit kit = m_Edit.Kit();
 		RK29_KitPresetStorage store = RK29_KitPresetStorage.GetInstance();
@@ -132,7 +138,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		array<RK29_KitPreset> presets = {};
 		store.PresetsFor(kit.m_sName, presets);
 		RK29_KitPreset match = MatchOf(kit, presets, wire);
-		if (match && KeyOf(kit, match.m_sName) == m_sChosen)
+		if (match)
 			return match.m_sName;
 		return "";
 	}

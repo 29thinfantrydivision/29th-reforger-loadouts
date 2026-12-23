@@ -235,10 +235,6 @@ class RK29_QuickBarRestore
 	protected IEntity m_SnapshotBody;
 	protected ref map<EntityID, bool> m_mSnapshot;
 
-	//! The saved kit the player applied from the menu. It wins over another one with the same picks.
-	protected string m_sIntentKit;
-	protected string m_sIntentPreset;
-
 	//! The last body that became ours while not possessing. Control returning to it after a possession is not
 	//! a new body, whatever order the flag and the entity change replicate in.
 	protected IEntity m_OwnBody;
@@ -286,24 +282,6 @@ class RK29_QuickBarRestore
 
 		s_Instance.m_SnapshotBody = null;
 		s_Instance.m_mSnapshot = null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! For when several saved kits load as the same picks. "" forgets.
-	static void NoteIntent(string kitName, string presetName)
-	{
-		RK29_QuickBarRestore self = Instance();
-		self.m_sIntentKit = kitName;
-		self.m_sIntentPreset = presetName;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	static string IntentFor(string kitName)
-	{
-		RK29_QuickBarRestore self = Instance();
-		if (self.m_sIntentKit != kitName)
-			return "";
-		return self.m_sIntentPreset;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -427,7 +405,7 @@ class RK29_QuickBarRestore
 		if (!store)
 			return "";
 
-		return store.NameForPicks(kitName, picksWire, IntentFor(kitName));
+		return store.NameForPicks(kitName, picksWire, RK29_KitLastUsedStore.GetInstance().PresetOf(kitName));
 	}
 
 	//------------------------------------------------------------------------------------------------

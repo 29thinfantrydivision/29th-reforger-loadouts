@@ -40,6 +40,10 @@ class RK29_KitLastUsedStore
 	//! Kit name -> saved kit name. No record means the kit's own defaults.
 	protected ref map<string, string> m_mPresets = new map<string, string>();
 
+	//! The saved kit the player pressed Apply on, until the server's answer.
+	protected string m_sApplyingKit;
+	protected string m_sApplyingPreset;
+
 	//! A file of another version is discarded: that costs one session's convenience.
 	static const int VERSION = 2;
 
@@ -78,10 +82,39 @@ class RK29_KitLastUsedStore
 		if (!presets)
 			return;
 
-		string likely = RK29_QuickBarRestore.IntentFor(kitName);
-		if (likely == "")
-			likely = m_mPresets.Get(kitName);
+		string likely = PresetOf(kitName);
+		// an answer to an earlier apply leaves it for its own
+		if (m_sApplyingKit == kitName
+			&& RK29_KitPresetStorage.LoadsAs(presets.Find(kitName, m_sApplyingPreset), picksWire))
+		{
+			likely = m_sApplyingPreset;
+			// used once, or a later answer would undo a save made since
+			NoteApplying("", "");
+		}
 		MarkPreset(kitName, presets.NameForPicks(kitName, picksWire, likely));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! presetName is "" when no saved kit holds the picks.
+	void NoteApplying(string kitName, string presetName)
+	{
+		m_sApplyingKit = kitName;
+		m_sApplyingPreset = presetName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! An apply the last world never answered.
+	static void ForgetApplying()
+	{
+		if (s_Instance)
+			s_Instance.NoteApplying("", "");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "" for none.
+	string PresetOf(string kitName)
+	{
+		return m_mPresets.Get(kitName);
 	}
 
 	//------------------------------------------------------------------------------------------------

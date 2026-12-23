@@ -83,6 +83,7 @@ class RK29_KitManager
 
 		RK29_LocalStash.Clear();
 		RK29_QuickBarRestore.Clear();
+		RK29_KitLastUsedStore.ForgetApplying();
 		RK29_LoadoutMenu.ForgetSession();
 
 		s_Instance = new RK29_KitManager();
