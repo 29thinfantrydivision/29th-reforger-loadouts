@@ -9,7 +9,7 @@ OverlayWidgetClass {
    }
    {
     SizeLayoutWidgetClass "{AB29C0FFEEB21521}" {
-     Name "ClassBand"
+     Name "KitBand"
      Slot LayoutSlot "{AB29C0FFEEB21522}" {
       VerticalAlign 3
       Padding 0 0 12 0
@@ -20,7 +20,7 @@ OverlayWidgetClass {
      HeightOverride 720
      {
       ScrollLayoutWidgetClass "{AB29C0FFEEB21523}" {
-       Name "ClassScroll"
+       Name "KitScroll"
        Slot AlignableSlot "{AB29C0FFEEB21524}" {
         HorizontalAlign 3
         VerticalAlign 3
@@ -28,7 +28,7 @@ OverlayWidgetClass {
        style Blank
        {
         VerticalLayoutWidgetClass "{AB29C0FFEEB21525}" {
-         Name "ColClasses"
+         Name "ColKits"
          Slot AlignableSlot "{AB29C0FFEEB21526}" {
           HorizontalAlign 3
          }

@@ -1,0 +1,229 @@
+//------------------------------------------------------------------------------------------------
+//! Rules out garments that cannot be worn together, and the parts that ride on them.
+//------------------------------------------------------------------------------------------------
+class RK29_WornBlocks
+{
+	//------------------------------------------------------------------------------------------------
+	//! Read off the picked garment's prefab: RHS night vision needs a helmet whose NVG slot is enabled, and
+	//! the vanilla PASGT under RHS has it off. Before the late exclusions, so that a refused row cannot
+	//! trigger one. With no garment worn, m_sBlockedEntry stays empty.
+	static void EnforceGarmentSlots(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups,
+		array<ref RK29_ChoicePick> picks)
+	{
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (!g || !g.IsGarmentAttachmentGroup())
+				continue;
+
+			string hostId, wornId;
+			bool offered;
+			ResourceName garment;
+			RK29_ResolvedGroup host = FindWornSlotGroup(groups, g.m_sGarmentSlot);
+			if (host)
+			{
+				hostId = host.m_sId;
+				RK29_ResolvedEntry worn = RK29_GroupAnswer.ExclusiveAnswer(host, picks);
+				if (worn)
+				{
+					wornId = worn.m_sId;
+					garment = worn.m_sPrefab;
+					offered = RK29_GarmentFacts.GarmentOffersSlot(garment, g.m_sSlotOnGarment);
+				}
+			}
+			if (offered)
+			{
+				ResourceName part = RK29_GarmentFacts.GarmentSlotPart(garment, g.m_sSlotOnGarment);
+				if (!RK29_GroupResolver.IsGarmentPartWithheld(ctx, g.m_sSlotOnGarment, part))
+					OfferGarmentPart(ctx, g, part);
+				continue;
+			}
+
+			foreach (RK29_ResolvedEntry entry : g.m_aEntries)
+			{
+				if (!entry || entry.m_bBlocked)
+					continue;
+				entry.m_bBlocked = true;
+				entry.m_bBlockedMissing = true;
+				entry.m_sBlockedGroup = hostId;
+				entry.m_sBlockedEntry = wornId;
+				entry.m_bByRule = false;
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void EnforceWornAreas(notnull array<ref RK29_ResolvedGroup> groups,
+		array<ref RK29_ChoicePick> picks)
+	{
+		array<RK29_ResolvedGroup> worn = {};
+		foreach (RK29_ResolvedGroup candidate : groups)
+		{
+			if (candidate && candidate.IsClothingGroup())
+				worn.Insert(candidate);
+		}
+		if (worn.Count() < 2)
+			return;
+
+		foreach (RK29_ResolvedGroup host : worn)
+		{
+			foreach (RK29_ResolvedEntry offered : host.m_aEntries)
+			{
+				if (!offered || offered.m_bBlocked)
+					continue;
+				array<string> bars = RK29_GarmentFacts.BarredAreasOf(offered.m_sPrefab);
+				RK29_ResolvedGroup emptied = WornGroupEmptiedBy(worn, host, bars);
+				if (emptied)
+					offered.BlockWorn(emptied, null);
+			}
+		}
+
+		array<RK29_ResolvedGroup> order = {};
+		foreach (RK29_ResolvedGroup barring : worn)
+		{
+			if (HoldsBarringGarment(barring))
+				order.Insert(barring);
+		}
+		foreach (RK29_ResolvedGroup plain : worn)
+		{
+			if (!order.Contains(plain))
+				order.Insert(plain);
+		}
+
+		array<RK29_ResolvedGroup> settledGroups = {};
+		array<RK29_ResolvedEntry> settled = {};
+		foreach (RK29_ResolvedGroup g : order)
+		{
+			RK29_ResolvedEntry answer = RK29_GroupAnswer.ExclusiveAnswer(g, picks);
+			while (answer)
+			{
+				int clash = SettledClash(answer, settled);
+				if (clash < 0)
+					break;
+				answer.BlockWorn(settledGroups[clash], settled[clash]);
+				answer = RK29_GroupAnswer.ExclusiveAnswer(g, picks);
+			}
+			if (!answer)
+				continue;
+
+			settledGroups.Insert(g);
+			settled.Insert(answer);
+
+			array<string> barred = RK29_GarmentFacts.BarredAreasOf(answer.m_sPrefab);
+			if (barred.IsEmpty())
+				continue;
+
+			foreach (RK29_ResolvedGroup other : order)
+			{
+				if (other == g || settledGroups.Contains(other))
+					continue;
+				foreach (RK29_ResolvedEntry e : other.m_aEntries)
+				{
+					if (e && !e.m_bBlocked && RK29_GarmentFacts.AreaBarred(barred,
+						RK29_GarmentFacts.WornAreaOf(e.m_sPrefab)))
+						e.BlockWorn(g, answer);
+				}
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool HoldsBarringGarment(notnull RK29_ResolvedGroup g)
+	{
+		foreach (RK29_ResolvedEntry e : g.m_aEntries)
+		{
+			if (e && !RK29_GarmentFacts.BarredAreasOf(e.m_sPrefab).IsEmpty())
+				return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int SettledClash(notnull RK29_ResolvedEntry answer,
+		notnull array<RK29_ResolvedEntry> settled)
+	{
+		ResourceName prefab = answer.m_sPrefab;
+		foreach (int i, RK29_ResolvedEntry worn : settled)
+		{
+			if (RK29_GarmentFacts.WornClash(prefab, worn.m_sPrefab))
+				return i;
+		}
+		return -1;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static RK29_ResolvedGroup WornGroupEmptiedBy(notnull array<RK29_ResolvedGroup> worn,
+		RK29_ResolvedGroup host, notnull array<string> barred)
+	{
+		if (barred.IsEmpty())
+			return null;
+
+		foreach (RK29_ResolvedGroup g : worn)
+		{
+			if (g == host || g.NoneAllowed())
+				continue;
+
+			int open = 0;
+			bool kept = false;
+			foreach (RK29_ResolvedEntry e : g.m_aEntries)
+			{
+				if (!e || e.m_bBlocked)
+					continue;
+				open++;
+				if (!RK29_GarmentFacts.AreaBarred(barred,
+					RK29_GarmentFacts.WornAreaOf(e.m_sPrefab)))
+				{
+					kept = true;
+					break;
+				}
+			}
+			if (open > 0 && !kept)
+				return g;
+		}
+		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void OfferGarmentPart(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup group,
+		ResourceName part)
+	{
+		if (part == ResourceName.Empty)
+			return;
+
+		group.m_bAllowEmpty = false;
+
+		RK29_ResolvedEntry standard;
+		foreach (RK29_ResolvedEntry e : group.m_aEntries)
+		{
+			if (!e)
+				continue;
+			if (RK29_EntryItem.Cast(e.m_Def) && RK29_Prefabs.SamePrefab(e.m_sPrefab, part))
+				standard = e;
+		}
+
+		if (!standard)
+		{
+			RK29_EntryItem made = new RK29_EntryItem();
+			made.m_sId = RK29_ResolvedGroup.STANDARD_ENTRY;
+			made.m_bEnabled = true;
+			made.m_sPrefab = part;
+			standard = RK29_ResolvedEntry.Make(made, ctx.m_Setup, ctx.m_sFactionKey);
+			group.m_aEntries.InsertAt(standard, 0);
+		}
+
+		group.StartOnStandard(standard);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static RK29_ResolvedGroup FindWornSlotGroup(notnull array<ref RK29_ResolvedGroup> groups,
+		string slot)
+	{
+		if (slot == "")
+			return null;
+		foreach (RK29_ResolvedGroup g : groups)
+		{
+			if (g && g.IsClothingGroup() && g.m_sWornSlot == slot)
+				return g;
+		}
+		return null;
+	}
+}

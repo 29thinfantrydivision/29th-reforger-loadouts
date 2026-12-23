@@ -1,0 +1,65 @@
+//------------------------------------------------------------------------------------------------
+//! Every name a setting can call one gun by: its id, the gun it is a version of, its type and tags ("tag."),
+//! and the gun lists of RK29_FitRules.conf it is in ("list."). Every setting that names a gun asks here.
+class RK29_GunNames
+{
+	static const string TAG = "tag.";
+	static const string LIST = "list.";
+
+	protected string m_sId;
+	protected string m_sVersionOf;
+	protected ref array<string> m_aKinds = {};
+
+	//------------------------------------------------------------------------------------------------
+	void RK29_GunNames(notnull RK29_KitSetup setup, string weaponId)
+	{
+		m_sId = weaponId;
+		RK29_WeaponDef def = setup.m_Weapons.Find(weaponId);
+		if (!def)
+			return;
+
+		m_sVersionOf = def.m_sVersionOf;
+		array<string> tags = {};
+		def.CollectTags(null, tags);
+		array<string> reaching = {};
+		RK29_KitTags.CollectReaching(setup, tags, reaching);
+		foreach (string tag : reaching)
+			m_aKinds.Insert(TAG + tag);
+		setup.FitRules().CollectListsHolding(this, m_aKinds);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! 3 = its own id, 2 = the gun it is a version of, 1 = a type, tag or list, 0 = not this gun.
+	int Closeness(string name)
+	{
+		if (name == "")
+			return 0;
+		if (name == m_sId)
+			return 3;
+		if (name == m_sVersionOf)
+			return 2;
+		if (m_aKinds.Contains(name))
+			return 1;
+		return 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool Has(string name)
+	{
+		return Closeness(name) > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool HasAny(array<string> names)
+	{
+		if (!names)
+			return false;
+
+		foreach (string name : names)
+		{
+			if (Has(name))
+				return true;
+		}
+		return false;
+	}
+}

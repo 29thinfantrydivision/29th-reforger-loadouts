@@ -1,0 +1,11 @@
+GameEntity : "{6A3F994EFFE22995}Prefabs/Characters/Uniforms/Shirt_Turtleneck_01/Shirt_Turtleneck_01_DarkBlue.et" {
+ ID "5104869D194C6243"
+ components {
+  SCR_UniversalInventoryStorageComponent "{5222CB01D5B9A306}" {
+   StoragePurpose 0x1 0
+   MaxCumulativeVolume 3200
+   MaxItemSize 10 10 10
+   m_fMaxWeight 32
+  }
+ }
+}

@@ -1,0 +1,246 @@
+//------------------------------------------------------------------------------------------------
+//! What an override does to a group: change what it holds, or adjust a row.
+//------------------------------------------------------------------------------------------------
+class RK29_OverrideVerbs
+{
+	//------------------------------------------------------------------------------------------------
+	static void ApplyContents(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		foreach (RK29_Override step : ctx.m_aOverrides)
+		{
+			if (!step.m_aContents)
+				continue;
+
+			foreach (RK29_OverrideContents change : step.m_aContents)
+			{
+				if (change)
+					ApplyContentsChange(ctx, change, groups);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! For a list a gun or a gear set brings, which is not in the offer yet when the kit's own are done.
+	static void ApplyContentsTo(notnull RK29_OfferContext ctx, notnull RK29_ResolvedGroup g)
+	{
+		array<ref RK29_ResolvedGroup> alone = {};
+		alone.Insert(g);
+		ApplyContents(ctx, alone);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! What went wrong is returned for the lint, never printed here.
+	static RK29_ContentsResult ApplyContentsChange(notnull RK29_OfferContext ctx,
+		notnull RK29_OverrideContents change, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		RK29_ContentsResult result = new RK29_ContentsResult();
+		string weaponId, groupId, entryId;
+		RK29_OfferPath.SplitTarget(change.m_sGroup, weaponId, groupId, entryId);
+		if (entryId != "")
+			return result;
+		RK29_ResolvedGroup g = RK29_OfferPath.FindGroupOwnedBy(groups, weaponId, groupId);
+		result.m_Group = g;
+		if (!g)
+			return result;
+
+		if (change.m_aRemove)
+		{
+			foreach (string goneId : change.m_aRemove)
+			{
+				if (!RemoveFromGroup(goneId, groupId, g))
+					result.m_aNotFound.Insert(goneId);
+			}
+		}
+
+		// before anything is added, or an added row the start list happens to name would take over
+		bool adds = change.m_aAdd && !change.m_aAdd.IsEmpty();
+		if (adds && g.IsAttachmentGroup())
+		{
+			result.m_aFaults.Insert("what a gun can take comes from the attachment groups the side's"
+				+ " roster names, so add it there");
+			adds = false;
+		}
+		else if (adds && g.IsGearSetGroup() && !g.IsGearSetPick())
+		{
+			result.m_aFaults.Insert("a gear set's variants are written on the set itself");
+			adds = false;
+		}
+		if (adds)
+		{
+			string startId = g.NamedStart();
+			if (startId == "" && g.m_eKind == RK29_EChoiceKind.EXCLUSIVE)
+			{
+				RK29_ResolvedEntry start = g.DefaultEntry();
+				if (start)
+					startId = start.m_sId;
+				else if (g.m_bAllowEmpty)
+					startId = RK29_EntryNone.ID;
+				g.m_sUnnamedStart = startId;
+			}
+			if (startId != "")
+				g.StartOn(startId);
+		}
+		if (change.m_aDefaultList)
+		{
+			if (change.m_aDefaultList.Contains(g.m_sUnnamedStart))
+				g.m_sUnnamedStart = "";
+			for (int i = change.m_aDefaultList.Count() - 1; i >= 0; i--)
+				g.StartOn(change.m_aDefaultList[i]);
+		}
+
+		if (!adds)
+			return result;
+
+		foreach (string what : change.m_aAdd)
+			AddToGroup(ctx, what, g, result);
+		g.PutDonorsLast();
+		return result;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RemoveFromGroup(string entryId, string groupId, notnull RK29_ResolvedGroup g)
+	{
+		if (entryId == RK29_EntryNone.ID)
+		{
+			if (g.m_sId != groupId)
+				return false;
+			bool allowed = g.m_bAllowEmpty;
+			g.m_bAllowEmpty = false;
+			return allowed;
+		}
+
+		RK29_ResolvedEntry e = g.FindEntry(entryId);
+		if (!e || !RK29_OfferPath.TargetReaches(g, e, groupId, ""))
+			return false;
+
+		g.m_aEntries.RemoveOrdered(g.m_aEntries.Find(e));
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void AddToGroup(notnull RK29_OfferContext ctx, string what, notnull RK29_ResolvedGroup g,
+		notnull RK29_ContentsResult result)
+	{
+		if (what == RK29_EntryNone.ID)
+		{
+			if (!g.CanOfferNone())
+				result.m_aFaults.Insert("'none' only works in a list where one thing is picked");
+			else if (g.m_bAllowEmpty)
+				result.m_aFaults.Insert("'none' is already in the list");
+			else
+				result.m_iAdded++;
+			g.m_bAllowEmpty = g.m_bAllowEmpty || g.CanOfferNone();
+			return;
+		}
+
+		string weaponId, listId, entryId;
+		RK29_OfferPath.SplitTarget(what, weaponId, listId, entryId);
+		RK29_ChoiceGroup from = ctx.m_Setup.m_ChoiceGroups.Find(listId);
+		if (weaponId != "" || !from)
+		{
+			result.m_aFaults.Insert("'" + what + "' names no catalog list");
+			return;
+		}
+		if (!from.Fits(g))
+		{
+			result.m_aFaults.Insert("'" + what + "' is not the kind of thing this list holds");
+			return;
+		}
+		if (!from.m_bEnabled)
+			return;
+
+		int matched = 0;
+		int duplicates = 0;
+		int added = 0;
+		if (from.m_aEntries)
+		{
+			foreach (RK29_ChoiceEntryBase e : from.m_aEntries)
+			{
+				if (!e || RK29_EntryNone.Cast(e) || (entryId != "" && e.Id() != entryId))
+					continue;
+				matched++;
+				if (!e.ServesFaction(ctx.m_sFactionKey) || !e.m_bEnabled)
+					continue;
+				if (g.FindEntry(e.Id()))
+				{
+					duplicates++;
+					continue;
+				}
+				if (RK29_GroupResolver.IsEntryLeftOut(ctx, e, g))
+				{
+					g.m_bShed = true;
+					result.m_bShed = true;
+					continue;
+				}
+
+				RK29_ResolvedEntry copy = RK29_ResolvedEntry.Make(e, ctx.m_Setup, ctx.m_sFactionKey);
+				copy.m_bDefault = false;
+				copy.m_sFromGroup = from.m_sId;
+				g.m_aEntries.Insert(copy);
+				added++;
+			}
+		}
+
+		if (matched == 0)
+			result.m_aFaults.Insert("'" + what + "' names nothing in the catalog");
+		else if (added == 0 && duplicates > 0)
+			result.m_aFaults.Insert("'" + what + "' is already in the list");
+
+		result.m_iAdded += added;
+		if (added > 0 && !g.m_aIncludedGroups.Contains(from.m_sId))
+			g.m_aIncludedGroups.Insert(from.m_sId);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! In list order: an adjust assigns, so the last one wins.
+	static void ApplyOverrides(notnull RK29_OfferContext ctx, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		foreach (RK29_Override p : ctx.m_aOverrides)
+		{
+			ApplyOverride(p, groups);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void ApplyOverride(notnull RK29_Override p, notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		if (!p.m_aAdjust)
+			return;
+
+		foreach (RK29_OverrideAdjust adj : p.m_aAdjust)
+		{
+			if (adj)
+				ApplyAdjust(adj, groups);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void ApplyAdjust(notnull RK29_OverrideAdjust adj,
+		notnull array<ref RK29_ResolvedGroup> groups)
+	{
+		string weaponId, groupId, entryId;
+		RK29_OfferPath.SplitTarget(adj.m_sTarget, weaponId, groupId, entryId);
+		RK29_ResolvedGroup g = RK29_OfferPath.FindGroupOwnedBy(groups, weaponId, groupId);
+		if (!g)
+			return;
+
+		if (entryId == "")
+		{
+			if (adj.m_iBudget >= 0)
+				g.m_iBudget = adj.m_iBudget;
+			// a kit that lowered the budget must not be left with a minimum above it
+			g.ClampBudgetMin();
+			return;
+		}
+
+		RK29_ResolvedEntry e = g.FindEntry(entryId);
+		if (!e)
+			return;
+		if (adj.m_iMin >= 0)
+			e.m_iMin = adj.m_iMin;
+		if (adj.m_iDefault >= 0)
+			e.m_iDefault = adj.m_iDefault;
+		if (adj.m_iMax >= 0)
+			e.m_iMax = adj.m_iMax;
+	}
+}
