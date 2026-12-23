@@ -451,8 +451,6 @@ class RK29_CargoPlanner
 		bool stacks = StacksTogether(item.m_sPrefab);
 
 		RK29_CargoPlace home = m_mStackHome.Get(item.m_sPrefab);
-		if (!home)
-			home = m_aPlaces[0];
 
 		RK29_CargoPlace best;
 		array<int> bestScore = {};
@@ -472,9 +470,10 @@ class RK29_CargoPlanner
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Strongest rule first; lower wins each in turn.
+	//! Strongest rule first; lower wins each in turn. `home` is where the item's other copies went, null for the
+	//! first one.
 	protected array<int> ScoreOf(notnull RK29_CargoItem item, notnull RK29_CargoPlace place,
-		notnull RK29_CargoPlace home, bool stacks, int remaining)
+		RK29_CargoPlace home, bool stacks, int remaining)
 	{
 		// leave scarce items their places. A scarce one ignores this, or belt boxes would step aside for each
 		// other and end up in the pack
