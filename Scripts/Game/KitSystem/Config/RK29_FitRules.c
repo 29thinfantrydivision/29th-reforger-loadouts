@@ -2,7 +2,7 @@
 [BaseContainerProps(), BaseContainerCustomTitleField("m_sId")]
 class RK29_GearList
 {
-	[Attribute(desc: "What the rules and other lists call this list, with \"list.\" in front: list.front_sight_post. Say what the gear IS, never which side carries it: front_sight_post, low_mount_sights", category: "29th")]
+	[Attribute(desc: "What the rules and other lists call this list, with \"list.\" in front: list.low_sights_blocked. Say what the gear IS, never which side carries it: low_sights_blocked, low_mount_sights", category: "29th")]
 	string m_sId;
 
 	[Attribute(desc: "Guns or attachment ids, never both, other lists of the same kind (list.low_mount_sights) and attachment groups of RK29_Attachments.conf (group.russian_rail_scopes). A gun goes by its id, or a type or tag (tag.carbine). A gun or attachment id covers its versions (the weapon and attachment versions files); a version named here covers only itself. A gun that is its own definition rather than a version - a grenade launcher model, a suppressed model - is named on its own", category: "29th")]
@@ -25,10 +25,10 @@ class RK29_AttachmentRule
 	[Attribute(desc: "Attachment ids, attachment groups of RK29_Attachments.conf (group.m240_scopes) or attachment lists (list.low_mount_sights) this rule limits", category: "29th")]
 	ref array<string> m_aGear;
 
-	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is offered on these guns and no others. Empty = no such limit; a name that turns out to hold no gun keeps the gear off every gun. A gun missing from here loses the gear, which shows in the picker", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.low_sights_blocked): the gear is offered on these guns and no others. Empty = no such limit; a name that turns out to hold no gun keeps the gear off every gun. A gun missing from here loses the gear, which shows in the picker", category: "29th")]
 	ref array<string> m_aOnlyOn;
 
-	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the gear is never offered on these guns. A gun missing from here keeps the gear, and nothing says so", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.low_sights_blocked): the gear is never offered on these guns. A gun missing from here keeps the gear, and nothing says so", category: "29th")]
 	ref array<string> m_aNotOn;
 
 	//------------------------------------------------------------------------------------------------
@@ -48,7 +48,7 @@ class RK29_GearRule
 	[Attribute(desc: "Garment ids this rule limits, from the garment catalog. A garment named here covers its versions", category: "29th")]
 	ref array<string> m_aGear;
 
-	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.front_sight_post): the garment can be worn with these guns and no others. A gun id covers its versions. Taking no gun at all from the list these guns are in leaves the garment free. A gun missing from here greys the garment out, which shows in the picker", category: "29th")]
+	[Attribute(desc: "Guns, each by its id (m240), a type or tag (tag.carbine) or a gun list (list.low_sights_blocked): the garment can be worn with these guns and no others. A gun id covers its versions. Taking no gun at all from the list these guns are in leaves the garment free. A gun missing from here greys the garment out, which shows in the picker", category: "29th")]
 	ref array<string> m_aOnlyWith;
 
 	//------------------------------------------------------------------------------------------------

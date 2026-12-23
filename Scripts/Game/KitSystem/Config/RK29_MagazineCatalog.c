@@ -190,7 +190,7 @@ class RK29_RoleMagazines
 	[Attribute(desc: "Role this is for, an m_sRole, e.g. sniper. EMPTY = every role, for the gun below", category: "29th")]
 	string m_sRole;
 
-	[Attribute(desc: "Gun this is for: a gun id, e.g. m38, which covers its versions, or a gun type or tag (tag.shotgun) or a gun list of RK29_FitRules.conf (list.front_sight_post), which reach every gun of that kind. EMPTY = every gun of the role. Where several entries reach one gun, only the one that names it most closely counts, and between two alike the one with a role", category: "29th")]
+	[Attribute(desc: "Gun this is for: a gun id, e.g. m38, which covers its versions, or a gun type or tag (tag.shotgun) or a gun list of RK29_FitRules.conf (list.low_sights_blocked), which reach every gun of that kind. EMPTY = every gun of the role. Where several entries reach one gun, only the one that names it most closely counts, and between two alike the one with a role", category: "29th")]
 	string m_sGun;
 
 	[Attribute("0", uiwidget: UIWidgets.ComboBox, desc: "REPLACE = they get the group below and not this side's normal one. APPEND = they get both, the normal one first. Several entries for the same role and gun have the same on all of them", enums: ParamEnumArray.FromEnum(RK29_EMagazineChange), category: "29th")]

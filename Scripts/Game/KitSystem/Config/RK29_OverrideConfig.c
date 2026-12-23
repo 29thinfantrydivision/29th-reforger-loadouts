@@ -62,7 +62,7 @@ class RK29_OverrideAdjustTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideAdjustTitle()]
 class RK29_OverrideAdjust
 {
-	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it. \"weapon:group\" - only the group that comes with that gun, named by its id (m21:battle_rifle_ammo), a type or tag (tag.battle_rifle:battle_rifle_ammo) or a gun list of RK29_FitRules.conf (list.front_sight_post:rifle_ammo). \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'. Amounts only: attachment lists and gear set variants have none, and are changed in m_aContents", category: "29th")]
+	[Attribute(desc: "What this adjusts, in three forms. \"group\" - the group of that id, whichever weapon offers it. \"weapon:group\" - only the group that comes with that gun, named by its id (m21:battle_rifle_ammo), a type or tag (tag.battle_rifle:battle_rifle_ammo) or a gun list of RK29_FitRules.conf (list.low_sights_blocked:rifle_ammo). \"group/entry\" or \"weapon:group/entry\" - one entry within it. The weapon axis is ':', the entry axis is '/'. Amounts only: attachment lists and gear set variants have none, and are changed in m_aContents", category: "29th")]
 	string m_sTarget;
 
 	[Attribute("-1", desc: "ENTRY targets: new min for the entry (-1 = keep)", category: "29th")]
@@ -105,7 +105,7 @@ class RK29_OverrideSubstituteTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideSubstituteTitle()]
 class RK29_OverrideSubstitute
 {
-	[Attribute(desc: "Which group reference to swap, addressed exactly as an adjustment is: \"group\" for that id whichever weapon offers it, \"weapon:group\" for the one that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.front_sight_post:optics). An entry axis is meaningless here - a substitution swaps whole groups", category: "29th")]
+	[Attribute(desc: "Which group reference to swap, addressed exactly as an adjustment is: \"group\" for that id whichever weapon offers it, \"weapon:group\" for the one that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.low_sights_blocked:optics). An entry axis is meaningless here - a substitution swaps whole groups", category: "29th")]
 	string m_sTarget;
 
 	[Attribute(desc: "Catalog group id to offer instead. EMPTY REMOVES the group outright, which is how a kit says 'this weapon keeps the sight it comes with' - and it is legal authoring, not an omission", category: "29th")]
@@ -146,7 +146,7 @@ class RK29_OverrideContentsTitle : BaseContainerCustomTitle
 [BaseContainerProps(), RK29_OverrideContentsTitle()]
 class RK29_OverrideContents
 {
-	[Attribute(desc: "The list this changes, by its id, e.g. medical. A clothing slot goes by its name, e.g. Back. An attachment list, e.g. optics, is changed on every gun that has it, or on some with the gun in front: its id (m4a1:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.front_sight_post:optics). A gear set's variants go by the set, e.g. tow_variant. Not a gun's ammo, which its magazine groups decide, and not the other lists a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
+	[Attribute(desc: "The list this changes, by its id, e.g. medical. A clothing slot goes by its name, e.g. Back. An attachment list, e.g. optics, is changed on every gun that has it, or on some with the gun in front: its id (m4a1:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.low_sights_blocked:optics). A gear set's variants go by the set, e.g. tow_variant. Not a gun's ammo, which its magazine groups decide, and not the other lists a gear set brings. Naming a list merged into a wider one removes only from what it contributed", category: "29th")]
 	string m_sGroup;
 
 	[Attribute(desc: "Entry ids to take out, before anything is added. \"none\" makes the list one that must be answered. The part a gun comes with cannot be taken out. If the kit started on it, the next entry the list names in m_aDefaultList takes over, unless this says otherwise", category: "29th")]

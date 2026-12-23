@@ -689,7 +689,7 @@ A setting that is about certain guns calls them by any of these, everywhere:
 | --- | --- |
 | a gun's id, `m21` | that gun and its versions. A version's id means only that version |
 | `tag.` and a tag or a gun type, `tag.machine_gun` | every gun that has the tag or one inside it. A gun's `m_eType` in lower case is one of its tags |
-| `list.` and a gun list, `list.front_sight_post` | the guns in that list of `m_aLists` in `RK29_FitRules.conf` |
+| `list.` and a gun list, `list.low_sights_blocked` | the guns in that list of `m_aLists` in `RK29_FitRules.conf` |
 
 That holds for the gun in front of a list in an override or a kit's rule (`tag.battle_rifle:optics`),
 `m_sGun` on a magazine change, and `m_aOnlyOn`, `m_aNotOn` and `m_aOnlyWith` in the attachment and gear
@@ -703,6 +703,9 @@ A gun's lists offer every attachment its rails can physically take. Some of thos
 for the gun: the SU-260 MDO is the M240's sight, a low red dot sits behind an M16A4's front sight
 post. `m_aAttachmentRules` in `Catalogs/RK29_FitRules.conf` keeps them off.
 
+The guns in `low_sights_blocked` have something in front of a low sight: a fixed front sight post, or
+the left thumb over the rail, which is how the M4A1 Block II and the Mk18 are held.
+
 A rule names gear in `m_aGear` and guns in `m_aOnlyOn` (the gear goes on these guns and no others)
 or `m_aNotOn` (never on these). Its id is the reason, and the startup check names it when something
 is wrong. A rule only takes away: an attachment named by several rules has to pass every one, and
@@ -710,7 +713,7 @@ nothing a gun cannot seat is ever added. A sibling gun (an AK and its GP-25 mode
 M203 model) is not a version, so it is named on its own. A name in `m_aOnlyOn` that turns out to hold no gun keeps the gear off every gun.
 
 A list (`m_aLists`) gives a name to a set of guns or of attachments, never both, and a list can
-name other lists. Whatever names a list writes `list.` in front, a list of attachments too. List names say what the guns or sights are (`front_sight_post`,
+name other lists. Whatever names a list writes `list.` in front, a list of attachments too. List names say what the guns or sights are (`low_sights_blocked`,
 `russian_railed_guns`), never which side carries them. Attachments that already are a group of
 `RK29_Attachments.conf` need no list: a rule names the group, `group.russian_rail_scopes`.
 
