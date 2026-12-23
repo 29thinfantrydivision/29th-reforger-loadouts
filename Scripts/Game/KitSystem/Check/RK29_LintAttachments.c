@@ -393,8 +393,8 @@ class RK29_LintAttachments
 	protected static bool GunKeeps(notnull RK29_KitSetup setup, notnull RK29_WeaponDef wdef,
 		notnull RK29_AttachmentDef adef)
 	{
-		return SeatsOn(wdef, adef)
-			&& setup.FitRules().RefusingRule(adef, setup.GunNames(wdef.m_sId)) == "";
+		RK29_GunNames names = setup.GunNames(wdef.m_sId);
+		return SeatsOn(wdef, adef) && setup.FitRules().RefusingRule(adef, names) == "";
 	}
 
 	//------------------------------------------------------------------------------------------------

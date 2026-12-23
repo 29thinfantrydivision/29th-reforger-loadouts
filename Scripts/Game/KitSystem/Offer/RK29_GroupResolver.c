@@ -62,7 +62,8 @@ class RK29_GroupResolver
 		if (!def)
 			return false;
 
-		return setup.FitRules().RefusingRule(def, setup.GunNames(weaponId)) != "";
+		RK29_GunNames names = setup.GunNames(weaponId);
+		return setup.FitRules().RefusingRule(def, names) != "";
 	}
 
 	//------------------------------------------------------------------------------------------------
