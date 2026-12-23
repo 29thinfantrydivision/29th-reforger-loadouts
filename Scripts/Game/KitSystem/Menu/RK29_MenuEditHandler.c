@@ -38,6 +38,8 @@ class RK29_MenuEditHandler : ScriptedWidgetEventHandler
 
 		if (finished)
 			m_Panel.OnTyped(edit, m_Row);
+		else
+			m_Panel.OnTyping();
 		return false;
 	}
 

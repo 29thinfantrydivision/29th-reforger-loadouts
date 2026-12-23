@@ -6,6 +6,8 @@ class RK29_MenuWords
 	//! An exclusion's note spells out a list of at most this many.
 	protected static const int NAMED_IN_NOTE = 3;
 
+	static const string TOO_LARGE = "This kit is too large to send - please report it to the mod team";
+
 	//------------------------------------------------------------------------------------------------
 	//! Null is None.
 	static string NameOf(RK29_ResolvedEntry e)
@@ -13,6 +15,16 @@ class RK29_MenuWords
 		if (!e)
 			return "None";
 		return e.Label();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string SaveRefusalOf(notnull RK29_Kit kit, bool readOnly)
+	{
+		if (readOnly)
+			return "The file with your saved kits could not be read, so nothing can be saved";
+
+		return string.Format("%1 already has %2 saved kits - right-click one to delete or overwrite it",
+			kit.Label(), RK29_KitPresetStorage.MAX_PER_KIT);
 	}
 
 	//------------------------------------------------------------------------------------------------

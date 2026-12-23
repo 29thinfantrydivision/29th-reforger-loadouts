@@ -43,7 +43,7 @@ class RK29_ApplyCheck
 		// over the cap the server issues every default without a word. The length is the offer's, not the
 		// player's, so this is a config fault
 		if (!RK29_ChoicePicks.WireFits(edit.Wire()))
-			outReasons.Insert("This kit is too large to send - please report it to the mod team");
+			outReasons.Insert(RK29_MenuWords.TOO_LARGE);
 
 		array<string> droppedLines = {};
 		RK29_MenuWords.DroppedLines(dropped, droppedLines);

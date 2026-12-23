@@ -497,7 +497,8 @@ class RK29_LoadoutMenu
 	//! would be wrong. A click that moves no pick calls BuildTiles and BuildDetail alone.
 	protected void RefreshAll(bool rebuildKitColumn)
 	{
-		HideApplyError();
+		if (!m_Info.SavedKits().JustRefusedSave())
+			HideApplyError();
 
 		m_Edit.Refresh();
 
@@ -590,6 +591,10 @@ class RK29_LoadoutMenu
 		// a typed count commits when this very press takes the focus, and rebuilds a frame later: do that now
 		GetGame().GetCallqueue().Remove(AfterPickChangedDeferred);
 		RefreshAll(false);
+
+		// the same goes for a typed name: why it was not saved is read first, the kit's own faults next time
+		if (m_Info.SavedKits().JustRefusedSave())
+			return true;
 
 		array<string> reasons = {};
 		if (!RK29_ApplyCheck.Reasons(m_Edit, m_Mannequin.Dropped(), reasons))

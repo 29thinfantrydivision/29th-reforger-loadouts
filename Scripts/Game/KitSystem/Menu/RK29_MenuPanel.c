@@ -243,6 +243,10 @@ class RK29_MenuPanel
 	void OnTyped(notnull EditBoxWidget edit, RK29_MenuRowRef stamped);
 
 	//------------------------------------------------------------------------------------------------
+	//! Each change before that.
+	void OnTyping();
+
+	//------------------------------------------------------------------------------------------------
 	bool IsTornDown()
 	{
 		return !m_Menu || m_Menu.IsTornDown();

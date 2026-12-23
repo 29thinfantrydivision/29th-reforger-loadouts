@@ -17,6 +17,10 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	protected static const string PRESET_TAGS_SUFFIX = " (rules changed)";
 	protected static const string QUICKBAR_REFUSED_TITLE = "Can't save quick bar";
 	protected static const string QUICKBAR_REMOVED_TITLE = "Quick bar removed";
+	protected static const string SAVE_REFUSED_TITLE = "Can't save kit";
+
+	//! Longer than a click, from the press that takes the focus to the release that acts.
+	protected static const int SAVE_REFUSED_MS = 1000;
 
 	//! Ink, not a plate: a changed kit still loads, and an amber plate means picked. A lit row keeps its own
 	//! ink, since neither reads on that plate.
@@ -34,6 +38,10 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	protected string m_sChosen;
 
 	protected bool m_bRebuildOwed;
+
+	//! The name in the box that was turned away, "" for none, and when.
+	protected string m_sRefusedName;
+	protected int m_iRefusedAt;
 
 	//------------------------------------------------------------------------------------------------
 	void Init(notnull RK29_LoadoutMenu menu, Widget root)
@@ -214,6 +222,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		if (!edit)
 			return;
 
+		m_sRefusedName = "";
 		edit.SetVisible(true);
 		AttachEdit(edit, RK29_KitPresetStorage.MAX_NAME_LENGTH, null, true);
 	}
@@ -408,6 +417,13 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! The box is at the foot of its column, where a long list puts it under the refusal.
+	override void OnTyping()
+	{
+		m_Menu.HideApplyError();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	override void OnTyped(notnull EditBoxWidget edit, RK29_MenuRowRef stamped)
 	{
 		string name = edit.GetText();
@@ -440,8 +456,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 
 		if (!store.Save(kit.m_sName, name, wire, m_Edit.TagsOff()))
 		{
-			Print(string.Format("[RK29] loadout menu: preset '%1' was not saved - %2 already"
-				+ " holds %3 presets", name, kit.m_sName, RK29_KitPresetStorage.MAX_PER_KIT), LogLevel.NORMAL);
+			RefuseSave(name, RK29_MenuWords.SaveRefusalOf(kit, store.IsReadOnly()));
 			return false;
 		}
 
@@ -466,7 +481,31 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		Print(string.Format("[RK29] loadout menu: kit '%1' was not saved - its %2-char list is over"
 			+ " the wire caps (%3 chars / %4 picks)", name, wire.Length(),
 			RK29_ChoicePicks.WIRE_MAX_CHARS, RK29_ChoicePicks.WIRE_MAX_PICKS), LogLevel.WARNING);
+		RefuseSave(name, RK29_MenuWords.TOO_LARGE);
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The name stays in the box and is tried again each time the box loses the focus: the sound is for the
+	//! first time only.
+	protected void RefuseSave(string name, string reason)
+	{
+		array<string> lines = {reason};
+		m_Menu.ShowRefusal(SAVE_REFUSED_TITLE, lines);
+		if (name == m_sRefusedName)
+			return;
+
+		m_sRefusedName = name;
+		m_iRefusedAt = System.GetTickCount();
+		SCR_UISoundEntity.SoundEvent(SCR_SoundEvent.ACTION_FAILED);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! True for the rest of the click that took the focus from the box: what it lands on must not hide the
+	//! reason, nor apply the kit and close the menu over it.
+	bool JustRefusedSave()
+	{
+		return m_iRefusedAt != 0 && System.GetTickCount(m_iRefusedAt) < SAVE_REFUSED_MS;
 	}
 
 	//------------------------------------------------------------------------------------------------
