@@ -50,13 +50,14 @@ class RK29_ItemNames
 
 	//------------------------------------------------------------------------------------------------
 	//! Items have the name on InventoryItemComponent, weapons on their attachment storage, so any component
-	//! with item Attributes counts.
+	//! with item Attributes counts. Not one that is switched off: RHS leaves such a one on vanilla's PASGT, and
+	//! every helmet built on that would be called one.
 	protected static string ReadNameFrom(IEntitySource src)
 	{
 		for (int i = 0, n = src.GetComponentCount(); i < n; i++)
 		{
 			IEntityComponentSource comp = src.GetComponent(i);
-			if (!comp)
+			if (!comp || !RK29_Prefabs.SourceEnabled(comp))
 				continue;
 
 			BaseContainer attributes = comp.GetObject("Attributes");
