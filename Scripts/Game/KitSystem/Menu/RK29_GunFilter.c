@@ -34,56 +34,83 @@ class RK29_GunFilter
 	protected static const string FILTER_FILE = "$profile:RK29_GunFilter.json";
 	protected static const int LONG_LIST = 10;
 
-	protected int m_iHidden;
-	protected int m_iRememberedHidden;
+	protected int m_iPickedTypes;
+	protected int m_iHiddenMarks;
 
 	//------------------------------------------------------------------------------------------------
 	void Load()
 	{
 		RK29_GunFilterFile file = new RK29_GunFilterFile();
-		m_iRememberedHidden = RK29_EGunCategory.NONE;
+		m_iHiddenMarks = RK29_EGunCategory.NONE;
 		if (RK29_ProfileFile.Read(file, FILTER_FILE))
 		{
 			if (file.m_bHideBadgeGuns)
-				m_iRememberedHidden |= RK29_EGunCategory.BADGE;
+				m_iHiddenMarks |= RK29_EGunCategory.BADGE;
 			if (file.m_bHideDonorGuns)
-				m_iRememberedHidden |= RK29_EGunCategory.DONOR;
+				m_iHiddenMarks |= RK29_EGunCategory.DONOR;
 		}
 
-		Reset();
+		PickAllTypes();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Reset()
+	void PickAllTypes()
 	{
-		m_iHidden = m_iRememberedHidden;
+		m_iPickedTypes = RK29_EGunCategory.NONE;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	bool IsShown(int categories)
+	bool AreAllTypesShown(int listedTypes)
 	{
-		return (m_iHidden & categories) == 0;
+		int picked = m_iPickedTypes & listedTypes;
+		return picked == RK29_EGunCategory.NONE || picked == listedTypes;
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void Toggle(int categories)
+	bool IsTypeLit(RK29_EGunCategory type, int listedTypes)
 	{
-		if (IsShown(categories))
-			m_iHidden |= categories;
+		return !AreAllTypesShown(listedTypes) && (m_iPickedTypes & type) != 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ToggleType(RK29_EGunCategory type, int listedTypes)
+	{
+		if (AreAllTypesShown(listedTypes))
+			m_iPickedTypes = type;
+		else if (m_iPickedTypes & type)
+			m_iPickedTypes &= ~type;
 		else
-			m_iHidden &= ~categories;
+			m_iPickedTypes |= type;
 
-		if (categories == RK29_EGunCategory.BADGE || categories == RK29_EGunCategory.DONOR)
-			Remember(categories);
+		if (AreAllTypesShown(listedTypes))
+			PickAllTypes();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	bool IsMarkShown(RK29_EGunCategory mark)
+	{
+		return (m_iHiddenMarks & mark) == 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ToggleMark(RK29_EGunCategory mark)
+	{
+		if (IsMarkShown(mark))
+			m_iHiddenMarks |= mark;
+		else
+			m_iHiddenMarks &= ~mark;
+
+		Save();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	void Keep(notnull array<RK29_ResolvedEntry> rows)
 	{
+		int listedTypes = TypesIn(rows);
 		array<RK29_ResolvedEntry> kept = {};
 		foreach (RK29_ResolvedEntry e : rows)
 		{
-			if (IsShown(CategoryOf(e)))
+			if (IsShown(CategoryOf(e), listedTypes))
 				kept.Insert(e);
 		}
 
@@ -91,16 +118,20 @@ class RK29_GunFilter
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void Remember(RK29_EGunCategory category)
+	protected bool IsShown(RK29_EGunCategory category, int listedTypes)
 	{
-		if (IsShown(category))
-			m_iRememberedHidden &= ~category;
-		else
-			m_iRememberedHidden |= category;
+		if (IsMark(category))
+			return IsMarkShown(category);
 
+		return AreAllTypesShown(listedTypes) || IsTypeLit(category, listedTypes);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void Save()
+	{
 		RK29_GunFilterFile file = new RK29_GunFilterFile();
-		file.m_bHideBadgeGuns = (m_iRememberedHidden & RK29_EGunCategory.BADGE) != 0;
-		file.m_bHideDonorGuns = (m_iRememberedHidden & RK29_EGunCategory.DONOR) != 0;
+		file.m_bHideBadgeGuns = !IsMarkShown(RK29_EGunCategory.BADGE);
+		file.m_bHideDonorGuns = !IsMarkShown(RK29_EGunCategory.DONOR);
 		if (!RK29_ProfileFile.Write(file, FILTER_FILE))
 			Print("[RK29] " + FILTER_FILE + " could not be written - the Badge and Donor filters are not remembered",
 				LogLevel.WARNING);
@@ -109,9 +140,49 @@ class RK29_GunFilter
 	//------------------------------------------------------------------------------------------------
 	static bool IsNeeded(notnull array<RK29_ResolvedEntry> rows)
 	{
-		return rows.Count() >= LONG_LIST
+		return (rows.Count() >= LONG_LIST && HasSeveralTypes(rows))
 			|| CountOf(rows, RK29_EGunCategory.BADGE) > 0
 			|| CountOf(rows, RK29_EGunCategory.DONOR) > 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool IsMark(RK29_EGunCategory category)
+	{
+		return category == RK29_EGunCategory.BADGE || category == RK29_EGunCategory.DONOR;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int TypesIn(notnull array<RK29_ResolvedEntry> rows)
+	{
+		int types;
+		foreach (RK29_ResolvedEntry e : rows)
+		{
+			RK29_EGunCategory category = CategoryOf(e);
+			if (!IsMark(category))
+				types |= category;
+		}
+
+		return types;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static bool HasSeveralTypes(notnull array<RK29_ResolvedEntry> rows)
+	{
+		int types = TypesIn(rows);
+		return (types & (types - 1)) != 0;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int CountTypes(notnull array<RK29_ResolvedEntry> rows)
+	{
+		int count;
+		foreach (RK29_ResolvedEntry e : rows)
+		{
+			if (!IsMark(CategoryOf(e)))
+				count++;
+		}
+
+		return count;
 	}
 
 	//------------------------------------------------------------------------------------------------

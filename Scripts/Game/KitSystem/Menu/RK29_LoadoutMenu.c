@@ -530,7 +530,7 @@ class RK29_LoadoutMenu
 	{
 		m_Detail.ClearFold();
 		m_Detail.SetSelectedWeaponGroup("");
-		m_Detail.ResetGunFilter();
+		m_Detail.ShowAllGunTypes();
 		RefreshAll(true);
 	}
 

@@ -184,11 +184,16 @@ No list uses order numbers. Each one in `RK29_Choices.conf` states how the menu 
 
 Donor entries come last in every list, whatever its sort. Entries that tie keep the order of the file.
 
-An open gun list with 10 rows or more, or with any badge or donor gun, has a row of on/off buttons above it:
-`All`, one for each kind of gun in the list, `Badge` and `Donor`. The kind comes from `m_eType`
-(`RK29_GunFilter.c`: automatic rifles count as rifles). A badge gun counts only as `Badge`, a donor gun only
-as `Donor`. The buttons only hide rows. They all come back on with another kit or a reopened menu, except
-`Badge` and `Donor`, which the player's machine remembers (`$profile:RK29_GunFilter.json`).
+An open gun list has a row of buttons above it when it has 10 rows or more of two kinds or more, or any badge
+or donor gun. They only hide rows.
+
+- `All` and one button for each kind of gun, when the list has two kinds or more. The first kind pressed
+  shows only that kind, and more can be added. `All` comes back when it is pressed, when the last kind is
+  switched off, when every kind is on, with another kit and in a reopened menu. The kind comes from `m_eType`
+  (`RK29_GunFilter.c`: automatic rifles count as rifles).
+- `Badge` and `Donor` are on/off switches of their own, which the other buttons never change. The player's
+  machine remembers them (`$profile:RK29_GunFilter.json`). A badge gun counts only as `Badge`, a donor gun
+  only as `Donor`, and `All` counts neither.
 
 Where whole lists sit in the menu is one list, `m_aSectionOrder` in `RK29_KitSetup.conf`, top to
 bottom. `"guns"` in it stands for the gun tiles. A list it does not name sits right under the guns.

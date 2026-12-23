@@ -69,6 +69,7 @@ class RK29_MenuRowKit
 
 	protected static const ResourceName GUN_FILTER_BAR_LAYOUT = "{AB29C0FFEEE90400}UI/KitSystem/RK29_GunFilterBar.layout";
 	protected static const ResourceName GUN_FILTER_BUTTON_LAYOUT = "{AB29C0FFEEE90401}UI/KitSystem/RK29_GunFilterButton.layout";
+	protected static const float GUN_FILTER_GAP = 18;
 
 	//! For a group that claimed no body slot. Above every real slot, so that it sorts last.
 	protected static const int NO_SLOT = 9999;
@@ -126,11 +127,14 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static Widget StampGunFilterButton(notnull Widget bar, string label)
+	static Widget StampGunFilterButton(notnull Widget bar, string label, bool gapBefore)
 	{
 		Widget button = GetGame().GetWorkspace().CreateWidgets(GUN_FILTER_BUTTON_LAYOUT, bar);
 		if (!button)
 			return null;
+
+		if (gapBefore)
+			LayoutSlot.SetPadding(button, GUN_FILTER_GAP, 0, 2, 0);
 
 		RK29_WidgetUtil.SetText(button, "FilterLabel", label);
 		return button;

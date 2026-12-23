@@ -19,7 +19,8 @@ class RK29_MenuRowRef
 	//! The folded tile of a version choice.
 	bool m_bVersions;
 
-	int m_iGunCategories;
+	RK29_EGunCategory m_eGunCategory;
+	int m_iListedGunTypes;
 
 	//------------------------------------------------------------------------------------------------
 	static RK29_MenuRowRef Of(string groupId, string entryId = "", int run = -1)

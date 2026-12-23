@@ -5,7 +5,7 @@
 class RK29_MenuDetailPanel : RK29_MenuPanel
 {
 	protected static const string WEAPON_HEADER = "CHANGE WEAPON";
-	protected static const string ALL_FILTERED_OUT = "No guns shown. Switch a category on.";
+	protected static const string ALL_FILTERED_OUT = "No guns shown. Switch Badge or Donor on.";
 
 	protected ref RK29_MenuCountRows m_Counts = new RK29_MenuCountRows();
 	protected ref RK29_GunFilter m_GunFilter = new RK29_GunFilter();
@@ -119,9 +119,9 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	void ResetGunFilter()
+	void ShowAllGunTypes()
 	{
-		m_GunFilter.Reset();
+		m_GunFilter.PickAllTypes();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -546,33 +546,46 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		if (!bar)
 			return;
 
+		int listedTypes = RK29_GunFilter.TypesIn(rows);
+		bool severalTypes = RK29_GunFilter.HasSeveralTypes(rows);
+		if (severalTypes)
+			StampGunFilterButton(bar, g, "All", RK29_GunFilter.CountTypes(rows), RK29_EGunCategory.NONE,
+				listedTypes, m_GunFilter.AreAllTypesShown(listedTypes));
+
 		array<RK29_EGunCategory> categories = {};
 		RK29_GunFilter.CategoriesIn(rows, categories);
 
-		int all;
-		foreach (RK29_EGunCategory listed : categories)
-			all |= listed;
-
-		StampGunFilterButton(bar, g, "All", rows.Count(), all);
+		bool gapBefore = severalTypes;
 		foreach (RK29_EGunCategory category : categories)
 		{
+			bool mark = RK29_GunFilter.IsMark(category);
+			if (!mark && !severalTypes)
+				continue;
+
+			bool lit = m_GunFilter.IsTypeLit(category, listedTypes);
+			if (mark)
+				lit = m_GunFilter.IsMarkShown(category);
+
 			StampGunFilterButton(bar, g, RK29_GunFilter.NameOf(category),
-				RK29_GunFilter.CountOf(rows, category), category);
+				RK29_GunFilter.CountOf(rows, category), category, listedTypes, lit, mark && gapBefore);
+			if (mark)
+				gapBefore = false;
 		}
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void StampGunFilterButton(notnull Widget bar, notnull RK29_ResolvedGroup g, string label,
-		int count, int categories)
+		int count, RK29_EGunCategory category, int listedTypes, bool lit, bool gapBefore = false)
 	{
-		Widget button = RK29_MenuRowKit.StampGunFilterButton(bar, label + " " + count);
+		Widget button = RK29_MenuRowKit.StampGunFilterButton(bar, label + " (" + count + ")", gapBefore);
 		if (!button)
 			return;
 
 		RK29_MenuRowRef stamped = RK29_MenuRowRef.Of(g.m_sId);
-		stamped.m_iGunCategories = categories;
+		stamped.m_eGunCategory = category;
+		stamped.m_iListedGunTypes = listedTypes;
 
-		Light(button, m_GunFilter.IsShown(categories), "FilterButton", "FilterBg");
+		Light(button, lit, "FilterButton", "FilterBg");
 		Attach(button, "FilterButton", RK29_EMenuRowKind.GUN_FILTER, stamped);
 	}
 
@@ -714,7 +727,13 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	//------------------------------------------------------------------------------------------------
 	protected void OnGunFilterClicked(notnull RK29_MenuRowRef stamped)
 	{
-		m_GunFilter.Toggle(stamped.m_iGunCategories);
+		if (stamped.m_eGunCategory == RK29_EGunCategory.NONE)
+			m_GunFilter.PickAllTypes();
+		else if (RK29_GunFilter.IsMark(stamped.m_eGunCategory))
+			m_GunFilter.ToggleMark(stamped.m_eGunCategory);
+		else
+			m_GunFilter.ToggleType(stamped.m_eGunCategory, stamped.m_iListedGunTypes);
+
 		BuildDetail();
 	}
 
