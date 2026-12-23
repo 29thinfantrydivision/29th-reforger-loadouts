@@ -11,9 +11,9 @@ class RK29_KitCounts
 	//! reconnect onto a held body, a click on a deploy row, a Game Master possession.
 	protected static const int SWEEP_TICKS = 10;
 
-	//! That recount also works out the remembered sight counts again and logs a mismatch, which nothing else
-	//! would catch. It costs one offer build per living player; turn it off after a clean long briefing.
-	protected static const bool VERIFY_MAGNIFIED = true;
+	//! On, that recount also works out the remembered sight counts again and logs a mismatch, at about 2 ms for
+	//! each living player. For testing a change to what an offer depends on.
+	protected static const bool VERIFY_MAGNIFIED = false;
 
 	protected RK29_KitManager m_Manager;
 	protected bool m_bQueued;
