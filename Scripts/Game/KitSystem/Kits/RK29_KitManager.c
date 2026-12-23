@@ -190,8 +190,13 @@ class RK29_KitManager
 	//! Null when there is no body or it is dead. An unconscious one is alive.
 	static SCR_ChimeraCharacter LivingCharacterOf(int playerId)
 	{
-		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(
-			GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId));
+		return Living(GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static SCR_ChimeraCharacter Living(IEntity body)
+	{
+		SCR_ChimeraCharacter character = SCR_ChimeraCharacter.Cast(body);
 		if (!character || !character.GetCharacterController() || character.GetCharacterController().IsDead())
 			return null;
 		return character;

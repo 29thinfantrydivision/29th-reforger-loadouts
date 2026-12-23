@@ -8,7 +8,7 @@ class RK29_KitCounts
 	protected static const int PHASE_WATCH_MS = 1000;
 
 	//! In PHASE_WATCH_MS ticks. The briefing recounts on its own because some changes raise no event: a
-	//! reconnect onto a held body, a click on a deploy row, a Game Master possession.
+	//! reconnect onto a held body, a click on a deploy row, a death while possessing an AI.
 	protected static const int SWEEP_TICKS = 10;
 
 	//! On, that recount also works out the remembered sight counts again and logs a mismatch, at about 2 ms for
@@ -104,7 +104,8 @@ class RK29_KitCounts
 		GetGame().GetPlayerManager().GetPlayers(players);
 		foreach (int playerId : players)
 		{
-			if (!RK29_KitManager.LivingCharacterOf(playerId))
+			// their own body: while a Game Master possesses an AI, that is not the one they control
+			if (!RK29_KitManager.Living(SCR_PossessingManagerComponent.GetPlayerMainEntity(playerId)))
 				continue;
 
 			RK29_Kit kit = m_Manager.Players().WornKit(playerId);
@@ -122,7 +123,7 @@ class RK29_KitCounts
 
 		if (gm.RK29_SetCounts_S(alive, magnified) && sweepAlone)
 			Print("[RK29] count sweep corrected the kit tally - a change reached it with no event"
-				+ " (reconnect onto a held body, a deploy-menu loadout request, or a possession)",
+				+ " (reconnect onto a held body, a deploy-menu loadout request, or a death while possessing)",
 				LogLevel.WARNING);
 	}
 
