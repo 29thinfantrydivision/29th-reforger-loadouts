@@ -64,7 +64,8 @@ class RK29_KitRegistry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Null when the body does not load. A kit with no composition is a name without gear.
+	//! Null when the body or the kit's own file does not load. A deploy row no roster holds is a name without
+	//! gear.
 	protected RK29_Kit Make(string name, string factionKey, ResourceName body)
 	{
 		RK29_KitStruct composed = RK29_KitCapture.Capture(name, factionKey, body);
@@ -78,10 +79,10 @@ class RK29_KitRegistry
 		kit.m_Base = composed;
 		kit.m_Standard = composed;
 
-		if (!kit.m_SideKit || kit.m_SideKit.m_sComposition == ResourceName.Empty)
+		if (!kit.m_SideKit)
 			return kit;
 		if (!RK29_KitCompose.Compose(kit.m_SideKit, composed))
-			return kit;
+			return null;
 
 		if (Replication.IsServer())
 			RK29_LintClothes.VerifyWornStarts(kit.m_SideKit, m_Setup);

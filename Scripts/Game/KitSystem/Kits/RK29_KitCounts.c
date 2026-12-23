@@ -128,7 +128,7 @@ class RK29_KitCounts
 
 	//------------------------------------------------------------------------------------------------
 	//! Sights, not players: one can carry two. Remembered per selection, or per kit for everybody on its
-	//! defaults. An empty offer is not remembered, because a kit whose file failed to load gives one too.
+	//! defaults.
 	protected int MagnifiedFor_S(int playerId, notnull RK29_Kit kit, bool verify)
 	{
 		// picks made for another kit say nothing about this one
