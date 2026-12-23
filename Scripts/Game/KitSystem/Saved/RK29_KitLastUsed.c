@@ -5,14 +5,15 @@
 //------------------------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------------------------
-//! What WireFor made of a kit's record. All but NONE and SEEDED are a remembered kit the player did not get.
+//! What WireFor made of a kit's record. All below RETAGGED are a remembered kit the player did not get.
 enum RK29_ELastUsedStatus
 {
 	NONE,			// nothing remembered for this kit
 	SEEDED,			// the wire answered is the saved kit, as saved
+	RETAGGED,		// the wire answered is the saved kit as the tags on now give it
 	MISSING,		// the remembered name is no longer a saved kit (deleted or renamed)
 	UNREADABLE,		// saved in a dialect this build cannot read
-	OUTDATED,		// today's config answers it differently from how it was saved
+	OUTDATED,		// the kit itself has changed since it was saved
 	SHORT_POOL,		// a pool is under its minimum, which Apply would refuse
 }
 
@@ -68,7 +69,8 @@ class RK29_KitLastUsedStore
 	//------------------------------------------------------------------------------------------------
 	//! picksWire is what the server settled on. An empty one is ignored, never read as "cleared": only the
 	//! server's own default sends it (RK29_PlayerKits.SelectionForSpawn_S), which is what happens when a
-	//! remembered kit was not used, and that must not erase the record.
+	//! remembered kit was not used, and that must not erase the record. Where several saved kits load as these
+	//! picks it is the one applied from the menu, else the one remembered already.
 	void Mark(string kitName, string picksWire)
 	{
 		if (kitName == "" || picksWire == "")
@@ -78,7 +80,10 @@ class RK29_KitLastUsedStore
 		if (!presets)
 			return;
 
-		MarkPreset(kitName, presets.NameForPicks(kitName, picksWire));
+		string likely = RK29_QuickBarRestore.IntentFor(kitName);
+		if (likely == "")
+			likely = m_mPresets.Get(kitName);
+		MarkPreset(kitName, presets.NameForPicks(kitName, picksWire, likely));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -115,8 +120,8 @@ class RK29_KitLastUsedStore
 
 	//------------------------------------------------------------------------------------------------
 	//! The picks of the saved kit last applied, or "" with outStatus saying why; "" means the kit's own
-	//! defaults. Answers only when today's config gives the kit exactly as saved, since anything else would
-	//! change the player's gear without a word.
+	//! defaults. A kit that has itself changed is not answered: that would change the player's gear without
+	//! a word. One that only other tags change is, and the caller says so.
 	string WireFor(string kitName, out RK29_ELastUsedStatus outStatus, out string outPresetName)
 	{
 		outStatus = RK29_ELastUsedStatus.NONE;
@@ -149,11 +154,9 @@ class RK29_KitLastUsedStore
 		if (setup)
 			sideKit = setup.m_Kits.Find(kitName);
 
-		// ChangedCount answers -1 without a kit or setup, which is refused too
 		outStatus = RK29_ELastUsedStatus.OUTDATED;
-		array<ref RK29_ResolvedGroup> changedGroups = {};
-		int gone;
-		if (RK29_SavedPicks.ChangedCount(sideKit, setup, preset.m_sPicks, changedGroups, gone) != 0)
+		RK29_SavedKitDiff diff = RK29_SavedPicks.DiffOf(sideKit, setup, preset);
+		if (!diff || diff.m_eKind == RK29_ESavedKitDiff.CONFIG)
 			return "";
 
 		array<ref RK29_ChoicePick> picks = {};
@@ -162,6 +165,12 @@ class RK29_KitLastUsedStore
 		RK29_KitOffer offer = RK29_OfferBuilder.Build(sideKit, setup, picks);
 		if (offer.FirstUnderMinGroup() != "")
 			return "";
+
+		if (diff.m_eKind == RK29_ESavedKitDiff.TAGS)
+		{
+			outStatus = RK29_ELastUsedStatus.RETAGGED;
+			return RK29_SavedPicks.CachedExpandedWire(sideKit, setup, preset.m_sPicks);
+		}
 
 		outStatus = RK29_ELastUsedStatus.SEEDED;
 		return preset.m_sPicks;

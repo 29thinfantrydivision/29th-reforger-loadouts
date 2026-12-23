@@ -16,6 +16,7 @@ class RK29_KitEdit
 	protected ref array<ref RK29_ChoicePick> m_aPicks = {};
 	protected ref array<ref RK29_ResolvedGroup> m_aGroups = {};
 	protected ref RK29_ResolvedKit m_Resolved;
+	protected ref RK29_TagsOff m_TagsOff = new RK29_TagsOff();
 
 	//------------------------------------------------------------------------------------------------
 	static void ForgetSession()
@@ -136,6 +137,13 @@ class RK29_KitEdit
 	array<ref RK29_ResolvedGroup> Groups()
 	{
 		return m_aGroups;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The tags off for the offer on screen, which stays as it is while the tags are switched.
+	RK29_TagsOff TagsOff()
+	{
+		return m_TagsOff;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -396,6 +404,7 @@ class RK29_KitEdit
 			m_aGroups = offer.m_aGroups;
 		}
 
+		m_TagsOff = offer.m_Context.m_TagsOff;
 		m_Resolved = RK29_KitIssue.Resolve(kit.m_Base, offer);
 	}
 

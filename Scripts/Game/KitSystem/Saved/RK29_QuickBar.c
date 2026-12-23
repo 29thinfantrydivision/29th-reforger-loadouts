@@ -289,12 +289,21 @@ class RK29_QuickBarRestore
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! For PresetFor, when two saved kits hold the same picks. "" forgets.
+	//! For when several saved kits load as the same picks. "" forgets.
 	static void NoteIntent(string kitName, string presetName)
 	{
 		RK29_QuickBarRestore self = Instance();
 		self.m_sIntentKit = kitName;
 		self.m_sIntentPreset = presetName;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static string IntentFor(string kitName)
+	{
+		RK29_QuickBarRestore self = Instance();
+		if (self.m_sIntentKit != kitName)
+			return "";
+		return self.m_sIntentPreset;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -418,16 +427,7 @@ class RK29_QuickBarRestore
 		if (!store)
 			return "";
 
-		string name = store.NameForPicks(kitName, picksWire);
-		if (name == "" || m_sIntentKit != kitName || m_sIntentPreset == "" || m_sIntentPreset == name)
-			return name;
-
-		RK29_KitPreset answer = store.Find(kitName, name);
-		RK29_KitPreset intent = store.Find(kitName, m_sIntentPreset);
-		if (answer && intent && intent.m_sPicks == answer.m_sPicks)
-			return m_sIntentPreset;
-
-		return name;
+		return store.NameForPicks(kitName, picksWire, IntentFor(kitName));
 	}
 
 	//------------------------------------------------------------------------------------------------

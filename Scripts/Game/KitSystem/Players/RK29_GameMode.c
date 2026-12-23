@@ -208,6 +208,11 @@ modded class SCR_GameModeEditor
 		SCR_PlayerController local = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (local)
 			local.RK29_SeedKit(kitName, wire);
+
+		if (status == RK29_ELastUsedStatus.RETAGGED)
+			SCR_HintManagerComponent.ShowCustomHint(string.Format("The gear allowed here has changed since"
+				+ " you saved '%1', so some of it is different. Open the loadout menu to see what.",
+				presetName), "SAVED KIT CHANGED", 12);
 	}
 
 	//------------------------------------------------------------------------------------------------

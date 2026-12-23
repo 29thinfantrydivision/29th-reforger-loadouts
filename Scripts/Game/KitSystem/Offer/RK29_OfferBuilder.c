@@ -5,17 +5,18 @@
 class RK29_OfferBuilder
 {
 	//------------------------------------------------------------------------------------------------
-	//! The specialty is answered first, since it decides which kit file the rest is built from.
+	//! The specialty is answered first, since it decides which kit file the rest is built from. `tagsOff` is
+	//! for an offer under other tags than today's.
 	static RK29_KitOffer Build(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks)
+		array<ref RK29_ChoicePick> picks, RK29_TagsOff tagsOff = null)
 	{
 		array<RK29_SideKit> played = sideKit.AsPlayed();
 		if (played[0] == sideKit)
-			return BuildFor(sideKit, setup, picks);
+			return BuildFor(sideKit, setup, picks, tagsOff);
 
 		RK29_ResolvedGroup specialties = SpecialtyPickOf(played, setup);
 		RK29_EntrySpecialty chosen = RK29_EntrySpecialty.Cast(RK29_GroupAnswer.ExclusiveAnswer(specialties, picks).m_Def);
-		RK29_KitOffer offer = BuildFor(chosen.m_Kit, setup, picks);
+		RK29_KitOffer offer = BuildFor(chosen.m_Kit, setup, picks, tagsOff);
 		// last, so that no override or exclusion above can touch the pick they were built from
 		offer.m_aGroups.InsertAt(specialties, 0);
 		return offer;
@@ -45,9 +46,9 @@ class RK29_OfferBuilder
 
 	//------------------------------------------------------------------------------------------------
 	protected static RK29_KitOffer BuildFor(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
-		array<ref RK29_ChoicePick> picks)
+		array<ref RK29_ChoicePick> picks, RK29_TagsOff tagsOff)
 	{
-		RK29_KitOffer offer = new RK29_KitOffer(RK29_OfferContext.Of(sideKit, setup), picks);
+		RK29_KitOffer offer = new RK29_KitOffer(RK29_OfferContext.Of(sideKit, setup, tagsOff), picks);
 		RK29_OfferContext ctx = offer.m_Context;
 		array<ref RK29_ResolvedGroup> groups = offer.m_aGroups;
 

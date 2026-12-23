@@ -2,13 +2,6 @@
 //! The player's saved kits, at the end of the info band: the Standard row, a row for each, and the box that
 //! saves the kit on screen. The lit row is worked out from the picks, so a changed count unlights it.
 //------------------------------------------------------------------------------------------------
-class RK29_StaleKit
-{
-	int m_iCount;
-	string m_sSections;
-}
-
-//------------------------------------------------------------------------------------------------
 class RK29_MenuSavedKits : RK29_MenuPanel
 {
 	protected static const ResourceName PRESET_ROW_LAYOUT = "{AB29C0FFEEB22500}UI/KitSystem/RK29_PresetRow.layout";
@@ -21,11 +14,14 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	protected static const string PRESET_STANDARD_LABEL = "Standard";
 	protected static const string PRESET_OLD_FORMAT_SUFFIX = " (old format)";
 	protected static const string PRESET_STALE_SUFFIX = " (outdated)";
+	protected static const string PRESET_TAGS_SUFFIX = " (rules changed)";
 	protected static const string QUICKBAR_REFUSED_TITLE = "Can't save quick bar";
 	protected static const string QUICKBAR_REMOVED_TITLE = "Quick bar removed";
 
-	//! Ink, not a plate: an outdated kit still loads, and an amber plate means picked.
+	//! Ink, not a plate: a changed kit still loads, and an amber plate means picked. A lit row keeps its own
+	//! ink, since neither reads on that plate.
 	protected static const ref Color PRESET_STALE_INK = new Color(0.761, 0.386, 0.08, 1.0);
+	protected static const ref Color PRESET_TAGS_INK = new Color(0.16, 0.5, 0.78, 1.0);
 
 	protected ref RK29_PresetMenu m_RowMenu = new RK29_PresetMenu();
 	protected ref RK29_PresetDrag m_Drag = new RK29_PresetDrag();
@@ -37,9 +33,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	//! "<kit>|<name>" last chosen. Only settles which row lights when several hold the same picks.
 	protected string m_sChosen;
 
-	//! "<kit>|<picks>" -> what changed since: each answer builds an offer, and the band is stamped again on
-	//! every pick.
-	protected ref map<string, ref RK29_StaleKit> m_mStale = new map<string, ref RK29_StaleKit>();
 	protected bool m_bRebuildOwed;
 
 	//------------------------------------------------------------------------------------------------
@@ -59,7 +52,6 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		m_RowMenu.Teardown();
 		m_Drag.Teardown();
 		ForgetRows();
-		m_mStale.Clear();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -103,17 +95,18 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The one chosen last where several hold these picks, else the first.
+	//! The one chosen last where several load as these picks, else the first that holds them as they are, else
+	//! the first.
 	protected RK29_KitPreset MatchOf(notnull RK29_Kit kit, notnull array<RK29_KitPreset> presets, string wire)
 	{
 		RK29_KitPreset first = null;
 		foreach (RK29_KitPreset preset : presets)
 		{
-			if (!preset || preset.m_sPicks != wire)
+			if (!RK29_KitPresetStorage.LoadsAs(preset, wire))
 				continue;
 			if (KeyOf(kit, preset.m_sName) == m_sChosen)
 				return preset;
-			if (!first)
+			if (!first || (first.m_sPicks != wire && preset.m_sPicks == wire))
 				first = preset;
 		}
 		return first;
@@ -170,15 +163,18 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		Light(row, lit);
 
 		bool loadable = RK29_KitPresetStorage.CanLoad(preset);
-		RK29_StaleKit stale = null;
+		RK29_ESavedKitDiff kind = RK29_ESavedKitDiff.SAME;
+		string sections;
 		if (loadable)
-			stale = StaleOf(preset);
+			kind = DiffOf(preset, sections);
 
 		string label = preset.m_sName;
 		if (!loadable)
 			label += PRESET_OLD_FORMAT_SUFFIX;
-		else if (stale)
+		else if (kind == RK29_ESavedKitDiff.CONFIG)
 			label += PRESET_STALE_SUFFIX;
+		else if (kind == RK29_ESavedKitDiff.TAGS)
+			label += PRESET_TAGS_SUFFIX;
 
 		TextWidget name = TextWidget.Cast(row.FindAnyWidget("RowName"));
 		if (name)
@@ -187,14 +183,14 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 
 			if (!loadable)
 				name.SetOpacity(RK29_MenuRowKit.LOADED_DIM);
-			else if (stale)
+			else if (kind == RK29_ESavedKitDiff.CONFIG && !lit)
 				name.SetColor(PRESET_STALE_INK);
+			else if (kind == RK29_ESavedKitDiff.TAGS && !lit)
+				name.SetColor(PRESET_TAGS_INK);
 		}
 
-		string sections;
-		if (stale)
-			sections = stale.m_sSections;
-		Tip(row.FindAnyWidget("RowButton"), RK29_MenuWords.PresetTipOf(loadable, sections), false, stale != null);
+		Tip(row.FindAnyWidget("RowButton"), RK29_MenuWords.PresetTipOf(loadable, kind, sections), false,
+			kind != RK29_ESavedKitDiff.SAME);
 
 		RK29_MenuRowRef stamped = new RK29_MenuRowRef();
 		stamped.m_sSavedKit = preset.m_sName;
@@ -223,33 +219,21 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Null when today's config answers the kit the same.
-	protected RK29_StaleKit StaleOf(notnull RK29_KitPreset preset)
+	protected RK29_ESavedKitDiff DiffOf(notnull RK29_KitPreset preset, out string sections)
 	{
+		sections = "";
 		RK29_Kit kit = m_Edit.Kit();
 		if (!kit)
-			return null;
+			return RK29_ESavedKitDiff.SAME;
 
-		string key = KeyOf(kit, preset.m_sPicks);
-		RK29_StaleKit stale;
-		if (!m_mStale.Find(key, stale))
-		{
-			RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
-			array<ref RK29_ResolvedGroup> changed = {};
-			int gone;
-			stale = new RK29_StaleKit();
-			stale.m_iCount = RK29_SavedPicks.ChangedCount(kit.m_SideKit, setup, preset.m_sPicks, changed, gone);
-			if (stale.m_iCount < 0)
-				return null;
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
+		RK29_SavedKitDiff diff = RK29_SavedPicks.DiffOf(kit.m_SideKit, setup, preset);
+		if (!diff)
+			return RK29_ESavedKitDiff.SAME;
 
-			if (stale.m_iCount > 0)
-				stale.m_sSections = RK29_MenuWords.ChangedSectionsOf(changed, gone, setup);
-			m_mStale.Set(key, stale);
-		}
-
-		if (stale.m_iCount == 0)
-			return null;
-		return stale;
+		if (diff.m_eKind != RK29_ESavedKitDiff.SAME)
+			sections = RK29_MenuWords.ChangedSectionsOf(diff.m_aChanged, diff.m_iGone, setup);
+		return diff.m_eKind;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -454,7 +438,7 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 		if (!WireSavable(name, wire))
 			return false;
 
-		if (!store.Save(kit.m_sName, name, wire))
+		if (!store.Save(kit.m_sName, name, wire, m_Edit.TagsOff()))
 		{
 			Print(string.Format("[RK29] loadout menu: preset '%1' was not saved - %2 already"
 				+ " holds %3 presets", name, kit.m_sName, RK29_KitPresetStorage.MAX_PER_KIT), LogLevel.NORMAL);

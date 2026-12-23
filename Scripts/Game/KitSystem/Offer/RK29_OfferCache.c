@@ -7,10 +7,14 @@ class RK29_OfferCache
 	static ref map<string, string> s_mExpandedWires = new map<string, string>();
 	static ref map<string, string> s_mStandardWires = new map<string, string>();
 
+	//! "<kit>|<RK29_KitPreset.PicksAndTags>" -> what changed since.
+	static ref map<string, ref RK29_SavedKitDiff> s_mSavedKitDiffs = new map<string, ref RK29_SavedKitDiff>();
+
 	//------------------------------------------------------------------------------------------------
 	static void ForgetOffers()
 	{
 		s_mExpandedWires.Clear();
 		s_mStandardWires.Clear();
+		s_mSavedKitDiffs.Clear();
 	}
 }

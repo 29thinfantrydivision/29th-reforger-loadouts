@@ -9,6 +9,9 @@
 //! written back exactly as it was read.
 class RK29_KitPreset
 {
+	protected static const string TAGS_KEY = "tags=";
+	protected static const string TAG_ON = "+";
+
 	//! Trimmed and cut to length by RK29_KitPresetStorage.Save.
 	string m_sName;
 
@@ -26,6 +29,84 @@ class RK29_KitPreset
 
 	//! The record as read, for one in another format; "" otherwise.
 	string m_sRaw;
+
+	//------------------------------------------------------------------------------------------------
+	bool FindExtra(string key, out string value)
+	{
+		value = "";
+		foreach (string extra : m_aExtra)
+		{
+			if (!extra.StartsWith(key))
+				continue;
+			if (extra.Length() > key.Length())
+				value = extra.Substring(key.Length(), extra.Length() - key.Length());
+			return true;
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void SetExtra(string key, string value)
+	{
+		DropExtra(key);
+		m_aExtra.Insert(key + value);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void DropExtra(string key)
+	{
+		for (int i = m_aExtra.Count() - 1; i >= 0; i--)
+		{
+			if (m_aExtra[i].StartsWith(key))
+				m_aExtra.RemoveOrdered(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! "smoke;night_vision;+anti_air": the tags off for the kit when it is saved, the ones off at start too, so
+	//! that a start changed in config later is not taken for a changed kit. With a plus, one off at start that
+	//! was switched on, which tells it from a tag made later.
+	void RememberTags(notnull RK29_TagsOff off, notnull array<string> offAtStart)
+	{
+		array<string> names = {};
+		off.CollectTags(names);
+		foreach (string tag : offAtStart)
+		{
+			if (!off.Contains(tag))
+				names.Insert(TAG_ON + tag);
+		}
+		SetExtra(TAGS_KEY, SCR_StringHelper.Join(RK29_TagRules.RULE_SEPARATOR, names));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! False for a kit saved before the tags were written.
+	bool RecallTags(notnull RK29_TagsOff outOff, notnull array<string> outOn)
+	{
+		string wire;
+		if (!FindExtra(TAGS_KEY, wire))
+			return false;
+
+		array<string> names = {};
+		wire.Split(RK29_TagRules.RULE_SEPARATOR, names, true);
+		foreach (string name : names)
+		{
+			if (name.StartsWith(TAG_ON))
+				outOn.Insert(name.Substring(TAG_ON.Length(), name.Length() - TAG_ON.Length()));
+			else
+				outOff.Insert(name);
+		}
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Tells apart two kits with the same picks that were saved under other tags.
+	string PicksAndTags()
+	{
+		string wire;
+		if (!FindExtra(TAGS_KEY, wire))
+			return m_sPicks;
+		return m_sPicks + "|" + wire;
+	}
 }
 
 //------------------------------------------------------------------------------------------------
@@ -119,12 +200,28 @@ class RK29_KitPresetStorage
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! The saved kit holding exactly these picks, else one that today's config expands to them, so an
-	//! outdated kit keeps its name when applied. The first of two equal ones; "" for none.
-	string NameForPicks(string kitName, string picksWire)
+	static bool LoadsAs(RK29_KitPreset preset, string picksWire)
+	{
+		if (!CanLoad(preset))
+			return false;
+		if (preset.m_sPicks == picksWire)
+			return true;
+
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
+		return setup && picksWire != "" && RK29_SavedPicks.CachedExpandedWire(
+			setup.m_Kits.Find(preset.m_sKitName), setup, preset.m_sPicks) == picksWire;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! `likely` if that saved kit loads as these picks, else the one holding exactly them, else one that loads
+	//! as them, so an outdated kit keeps its name when applied. The first of two equal ones; "" for none.
+	string NameForPicks(string kitName, string picksWire, string likely = "")
 	{
 		if (kitName == "" || picksWire == "" || !EnsureLoaded())
 			return "";
+
+		if (LoadsAs(Find(kitName, likely), picksWire))
+			return likely;
 
 		foreach (RK29_KitPreset preset : m_aPresets)
 		{
@@ -133,15 +230,9 @@ class RK29_KitPresetStorage
 				return preset.m_sName;
 		}
 
-		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
-		if (!setup)
-			return "";
-
-		RK29_SideKit sideKit = setup.m_Kits.Find(kitName);
 		foreach (RK29_KitPreset preset : m_aPresets)
 		{
-			if (preset && preset.m_sKitName == kitName && CanLoad(preset)
-				&& RK29_SavedPicks.CachedExpandedWire(sideKit, setup, preset.m_sPicks) == picksWire)
+			if (preset && preset.m_sKitName == kitName && LoadsAs(preset, picksWire))
 				return preset.m_sName;
 		}
 
@@ -151,8 +242,8 @@ class RK29_KitPresetStorage
 	//------------------------------------------------------------------------------------------------
 	//! An existing name is overwritten in place and keeps the fields this build does not know. False, with
 	//! nothing changed, for a blank name, a full list or a read-only store. A long name is cut, so two that
-	//! differ only after the cut are one.
-	bool Save(string kitName, string name, string picksWire)
+	//! differ only after the cut are one. `tagsOff` are the tags the picks were made under.
+	bool Save(string kitName, string name, string picksWire, notnull RK29_TagsOff tagsOff)
 	{
 		if (kitName == "" || !EnsureWritable())
 			return false;
@@ -190,6 +281,10 @@ class RK29_KitPresetStorage
 			m_aPresets.Insert(preset);
 		}
 
+		RK29_KitSetup setup = RK29_KitManager.CurrentSetup();
+		if (setup)
+			preset.RememberTags(tagsOff, setup.OffAtStartTags());
+
 		WriteToStorage();
 		return true;
 	}
@@ -202,14 +297,9 @@ class RK29_KitPresetStorage
 		if (index < 0 || m_aPresets[index].m_sRaw != "")
 			return "";
 
-		foreach (string extra : m_aPresets[index].m_aExtra)
-		{
-			if (extra.StartsWith(RK29_QuickBar.EXTRA_KEY))
-				return extra.Substring(RK29_QuickBar.EXTRA_KEY.Length(),
-					extra.Length() - RK29_QuickBar.EXTRA_KEY.Length());
-		}
-
-		return "";
+		string bar;
+		m_aPresets[index].FindExtra(RK29_QuickBar.EXTRA_KEY, bar);
+		return bar;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -223,15 +313,10 @@ class RK29_KitPresetStorage
 		if (index < 0 || m_aPresets[index].m_sRaw != "")
 			return false;
 
-		array<string> extras = m_aPresets[index].m_aExtra;
-		for (int i = extras.Count() - 1; i >= 0; i--)
-		{
-			if (extras[i].StartsWith(RK29_QuickBar.EXTRA_KEY))
-				extras.RemoveOrdered(i);
-		}
-
-		if (value != "")
-			extras.Insert(RK29_QuickBar.EXTRA_KEY + value);
+		if (value == "")
+			m_aPresets[index].DropExtra(RK29_QuickBar.EXTRA_KEY);
+		else
+			m_aPresets[index].SetExtra(RK29_QuickBar.EXTRA_KEY, value);
 
 		WriteToStorage();
 		return true;
@@ -493,7 +578,7 @@ class RK29_KitPresetStorage
 		RK29_SavedPicks.ExpandPicks(offer, old, full);
 
 		// the old picks go back over the expansion: otherwise today's fallback would replace a pick the
-		// config no longer honors, and ChangedCount would call the kit unchanged. Picks for groups not
+		// config no longer honors, and DiffOf would call the kit unchanged. Picks for groups not
 		// offered are dropped
 		foreach (RK29_ChoicePick pick : old)
 		{

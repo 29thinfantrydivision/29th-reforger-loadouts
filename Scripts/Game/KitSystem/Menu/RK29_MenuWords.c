@@ -118,16 +118,20 @@ class RK29_MenuWords
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "" for a saved kit with nothing wrong. The changed text is shown with keepLines, so its fixed lines have
+	//! "" for a saved kit with nothing wrong. Players are not told of tags, only of what is allowed. The changed text is shown with keepLines, so its fixed lines have
 	//! to stay within RK29_HoverTip.TIP_CHARS_PER_LINE by hand.
-	static string PresetTipOf(bool loadable, string changedSections)
+	static string PresetTipOf(bool loadable, RK29_ESavedKitDiff kind, string changedSections)
 	{
 		if (!loadable)
 			return "Saved by an older build in a picks format this one cannot read. It can only be"
 				+ " deleted.";
 
-		if (changedSections == "")
+		if (kind == RK29_ESavedKitDiff.SAME)
 			return "";
+
+		if (kind == RK29_ESavedKitDiff.TAGS)
+			return "The gear allowed here has changed\nsince you saved this:\n" + changedSections
+				+ "\n\nIt still loads, with the gear\nthat is allowed now.";
 
 		return "Changed since you saved this:\n" + changedSections
 			+ "\n\nLoad it to see the kit as it is\nnow; save again to clear this.";

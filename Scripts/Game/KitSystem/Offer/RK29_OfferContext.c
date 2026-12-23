@@ -13,10 +13,15 @@ class RK29_OfferContext
 	ref array<RK29_OverrideSubstitute> m_aSubstitutes = {};
 
 	//------------------------------------------------------------------------------------------------
-	static RK29_OfferContext Of(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup)
+	//! With the tags as they are switched now, unless `tagsOff` says which are off.
+	static RK29_OfferContext Of(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
+		RK29_TagsOff tagsOff = null)
 	{
 		RK29_OfferContext ctx = EveryTagOn(sideKit, setup);
-		RK29_KitTags.CollectOff(setup, ctx.m_sFactionKey, sideKit.Role(), ctx.m_TagsOff);
+		if (tagsOff)
+			ctx.m_TagsOff = tagsOff;
+		else
+			RK29_KitTags.CollectOff(setup, ctx.m_sFactionKey, sideKit.Role(), ctx.m_TagsOff);
 		return ctx;
 	}
 

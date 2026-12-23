@@ -1,4 +1,22 @@
 //------------------------------------------------------------------------------------------------
+enum RK29_ESavedKitDiff
+{
+	SAME,		// loads with the gear it was saved with
+	TAGS,		// only because other tags are on or off than when it was saved
+	CONFIG,		// the kit itself has changed
+}
+
+//------------------------------------------------------------------------------------------------
+class RK29_SavedKitDiff
+{
+	RK29_ESavedKitDiff m_eKind = RK29_ESavedKitDiff.SAME;
+	ref array<ref RK29_ResolvedGroup> m_aChanged = {};
+
+	//! Changed lists that are no longer offered.
+	int m_iGone;
+}
+
+//------------------------------------------------------------------------------------------------
 //! Picks written out in full, for saved kits and for comparing against the standard kit.
 //------------------------------------------------------------------------------------------------
 class RK29_SavedPicks
@@ -174,70 +192,128 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! How many picks today's config answers differently. 0 loads exactly as saved; -1 is no answer (no kit
-	//! or setup). outGone counts groups no longer offered. Pool minimums are left out: Save does not check
-	//! them, so an unfinished kit would read as outdated at once.
-	static int ChangedCount(RK29_SideKit sideKit, RK29_KitSetup setup, string savedWire,
-		notnull array<ref RK29_ResolvedGroup> outChanged, out int outGone)
+	//! What loading the kit gives now against how it was saved. Null without a kit or setup. Pool minimums are
+	//! left out: Save does not check them, so an unfinished kit would read as outdated at once.
+	static RK29_SavedKitDiff DiffOf(RK29_SideKit sideKit, RK29_KitSetup setup, notnull RK29_KitPreset preset)
 	{
-		outChanged.Clear();
-		outGone = 0;
-
 		if (!sideKit || !setup)
-			return -1;
+			return null;
 
+		string key = sideKit.m_sKitName + "|" + preset.PicksAndTags();
+		RK29_SavedKitDiff diff;
+		if (!RK29_OfferCache.s_mSavedKitDiffs.Find(key, diff))
+		{
+			diff = MakeDiff(sideKit, setup, preset);
+			RK29_OfferCache.s_mSavedKitDiffs.Set(key, diff);
+		}
+		return diff;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! A kit that still loads as saved under other tags has only the tags to blame.
+	protected static RK29_SavedKitDiff MakeDiff(notnull RK29_SideKit sideKit, notnull RK29_KitSetup setup,
+		notnull RK29_KitPreset preset)
+	{
 		array<ref RK29_ChoicePick> saved = {};
-		RK29_ChoicePicks.ParsePicks(savedWire, saved);
+		RK29_ChoicePicks.ParsePicks(preset.m_sPicks, saved);
 
-		array<ref RK29_ResolvedGroup> offer = RK29_OfferBuilder.Build(sideKit, setup, saved).m_aGroups;
+		RK29_SavedKitDiff diff = new RK29_SavedKitDiff();
+		array<ref RK29_ResolvedGroup> today = RK29_OfferBuilder.Build(sideKit, setup, saved).m_aGroups;
+		if (!Differs(setup, saved, today, today, diff))
+			return diff;
+
+		diff.m_eKind = RK29_ESavedKitDiff.CONFIG;
+		array<ref RK29_TagsOff> tries = {};
+		CollectTagsToTry(setup, preset, tries);
+		foreach (RK29_TagsOff off : tries)
+		{
+			array<ref RK29_ResolvedGroup> then = RK29_OfferBuilder.Build(sideKit, setup, saved, off).m_aGroups;
+			if (Differs(setup, saved, then, then, new RK29_SavedKitDiff()))
+				continue;
+
+			if (Differs(setup, saved, today, then, diff))
+				diff.m_eKind = RK29_ESavedKitDiff.TAGS;
+			else
+				diff.m_eKind = RK29_ESavedKitDiff.SAME;
+			break;
+		}
+		return diff;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! The tags off when the kit was saved, then with every tag off that starts off today and was not on: a
+	//! tag made since is in no record, and an older kit has none.
+	protected static void CollectTagsToTry(notnull RK29_KitSetup setup, notnull RK29_KitPreset preset,
+		notnull array<ref RK29_TagsOff> outTries)
+	{
+		RK29_TagsOff then = new RK29_TagsOff();
+		array<string> on = {};
+		if (preset.RecallTags(then, on))
+			outTries.Insert(then);
+
+		RK29_TagsOff withStarts = new RK29_TagsOff();
+		preset.RecallTags(withStarts, on);
+		foreach (string startOff : setup.OffAtStartTags())
+		{
+			if (!on.Contains(startOff))
+				withStarts.Insert(startOff);
+		}
+		outTries.Insert(withStarts);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Whether the offer gives other gear than the picks say. A list that is no longer offered is looked up in
+	//! `alsoOffered`, for what a pick in it stood for.
+	protected static bool Differs(notnull RK29_KitSetup setup, notnull array<ref RK29_ChoicePick> saved,
+		notnull array<ref RK29_ResolvedGroup> offer, notnull array<ref RK29_ResolvedGroup> alsoOffered,
+		notnull RK29_SavedKitDiff outDiff)
+	{
+		outDiff.m_aChanged.Clear();
+		outDiff.m_iGone = 0;
 
 		array<ref RK29_ChoicePick> expanded = {};
 		ExpandPicks(offer, saved, expanded);
 
 		array<string> savedKeys = {};
 		array<string> savedGroups = {};
-		ComparisonKeys(offer, saved, savedKeys, savedGroups);
+		ComparisonKeys(setup, offer, alsoOffered, saved, savedKeys, savedGroups);
 
 		array<string> expandedKeys = {};
 		array<string> expandedGroups = {};
-		ComparisonKeys(offer, expanded, expandedKeys, expandedGroups);
+		ComparisonKeys(setup, offer, alsoOffered, expanded, expandedKeys, expandedGroups);
 
-		int changed = 0;
 		array<string> involved = {};
-		foreach (int i, string key : savedKeys)
-		{
-			if (expandedKeys.Contains(key))
-				continue;
-			changed++;
-			if (!involved.Contains(savedGroups[i]))
-				involved.Insert(savedGroups[i]);
-		}
-		foreach (int j, string added : expandedKeys)
-		{
-			if (savedKeys.Contains(added))
-				continue;
-			changed++;
-			if (!involved.Contains(expandedGroups[j]))
-				involved.Insert(expandedGroups[j]);
-		}
+		CollectMissing(savedKeys, savedGroups, expandedKeys, involved);
+		CollectMissing(expandedKeys, expandedGroups, savedKeys, involved);
 
 		foreach (string groupId : involved)
 		{
 			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(offer, groupId);
 			if (g)
-				outChanged.Insert(g);
+				outDiff.m_aChanged.Insert(g);
 			else
-				outGone++;
+				outDiff.m_iGone++;
 		}
 
-		return changed;
+		return !involved.IsEmpty();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! One "group=entry:count" per pick that issues something; outGroups is index-aligned. A bare pick issues
-	//! nothing, unless it empties an attachment seat or its group is no longer offered, which is a change in
-	//! itself.
-	protected static void ComparisonKeys(notnull array<ref RK29_ResolvedGroup> offer,
+	//! The group of every key the other list does not have, each once.
+	protected static void CollectMissing(notnull array<string> keys, notnull array<string> groups,
+		notnull array<string> others, notnull array<string> outGroups)
+	{
+		foreach (int i, string key : keys)
+		{
+			if (!others.Contains(key) && !outGroups.Contains(groups[i]))
+				outGroups.Insert(groups[i]);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! One "group=entry:count" per pick that issues something; outGroups is index-aligned.
+	protected static void ComparisonKeys(notnull RK29_KitSetup setup,
+		notnull array<ref RK29_ResolvedGroup> offer, notnull array<ref RK29_ResolvedGroup> alsoOffered,
 		notnull array<ref RK29_ChoicePick> picks, notnull array<string> outKeys,
 		notnull array<string> outGroups)
 	{
@@ -247,17 +323,10 @@ class RK29_SavedPicks
 				continue;
 
 			RK29_ResolvedGroup g = RK29_KitOffer.FindGroup(offer, pick.m_sGroup);
-			if (pick.m_sEntry == "" && g && !g.IsAttachmentGroup())
+			if (!g)
+				g = RK29_KitOffer.FindGroup(alsoOffered, pick.m_sGroup);
+			if (g && IssuesNothing(setup, g, pick))
 				continue;
-
-			// a loaded mark on the default row says nothing: kept, a gun that gains a selector would make
-			// every kit outdated
-			if (g && g.m_bLoaded && pick.m_iCount == 1)
-			{
-				RK29_ResolvedEntry dflt = g.DefaultEntry();
-				if (dflt && dflt.m_sId == pick.m_sEntry)
-					continue;
-			}
 
 			string key = pick.m_sGroup + "=" + pick.m_sEntry + ":" + pick.m_iCount.ToString();
 			if (outKeys.Contains(key))
@@ -266,5 +335,51 @@ class RK29_SavedPicks
 			outKeys.Insert(key);
 			outGroups.Insert(pick.m_sGroup);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! None, or what the gun has without the pick.
+	protected static bool IssuesNothing(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
+		notnull RK29_ChoicePick pick)
+	{
+		if (g.IsAttachmentGroup())
+			return LeavesGunAsItComes(setup, g, pick);
+		if (pick.m_sEntry == "")
+			return true;
+
+		// a loaded mark on the default row says nothing: kept, a gun that gains a selector would make
+		// every kit outdated
+		if (!g.m_bLoaded || pick.m_iCount != 1)
+			return false;
+		RK29_ResolvedEntry dflt = g.DefaultEntry();
+		return dflt && dflt.m_sId == pick.m_sEntry;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! None on a bare seat, or the gun's own part on its seat. An own part counts as a pick where the gun can
+	//! lose it without one: a part with a tag, and a sight (RK29_AttachmentOrders.AddIronsOnlyOrders).
+	protected static bool LeavesGunAsItComes(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
+		notnull RK29_ChoicePick pick)
+	{
+		if (g.m_sOwnerWeapon == "")
+			return false;
+
+		ResourceName gun = setup.WeaponPrefab(g.m_sOwnerWeapon);
+		if (gun == ResourceName.Empty)
+			return false;
+
+		ResourceName part = RK29_GunFacts.StandardPartFor(gun, g.m_aSeatTypes);
+		if (pick.m_sEntry == "" || part == ResourceName.Empty)
+			return pick.m_sEntry == "" && part == ResourceName.Empty;
+		if (g.m_bIsOpticsPoint)
+			return false;
+
+		RK29_ResolvedEntry e = g.FindEntry(pick.m_sEntry);
+		if (!e || !e.m_Attachment || !RK29_Prefabs.SamePrefab(e.m_Attachment.m_sPrefab, part))
+			return false;
+
+		array<string> tags = {};
+		e.m_Attachment.CollectTags(g, tags);
+		return tags.IsEmpty();
 	}
 }
