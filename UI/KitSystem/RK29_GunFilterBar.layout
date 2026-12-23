@@ -1,0 +1,17 @@
+SizeLayoutWidgetClass {
+ Name "GunFilterBar"
+ Slot LayoutSlot "{AB29C0FFEEE90402}" {
+  Padding 0 0 0 8
+ }
+ AllowHeightOverride 1
+ HeightOverride 30
+ {
+  HorizontalLayoutWidgetClass "{AB29C0FFEEE90403}" {
+   Name "FilterRow"
+   Slot AlignableSlot "{AB29C0FFEEE90404}" {
+    HorizontalAlign 3
+    VerticalAlign 3
+   }
+  }
+ }
+}

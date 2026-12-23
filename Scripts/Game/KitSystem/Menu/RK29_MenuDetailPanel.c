@@ -5,8 +5,10 @@
 class RK29_MenuDetailPanel : RK29_MenuPanel
 {
 	protected static const string WEAPON_HEADER = "CHANGE WEAPON";
+	protected static const string ALL_FILTERED_OUT = "No guns shown. Switch a category on.";
 
 	protected ref RK29_MenuCountRows m_Counts = new RK29_MenuCountRows();
+	protected ref RK29_GunFilter m_GunFilter = new RK29_GunFilter();
 	protected Widget m_wColDetail;
 	protected ScrollLayoutWidget m_wDetailScroll;
 	protected TextWidget m_wDetailTitle;
@@ -50,6 +52,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		m_wDetailScroll = detailScroll;
 		m_wDetailTitle = detailTitle;
 		m_wDetailTitleBand = titleBand;
+		m_GunFilter.Load();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -113,6 +116,12 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	{
 		m_bHostListOpen = false;
 		m_sOpenAttachmentGroup = "";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	void ResetGunFilter()
+	{
+		m_GunFilter.Reset();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -241,7 +250,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 		if (m_bHostListOpen && g.RowCount() > 1)
 		{
 			RK29_MenuRowKit.StampHeader(m_wColDetail, WEAPON_HEADER);
-			BuildExclusiveDetail(g);
+			BuildGunList(g);
 			return;
 		}
 
@@ -514,15 +523,81 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void BuildGunList(notnull RK29_ResolvedGroup g)
+	{
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+
+		if (RK29_GunFilter.IsNeeded(rows))
+		{
+			StampGunFilter(g, rows);
+			m_GunFilter.Keep(rows);
+			if (rows.IsEmpty())
+				RK29_MenuRowKit.StampHeader(m_wColDetail, ALL_FILTERED_OUT);
+		}
+
+		StampRows(g, rows);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampGunFilter(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> rows)
+	{
+		Widget bar = RK29_MenuRowKit.StampGunFilterBar(m_wColDetail);
+		if (!bar)
+			return;
+
+		array<RK29_EGunCategory> categories = {};
+		RK29_GunFilter.CategoriesIn(rows, categories);
+
+		int all;
+		foreach (RK29_EGunCategory listed : categories)
+			all |= listed;
+
+		StampGunFilterButton(bar, g, "All", rows.Count(), all);
+		foreach (RK29_EGunCategory category : categories)
+		{
+			StampGunFilterButton(bar, g, RK29_GunFilter.NameOf(category),
+				RK29_GunFilter.CountOf(rows, category), category);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampGunFilterButton(notnull Widget bar, notnull RK29_ResolvedGroup g, string label,
+		int count, int categories)
+	{
+		Widget button = RK29_MenuRowKit.StampGunFilterButton(bar, label + " " + count);
+		if (!button)
+			return;
+
+		RK29_MenuRowRef stamped = RK29_MenuRowRef.Of(g.m_sId);
+		stamped.m_iGunCategories = categories;
+
+		Light(button, m_GunFilter.IsShown(categories), "FilterButton", "FilterBg");
+		Attach(button, "FilterButton", RK29_EMenuRowKind.GUN_FILTER, stamped);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void BuildExclusiveDetail(notnull RK29_ResolvedGroup g)
+	{
+		array<RK29_ResolvedEntry> rows = {};
+		CollectRows(g, rows);
+		StampRows(g, rows);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void CollectRows(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> outRows)
+	{
+		RK29_RowList.Collect(g, outRows);
+		RK29_Versions.Collapse(outRows, m_Edit.Answer(g));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void StampRows(notnull RK29_ResolvedGroup g, notnull array<RK29_ResolvedEntry> rows)
 	{
 		RK29_ResolvedEntry current = m_Edit.Answer(g);
 
 		StampNoneRow(g, current);
 
-		array<RK29_ResolvedEntry> rows = {};
-		RK29_RowList.Collect(g, rows);
-		RK29_Versions.Collapse(rows, current);
 		foreach (RK29_ResolvedEntry e : rows)
 		{
 			Widget row = StampEntryRow(g, e, current);
@@ -637,6 +712,13 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected void OnGunFilterClicked(notnull RK29_MenuRowRef stamped)
+	{
+		m_GunFilter.Toggle(stamped.m_iGunCategories);
+		BuildDetail();
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected void OnDetailClicked(notnull RK29_MenuRowRef stamped)
 	{
 		ClearInnerFold();
@@ -681,6 +763,7 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			case RK29_EMenuRowKind.DETAIL_ENTRY: OnDetailClicked(stamped); break;
 			case RK29_EMenuRowKind.HOST_FOLD: ToggleHostList(); break;
 			case RK29_EMenuRowKind.ATTACHMENT_FOLD: OnAttachmentGroupClicked(stamped); break;
+			case RK29_EMenuRowKind.GUN_FILTER: OnGunFilterClicked(stamped); break;
 		}
 	}
 }

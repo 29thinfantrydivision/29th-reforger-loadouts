@@ -29,7 +29,8 @@ enum RK29_EMenuRowKind
 	GARMENT_LINK,
 	LOAD_ORDER_SWITCH,
 	RUN_ADD,
-	RUN_REMOVE
+	RUN_REMOVE,
+	GUN_FILTER
 }
 
 //------------------------------------------------------------------------------------------------
@@ -65,6 +66,9 @@ class RK29_MenuRowKit
 	static const ResourceName ROW_LAYOUT = "{AB29C0FFEEB20035}UI/KitSystem/RK29_Row.layout";
 	protected static const ResourceName TILE_ROW_LAYOUT = "{AB29C0FFEEB21600}UI/KitSystem/RK29_TileRow.layout";
 	protected static const ResourceName HEADER_LAYOUT = "{AB29C0FFEEB21700}UI/KitSystem/RK29_Header.layout";
+
+	protected static const ResourceName GUN_FILTER_BAR_LAYOUT = "{AB29C0FFEEE90400}UI/KitSystem/RK29_GunFilterBar.layout";
+	protected static const ResourceName GUN_FILTER_BUTTON_LAYOUT = "{AB29C0FFEEE90401}UI/KitSystem/RK29_GunFilterButton.layout";
 
 	//! For a group that claimed no body slot. Above every real slot, so that it sorts last.
 	protected static const int NO_SLOT = 9999;
@@ -109,6 +113,27 @@ class RK29_MenuRowKit
 
 		RK29_WidgetUtil.SetText(row, "RowName", label);
 		return row;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static Widget StampGunFilterBar(Widget parent)
+	{
+		Widget bar = GetGame().GetWorkspace().CreateWidgets(GUN_FILTER_BAR_LAYOUT, parent);
+		if (!bar)
+			return null;
+
+		return bar.FindAnyWidget("FilterRow");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static Widget StampGunFilterButton(notnull Widget bar, string label)
+	{
+		Widget button = GetGame().GetWorkspace().CreateWidgets(GUN_FILTER_BUTTON_LAYOUT, bar);
+		if (!button)
+			return null;
+
+		RK29_WidgetUtil.SetText(button, "FilterLabel", label);
+		return button;
 	}
 
 	//------------------------------------------------------------------------------------------------

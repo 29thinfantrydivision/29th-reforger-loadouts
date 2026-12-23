@@ -19,6 +19,8 @@ class RK29_MenuRowRef
 	//! The folded tile of a version choice.
 	bool m_bVersions;
 
+	int m_iGunCategories;
+
 	//------------------------------------------------------------------------------------------------
 	static RK29_MenuRowRef Of(string groupId, string entryId = "", int run = -1)
 	{
