@@ -125,27 +125,18 @@ class RK29_AttachmentOrders
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A gun no optics group speaks for loses the sight its prefab arrived with. An offer with no gun in it
-	//! still gets the order for slot 0.
-	static void AddIronsOnlyOrders(notnull RK29_ResolvedKit resolved, RK29_KitOffer offer)
+	//! A gun no optics group speaks for loses the sight its prefab arrived with.
+	static void AddIronsOnlyOrders(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer)
 	{
 		array<int> bare = {};
-		if (offer)
-		{
-			foreach (string gun, int claimed : offer.Claims().m_mSlotOfGun)
-				bare.Insert(claimed);
-		}
-		if (bare.IsEmpty())
-			bare.Insert(0);
+		foreach (string gun, int claimed : offer.Claims().m_mSlotOfGun)
+			bare.Insert(claimed);
 
-		if (offer)
+		foreach (RK29_ResolvedGroup g : offer.m_aGroups)
 		{
-			foreach (RK29_ResolvedGroup g : offer.m_aGroups)
-			{
-				int covered;
-				if (g && g.m_bIsOpticsPoint && offer.Claims().SlotFor(g, covered))
-					bare.RemoveItemOrdered(covered);
-			}
+			int covered;
+			if (g && g.m_bIsOpticsPoint && offer.Claims().SlotFor(g, covered))
+				bare.RemoveItemOrdered(covered);
 		}
 
 		foreach (int slot : bare)
