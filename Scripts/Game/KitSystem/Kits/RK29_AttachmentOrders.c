@@ -123,27 +123,4 @@ class RK29_AttachmentOrders
 		}
 		return ResourceName.Empty;
 	}
-
-	//------------------------------------------------------------------------------------------------
-	//! A gun no optics group speaks for loses the sight its prefab arrived with.
-	static void AddIronsOnlyOrders(notnull RK29_ResolvedKit resolved, notnull RK29_KitOffer offer)
-	{
-		array<int> bare = {};
-		foreach (string gun, int claimed : offer.Claims().m_mSlotOfGun)
-			bare.Insert(claimed);
-
-		foreach (RK29_ResolvedGroup g : offer.m_aGroups)
-		{
-			int covered;
-			if (g && g.m_bIsOpticsPoint && offer.Claims().SlotFor(g, covered))
-				bare.RemoveItemOrdered(covered);
-		}
-
-		foreach (int slot : bare)
-		{
-			RK29_AttachmentOrder ironsOnly = new RK29_AttachmentOrder();
-			ironsOnly.m_iOwnerSlot = slot;
-			resolved.m_aOrders.Insert(ironsOnly);
-		}
-	}
 }

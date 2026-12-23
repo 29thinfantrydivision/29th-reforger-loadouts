@@ -89,8 +89,7 @@ class RK29_AttachmentPass
 
 	//------------------------------------------------------------------------------------------------
 	//! The seat an order speaks for: the occupied one its attachment would take; for a clear, the one holding
-	//! the probe; else where the probe would go. With no probe it is the weapon's sight seat by type, which
-	//! misses a sight seated outside AttachmentOptics (RHS's AttachmentMBS): such a gun needs a group.
+	//! the probe; else where the probe would go.
 	protected static InventoryStorageSlot SeatFor(notnull IEntity weapon, ResourceName attachment, ResourceName probe)
 	{
 		if (attachment != ResourceName.Empty)
@@ -99,19 +98,13 @@ class RK29_AttachmentPass
 			if (seat && seat.GetAttachedEntity())
 				return seat;
 		}
-
-		if (probe != ResourceName.Empty)
+		else
 		{
-			if (attachment == ResourceName.Empty)
-			{
-				InventoryStorageSlot holding = SeatHolding(weapon, probe);
-				if (holding)
-					return holding;
-			}
-			return FindSeatFor(weapon, probe);
+			InventoryStorageSlot holding = SeatHolding(weapon, probe);
+			if (holding)
+				return holding;
 		}
-
-		return OpticsSeatByType(weapon);
+		return FindSeatFor(weapon, probe);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -261,52 +254,5 @@ class RK29_AttachmentPass
 			}
 		}
 		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	//! The first slot of an AttachmentOptics type, nested ones included, since a scope can sit on a mount.
-	protected static InventoryStorageSlot OpticsSeatByType(IEntity weapon)
-	{
-		return WalkOpticsSeat(weapon, 0);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static InventoryStorageSlot WalkOpticsSeat(IEntity entity, int depth)
-	{
-		if (!entity || depth > ATTACHMENT_WALK_DEPTH)
-			return null;
-
-		WeaponAttachmentsStorageComponent attachStorage = WeaponAttachmentsStorageComponent.Cast(
-			entity.FindComponent(WeaponAttachmentsStorageComponent));
-		if (!attachStorage)
-			return null;
-
-		for (int i = 0, n = attachStorage.GetSlotsCount(); i < n; i++)
-		{
-			InventoryStorageSlot slot = attachStorage.GetSlot(i);
-			if (!slot)
-				continue;
-
-			if (IsOpticsSlot(slot))
-				return slot;
-
-			InventoryStorageSlot deeper = WalkOpticsSeat(slot.GetAttachedEntity(), depth + 1);
-			if (deeper)
-				return deeper;
-		}
-		return null;
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected static bool IsOpticsSlot(InventoryStorageSlot slot)
-	{
-		if (!slot)
-			return false;
-
-		AttachmentSlotComponent asc = AttachmentSlotComponent.Cast(slot.GetParentContainer());
-		if (!asc || !asc.GetAttachmentSlotType())
-			return false;
-
-		return asc.GetAttachmentSlotType().Type().IsInherited(AttachmentOptics);
 	}
 }

@@ -108,7 +108,7 @@ class RK29_OverrideSubstitute
 	[Attribute(desc: "Which group reference to swap, addressed exactly as an adjustment is: \"group\" for that id whichever weapon offers it, \"weapon:group\" for the one that comes with that gun, named by its id (m21:optics), a type or tag (tag.battle_rifle:optics) or a gun list (list.front_sight_post:optics). An entry axis is meaningless here - a substitution swaps whole groups", category: "29th")]
 	string m_sTarget;
 
-	[Attribute(desc: "Catalog group id to offer instead. EMPTY REMOVES the group outright, which is how a kit says 'this weapon takes irons' - and it is legal authoring, not an omission", category: "29th")]
+	[Attribute(desc: "Catalog group id to offer instead. EMPTY REMOVES the group outright, which is how a kit says 'this weapon keeps the sight it comes with' - and it is legal authoring, not an omission", category: "29th")]
 	string m_sReplaceWith;
 }
 

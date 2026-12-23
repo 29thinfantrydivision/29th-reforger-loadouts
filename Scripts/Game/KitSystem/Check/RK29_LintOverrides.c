@@ -528,7 +528,7 @@ class RK29_LintOverrides
 			return;
 		}
 
-		// empty removes the group, which is how "this weapon takes irons" is written
+		// empty removes the group, which is how "this weapon keeps the sight it comes with" is written
 		if (sub.m_sReplaceWith != "" && !setup.m_ChoiceGroups.Find(sub.m_sReplaceWith))
 			RK29_LintReport.Complain(string.Format("%1 substitutes '%2' with '%3',"
 				+ " which is not in any catalog",

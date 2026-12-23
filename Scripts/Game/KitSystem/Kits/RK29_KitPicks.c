@@ -24,11 +24,10 @@ class RK29_LoadedPick
 
 //------------------------------------------------------------------------------------------------
 //! One answered attachment group and the gun it is for. An empty m_sPrefab takes off what is on the seat that
-//! m_sProbe names by a prefab fitting there. With no probe either, it is the irons-only order and means the
-//! weapon's sight seat.
+//! m_sProbe names by a prefab fitting there.
 class RK29_AttachmentOrder
 {
-	//! For the log only. "" for a group no gun brings and for the irons-only order.
+	//! For the log only. "" for a group no gun brings.
 	string m_sOwnerWeaponId;
 
 	int m_iOwnerSlot;

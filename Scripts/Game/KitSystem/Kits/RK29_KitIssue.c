@@ -61,7 +61,6 @@ class RK29_KitIssue
 		RK29_AttachmentOrders.ClearBarredFittedParts(resolved, offer);
 		ClearWithheldGarmentParts(kit, offer.m_Context);
 		RK29_ChamberOrders.ClearUnfedMuzzles(resolved, offer);
-		RK29_AttachmentOrders.AddIronsOnlyOrders(resolved, offer);
 	}
 
 	//------------------------------------------------------------------------------------------------

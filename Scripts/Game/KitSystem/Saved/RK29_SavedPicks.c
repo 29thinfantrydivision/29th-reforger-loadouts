@@ -356,8 +356,8 @@ class RK29_SavedPicks
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! None on a bare seat, or the gun's own part on its seat. An own part counts as a pick where the gun can
-	//! lose it without one: a part with a tag, and a sight (RK29_AttachmentOrders.AddIronsOnlyOrders).
+	//! None on a bare seat, or the gun's own part on its seat. An own part with a tag counts as a pick, since
+	//! the gun can lose it without one.
 	protected static bool LeavesGunAsItComes(notnull RK29_KitSetup setup, notnull RK29_ResolvedGroup g,
 		notnull RK29_ChoicePick pick)
 	{
@@ -371,8 +371,6 @@ class RK29_SavedPicks
 		ResourceName part = RK29_GunFacts.StandardPartFor(gun, g.m_aSeatTypes);
 		if (pick.m_sEntry == "" || part == ResourceName.Empty)
 			return pick.m_sEntry == "" && part == ResourceName.Empty;
-		if (g.m_bIsOpticsPoint)
-			return false;
 
 		RK29_ResolvedEntry e = g.FindEntry(pick.m_sEntry);
 		if (!e || !e.m_Attachment || !RK29_Prefabs.SamePrefab(e.m_Attachment.m_sPrefab, part))
