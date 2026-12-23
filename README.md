@@ -556,11 +556,12 @@ item. An item can have several: the MAAWS is a `reusable_launcher` (its gun type
 `heavy_anti_tank`.
 
 A magazine has its tags on its own entry in `Catalogs/RK29_Magazines.conf`. The ammunition tags are
-`he`, `heat`, `ap`, `match` (match and sniper rounds) and `thermobaric`. All of them start on: who gets AP is decided
-by which groups hold it, and the tags are there to take it away. A disposable
-launcher is its own round, so its warhead tag sits on the gun as well as on its `heat` rounds: the
-M72, RPG-22, RPG-75, LAW 66 and LAW 80 carry `heat`, and switching `heat` off takes the launcher
-away with its spares. A row has its
+`he`, `heat`, `ap`, `match` (match and sniper rounds) and `thermobaric`. All of them start on: who gets
+AP is decided by which groups hold it, and the tags are there to take it away. `he` holds `infantry_he`
+(`40mm_he` and `rocket_he`) and `emplacement_he` (`mortar_he`); a round is tagged with the innermost
+one. A disposable launcher is its own round, so its warhead tag sits on the gun as well as on its `heat`
+rounds: the M72, RPG-22, RPG-75, LAW 66 and LAW 80 carry `heat`, and switching `heat` off takes the
+launcher away with its spares. A row has its
 own `m_aTags` only where it names a prefab directly, or is a gear set.
 
 Gear also has some tags nobody writes: its gun type in lower case (`light_machine_gun`,
