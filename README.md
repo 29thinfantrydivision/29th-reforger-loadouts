@@ -352,7 +352,8 @@ it, with no rifle or sidearm; a new officer hat, jacket or trousers starts on on
 
 ## Specialties
 
-A kit can be played in more than one way: Parade is Enlisted or Officer. Each way is a line in the kit's
+A kit can be played in more than one way: Parade is Enlisted or Officer, a sapper is Balanced, Builder or
+Demo. Each way is a line in the kit's
 `m_aSpecialties`, and players pick it at the top of the kit. The kit starts on the first one.
 
 A specialty has the same blocks a kit has (guns, clothes, item lists, gear sets, overrides, exclusions
@@ -365,6 +366,8 @@ and traits) and **adds** them to the kit's. So:
 - A rule about something only one specialty has goes in that specialty.
 - A trait on the kit is every specialty's. One that only some have goes in those.
 - A specialty's `m_aDefaultList` comes before the kit's.
+- `m_sDescription` is optional. Players read it under the name in the list, and when they hover the picked
+  one. Keep it to one short line: the gear that sets the specialty apart.
 
 ```
 m_aSpecialties {

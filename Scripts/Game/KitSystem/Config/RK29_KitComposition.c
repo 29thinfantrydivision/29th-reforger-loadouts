@@ -115,6 +115,9 @@ class RK29_Specialty : RK29_KitParts
 
 	[Attribute(desc: "The name players read", category: "29th")]
 	string m_sDisplayName;
+
+	[Attribute(desc: "The gear that sets this way of playing the kit apart, in one short line. Players read it under the name when they pick. EMPTY = nothing is shown", category: "29th")]
+	string m_sDescription;
 }
 
 //------------------------------------------------------------------------------------------------

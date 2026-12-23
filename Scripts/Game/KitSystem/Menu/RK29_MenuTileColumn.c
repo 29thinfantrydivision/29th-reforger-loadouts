@@ -469,8 +469,10 @@ class RK29_MenuTileColumn : RK29_MenuPanel
 			if (!row)
 				return;
 
-			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(m_Edit.Answer(g)));
-			RK29_MenuRowKit.FillGearSetIcon(row, m_Edit.Answer(g));
+			RK29_ResolvedEntry answer = m_Edit.Answer(g);
+			RK29_MenuRowKit.FillPreview(row, RK29_MenuWords.PictureOf(answer));
+			RK29_MenuRowKit.FillGearSetIcon(row, answer);
+			Tip(row.FindAnyWidget("RowButton"), answer.Description());
 		}
 		else
 		{

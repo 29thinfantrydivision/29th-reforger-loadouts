@@ -66,6 +66,7 @@ class RK29_MenuRowKit
 	static const ResourceName ROW_LAYOUT = "{AB29C0FFEEB20035}UI/KitSystem/RK29_Row.layout";
 	protected static const ResourceName TILE_ROW_LAYOUT = "{AB29C0FFEEB21600}UI/KitSystem/RK29_TileRow.layout";
 	protected static const ResourceName HEADER_LAYOUT = "{AB29C0FFEEB21700}UI/KitSystem/RK29_Header.layout";
+	protected static const ResourceName NOTE_ROW_LAYOUT = "{AB29C0FFEEE90500}UI/KitSystem/RK29_NoteRow.layout";
 
 	protected static const ResourceName GUN_FILTER_BAR_LAYOUT = "{AB29C0FFEEE90400}UI/KitSystem/RK29_GunFilterBar.layout";
 	protected static const ResourceName GUN_FILTER_BUTTON_LAYOUT = "{AB29C0FFEEE90401}UI/KitSystem/RK29_GunFilterButton.layout";
@@ -114,6 +115,17 @@ class RK29_MenuRowKit
 
 		RK29_WidgetUtil.SetText(row, "RowName", label);
 		return row;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static void StampNote(Widget parent, string text)
+	{
+		if (text == "")
+			return;
+
+		TextWidget note = TextWidget.Cast(GetGame().GetWorkspace().CreateWidgets(NOTE_ROW_LAYOUT, parent));
+		if (note)
+			note.SetText(text);
 	}
 
 	//------------------------------------------------------------------------------------------------

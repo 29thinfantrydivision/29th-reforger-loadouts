@@ -149,6 +149,15 @@ class RK29_ResolvedEntry
 	}
 
 	//------------------------------------------------------------------------------------------------
+	string Description()
+	{
+		RK29_EntrySpecialty specialty = RK29_EntrySpecialty.Cast(m_Def);
+		if (!specialty)
+			return "";
+		return specialty.m_Kit.m_Specialty.m_sDescription;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	bool IsPinned()
 	{
 		return m_iMin == m_iMax && m_iMax > 0;

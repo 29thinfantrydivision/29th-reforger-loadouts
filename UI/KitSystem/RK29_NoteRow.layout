@@ -1,0 +1,14 @@
+RichTextWidgetClass {
+ Name "KitNoteRow"
+ Slot LayoutSlot "{AB29C0FFEEE90501}" {
+  Padding 132 0 10 12
+ }
+ Color 0.741 0.741 0.737 1
+ Text ""
+ "Font Size" 16
+ "Min Font Size" 16
+ FontProperties FontProperties "{AB29C0FFEEE90502}" {
+  Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+ }
+ Wrap 1
+}
