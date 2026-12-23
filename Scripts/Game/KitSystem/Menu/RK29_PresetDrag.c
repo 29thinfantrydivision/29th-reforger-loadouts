@@ -48,7 +48,8 @@ class RK29_PresetDrag
 	protected bool m_bDragging;
 	protected bool m_bPumpRunning;
 
-	//! The last release moved a row, so a click from it must not load the kit.
+	//! This release moved a row, so a click from it must not load the kit. Gone by the next frame, or it would
+	//! swallow an Enter or a gamepad press, which come with no press of the mouse to clear it.
 	protected bool m_bTookClick;
 
 	//------------------------------------------------------------------------------------------------
@@ -79,6 +80,7 @@ class RK29_PresetDrag
 	{
 		Cancel();
 		StopPump();
+		GetGame().GetCallqueue().Remove(ForgetClick);
 
 		m_wGhostName = null;
 		m_wLine = null;
@@ -95,9 +97,6 @@ class RK29_PresetDrag
 			return;
 
 		Cancel();
-
-		// a drag released off its row raises no click, so the mark may still be set
-		m_bTookClick = false;
 
 		int cursorX, cursorY;
 		WidgetManager.GetMousePos(cursorX, cursorY);
@@ -130,15 +129,20 @@ class RK29_PresetDrag
 
 		// a press that passed the threshold and came back is still a click
 		m_bTookClick = Drop(preset, from, insert);
+		if (m_bTookClick)
+			GetGame().GetCallqueue().CallLater(ForgetClick, 0, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Clears the mark either way, or it would swallow the next click.
 	bool TookClick()
 	{
-		bool took = m_bTookClick;
+		return m_bTookClick;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ForgetClick()
+	{
 		m_bTookClick = false;
-		return took;
 	}
 
 	//------------------------------------------------------------------------------------------------

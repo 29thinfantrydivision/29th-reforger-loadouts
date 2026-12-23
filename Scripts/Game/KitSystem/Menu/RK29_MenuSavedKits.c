@@ -342,11 +342,9 @@ class RK29_MenuSavedKits : RK29_MenuPanel
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! A drag that moved a row raises no click, so its mark stands until the next left press. A right click
-	//! must not be mistaken for it.
 	protected void OnPresetClicked(string name, int button)
 	{
-		if (button == MouseState.LEFT && m_Drag.TookClick())
+		if (m_Drag.TookClick())
 			return;
 
 		if (button == MouseState.RIGHT)
