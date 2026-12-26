@@ -617,7 +617,8 @@ class RK29_MenuDetailPanel : RK29_MenuPanel
 			if (row && g.IsMagnified(e))
 				RK29_MenuRowKit.ShowMagnifiedBadge(row, "RowMagIcon");
 
-			RK29_MenuRowKit.StampNote(m_wColDetail, e.Description());
+			if (row && g.IsSpecialtyGroup())
+				RK29_MenuRowKit.FillSpecialty(row, e);
 		}
 	}
 

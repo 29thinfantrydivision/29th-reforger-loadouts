@@ -66,7 +66,6 @@ class RK29_MenuRowKit
 	static const ResourceName ROW_LAYOUT = "{AB29C0FFEEB20035}UI/KitSystem/RK29_Row.layout";
 	protected static const ResourceName TILE_ROW_LAYOUT = "{AB29C0FFEEB21600}UI/KitSystem/RK29_TileRow.layout";
 	protected static const ResourceName HEADER_LAYOUT = "{AB29C0FFEEB21700}UI/KitSystem/RK29_Header.layout";
-	protected static const ResourceName NOTE_ROW_LAYOUT = "{AB29C0FFEEE90500}UI/KitSystem/RK29_NoteRow.layout";
 
 	protected static const ResourceName GUN_FILTER_BAR_LAYOUT = "{AB29C0FFEEE90400}UI/KitSystem/RK29_GunFilterBar.layout";
 	protected static const ResourceName GUN_FILTER_BUTTON_LAYOUT = "{AB29C0FFEEE90401}UI/KitSystem/RK29_GunFilterButton.layout";
@@ -86,6 +85,10 @@ class RK29_MenuRowKit
 	protected static const int BOUND_ALPHA_FAR = 158;
 
 	protected static const float SLIM_ROW_HEIGHT = 28.0;
+
+	//! Name and description of a specialty, one above the other in the height of a row.
+	protected static const float NAME_LEFT = 8;
+	protected static const float NAME_LIFT = 24;
 
 	static const float STEP_LIT = 1.0;
 
@@ -118,14 +121,21 @@ class RK29_MenuRowKit
 	}
 
 	//------------------------------------------------------------------------------------------------
-	static void StampNote(Widget parent, string text)
+	//! A specialty has no picture, so its words get that room.
+	static void FillSpecialty(notnull Widget row, notnull RK29_ResolvedEntry e)
 	{
-		if (text == "")
+		Widget picture = row.FindAnyWidget("RowPreviewSize");
+		if (picture)
+			picture.SetVisible(false);
+
+		TextWidget note = TextWidget.Cast(row.FindAnyWidget("RowNote"));
+		Widget name = row.FindAnyWidget("NameClip");
+		if (!note || !name || e.Description() == "")
 			return;
 
-		TextWidget note = TextWidget.Cast(GetGame().GetWorkspace().CreateWidgets(NOTE_ROW_LAYOUT, parent));
-		if (note)
-			note.SetText(text);
+		note.SetText(e.Description());
+		note.SetVisible(true);
+		LayoutSlot.SetPadding(name, NAME_LEFT, 0, 0, NAME_LIFT);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -366,8 +366,8 @@ and traits) and **adds** them to the kit's. So:
 - A rule about something only one specialty has goes in that specialty.
 - A trait on the kit is every specialty's. One that only some have goes in those.
 - A specialty's `m_aDefaultList` comes before the kit's.
-- `m_sDescription` is optional. Players read it under the name in the list, and when they hover the picked
-  one. Keep it to one short line: the gear that sets the specialty apart.
+- `m_sDescription` is optional. Players read it under the name, in the list and on the kit's Specialty
+  button. Keep it to about 45 letters, or the button cuts it off: the gear that sets the specialty apart.
 
 ```
 m_aSpecialties {

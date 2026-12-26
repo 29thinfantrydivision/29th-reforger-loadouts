@@ -28,6 +28,12 @@ SizeLayoutWidgetClass {
        m_cToggledOn 0 0 0 0.502
        m_cToggledOff 0 0 0 0.502
       }
+      SCR_ButtonEffectColor "{AB29C0FFEEE90600}" : "{C5E2E5A4650334DC}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Color_ButtonBackground.conf" {
+       m_eEvents 24576
+       m_sWidgetName "RowNote"
+       m_cToggledOn 1 1 1 1
+       m_cToggledOff 0.741 0.741 0.737 1
+      }
       SCR_ButtonEffectSound "{AB29C0FFEEB3000A}" : "{D0EF588033B1793A}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Confirm.conf" {
       }
       SCR_ButtonEffectSound "{AB29C0FFEEB3000B}" : "{A96BD3D75E106FC5}Configs/WLib/ModularButtonEffects/ModularButtonEffect_Sound_Focused.conf" {
@@ -296,6 +302,22 @@ SizeLayoutWidgetClass {
          "Is Visible" 0
          Size 17 17
         }
+       }
+      }
+      RichTextWidgetClass "{AB29C0FFEEE90601}" {
+       Name "RowNote"
+       Slot OverlayWidgetSlot "{AB29C0FFEEE90602}" {
+        HorizontalAlign 3
+        VerticalAlign 2
+        Padding 12 0 8 9
+       }
+       "Is Visible" 0
+       Color 0.741 0.741 0.737 1
+       Text ""
+       "Font Size" 16
+       "Min Font Size" 13
+       FontProperties FontProperties "{AB29C0FFEEE90603}" {
+        Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
        }
       }
       ImageWidgetClass "{AB29C0FFEEB22310}" {
