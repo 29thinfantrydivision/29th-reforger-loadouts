@@ -431,8 +431,8 @@ something out for one way of playing a kit, use a specialty.
 
 A gun's line in `RK29_Weapons.conf` names only its ammunition. The attachments a kit offers come
 from its weapon slot: `m_aAttachments` on the slot in `m_aWeapons` names the lists, `optics`,
-`sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`, `bipods`, and every gun picked in that
-slot is offered what fits it from them. `infantry.conf` gives the primary slot `optics`, `muzzles`
+`sniper_optics`, `launcher_optics`, `bayonets`, `muzzles`, `lasers`, `bipods`, and every gun picked in that
+slot is offered what fits it from them. `infantry.conf` gives the primary slot `optics`, `muzzles`, `lasers`
 and `bayonets` and the secondary slot `launcher_optics`; a role adds with `m_aAttachments +{`, as
 the automatic rifleman and the sniper add `bipods`. A slot that names none offers its guns as they
 come (sidearms, the parade rifles). To trade one list for another, a kit's
@@ -592,7 +592,7 @@ signal smokes) and `smoke_rounds` (40mm and mortar); `grenade_launcher` holds
 `m_aAlsoReaches` instead, as `anti_tank` does `guided_missile`.
 A built-in tag gets a catalog line only to sit inside a group. `m_bOffAtStart` keeps a tag's gear
 out of every kit until it is given back;
-`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `detachable_suppressor` and `integral_suppressor` start off.
+`night_vision`, `thermal_scopes`, `thermal_goggles`, `anti_air`, `laser`, `detachable_suppressor` and `integral_suppressor` start off.
 
 A tag can be switched to three states: on, off, or default, which is what the catalog says.
 
@@ -614,6 +614,13 @@ gun with its can fitted, so the can is a Muzzle pick, not a gun of its own. RHS'
 also names a 5.45 mount, which would put it on the AK-74, so the attachment rule
 `sr3m_suppressor_is_for_9x39` keeps it on the SR-3M. Left out on purpose: the RHS PBS-4 (a copy of
 the vanilla one) and the MP5 (its muzzle takes the 5.56 cans, but a suppressed MP5 is its own gun).
+
+Weapon lasers (`lasers`, shown as **Laser**) are RHS's and are tagged `laser`, off at start, so the list is
+hidden until that tag is given back. USAF and ION get the AN/PEQ-15 in black or tan, the AN/PEQ-16 and the
+AN/PSQ-23, which is a rangefinder as well; ION's Russian rifles with a rail on the handguard also get the Perst. A laser takes the
+first free rail on the gun: the top one on most rifles, a side one on the rest. No AFRF gun has a rail for
+one, so AFRF has no list. Left out: RHS's LTsU, which replaces the handguard of RHS's own AKS-74UN, a gun
+no side has.
 
 Bayonets (`bayonets`) are named after the bayonet, and most fit only their own guns, so they are one
 group in `common`. Two lugs take two bayonets each, and there the sides differ: on the M16/M4 lug the US
@@ -687,7 +694,7 @@ collect, and the list shows the switches as they will be after APPLY, a line not
 in orange and a line about to go drawn in red (its cross keeps it). A cross on an
 orange line withdraws that pick. APPLY puts the lot into effect in the order it was made; DISCARD
 drops it. A group switched from the dropdown is one line, not one per child. The dropdown lists only tags with
-`m_bShowInGmMenu` ticked (`suppressor`, `night_vision`, `thermals`), plus any tag that has a
+`m_bShowInGmMenu` ticked (`suppressor`, `night_vision`, `thermals`, `anti_air`, `sapper_explosive`, `laser`), plus any tag that has a
 line of its own under Switched now. Opened, its field is a search box over the whole catalog,
 tags the dropdown does not list included: every word typed has to be in the entry, in any order, with `_`, `-` and `/`
 read as spaces and a missing space forgiven ("nightvision"), and Enter picks the marked entry;
