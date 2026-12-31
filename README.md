@@ -25,16 +25,14 @@ carries.
 | --- | --- |
 | `69F907274A84A2ED` | 29th Arsenal |
 | `69B4ED19D84A9D12` | 29th Game Master |
-| `409BE4783C3B7AA4` | 29th Mk153 Mod0 |
 | `5AE50EC5B8D6F4AE` | British Forces |
 | `66D6340C1D565C98` | Chungus Core |
 | `62A711001B8FDEEA` | Chungus Rifles |
 | `595F2BF2F44836FB` | RHS: Status Quo |
 | `58D0FB3206B6F859` | Arma Reforger (base data) |
 
-These eight are what `test.gproj` declares, in its order. `addon.gproj` declares the same list with
-the Prod GUIDs of the three 29th mods, `6A875A0E64257F9E`, `6A6B456E670ACD2B` and
-`77A992A86A78DDA7`; `GUIDs.txt` has both
+These seven are what `test.gproj` declares, in its order. `addon.gproj` declares the same list with
+the Prod GUIDs of the two 29th mods, `6A875A0E64257F9E` and `6A6B456E670ACD2B`; `GUIDs.txt` has both
 columns.
 
 RHS is a hard dependency on both sides: the catalogs name RHS weapons, optics, vests, night vision
@@ -52,14 +50,13 @@ radios and relay antennas that keep each side on its own net live here instead. 
 IRR faction: the faction config, its editor label and enum, its flag and icon, its Game Master
 registration, its spawn points, its radio relay composition, its R-148E radio and the IRR body
 prefab all live there, and the kits, the squad presets and the deploy row name them by the GUIDs
-that moved with them. 29th Mk153 Mod0 is one because the kits' Mk 153 Mod 0, its Mk 42 sight and its
-spotting rounds live there. Chungus Core is one because the shotgun loaders
+that moved with them. Chungus Core is one because the shotgun loaders
 (`RK29_ChungusShotgunLoaders.c`) write its per-shell tube and barrel state, so the loaded shell
 type is the one the player picked. Chungus Rifles is one because the parade AKM and its parade
 magazine inherit from its `BC_Rifle_AKM.et` and `BC_Magazine_762x39_AK_30rnd_Ball.et`. Nothing
 else is.
 
-Those three 29th mods pull in the rest of what a server has to load:
+Those two 29th mods pull in the rest of what a server has to load:
 
 - **29th Arsenal** requires RHS: Status Quo `595F2BF2F44836FB`, RHS: Content Pack 01
   `1337C0DE5DABBEEF`, RHS: Content Pack 02 `BADC0DEDABBEDA5E`, Chungus Rifles `62A711001B8FDEEA`,
@@ -67,16 +64,17 @@ Those three 29th mods pull in the rest of what a server has to load:
   `61344BDC155A5A28`, WCS Armaments `629B2BA37EFFD577`, British Forces `5AE50EC5B8D6F4AE` and
   29th Game Master `69B4ED19D84A9D12`.
 - **29th Game Master** requires 29th ID MapIcons `69D375C3CB13F8CD`.
-- **29th Mk153 Mod0** requires RHS: Status Quo `595F2BF2F44836FB`.
 
 So every Chungus gun the weapon catalog names (Thompson, Carl Gustaf m/45, BAR, RPK, RPD, the
 Garand, the shotguns) arrives with the arsenal: none of them is optional content.
 
 ## Content from other mods
 
-The kit config may name prefabs from **any** mod, dependency or not. Two such prefabs are in the
-config today, both aliases in `Catalogs/RK29_Aliases.conf`: ACE Medical's epinephrine
-(`5B2FD067D70C1E8F`) and ACE Wirecutters' bolt cutters (`8554ED3F088BADA6`). Everything else the
+The kit config may name prefabs from **any** mod, dependency or not. Five such prefabs are in the
+config today: ACE Medical's epinephrine (`5B2FD067D70C1E8F`) and ACE Wirecutters' bolt cutters
+(`8554ED3F088BADA6`), both aliases in `Catalogs/RK29_Aliases.conf`, and 29th Mk153 Mod0's launcher
+(`D5398EFD8FCA6EB9`), Mk 42 sight (`DDF10131B7FA3E90`) and spotting rounds (`0C9DEBE87176C14F`).
+Without that mod the USAF and ION Combat Engineers have no launcher. Everything else the
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
 nothing, and a group left with nothing is not offered. A kit whose start is missing takes the next
