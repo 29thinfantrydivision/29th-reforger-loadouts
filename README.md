@@ -38,7 +38,7 @@ the Prod GUIDs of the three 29th mods, `6A875A0E64257F9E`, `6A6B456E670ACD2B` an
 columns.
 
 RHS is a hard dependency on both sides: the catalogs name RHS weapons, optics, vests, night vision
-and the M40 magazines by GUID. British Forces is one because the British body prefab
+and the M40A5 magazines by GUID. British Forces is one because the British body prefab
 (`29th_Character_UK_BaseLoadout.et`) inherits from its `Character_UK_Base.et` and wears its
 uniform, and because the UK kits are built almost entirely out of its gear. RHS is also why the
 USAF, AFRF and ION sides exist: the factions are RHS's, and their body prefabs inherit from RHS's
@@ -52,7 +52,7 @@ radios and relay antennas that keep each side on its own net live here instead. 
 IRR faction: the faction config, its editor label and enum, its flag and icon, its Game Master
 registration, its spawn points, its radio relay composition, its R-148E radio and the IRR body
 prefab all live there, and the kits, the squad presets and the deploy row name them by the GUIDs
-that moved with them. 29th Mk153 Mod0 is one because the kits' SMAW, its Mk 42 sight and its
+that moved with them. 29th Mk153 Mod0 is one because the kits' Mk 153 Mod 0, its Mk 42 sight and its
 spotting rounds live there. Chungus Core is one because the shotgun loaders
 (`RK29_ChungusShotgunLoaders.c`) write its per-shell tube and barrel state, so the loaded shell
 type is the one the player picked. Chungus Rifles is one because the parade AKM and its parade
@@ -604,8 +604,8 @@ Only USAF, AFRF and ION have night vision rows. `night_vision` also sits on the 
 five 1PN93s (AFRF) and the 1P87 with the 1PN138 (ION). Neither vanilla nor RHS has a Cold War night
 sight, so US and USSR have none. Thermals are kept apart: `thermals` holds `thermal_goggles` (the
 Patrol IR) and `thermal_scopes`, which is on the thermal sights each side gets from RHS: the REAP-IR and the M7 RCO with the SNIPE-IR (ION), the PAS-13G and the MDO with the PAS-13G
-(USAF), the M8541 with the SNIPE-IR on the M40 (USAF and ION), the TS-30A2 with the PAS-13G on
-the M38 (USAF), and the SMAW's MBS. A USAF, AFRF or ION rifle's sight stays at or under 6x, so
+(USAF), the M8541 with the SNIPE-IR on the M40A5 (USAF and ION), and the TS-30A2 with the PAS-13G on
+the M38 (USAF). The MBS stays listed, but only RHS's own MK153 takes it. A USAF, AFRF or ION rifle's sight stays at or under 6x, so
 the Russian IT-1TWS (6.6x) is left out.
 
 Suppressors and shotgun chokes share the `muzzles` list (shown as **Muzzle**), since they take the same
