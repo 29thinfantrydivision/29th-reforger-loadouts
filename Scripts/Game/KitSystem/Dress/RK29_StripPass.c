@@ -4,6 +4,38 @@
 class RK29_StripPass
 {
 	//------------------------------------------------------------------------------------------------
+	static void UnlinkDropped(notnull RK29_DressPass pass)
+	{
+		if (pass.m_bLocal)
+			return;
+
+		RplComponent rpl = RplComponent.Cast(pass.m_Body.FindComponent(RplComponent));
+		if (!rpl || !rpl.GetNode())
+			return;
+
+		array<RplNode> dropped = {};
+		CollectDropped(rpl.GetNode(), pass.m_Body, dropped);
+		foreach (RplNode node : dropped)
+		{
+			node.SetParent(null);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void CollectDropped(notnull RplNode parent, notnull IEntity body,
+		notnull array<RplNode> outDropped)
+	{
+		for (RplNode node = parent.GetChildren(); node; node = node.GetSibling())
+		{
+			BaseRplComponent rpl = BaseRplComponent.Cast(node.GetMainItem());
+			if (rpl && rpl.GetEntity() && !RK29_BodyStorages.IsOnBody(rpl.GetEntity(), body))
+				outDropped.Insert(node);
+			else
+				CollectDropped(node, body, outDropped);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static void StripWeapons(notnull RK29_DressPass pass)
 	{
 		if (!pass.m_Weapons)

@@ -17,6 +17,19 @@ class RK29_BodyStorages
 	}
 
 	//------------------------------------------------------------------------------------------------
+	static bool IsOnBody(IEntity item, notnull IEntity body)
+	{
+		IEntity p = item.GetParent();
+		while (p)
+		{
+			if (p == body)
+				return true;
+			p = p.GetParent();
+		}
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Whether the garment's prefab put this occupant here.
 	protected static bool IsSlotAuthored(InventoryStorageSlot slot, IEntity occupant)
 	{

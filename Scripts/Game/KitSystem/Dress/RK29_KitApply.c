@@ -101,6 +101,8 @@ class RK29_KitApply
 			return false;
 		}
 
+		RK29_StripPass.UnlinkDropped(pass);
+
 		// a gun carried over would keep its part-used magazine, or an empty chamber nothing can fill again
 		// (ClearChamber exists, no setter does)
 		RK29_StripPass.StripWeapons(pass);
