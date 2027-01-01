@@ -70,10 +70,11 @@ Garand, the shotguns) arrives with the arsenal: none of them is optional content
 
 ## Content from other mods
 
-The kit config may name prefabs from **any** mod, dependency or not. Five such prefabs are in the
+The kit config may name prefabs from **any** mod, dependency or not. Six such prefabs are in the
 config today: ACE Medical's epinephrine (`5B2FD067D70C1E8F`) and ACE Wirecutters' bolt cutters
 (`8554ED3F088BADA6`), both aliases in `Catalogs/RK29_Aliases.conf`, and 29th Mk153 Mod0's launcher
-(`D5398EFD8FCA6EB9`), Mk 42 sight (`DDF10131B7FA3E90`) and spotting rounds (`0C9DEBE87176C14F`).
+(`D5398EFD8FCA6EB9`), Mk 42 sight (`DDF10131B7FA3E90`) and two kinds of spotting
+rounds (`0C9DEBE87176C14F`, `EB5E3261097EB04E`).
 Without that mod the USAF and ION Combat Engineers have no launcher. Everything else the
 kits name comes from the dependency chain above. Whatever does not load in a session is left out
 of every kit as if it were parked: the row never appears, overrides and exclusions naming it do
